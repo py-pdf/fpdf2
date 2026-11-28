@@ -129,6 +129,8 @@ class Table:
         self._min_row_height = min_row_height
         self._initial_style: Optional[FontFace] = None
         self.rows: list[Row] = []
+        # (page, y) where each row was rendered, set by render()
+        self.row_positions: list[tuple[int, float]] = []
 
         if not math.isfinite(gutter_height) or gutter_height < 0:
             raise ValueError(
@@ -330,6 +332,7 @@ class Table:
                     )
             if i > 0:
                 self._fpdf.y += self._gutter_height
+            self.row_positions.append((self._fpdf.page, self._fpdf.y))
             self._render_table_row(i, rows_info[i], cell_x_positions)
 
         # Restoring altered FPDF settings:
@@ -411,10 +414,11 @@ class Table:
 
         style = self._initial_style
         assert style is not None
-        cell_mode_fill = self._cell_fill_mode.should_fill_cell(i, j)
-        if cell_mode_fill and self._cell_fill_color:
+        is_filled_by_fill_mode = self._cell_fill_mode.should_fill_cell(i, j)
+        if is_filled_by_fill_mode and self._cell_fill_color:
             style = style.replace(fill_color=self._cell_fill_color)
-        if i < self._num_heading_rows:
+        is_heading_row = i < self._num_heading_rows
+        if is_heading_row:
             style = FontFace.combine(style, self._headings_style)
         style = FontFace.combine(style, row.style)
         style = FontFace.combine(style, cell.style)

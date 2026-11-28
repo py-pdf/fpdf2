@@ -49,7 +49,7 @@ from .syntax import (
     create_list_string as pdf_list,
     iobj_ref as pdf_ref,
 )
-from .util import int2roman, int_to_letters, trim_trailing_zeros
+from .util import int2roman, trim_trailing_zeros
 
 try:
     from endesive import signer
@@ -440,6 +440,14 @@ class PDFICCProfile(PDFContentStream):
         self.alternate = Name(alternate)
 
 
+def _page_label_letters(n: int) -> str:
+    """
+    Letters of page label number `n`, as defined in the PDF specification:
+    A to Z for the first 26 pages, AA to ZZ for the next 26, and so on.
+    """
+    return chr(ord("A") + (n - 1) % 26) * ((n - 1) // 26 + 1)
+
+
 class PDFPageLabel:
     """
     This will be displayed by some PDF readers to identify pages.
@@ -478,11 +486,9 @@ class PDFPageLabel:
             elif self._style == PageLabelStyle.LOWER_ROMAN:
                 ret += int2roman(self.st or 1).lower()
             elif self._style == PageLabelStyle.UPPER_LETTER:
-                start = (self.st or 1) - 1
-                ret += int_to_letters(start)
+                ret += _page_label_letters(self.st or 1)
             elif self._style == PageLabelStyle.LOWER_LETTER:
-                start = (self.st or 1) - 1
-                ret += int_to_letters(start).lower()
+                ret += _page_label_letters(self.st or 1).lower()
         return ret
 
     def serialize(self) -> dict[str, Any]:
@@ -496,6 +502,37 @@ class PDFPageLabel:
 
     def get_start(self) -> int:
         return self.st or 1
+
+    def is_continued_by(self, page_label: "PDFPageLabel") -> bool:
+        """
+        Return True if `page_label` carries on the numbering of this label:
+        same style, same prefix, and no explicit start value of its own.
+        """
+        has_same_style = page_label.get_style() == self.get_style()
+        has_same_prefix = page_label.get_prefix() == self.get_prefix()
+        has_explicit_start = bool(page_label.st)
+        return has_same_style and has_same_prefix and not has_explicit_start
+
+    def next_label(self) -> "PDFPageLabel":
+        "Return a new label with the same style & prefix, numbered one past this one."
+        return PDFPageLabel(self.get_style(), self.get_prefix(), self.get_start() + 1)
+
+    @staticmethod
+    def resolve(
+        previous_page_label: Optional["PDFPageLabel"],
+        page_label: Optional["PDFPageLabel"],
+    ) -> Optional["PDFPageLabel"]:
+        """
+        Compute the label of a page, given the label of the previous page
+        and the label requested for this page (if any).
+        """
+        if page_label is None:
+            return previous_page_label.next_label() if previous_page_label else None
+        if previous_page_label and previous_page_label.is_continued_by(page_label):
+            page_label.st = previous_page_label.get_start() + 1
+        if not page_label.st:
+            page_label.st = 1
+        return page_label
 
 
 class PDFPage(PDFObject):
@@ -568,27 +605,7 @@ class PDFPage(PDFObject):
         previous_page_label: Optional[PDFPageLabel],
         page_label: Optional[PDFPageLabel],
     ) -> None:
-        if (
-            previous_page_label
-            and page_label
-            and page_label.get_style() == previous_page_label.get_style()
-            and page_label.get_prefix() == previous_page_label.get_prefix()
-            and not page_label.st
-        ):
-            page_label.st = previous_page_label.get_start() + 1
-
-        if page_label:
-            if page_label.st is None or page_label.st == 0:
-                page_label.st = 1
-
-        if previous_page_label and not page_label:
-            page_label = PDFPageLabel(
-                previous_page_label.get_style(),
-                previous_page_label.get_prefix(),
-                previous_page_label.get_start() + 1,
-            )
-
-        self._page_label = page_label
+        self._page_label = PDFPageLabel.resolve(previous_page_label, page_label)
 
     def get_page_label(self) -> Optional[PDFPageLabel]:
         return self._page_label
@@ -765,6 +782,10 @@ FONT_FAMILY_ALIASES = {
     "verdana": "helvetica",
     "tahoma": "helvetica",
     "segoe ui": "helvetica",
+    # the generic families of CSS Fonts 4, for the fonts of the user interface
+    "system-ui": "helvetica",
+    "ui-sans-serif": "helvetica",
+    "ui-rounded": "helvetica",
     # serif
     "serif": "times",
     "times": "times",
@@ -772,12 +793,14 @@ FONT_FAMILY_ALIASES = {
     "georgia": "times",
     "cambria": "times",
     "garamond": "times",
+    "ui-serif": "times",
     # mono
     "monospace": "courier",
     "courier": "courier",
     "courier new": "courier",
     "consolas": "courier",
     "monaco": "courier",
+    "ui-monospace": "courier",
     # symbol
     "symbol": "symbol",
     "zapfdingbats": "zapfdingbats",
@@ -1377,7 +1400,13 @@ class OutputProducer:
                 # 2. make a subset
                 # notdef_outline=True means that keeps the white box for the .notdef glyph
                 # recommended_glyphs=True means that adds the .notdef, .null, CR, and space glyphs
-                options = ftsubset.Options(notdef_outline=True, recommended_glyphs=True)
+                # Strip some name metadata for compatibility with FontTools <4.69.
+                # Reevaluate this restriction later.
+                options = ftsubset.Options(
+                    notdef_outline=True,
+                    recommended_glyphs=True,
+                    name_IDs=list(range(7)),
+                )
                 # dropping some tables that currently not used:
                 options.drop_tables += [
                     "FFTM",  # FontForge Timestamp table - cf. https://github.com/py-pdf/fpdf2/issues/600
@@ -1395,6 +1424,8 @@ class OutputProducer:
                     "EBDT",  # Embedded Bitmap Data Table
                     "EBLC",  # Embedded Bitmap Location Table
                     "EBSC",  # Embedded Bitmap Scaling Table
+                    "bdat",  # Apple's Bitmap Data table, the EBDT of Apple fonts
+                    "bloc",  # Apple's Bitmap Location table, the EBLC of Apple fonts
                     "SVG ",  # SVG table
                     "CPAL",  # Color Palette table
                     "COLR",  # Color table
@@ -1431,19 +1462,32 @@ class OutputProducer:
                 self._add_pdf_obj(composite_font_obj, "fonts")
                 font_objs_per_index[font.i] = composite_font_obj
 
-                # A CIDFont whose glyph descriptions are based on TrueType or CFF technology
+                # CFF fonts are OpenType fonts with glyph outlines in Compact Font
+                # Format; embed them as CIDFontType0 with the bare CFF program
+                # (ISO 32000-1, 9.9)
+                # - CID-keyed: the charset of the CFF program maps CIDs to glyphs
                 is_cff_cid = font.is_cff and font.is_cid_keyed
-                if is_cff_cid and "CFF " in font.ttfont:
+                # - name-keyed: CIDs are glyph indices (ISO 32000-1, 9.7.4.2)
+                is_cff_name_keyed = (
+                    font.is_cff
+                    and not font.is_cid_keyed
+                    # A CFF2 table cannot be embedded as CIDFontType0C
+                    and "CFF " in font.ttfont
+                )
+                is_cff_font = is_cff_cid or is_cff_name_keyed
+                if is_cff_font and "CFF " in font.ttfont:
                     ttfontstream = font.ttfont["CFF "].compile(font.ttfont)
                 code_to_cid: Optional[dict[int, int]] = None
                 cid_widths: Optional[dict[int, int]] = None
-                if is_cff_cid:
+                if is_cff_font:
                     code_to_cid = {}
                     cid_widths = {}
                     for glyph, code_mapped in font.subset.items():
                         if glyph is None:
                             continue
-                        if (
+                        if is_cff_name_keyed:
+                            cid = code_to_glyph[code_mapped]
+                        elif (
                             glyph.glyph_name.startswith("cid")
                             and glyph.glyph_name[3:].isdigit()
                         ):
@@ -1460,12 +1504,12 @@ class OutputProducer:
                         code_to_cid[code_mapped] = cid
                         cid_widths[cid] = glyph.glyph_width
                 cid_font_obj = PDFFont(
-                    subtype="CIDFontType0" if is_cff_cid else "CIDFontType2",
+                    subtype="CIDFontType0" if is_cff_font else "CIDFontType2",
                     base_font=fontname,
                     d_w=font.desc.missing_width,
                     w=(
                         _cid_font_widths(cid_widths)
-                        if is_cff_cid and cid_widths
+                        if is_cff_font and cid_widths
                         else _tt_font_widths(font)
                     ),
                 )
@@ -1522,12 +1566,22 @@ class OutputProducer:
                 self._add_pdf_obj(to_unicode_obj, "fonts")
                 composite_font_obj.to_unicode = to_unicode_obj
 
-                if is_cff_cid and code_to_cid:
-                    registry = "Adobe"
-                    ordering = "Identity"
-                    supplement = 0
-                    if font.cff_ros:
-                        registry, ordering, supplement = font.cff_ros
+                # Character collection of CFF fonts, to be declared alike by the
+                # CIDFont and its encoding CMap; CIDs of name-keyed fonts are specific
+                # to the font
+                identity_ros = ("Adobe", "Identity", 0)
+                registry, ordering, supplement = font.cff_ros or identity_ros
+                cid_system_info_obj = CIDSystemInfo()
+                if is_cff_font:
+                    cid_system_info_obj.registry = PDFString(registry, encrypt=True)
+                    cid_system_info_obj.ordering = PDFString(ordering, encrypt=True)
+                    cid_system_info_obj.supplement = supplement
+                self._add_pdf_obj(cid_system_info_obj, "fonts")
+                cid_font_obj.c_i_d_system_info = cid_system_info_obj
+
+                if is_cff_font and code_to_cid:
+                    # Encoding CMap (type 1), unlike the ToUnicode CMap (type 2)
+                    cmap_name = f"{registry}-{ordering}-H"
                     cid_mapping = [
                         f"<{code:04X}> {cid}\n"
                         for code, cid in sorted(code_to_cid.items())
@@ -1542,8 +1596,8 @@ class OutputProducer:
                             f"/Ordering ({ordering})\n"
                             f"/Supplement {supplement}\n"
                             ">> def\n"
-                            f"/CMapName /{registry}-{ordering}-UCS def\n"
-                            "/CMapType 2 def\n"
+                            f"/CMapName /{cmap_name} def\n"
+                            "/CMapType 1 def\n"
                             "1 begincodespacerange\n"
                             "<0000> <FFFF>\n"
                             "endcodespacerange\n"
@@ -1556,29 +1610,18 @@ class OutputProducer:
                     )
                     encoding_cmap_obj.type = Name("CMap")  # type: ignore[attr-defined]
                     encoding_cmap_obj.c_map_name = Name(  # type: ignore[attr-defined]
-                        f"{registry}-{ordering}-UCS"
+                        cmap_name
                     )
-                    encoding_cmap_obj.c_i_d_system_info = Raw(  # type: ignore[attr-defined]
-                        f"<< /Registry ({registry}) /Ordering ({ordering}) /Supplement {supplement} >>"
-                    )
+                    encoding_cmap_obj.c_i_d_system_info = cid_system_info_obj  # type: ignore[attr-defined]
                     self._add_pdf_obj(encoding_cmap_obj, "fonts")
                     composite_font_obj.encoding = encoding_cmap_obj  # type: ignore[assignment]
-
-                cid_system_info_obj = CIDSystemInfo()
-                if is_cff_cid and font.cff_ros:
-                    registry, ordering, supplement = font.cff_ros
-                    cid_system_info_obj.registry = PDFString(registry, encrypt=True)
-                    cid_system_info_obj.ordering = PDFString(ordering, encrypt=True)
-                    cid_system_info_obj.supplement = supplement
-                self._add_pdf_obj(cid_system_info_obj, "fonts")
-                cid_font_obj.c_i_d_system_info = cid_system_info_obj
 
                 font_descriptor_obj = font.desc
                 font_descriptor_obj.font_name = Name(fontname)
                 self._add_pdf_obj(font_descriptor_obj, "fonts")
                 cid_font_obj.font_descriptor = font_descriptor_obj
 
-                if not is_cff_cid:
+                if not is_cff_font:
                     # Embed CIDToGIDMap
                     # A specification of the mapping from CIDs to glyph indices
                     cid_to_gid_list = ["\x00"] * 256 * 256 * 2
@@ -1600,7 +1643,7 @@ class OutputProducer:
                     # the embedded font subset (veraPDF rule 6.3.5-3). It is
                     # optional in later parts and deprecated since PDF 2.0.
                     cids_present = {0}
-                    if is_cff_cid and code_to_cid:
+                    if is_cff_font and code_to_cid:
                         cids_present.update(code_to_cid.values())
                     else:
                         cids_present.update(code_to_glyph)
@@ -1614,10 +1657,10 @@ class OutputProducer:
                     font_descriptor_obj.c_i_d_set = cid_set_obj  # type: ignore[attr-defined]
 
                 font_file_cs_obj = PDFFontStream(contents=ttfontstream)
-                if is_cff_cid:
+                if is_cff_font:
                     font_file_cs_obj.subtype = Name("CIDFontType0C")  # type: ignore[attr-defined]
                 self._add_pdf_obj(font_file_cs_obj, "fonts")
-                if is_cff_cid:
+                if is_cff_font:
                     font_descriptor_obj.font_file3 = font_file_cs_obj  # type: ignore[attr-defined]
                 else:
                     font_descriptor_obj.font_file2 = font_file_cs_obj  # type: ignore[attr-defined]

@@ -23,7 +23,7 @@ from typing import (
     TypeGuard,
     no_type_check,
 )
-from urllib.parse import urlsplit
+from urllib.parse import unquote_to_bytes, urlsplit
 from urllib.request import (
     HTTPHandler,
     HTTPRedirectHandler,
@@ -45,6 +45,7 @@ from .svg import SVGLimits, SVGObject
 from .util import ImageType
 
 try:
+    import PIL
     from PIL import (
         Image,
         ImageChops,
@@ -53,6 +54,7 @@ try:
         features as PIL_features,
     )
 except ImportError:
+    PIL = None  # type: ignore[assignment]
     Image = None  # type: ignore[assignment]
     ImageChops = None  # type: ignore[assignment]
     ImageCms = None  # type: ignore[assignment]
@@ -396,7 +398,7 @@ def preload_image(
         _validate_resource_access(name, resource_access_policy)
 
     # Identify and load SVG data:
-    if isinstance(name, str) and name.endswith(".svg"):
+    if isinstance(name, str) and (name.endswith(".svg") or _is_svg_data_uri(name)):
         try:
             return get_svg_info(
                 name,
@@ -434,6 +436,7 @@ def preload_image(
     if isinstance(name, str):
         raster_name, img = name, None
     elif _is_pil_image(name):
+        _reject_eps_image(name)
         bytes_ = name.tobytes()
         img_hash = hashlib.new("md5", usedforsecurity=False)  # nosec B324
         img_hash.update(bytes_)
@@ -526,20 +529,27 @@ def load_image(
         ) as url_file:  # nosec B310
             return BytesIO(url_file.read())
     elif filename.startswith("data:"):
-        return _decode_base64_image(filename)
+        return _decode_data_uri(filename)
     _validate_resource_access(filename, resource_access_policy)
     with open(filename, "rb") as local_file:
         return BytesIO(local_file.read())
 
 
-def _decode_base64_image(base64Image: str) -> BytesIO:
-    "Decode the base 64 image string into an io byte stream."
-    frags = base64Image.split("base64,")
-    if len(frags) != 2:
-        raise NotImplementedError("Unsupported non-base64 image data")
-    imageData = frags[1]
-    decodedData = base64.b64decode(imageData)
-    return BytesIO(decodedData)
+def _decode_data_uri(data_uri: str) -> BytesIO:
+    "Decode the data of a data: URI, in base 64 or percent-encoded (RFC 2397), into an io byte stream."
+    media_type, comma, data = data_uri[len("data:") :].partition(",")
+    if not comma:
+        raise NotImplementedError("Unsupported data URI without a comma")
+    if media_type.lower().endswith(";base64"):
+        # the base 64 data can be percent-encoded too, as %3D for "=" or %2B for "+"
+        return BytesIO(base64.b64decode(unquote_to_bytes(data)))
+    return BytesIO(unquote_to_bytes(data))
+
+
+def _is_svg_data_uri(name: str) -> bool:
+    "Whether a data: URI holds an SVG image, such as data:image/svg+xml;base64,..."
+    media_type = name[len("data:") :].partition(",")[0].partition(";")[0]
+    return name.startswith("data:") and media_type.strip().lower() == "image/svg+xml"
 
 
 @no_type_check
@@ -606,6 +616,12 @@ def _from_16_bit_grayscale(img: "PILImage") -> "PILImage":
     return Image.merge("LA", (gray, ImageChops.lighter(above, below)))
 
 
+def _reject_eps_image(img: "PILImage") -> None:
+    if img.format == "EPS":
+        assert PIL is not None
+        raise PIL.UnidentifiedImageError("EPS images are not supported")
+
+
 def get_img_info(
     filename: str | BinaryIO | Path,
     img: "PILImage | bytes | BinaryIO | Path | str | None" = None,
@@ -632,7 +648,6 @@ def get_img_info(
         img_raw_data = load_image(
             filename, resource_access_policy=resource_access_policy
         )
-        img = Image.open(img_raw_data)
         is_pil_img = False
     elif not _is_pil_image(img):
         keep_bytes_io_open = isinstance(img, BytesIO)
@@ -640,10 +655,16 @@ def get_img_info(
             img_raw_data = BytesIO(img)
         else:
             img_raw_data = img  # type: ignore[assignment]
-        assert img_raw_data is not None
-        img = Image.open(img_raw_data)
         is_pil_img = False
+    if not is_pil_img:
+        assert img_raw_data is not None
+        # Pillow's EPS decoder can launch Ghostscript. Preserve other registered
+        # decoders and leave Pillow's global registry intact.
+        Image.init()
+        formats = [format_id for format_id in Image.ID if format_id != "EPS"]
+        img = Image.open(img_raw_data, formats=formats)
     assert _is_pil_image(img)
+    _reject_eps_image(img)
     # Pillow opens 16-bit grayscale PNG files in mode "I;16", or "I" before 10.3.0
     is_16_bit_grayscale = img.mode in ("I;16", "I;16B", "I;16L") or (
         img.mode == "I" and img.format == "PNG"

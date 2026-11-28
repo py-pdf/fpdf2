@@ -1,11 +1,13 @@
 from io import BytesIO
+import re
 
 import pytest
 from xml.etree.ElementTree import fromstring
 from pypdf import PdfReader
 
 from fpdf import FPDF
-from fpdf.drawing import GradientPaint
+from fpdf.drawing import GradientPaint, PaintedPath
+from fpdf.drawing_primitives import DeviceGray
 from fpdf.enums import GradientUnits
 from fpdf.svg import SVGObject
 
@@ -129,6 +131,36 @@ def test_gradient_stop_opacity_multiplies_color_alpha(opacity):
     assert stops[0][1].a == pytest.approx((128 / 255) * 0.5)
 
 
+def test_gradient_stop_color_with_icc_color():
+    # the sRGB color before an ICC color is used, as in browsers
+    gradient = fromstring(
+        '<linearGradient xmlns="http://www.w3.org/2000/svg">'
+        '<stop offset="0" style="stop-color:#666666 icc-color(sRGB-IEC61966-2, 0.1, '
+        '0.4, 0.4, 0.4)"/>'
+        '<stop offset="1" stop-color="#fff"/>'
+        "</linearGradient>"
+    )
+    # pylint: disable=protected-access
+    stops = SVGObject._parse_gradient_stops(gradient)
+    # pylint: enable=protected-access
+    assert stops[0][1] == DeviceGray(0.4)
+
+
+def test_gradient_stop_without_offset():
+    # as in the Hugging Face logo on spaCy's website: a missing offset is 0
+    gradient = fromstring(
+        '<linearGradient xmlns="http://www.w3.org/2000/svg">'
+        '<stop stop-color="#fff" stop-opacity="0.65"/>'
+        '<stop offset="1" stop-color="#fff" stop-opacity="0"/>'
+        "</linearGradient>"
+    )
+    # pylint: disable=protected-access
+    stops = SVGObject._parse_gradient_stops(gradient)
+    # pylint: enable=protected-access
+    assert [offset for offset, _ in stops] == [0, 1]
+    assert stops[0][1].a == pytest.approx(0.65)
+
+
 @pytest.mark.parametrize("gradient_type", ["linearGradient", "radialGradient"])
 def test_gradient_percentage_opacity_preserves_transparent_color(gradient_type):
     svg = f"""
@@ -177,6 +209,97 @@ def test_gradient_units_objectBoundingBox():
     )
 
 
+def _gradient_matrices(svg):
+    pdf = FPDF(unit="pt")
+    pdf.compress = False
+    pdf.add_page()
+    SVGObject(svg).draw_to_page(pdf)
+    return re.findall(rb"/Matrix \[[^\]]*\]", bytes(pdf.output()))
+
+
+GRADIENTS = (
+    '<defs><linearGradient id="l"><stop offset="0" stop-color="red"/>'
+    '<stop offset="1" stop-color="blue"/></linearGradient>'
+    '<radialGradient id="r"><stop offset="0" stop-color="red"/>'
+    '<stop offset="1" stop-color="blue"/></radialGradient></defs>'
+)
+
+
+@pytest.mark.parametrize(
+    "transform",
+    [
+        pytest.param("translate(15 5)", id="translate"),
+        pytest.param("rotate(10 50 50)", id="rotate"),
+        pytest.param("scale(2) translate(-5 0)", id="scale-and-translate"),
+    ],
+)
+def test_bounding_box_gradient_in_a_transformed_group(transform):
+    # as Graphviz draws its gradient nodes, in a group that is translated
+    shapes = (
+        '<rect fill="url(#l)" x="5" y="10" width="60" height="30"{}/>'
+        '<ellipse fill="url(#r)" cx="35" cy="70" rx="30" ry="20"{}/>'
+    )
+    in_group = _gradient_matrices(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">'
+        f'{GRADIENTS}<g transform="{transform}">{shapes.format("", "")}</g></svg>'
+    )
+    own = f' transform="{transform}"'
+    on_shapes = _gradient_matrices(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">'
+        f"{GRADIENTS}{shapes.format(own, own)}</svg>"
+    )
+    assert len(in_group) == 2 and in_group == on_shapes
+
+
+@pytest.mark.parametrize(
+    "nested, flattened",
+    [
+        pytest.param(
+            '<g transform="scale(2)"><g transform="translate(10 0)">{}</g></g>',
+            '<g transform="matrix(2 0 0 2 20 0)">{}</g>',
+            id="scale-then-translate",
+        ),
+        pytest.param(
+            '<g transform="translate(10 0)"><g transform="scale(2)">{}</g></g>',
+            '<g transform="matrix(2 0 0 2 10 0)">{}</g>',
+            id="translate-then-scale",
+        ),
+        pytest.param(
+            (
+                '<g transform="translate(5 0)"><g transform="scale(2)">'
+                '<g transform="translate(10 0)">{}</g></g></g>'
+            ),
+            '<g transform="matrix(2 0 0 2 25 0)">{}</g>',
+            id="three-levels",
+        ),
+    ],
+)
+def test_bounding_box_gradient_in_nested_transformed_groups(nested, flattened):
+    # the transforms of the groups apply from the innermost to the outermost
+    shape = '<rect fill="url(#l)" x="5" y="10" width="60" height="30"/>'
+    assert _gradient_matrices(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">'
+        f"{GRADIENTS}{nested.format(shape)}</svg>"
+    ) == _gradient_matrices(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">'
+        f"{GRADIENTS}{flattened.format(shape)}</svg>"
+    )
+
+
+def test_bounding_box_gradient_with_a_viewbox_origin():
+    shifted = _gradient_matrices(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" '
+        f'viewBox="0 -100 100 100">{GRADIENTS}'
+        '<rect fill="url(#l)" x="5" y="-90" width="60" height="30"/></svg>'
+    )
+    at_origin = _gradient_matrices(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" '
+        f'viewBox="0 0 100 100">{GRADIENTS}'
+        '<rect fill="url(#l)" x="5" y="10" width="60" height="30"/></svg>'
+    )
+    assert len(shifted) == 1 and shifted == at_origin
+
+
 def test_gradient_units_userSpaceOnUse():
     svg = """
     <svg width="200" height="200" xmlns="http://www.w3.org/2000/svg">
@@ -194,6 +317,52 @@ def test_gradient_units_userSpaceOnUse():
     assert (
         svg_obj.gradient_definitions["#grad"].units == GradientUnits.USER_SPACE_ON_USE
     )
+
+
+def _gradient_matrices(svg):
+    pdf = FPDF(unit="pt")
+    pdf.compress = False
+    pdf.add_page()
+    SVGObject(svg).draw_to_page(pdf)
+    return re.findall(rb"/Matrix \[[^\]]*\]", bytes(pdf.output()))
+
+
+@pytest.mark.parametrize(
+    "nested, flattened",
+    [
+        pytest.param(
+            '<g transform="scale(2)"><g transform="translate(10 0)">{}</g></g>',
+            '<g transform="matrix(2 0 0 2 20 0)">{}</g>',
+            id="scale-then-translate",
+        ),
+        pytest.param(
+            '<g transform="translate(10 0)"><g transform="scale(2)">{}</g></g>',
+            '<g transform="matrix(2 0 0 2 10 0)">{}</g>',
+            id="translate-then-scale",
+        ),
+        pytest.param(
+            (
+                '<g transform="scale(2)">'
+                '<rect width="10" height="10" fill="url(#u)" transform="translate(10 0)"/>'
+                "</g>"
+            ),
+            '<g transform="matrix(2 0 0 2 20 0)">{}</g>',
+            id="own-transform-in-a-group",
+        ),
+    ],
+)
+def test_user_space_gradient_in_nested_transformed_groups(nested, flattened):
+    # the transforms of the groups apply from the innermost to the outermost
+    gradient = (
+        '<defs><linearGradient id="u" gradientUnits="userSpaceOnUse" x1="0" x2="10">'
+        '<stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/>'
+        "</linearGradient></defs>"
+    )
+    shape = '<rect width="10" height="10" fill="url(#u)"/>'
+    svg = '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">{}</svg>'
+    assert _gradient_matrices(
+        svg.format(gradient + nested.format(shape))
+    ) == _gradient_matrices(svg.format(gradient + flattened.format(shape)))
 
 
 def test_gradient_spread_methods():
@@ -374,6 +543,135 @@ def test_gradient_without_stops_is_skipped():
     assert "#empty" not in svg_obj.gradient_definitions
 
 
+def test_gradient_inherits_stops_with_href():
+    # as Inkscape writes gradients: the stops are in a gradient of their own
+    svg = """
+    <svg width="200" height="200" xmlns="http://www.w3.org/2000/svg"
+         xmlns:xlink="http://www.w3.org/1999/xlink">
+      <defs>
+        <linearGradient id="linearGradient1">
+          <stop offset="0" stop-color="red" />
+          <stop offset="1" stop-color="blue" />
+        </linearGradient>
+        <linearGradient xlink:href="#linearGradient1" id="linearGradient2"
+                        x1="0" y1="0" x2="200" y2="0" gradientUnits="userSpaceOnUse" />
+      </defs>
+      <rect width="200" height="200" fill="url(#linearGradient2)" />
+    </svg>
+    """
+    svg_obj = SVGObject(svg)
+
+    paint = svg_obj.gradient_definitions["#linearGradient2"]
+    assert paint.units == GradientUnits.USER_SPACE_ON_USE
+    assert paint.gradient.coords == (0, 0, 200, 0)
+    assert (
+        paint.gradient.colors
+        == svg_obj.gradient_definitions["#linearGradient1"].gradient.colors
+    )
+
+
+def test_gradient_inherits_attributes_with_href():
+    # through a chain of references, also to a gradient defined later
+    svg = """
+    <svg width="200" height="200" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="a" href="#b" r="0.25" />
+        <radialGradient id="b" href="#c" cx="0.25" />
+        <radialGradient id="c" cx="0.75" cy="0.75" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="white" />
+          <stop offset="1" stop-color="black" />
+        </radialGradient>
+      </defs>
+      <circle cx="100" cy="100" r="80" fill="url(#a)" />
+    </svg>
+    """
+    svg_obj = SVGObject(svg)
+
+    paint = svg_obj.gradient_definitions["#a"]
+    assert paint.units == GradientUnits.USER_SPACE_ON_USE
+    # x0, y0, r0 (the focal point, fx and fy default to cx and cy), x1, y1, r1
+    assert paint.gradient.coords == pytest.approx((0.25, 0.75, 0, 0.25, 0.75, 0.25))
+
+
+def test_gradient_href_cycle_without_stops_is_skipped():
+    svg = """
+    <svg width="200" height="200" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="a" href="#b" />
+        <linearGradient id="b" href="#a" />
+      </defs>
+      <rect width="200" height="200" fill="url(#a)" />
+    </svg>
+    """
+    svg_obj = SVGObject(svg)
+
+    assert not svg_obj.gradient_definitions
+
+
+@pytest.mark.parametrize("a_first", [True, False])
+def test_gradient_href_cycle_does_not_depend_on_order(a_first):
+    # a -> b -> a, where only a has stops: both resolve, whichever comes first
+    a = (
+        '<linearGradient id="a" href="#b">'
+        '<stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/>'
+        "</linearGradient>"
+    )
+    b = '<linearGradient id="b" href="#a"/>'
+    svg = f"""
+    <svg width="200" height="200" xmlns="http://www.w3.org/2000/svg">
+      <defs>{a + b if a_first else b + a}</defs>
+      <rect width="200" height="200" fill="url(#b)" />
+    </svg>
+    """
+    svg_obj = SVGObject(svg)
+
+    assert {"#a", "#b"} <= svg_obj.gradient_definitions.keys()
+
+
+def test_gradient_with_invalid_stops_does_not_inherit_stops():
+    # its own <stop> elements are used, even when none of them can be read
+    svg = """
+    <svg width="200" height="200" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="a">
+          <stop offset="0" stop-color="red" />
+          <stop offset="1" stop-color="blue" />
+        </linearGradient>
+        <linearGradient id="b" href="#a">
+          <stop offset="0" stop-color="not-a-color" />
+        </linearGradient>
+      </defs>
+      <rect width="200" height="200" fill="url(#b)" />
+    </svg>
+    """
+    svg_obj = SVGObject(svg)
+
+    assert "#a" in svg_obj.gradient_definitions
+    assert "#b" not in svg_obj.gradient_definitions
+
+
+def test_gradient_long_href_chain():
+    # each gradient is resolved once, so a long chain neither recurses nor slows down
+    count = 2000
+    defs = [
+        (
+            '<linearGradient id="g0" x2="0.5">'
+            '<stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/>'
+            "</linearGradient>"
+        )
+    ] + [f'<linearGradient id="g{i}" href="#g{i - 1}"/>' for i in range(1, count)]
+    svg = (
+        '<svg width="200" height="200" xmlns="http://www.w3.org/2000/svg">'
+        f'<defs>{"".join(defs)}</defs>'
+        f'<rect width="200" height="200" fill="url(#g{count - 1})"/></svg>'
+    )
+    svg_obj = SVGObject(svg)
+
+    paint = svg_obj.gradient_definitions[f"#g{count - 1}"]
+    assert paint.gradient.coords == pytest.approx((0, 0, 0.5, 0))
+    assert len(svg_obj.gradient_definitions) == count
+
+
 def test_gradient_percentage_coordinates():
     svg = """
     <svg width="200" height="200" xmlns="http://www.w3.org/2000/svg">
@@ -478,3 +776,57 @@ def test_gradient_on_shapes():
     svg_obj = SVGObject(svg)
 
     assert "#grad" in svg_obj.gradient_definitions
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        # as Mermaid writes each link of a Sankey diagram
+        pytest.param(
+            (
+                '<g fill="none"><linearGradient id="grad" x1="10" x2="200" '
+                'gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="red"/>'
+                '<stop offset="100%" stop-color="blue"/></linearGradient>'
+                '<path d="M10 50 L200 50" stroke="url(#grad)" stroke-width="20"/></g>'
+            ),
+            id="in-the-group-of-the-shape",
+        ),
+        pytest.param(
+            (
+                '<path d="M10 50 L200 50" fill="none" stroke="url(#grad)"/>'
+                '<linearGradient id="grad"><stop offset="0%" stop-color="red"/>'
+                '<stop offset="100%" stop-color="blue"/></linearGradient>'
+            ),
+            id="after-the-shape",
+        ),
+        pytest.param(
+            (
+                '<defs><g><radialGradient id="grad">'
+                '<stop offset="0%" stop-color="red"/>'
+                '<stop offset="100%" stop-color="blue"/></radialGradient></g></defs>'
+                '<path d="M10 50 L200 50" fill="none" stroke="url(#grad)"/>'
+            ),
+            id="in-a-group-of-defs",
+        ),
+    ],
+)
+def test_gradient_outside_defs(body):
+    svg_obj = SVGObject(
+        f'<svg width="200" height="100" xmlns="http://www.w3.org/2000/svg">{body}</svg>'
+    )
+    path = svg_obj.base_group.path_items[-1]
+    while not isinstance(path, PaintedPath):
+        path = path.path_items[-1]
+    assert isinstance(path.style.stroke_color, GradientPaint)
+
+
+def test_gradient_outside_defs_without_stops_warns_once(caplog):
+    svg = """
+    <svg width="200" height="100" xmlns="http://www.w3.org/2000/svg">
+      <linearGradient id="grad"/>
+      <rect width="80" height="80" fill="url(#grad)" />
+      <rect x="100" width="80" height="80" fill="url(#grad)" />
+    </svg>
+    """
+    SVGObject(svg)
+    assert caplog.text.count("Linear gradient '#grad' has no valid stops") == 1
