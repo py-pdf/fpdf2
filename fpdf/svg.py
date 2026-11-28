@@ -1144,6 +1144,7 @@ class SVGObject:
         self._resolved_element_count = 0
         self.cross_references: dict[str, Any] = {}
         self._cross_reference_costs: dict[str, int] = {}
+        self._cross_reference_markers: dict[str, GraphicsContext] = {}
         self.symbol_info: dict[str, SymbolInfo] = {}
         self._markers_in_progress: set[str] = set()
         self.css_class_styles: dict[str, dict[str, Any]] = {}
@@ -1169,8 +1170,7 @@ class SVGObject:
         self._marker_elements = {
             "#" + element.attrib["id"]: element
             for element in svg_tree.iter()
-            if element.tag in xmlns_lookup("svg", "marker")
-            and element.attrib.get("id")
+            if element.tag in xmlns_lookup("svg", "marker") and element.attrib.get("id")
         }
         self._pattern_parents = {
             child: parent for parent in svg_tree.iter() for child in parent
@@ -1368,6 +1368,7 @@ class SVGObject:
             "font-size",
             "font-style",
             "font-weight",
+            "marker-end",
             "text-anchor",
             "white-space",
         )
@@ -2046,7 +2047,9 @@ class SVGObject:
             elif child.tag in xmlns_lookup("svg", "image"):
                 self.build_image(child)
             elif child.tag in shape_tags:
-                self.build_shape(child)
+                shape_path = self.build_shape(child)
+                if child.tag in xmlns_lookup("svg", "line"):
+                    self._build_line_marker_end(GraphicsContext(), child, shape_path)
             elif child.tag in xmlns_lookup("svg", "linearGradient"):
                 self._parse_linear_gradient(child)
             elif child.tag in xmlns_lookup("svg", "radialGradient"):
@@ -2138,6 +2141,10 @@ class SVGObject:
         if pattern_paints and isinstance(referenced, (GraphicsContext, PaintedPath)):
             self._bind_reference_patterns(referenced, pattern_paints)
         pdf_group.add_item(referenced, False)
+        marker_group = self._cross_reference_markers.get(ref)
+        if marker_group is not None:
+            self._record_resolved_elements(_resolved_element_cost(marker_group))
+            pdf_group.add_item(deepcopy(marker_group), False)
 
         placement_transform = None
         if "x" in xref.attrib or "y" in xref.attrib:
@@ -2273,7 +2280,7 @@ class SVGObject:
             self._apply_inherited_pattern(path, child, inherited_style)
             pdf_group.add_item(path, False)
             if child.tag in xmlns_lookup("svg", "line"):
-                self._build_line_marker_end(pdf_group, child, path)
+                self._build_line_marker_end(pdf_group, child, path, inherited_style)
         elif child.tag in xmlns_lookup("svg", "use"):
             pdf_group.add_item(self.build_xref(child, inherited_style), False)
         elif child.tag in xmlns_lookup("svg", "image"):
@@ -2348,10 +2355,17 @@ class SVGObject:
 
     @force_nodocument
     def _build_line_marker_end(
-        self, pdf_group: GraphicsContext, line: "Element", line_path: PaintedPath
+        self,
+        pdf_group: GraphicsContext,
+        line: "Element",
+        line_path: PaintedPath,
+        inherited_style: Optional[dict[str, Any]] = None,
     ) -> None:
-        style_map = self._style_map_for(line)
+        style_map = dict(inherited_style or {})
+        style_map.update(self._style_map_for(line))
         marker_value = _get_attr_or_style(line, "marker-end", style_map)
+        if marker_value is not None and marker_value.lower() == "inherit":
+            marker_value = (inherited_style or {}).get("marker-end")
         marker_id = self._extract_gradient_id(marker_value)
         if marker_id is None:
             return
@@ -2361,7 +2375,7 @@ class SVGObject:
             return
         if marker.attrib.get("markerUnits", "strokeWidth") != "userSpaceOnUse":
             LOGGER.warning(
-                "Ignoring SVG marker %s: only markerUnits=\"userSpaceOnUse\" is supported",
+                'Ignoring SVG marker %s: only markerUnits="userSpaceOnUse" is supported',
                 marker_id,
             )
             return
@@ -2373,7 +2387,7 @@ class SVGObject:
             return
         if marker.attrib.get("orient", "0") != "auto":
             LOGGER.warning(
-                "Ignoring SVG marker %s: only orient=\"auto\" is supported",
+                'Ignoring SVG marker %s: only orient="auto" is supported',
                 marker_id,
             )
             return
@@ -2405,6 +2419,33 @@ class SVGObject:
         if marker_group.transform is not None:
             placement = marker_group.transform @ placement
         marker_group.transform = placement
+
+        marker_style = self._style_map_for(line)
+        line_opacity = _get_attr_or_style(line, "opacity", marker_style)
+        line_clipping_path = line_path.clipping_path
+        if line_opacity is not None or line_clipping_path is not None:
+            marker_container = GraphicsContext()
+            if line_opacity is not None:
+                opacity = clamp_float(0.0, 1.0)(line_opacity)
+                marker_container.style.fill_opacity = opacity
+                marker_container.style.stroke_opacity = opacity
+            if line_clipping_path is not None:
+                line_clipping_path = deepcopy(line_clipping_path)
+                if line_path.transform is not None:
+                    if line_clipping_path.transform is None:
+                        line_clipping_path.transform = line_path.transform
+                    else:
+                        line_clipping_path.transform = (
+                            line_path.transform @ line_clipping_path.transform
+                        )
+                marker_container.clipping_path = line_clipping_path
+            marker_container.add_item(marker_group, False)
+            marker_group = marker_container
+
+        line_id = line.attrib.get("id")
+        if line_id:
+            line_key = line_id if line_id.startswith("#") else "#" + line_id
+            self._cross_reference_markers[line_key] = deepcopy(marker_group)
         pdf_group.add_item(marker_group, False)
 
     @force_nodocument
