@@ -86,7 +86,7 @@ def test_round_corners_clamps_radius(monkeypatch):
     pdf.add_page()
     arc_axes = []
 
-    def record_arc_axes(_x, _y, a, _start_angle, _end_angle, b=None):
+    def record_arc_axes(_x, _y, a, _start_angle, _end_angle, _b=None):
         arc_axes.append(a)
 
     monkeypatch.setattr(pdf, "_draw_arc_segment", record_arc_axes)
