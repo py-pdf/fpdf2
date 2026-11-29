@@ -6,6 +6,7 @@ from pathlib import Path
 
 # import fpdf
 from fpdf.drawing import (
+    DeviceRGB,
     Point,
     Transform,
     IntersectionRule,
@@ -190,9 +191,8 @@ test_svg_shape_tags = (
         no_error(),
         id="circle negative r",
     ),
-    pytest.param(
-        '<circle cx="10" cy="10"/>', [], pytest.raises(KeyError), id="circle no r"
-    ),
+    pytest.param('<circle cx="10" cy="10"/>', [], no_error(), id="circle no r"),
+    pytest.param('<circle cx="10" cy="10" r="0"/>', [], no_error(), id="circle r 0"),
     pytest.param(
         '<ellipse rx="10"/>',
         [M(0, 0), El(10, 10, 0, 0)],
@@ -261,9 +261,16 @@ test_svg_shape_tags = (
     ),
     pytest.param(
         '<line y1="0" x2="10" y2="10"/>',
-        [],
-        pytest.raises(KeyError),
+        [M(0, 0), L(10, 10)],
+        no_error(),
         id="line no x1",
+    ),
+    pytest.param(
+        # a tick of a D3 axis
+        '<line stroke="currentColor" y2="6"/>',
+        [M(0, 0), L(0, 6)],
+        no_error(),
+        id="line only y2",
     ),
     pytest.param(
         '<polyline points="1, 0 10, 10, -20, -50"/>',
@@ -274,7 +281,7 @@ test_svg_shape_tags = (
     pytest.param(
         "<polyline/>",
         [],
-        pytest.raises(KeyError),
+        no_error(),
         id="polyline no points",
     ),
     pytest.param(
@@ -310,7 +317,7 @@ test_svg_shape_tags = (
     pytest.param(
         "<polygon/>",
         [],
-        pytest.raises(KeyError),
+        no_error(),
         id="polygon no points",
     ),
     pytest.param(
@@ -500,6 +507,17 @@ test_svg_transforms = (
         no_error(),
         id="multiple",
     ),
+    # CSS writes the arguments with units, which were ignored
+    pytest.param(
+        "rotate(90deg) translate(4px, 1in)",
+        Transform.translation(3, 72).rotate_d(90),
+        no_error(),
+        id="units",
+    ),
+    pytest.param("rotate(0.25turn)", Transform.rotation_d(90), no_error(), id="turn"),
+    pytest.param(
+        "scale(50%, 200%)", Transform.scaling(0.5, 2), no_error(), id="scale percent"
+    ),
 )
 
 test_svg_transform_documents = (
@@ -550,6 +568,90 @@ test_svg_attribute_conversion = (
         id="fill color rgb() percentages",
     ),
     pytest.param(
+        # the label background of Mermaid's default theme
+        '<path fill="rgba(232,232,232, 0.8)"/>',
+        Gs(
+            fill_color=DeviceRGB(232 / 255, 232 / 255, 232 / 255, 0.8), fill_opacity=0.8
+        ),
+        no_error(),
+        id="fill color rgba()",
+    ),
+    pytest.param(
+        # around the rect blocks of Mermaid sequence diagrams
+        '<path stroke="rgb(0,0,0, 0.5)"/>',
+        Gs(stroke_color=DeviceRGB(0, 0, 0, 0.5), stroke_opacity=0.5),
+        no_error(),
+        id="stroke color rgb() with a fractional alpha",
+    ),
+    pytest.param(
+        '<path fill="rgb(255, 0, 0, 25%)"/>',
+        Gs(fill_color=DeviceRGB(1, 0, 0, 0.25), fill_opacity=0.25),
+        no_error(),
+        id="fill color rgb() with a percentage alpha",
+    ),
+    pytest.param(
+        # an integer alpha, with or without a sign, keeps fpdf2's scale from 0 to 255
+        '<path fill="rgb(255, 0, 0, +51)"/>',
+        Gs(fill_color=DeviceRGB(1, 0, 0, 0.2), fill_opacity=0.2),
+        no_error(),
+        id="fill color rgb() with a signed integer alpha",
+    ),
+    pytest.param(
+        '<path fill="rgb(255, 0, 0, 51)"/>',
+        Gs(fill_color=DeviceRGB(1, 0, 0, 0.2), fill_opacity=0.2),
+        no_error(),
+        id="fill color rgb() with an integer alpha",
+    ),
+    pytest.param(
+        # numbers that are not integers are allowed in CSS Color 4
+        '<path fill="rgb(0, 127.5, 1e2)"/>',
+        Gs(fill_color=DeviceRGB(0, 0.5, 100 / 255)),
+        no_error(),
+        id="fill color rgb() with numbers that are not integers",
+    ),
+    pytest.param(
+        '<path fill="rgb(255, 127.5, 0, 51)"/>',
+        Gs(fill_color=DeviceRGB(1, 0.5, 0, 0.2), fill_opacity=0.2),
+        no_error(),
+        id="fill color rgb() with a number that is not an integer and an alpha",
+    ),
+    pytest.param(
+        '<path fill="rgb(0, 127.5, 0, 51, 99)"/>',
+        Gs(),
+        pytest.raises(ValueError),
+        id="invalid rgb() color with a number that is not an integer and 5 values",
+    ),
+    pytest.param(
+        '<path fill="rgb(0, 127.5, 0"/>',
+        Gs(),
+        pytest.raises(ValueError),
+        id="invalid rgb() color with a number that is not an integer and no ')'",
+    ),
+    pytest.param(
+        '<path fill="rgb(0, 127.5, 0))"/>',
+        Gs(),
+        pytest.raises(ValueError),
+        id="invalid rgb() color with a number that is not an integer and two ')'",
+    ),
+    pytest.param(
+        '<path fill="rgb(255 0 0)"/>',
+        Gs(fill_color="#f00"),
+        no_error(),
+        id="fill color rgb() space-separated",
+    ),
+    pytest.param(
+        '<path fill="rgb(100% 0% 0% / 25%)"/>',
+        Gs(fill_color=DeviceRGB(1, 0, 0, 0.25), fill_opacity=0.25),
+        no_error(),
+        id="fill color rgb() space-separated with alpha",
+    ),
+    pytest.param(
+        '<path fill="rgba(255, 0)"/>',
+        Gs(),
+        pytest.raises(ValueError),
+        id="invalid rgba() color",
+    ),
+    pytest.param(
         '<path fill="BLACK"/>',
         Gs(fill_color="#000"),
         no_error(),
@@ -560,6 +662,55 @@ test_svg_attribute_conversion = (
         Gs(fill_color=None),
         no_error(),
         id="fill color transparent",
+    ),
+    pytest.param(
+        '<path fill="hsl(120, 100%, 25%)"/>',
+        Gs(fill_color=DeviceRGB(0, 0.5, 0)),
+        no_error(),
+        id="fill color hsl()",
+    ),
+    pytest.param(
+        '<path fill="hsl(0 0% 30%)"/>',
+        Gs(fill_color=DeviceRGB(0.3, 0.3, 0.3)),
+        no_error(),
+        id="fill color hsl() not rounded to 8 bits",
+    ),
+    pytest.param(
+        '<path fill="hsl(1turn 100% 50% / 25%)"/>',
+        Gs(fill_color=DeviceRGB(1, 0, 0, 0.25), fill_opacity=0.25),
+        no_error(),
+        id="fill color hsl() space-separated with alpha",
+    ),
+    pytest.param(
+        '<path stroke="HSLA(240deg, 100%, 50%, 0.5)"/>',
+        Gs(stroke_color=DeviceRGB(0, 0, 1, 0.5), stroke_opacity=0.5),
+        no_error(),
+        id="stroke color hsla()",
+    ),
+    pytest.param(
+        '<path fill="hsl(120, 100%)"/>',
+        Gs(),
+        pytest.raises(ValueError),
+        id="invalid hsl() color",
+    ),
+    pytest.param(
+        '<path fill="oklch(50% 0.1)"/>',
+        Gs(),
+        pytest.raises(ValueError),
+        id="invalid oklch() color",
+    ),
+    pytest.param(
+        # as Inkscape writes, e.g. in the icon of Deluge
+        '<path fill="#094491 icc-color(sRGB, 0.18046845, 0.27837034, 0.41960784)"/>',
+        Gs(fill_color="#094491"),
+        no_error(),
+        id="fill color with an ICC color",
+    ),
+    pytest.param(
+        '<path stroke="red ICC-COLOR(sRGB-IEC61966-2, 0.1, 1, 0, 0)"/>',
+        Gs(stroke_color="#f00"),
+        no_error(),
+        id="stroke color name with an ICC color",
     ),
     pytest.param(
         '<path fill="#0007"/>',
@@ -578,6 +729,13 @@ test_svg_attribute_conversion = (
         Gs(fill_color="#f00"),
         no_error(),
         id="fill color light-dark()",
+    ),
+    pytest.param(
+        # as Mermaid writes the style of a node
+        '<path style="fill:#f9f !important;stroke:none!IMPORTANT"/>',
+        Gs(fill_color="#f9f", stroke_color=None),
+        no_error(),
+        id="style with !important",
     ),
     pytest.param(
         '<path stroke="Light-Dark(#00f, white)"/>',
@@ -748,6 +906,25 @@ test_svg_attribute_conversion = (
         id="stroke-dasharray single value",
     ),
     pytest.param(
+        # as Mermaid gives its solid edges: values that are all 0 are a solid line
+        '<path stroke-dasharray="0"/>',
+        Gs(stroke_dash_pattern=None),
+        no_error(),
+        id="stroke-dasharray 0",
+    ),
+    pytest.param(
+        '<path style="stroke-dasharray: 0px, 0"/>',
+        Gs(stroke_dash_pattern=None),
+        no_error(),
+        id="stroke-dasharray of 0 values",
+    ),
+    pytest.param(
+        '<path stroke-dasharray="0 5"/>',
+        Gs(stroke_dash_pattern=[0, 5]),
+        no_error(),
+        id="stroke-dasharray with a 0 dash",
+    ),
+    pytest.param(
         '<path stroke-dasharray="inherit"/>',
         Gs(),
         no_error(),
@@ -776,6 +953,18 @@ test_svg_attribute_conversion = (
         Gs(stroke_dash_pattern=[1], stroke_dash_phase=1),
         no_error(),
         id="stroke-dashoffset",
+    ),
+    pytest.param(
+        '<path stroke-dasharray="4px, 2px" stroke-dashoffset="2px"/>',
+        Gs(stroke_dash_pattern=[4 * 0.75, 2 * 0.75], stroke_dash_phase=2 * 0.75),
+        no_error(),
+        id="stroke-dasharray and stroke-dashoffset with units",
+    ),
+    pytest.param(
+        '<path stroke-dasharray="1mm 2"/>',
+        Gs(stroke_dash_pattern=[72 / 25.4, 2]),
+        no_error(),
+        id="stroke-dasharray mixed units",
     ),
     pytest.param(
         '<path stroke-linecap="butt"/>',
@@ -1077,6 +1266,30 @@ svg_path_directives = (
         [M(0, 1), A(P(5.168, 5.168), 0.0, False, True, P(3.06, -0.837))],
         id="arc with joined arguments",  # cf. issue #450
     ),
+    # an error is rendered up to the last correct command, as in browsers
+    pytest.param(
+        "M 0 1 L 2 3 Z 4 5", [M(0, 1), L(2, 3), Z()], id="numbers after closepath"
+    ),
+    pytest.param("M 0 1 L 2 3 L", [M(0, 1), L(2, 3)], id="command without numbers"),
+    pytest.param("M 0 1 L 2 3 A", [M(0, 1), L(2, 3)], id="arc without numbers"),
+    pytest.param(
+        "M 0 1 L 2 3 A 5 5 0 0", [M(0, 1), L(2, 3)], id="arc without all its numbers"
+    ),
+    pytest.param(
+        "M 0 1 L 2 3 A 5 5 0 0 0 20 0 5",
+        [M(0, 1), L(2, 3), A(P(5, 5), 0, False, False, P(20, 0))],
+        id="repeated arc without all its numbers",
+    ),
+    pytest.param(
+        "M 0 1 L 2 3 4 A",
+        [M(0, 1), L(2, 3)],
+        id="repeated line without all its numbers",
+    ),
+    pytest.param(
+        "M 0 1 L 2 3 Z 4 A 5",
+        [M(0, 1), L(2, 3), Z()],
+        id="numbers after closepath, then an arc without its numbers",
+    ),
 )
 
 svg_path_render_tests = (
@@ -1129,6 +1342,25 @@ svg_path_render_tests = (
         "M 4 5 a 2 2 0 1 1 0 0 L 6 1",
         "q 4 5 m 6 1 l h B Q",
         id="relative arc ending at its start point is omitted",
+    ),
+    pytest.param(
+        # the rings of Font Awesome's instagram.svg: rounding made the radii of the
+        # second ring look a bit too small for the arc, which made sqrt() fail
+        (
+            "M224.3 141a115 115 0 1 0 -.6 230 115 115 0 1 0 .6-230z"
+            "m-.6 40.4a74.6 74.6 0 1 1 .6 149.2 74.6 74.6 0 1 1 -.6-149.2z"
+        ),
+        (
+            "q 224.3 141 m 160.7873 140.8343 109.1657 192.1873 109 255.7 c "
+            "108.8343 319.2127 160.1873 370.8343 223.7 371 c "
+            "287.2127 371.1657 338.8343 319.8127 339 256.3 c "
+            "339.1657 192.7873 287.8127 141.1657 224.3 141 c h "
+            "223.7 181.4 m 264.9004 181.2343 298.4343 214.4996 298.6 255.7 c "
+            "298.7657 296.9004 265.5004 330.4343 224.3 330.6 c "
+            "183.0996 330.7657 149.5657 297.5004 149.4 256.3 c "
+            "149.2343 215.0996 182.4996 181.5657 223.7 181.4 c h B Q"
+        ),
+        id="arc whose radii are scaled up to fit, with rounding errors",
     ),
 )
 

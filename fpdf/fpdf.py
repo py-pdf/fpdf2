@@ -1177,13 +1177,26 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                     self.toc_placeholder and self.toc_placeholder.reset_page_indices
                 ):
                     label_start = current_page_label.get_start()
-            label_style = (
-                PageLabelStyle.coerce(label_style, case_sensitive=True)
-                if label_style
-                else None
+            new_page_label = self._new_page_label(
+                label_style, label_prefix, label_start
             )
-            new_page_label = PDFPageLabel(label_style, label_prefix, label_start)
         self.pages[self.page].set_page_label(current_page_label, new_page_label)
+
+    @staticmethod
+    def _new_page_label(
+        label_style: Optional[str | PageLabelStyle],
+        label_prefix: Optional[str],
+        label_start: Optional[int],
+    ) -> Optional[PDFPageLabel]:
+        "Build the page label requested, or return None if no label setting was given"
+        if not (label_style or label_prefix or label_start):
+            return None
+        style = (
+            PageLabelStyle.coerce(label_style, case_sensitive=True)
+            if label_style
+            else None
+        )
+        return PDFPageLabel(style, label_prefix, label_start)
 
     def add_page(
         self,
@@ -1273,14 +1286,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         current_page_label = (
             None if self.page == 0 else self.pages[self.page].get_page_label()
         )
-        new_page_label = None
-        if label_style or label_prefix or label_start:
-            label_style = (
-                PageLabelStyle.coerce(label_style, case_sensitive=True)
-                if label_style
-                else None
-            )
-            new_page_label = PDFPageLabel(label_style, label_prefix, label_start)
+        new_page_label = self._new_page_label(label_style, label_prefix, label_start)
 
         # Start new page
         self._beginpage(
@@ -3058,7 +3064,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 The default value is 0 (top of page).
             page (int): optional number of target page.
                 -1 indicates the current page, which is the default value.
-            zoom (float): optional new zoom level after following the link.
+            zoom (float | str): optional finite zoom level after following the link.
+                Use "null" (the default) to leave the zoom unchanged.
                 Currently ignored by Sumatra PDF Reader, but observed by Adobe Acrobat reader.
             name (str, optional): Name for the destination. If provided, creates a named
                 destination in the PDF that can be referenced from other parts of the document
@@ -3126,7 +3133,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 The default value is 0 (top of page).
             page (int): optional number of target page.
                 -1 indicates the current page, which is the default value.
-            zoom (float): optional new zoom level after following the link.
+            zoom (float | str): optional finite zoom level after following the link.
+                Use "null" (the default) to leave the zoom unchanged.
                 Currently ignored by Sumatra PDF Reader, but observed by Adobe Acrobat reader.
             name (str, optional): Name for the destination. If provided, creates or updates a named
                 destination in the PDF that can be referenced from other parts of the document
@@ -3152,10 +3160,13 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         # as a reference to self.links[link] is kept in self.pages[].annots:
         assert link is not None
         destination = self.links[link]
-        destination.page_number = self._link_page(page)
-        destination.top = self.h_pt - y * self.k
-        destination.left = x * self.k
+        page_number = self._link_page(page)
+        top = self.h_pt - y * self.k
+        left = x * self.k
         destination.zoom = zoom
+        destination.page_number = page_number
+        destination.top = top
+        destination.left = left
 
         # If a name is provided with an existing link, associate the name with this link
         if name:
@@ -4141,6 +4152,10 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 "Parameter 'w' and 'h' must be numbers, not strings."
                 " You can omit them by passing string content with text="
             )
+        if w is not None and not math.isfinite(w):
+            raise ValueError(f"Parameter 'w' must be a finite number, got {w}")
+        if h is not None and not math.isfinite(h):
+            raise ValueError(f"Parameter 'h' must be a finite number, got {h}")
         if isinstance(border, int) and border not in (0, 1):
             warnings.warn(
                 'Integer values for "border" parameter other than 1 are currently ignored',
@@ -4344,6 +4359,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         current_char_spacing = self.char_spacing
         fill_color_changed = False
         last_used_color = self.fill_color
+        prev_font_set = self.current_font_is_set_on_page
+        fallback_font_set = False
         if fragments:
             if text_line.align == Align.R:
                 dx = w - l_c_margin - styled_txt_width
@@ -4377,6 +4394,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                         wrap_in_text_object=False,
                     )
                 )
+                fallback_font_set = True
             underlines: list[
                 tuple[
                     float,
@@ -4579,10 +4597,14 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 or current_char_spacing != self.char_spacing
             ):
                 s = f"q {' '.join(sl)} Q"
+                wrap_in_local_context = True
             else:
                 s = " ".join(sl)
+                wrap_in_local_context = False
             # pylint: enable=too-many-boolean-expressions
             self._out(s)
+            if wrap_in_local_context and fallback_font_set:
+                self.current_font_is_set_on_page = prev_font_set
         # If the text is empty, h = max_font_size ends up as 0.
         # We still need a valid default height for self.ln() (issue #601).
         self._lasth = h or self.font_size
@@ -5345,6 +5367,10 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 "Parameter 'w' and 'h' must be numbers, not strings."
                 " You can omit them by passing string content with text="
             )
+        if not math.isfinite(w):
+            raise ValueError(f"Parameter 'w' must be a finite number, got {w}")
+        if h is not None and not math.isfinite(h):
+            raise ValueError(f"Parameter 'h' must be a finite number, got {h}")
         new_x = XPos.coerce(new_x)
         new_y = YPos.coerce(new_y)
         if ln != "DEPRECATED":
@@ -5672,6 +5698,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             )
         if h is None:
             h = self.font_size
+        if not math.isfinite(h):
+            raise ValueError(f"Parameter 'h' must be a finite number, got {h}")
 
         page_break_triggered = False
         normalized_string = self.normalize_text(text).replace("\r", "")
@@ -5844,6 +5872,14 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         """
         if not self.page:
             raise FPDFException("No page open, you need to call add_page() first")
+        if isinstance(x, NumberClass):
+            _check_coordinate("x", x)
+        if y is not None:
+            _check_coordinate("y", y)
+        if w and not math.isfinite(w):
+            raise ValueError(f"Image width must be a finite number: {w}")
+        if h and not math.isfinite(h):
+            raise ValueError(f"Image height must be a finite number: {h}")
         if type:
             warnings.warn(
                 (
@@ -6801,6 +6837,10 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             w (float): width of the clipping region
             h (float): height of the clipping region
         """
+        _check_coordinate("x", x)
+        _check_coordinate("y", y)
+        if not (math.isfinite(w) and math.isfinite(h)):
+            raise ValueError(f"Clip dimensions must be finite numbers: w={w}, h={h}")
         prev_font_set = self.current_font_is_set_on_page
         self._out(
             (
@@ -6829,6 +6869,10 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             w (float): ellipse width
             h (float): ellipse height
         """
+        _check_coordinate("x", x)
+        _check_coordinate("y", y)
+        if not (math.isfinite(w) and math.isfinite(h)):
+            raise ValueError(f"Clip dimensions must be finite numbers: w={w}, h={h}")
         prev_font_set = self.current_font_is_set_on_page
         self._out("q")
         self._draw_ellipse(x, y, w, h, "W n")
@@ -6850,6 +6894,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             y (float): ordinate of the clipping region top left corner
             r (float): radius of the clipping region
         """
+        _check_coordinate("r", r)
         with self.elliptic_clip(x, y, r, r):
             yield
 
