@@ -791,7 +791,7 @@ def apply_styles(
                 style[key] = norm_value
     stylable.style.auto_close = False
 
-    applied_opacities = set()
+    applied_opacities: set[str] = set()
     if allow_fill_and_stroke:
         for attr_name, converter in svg_attr_map.items():
             attr_value = _normalize_css_value(style.get(attr_name))
