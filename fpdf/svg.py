@@ -1998,6 +1998,7 @@ class SVGObject:
             "#" + element.attrib["id"]: element
             for element in svg_tree.iter()
             if element.tag in xmlns_lookup("svg", "marker") and element.attrib.get("id")
+        }
         self._gradient_cache: dict[
             "Element", tuple[dict[str, str], Optional["Element"]]
         ] = {}
@@ -2251,6 +2252,7 @@ class SVGObject:
             "font-size",
             "font-style",
             "font-weight",
+            "marker-start",
             "marker-end",
             "letter-spacing",
             "text-anchor",
@@ -3037,10 +3039,11 @@ class SVGObject:
             elif child.tag in xmlns_lookup("svg", "image"):
                 self.build_image(child)
             elif child.tag in shape_tags:
-                shape_path = self.build_shape(child)
+                shape_path = self.build_shape(child, self._ancestors_font_style(child))
                 if child.tag in xmlns_lookup("svg", "line"):
-                    self._build_line_marker_end(GraphicsContext(), child, shape_path)
-                self.build_shape(child, self._ancestors_font_style(child))
+                    marker_group = GraphicsContext()
+                    self._build_line_marker_start(marker_group, child, shape_path)
+                    self._build_line_marker_end(marker_group, child, shape_path)
             elif child.tag in xmlns_lookup("svg", "use"):
                 self.build_xref(child)
             elif child.tag in xmlns_lookup("svg", "linearGradient"):
@@ -3361,6 +3364,7 @@ class SVGObject:
             self._apply_inherited_pattern(path, child, inherited_style)
             pdf_group.add_item(path, False)
             if child.tag in xmlns_lookup("svg", "line"):
+                self._build_line_marker_start(pdf_group, child, path, inherited_style)
                 self._build_line_marker_end(pdf_group, child, path, inherited_style)
         elif child.tag in xmlns_lookup("svg", "use"):
             pdf_group.add_item(self.build_xref(child, inherited_style), False)
@@ -3525,6 +3529,18 @@ class SVGObject:
         return shape_path
 
     @force_nodocument
+    def _build_line_marker_start(
+        self,
+        pdf_group: GraphicsContext,
+        line: "Element",
+        line_path: PaintedPath,
+        inherited_style: Optional[dict[str, Any]] = None,
+    ) -> None:
+        self._build_line_marker(
+            pdf_group, line, line_path, "marker-start", True, inherited_style
+        )
+
+    @force_nodocument
     def _build_line_marker_end(
         self,
         pdf_group: GraphicsContext,
@@ -3532,11 +3548,25 @@ class SVGObject:
         line_path: PaintedPath,
         inherited_style: Optional[dict[str, Any]] = None,
     ) -> None:
+        self._build_line_marker(
+            pdf_group, line, line_path, "marker-end", False, inherited_style
+        )
+
+    @force_nodocument
+    def _build_line_marker(
+        self,
+        pdf_group: GraphicsContext,
+        line: "Element",
+        line_path: PaintedPath,
+        marker_attribute: str,
+        at_start: bool,
+        inherited_style: Optional[dict[str, Any]] = None,
+    ) -> None:
         style_map = dict(inherited_style or {})
         style_map.update(self._style_map_for(line))
-        marker_value = _get_attr_or_style(line, "marker-end", style_map)
+        marker_value = _get_attr_or_style(line, marker_attribute, style_map)
         if marker_value is not None and marker_value.lower() == "inherit":
-            marker_value = (inherited_style or {}).get("marker-end")
+            marker_value = (inherited_style or {}).get(marker_attribute)
         marker_id = self._extract_gradient_id(marker_value)
         if marker_id is None:
             return
@@ -3578,12 +3608,13 @@ class SVGObject:
         x2 = resolve_length(line.attrib["x2"])
         y2 = resolve_length(line.attrib["y2"])
         angle = math.atan2(y2 - y1, x2 - x1)
+        x, y = (x1, y1) if at_start else (x2, y2)
         ref_x = resolve_length(marker.attrib.get("refX", "0"))
         ref_y = resolve_length(marker.attrib.get("refY", "0"))
         placement = (
             Transform.translation(-ref_x, -ref_y)
             @ Transform.rotation(theta=angle)
-            @ Transform.translation(x2, y2)
+            @ Transform.translation(x, y)
         )
         if line_path.transform is not None:
             placement = placement @ line_path.transform
@@ -3616,8 +3647,13 @@ class SVGObject:
         line_id = line.attrib.get("id")
         if line_id:
             line_key = line_id if line_id.startswith("#") else "#" + line_id
-            self._cross_reference_markers[line_key] = deepcopy(marker_group)
+            cached_markers = self._cross_reference_markers.get(line_key)
+            if cached_markers is None:
+                self._cross_reference_markers[line_key] = deepcopy(marker_group)
+            else:
+                cached_markers.add_item(marker_group)
         pdf_group.add_item(marker_group, False)
+
     def build_clip_path_tag(self, clip_path: "Element") -> None:
         """Produce the lookup for a <clipPath> tag, whose children make the clipping path."""
         clip_id = clip_path.attrib.get("id")

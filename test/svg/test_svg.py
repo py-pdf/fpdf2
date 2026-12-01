@@ -1905,6 +1905,62 @@ class TestSVGObject:
         pdf.output()
 
     @pytest.mark.parametrize(
+        "line_attrs, expected_transform",
+        [
+            ('x1="10" y1="10" x2="50" y2="10"', (1, 0, 0, 1, 1, 5)),
+            ('x1="10" y1="0" x2="10" y2="40"', (0, 1, -1, 0, 15, -9)),
+            (
+                'x1="10" y1="10" x2="50" y2="10" transform="translate(5, 0)"',
+                (1, 0, 0, 1, 6, 5),
+            ),
+        ],
+    )
+    def test_svg_line_marker_start(self, line_attrs, expected_transform):
+        svg_data = f"""
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 20">
+                <defs>
+                    <marker id="arrow" markerWidth="10" markerHeight="10"
+                            refX="9" refY="5" orient="auto"
+                            markerUnits="userSpaceOnUse">
+                        <path d="M 0 0 L 10 5 L 0 10 Z" />
+                    </marker>
+                </defs>
+                <line {line_attrs} stroke="black" marker-start="url(#arrow)" />
+            </svg>
+        """
+        svg = fpdf.svg.SVGObject(svg_data)
+
+        assert len(svg.base_group.path_items) == 2
+        assert tuple(svg.base_group.path_items[1].transform) == pytest.approx(
+            expected_transform
+        )
+        pdf = fpdf.FPDF(unit="pt", format=(60, 20))
+        pdf.add_page()
+        svg.draw_to_page(pdf)
+        pdf.output()
+
+    def test_svg_line_marker_start_inherited_from_group(self):
+        svg_data = """
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 20">
+                <defs>
+                    <marker id="arrow" markerWidth="10" markerHeight="10"
+                            refX="9" refY="5" orient="auto"
+                            markerUnits="userSpaceOnUse">
+                        <path d="M 0 0 L 10 5 L 0 10 Z" />
+                    </marker>
+                </defs>
+                <g marker-start="url(#arrow)">
+                    <line x1="10" y1="10" x2="50" y2="10" stroke="black" />
+                </g>
+            </svg>
+        """
+        svg = fpdf.svg.SVGObject(svg_data)
+
+        group = svg.base_group.path_items[0]
+        assert len(group.path_items) == 2
+        assert tuple(group.path_items[1].transform) == pytest.approx((1, 0, 0, 1, 1, 5))
+
+    @pytest.mark.parametrize(
         "group_attrs",
         ['marker-end="url(#arrow)"', 'style="marker-end: url(#arrow)"'],
     )
