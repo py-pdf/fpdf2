@@ -2253,6 +2253,7 @@ class SVGObject:
             "font-style",
             "font-weight",
             "marker-start",
+            "marker-mid",
             "marker-end",
             "letter-spacing",
             "text-anchor",
@@ -3044,6 +3045,9 @@ class SVGObject:
                     marker_group = GraphicsContext()
                     self._build_line_marker_start(marker_group, child, shape_path)
                     self._build_line_marker_end(marker_group, child, shape_path)
+                elif child.tag in xmlns_lookup("svg", "polyline"):
+                    marker_group = GraphicsContext()
+                    self._build_polyline_marker_mid(marker_group, child, shape_path)
             elif child.tag in xmlns_lookup("svg", "use"):
                 self.build_xref(child)
             elif child.tag in xmlns_lookup("svg", "linearGradient"):
@@ -3366,6 +3370,8 @@ class SVGObject:
             if child.tag in xmlns_lookup("svg", "line"):
                 self._build_line_marker_start(pdf_group, child, path, inherited_style)
                 self._build_line_marker_end(pdf_group, child, path, inherited_style)
+            elif child.tag in xmlns_lookup("svg", "polyline"):
+                self._build_polyline_marker_mid(pdf_group, child, path, inherited_style)
         elif child.tag in xmlns_lookup("svg", "use"):
             pdf_group.add_item(self.build_xref(child, inherited_style), False)
         elif child.tag in xmlns_lookup("svg", "image"):
@@ -3561,6 +3567,7 @@ class SVGObject:
         marker_attribute: str,
         at_start: bool,
         inherited_style: Optional[dict[str, Any]] = None,
+        position_and_angle: Optional[tuple[float, float, float]] = None,
     ) -> None:
         style_map = dict(inherited_style or {})
         style_map.update(self._style_map_for(line))
@@ -3603,12 +3610,15 @@ class SVGObject:
             marker_group = self.build_group(marker)
         finally:
             self._markers_in_progress.remove(marker_id)
-        x1 = resolve_length(line.attrib["x1"])
-        y1 = resolve_length(line.attrib["y1"])
-        x2 = resolve_length(line.attrib["x2"])
-        y2 = resolve_length(line.attrib["y2"])
-        angle = math.atan2(y2 - y1, x2 - x1)
-        x, y = (x1, y1) if at_start else (x2, y2)
+        if position_and_angle is None:
+            x1 = resolve_length(line.attrib["x1"])
+            y1 = resolve_length(line.attrib["y1"])
+            x2 = resolve_length(line.attrib["x2"])
+            y2 = resolve_length(line.attrib["y2"])
+            angle = math.atan2(y2 - y1, x2 - x1)
+            x, y = (x1, y1) if at_start else (x2, y2)
+        else:
+            x, y, angle = position_and_angle
         ref_x = resolve_length(marker.attrib.get("refX", "0"))
         ref_y = resolve_length(marker.attrib.get("refY", "0"))
         placement = (
@@ -3653,6 +3663,41 @@ class SVGObject:
             else:
                 cached_markers.add_item(marker_group)
         pdf_group.add_item(marker_group, False)
+
+    @force_nodocument
+    def _build_polyline_marker_mid(
+        self,
+        pdf_group: GraphicsContext,
+        polyline: "Element",
+        line_path: PaintedPath,
+        inherited_style: Optional[dict[str, Any]] = None,
+    ) -> None:
+        points = ShapeBuilder._complete_points(polyline.attrib.get("points", ""))
+        coordinates = [float(value) for value in points.split()]
+        vertices = list(zip(coordinates[::2], coordinates[1::2]))
+        for index in range(1, len(vertices) - 1):
+            previous = vertices[index - 1]
+            vertex = vertices[index]
+            following = vertices[index + 1]
+            incoming_angle = math.atan2(
+                vertex[1] - previous[1], vertex[0] - previous[0]
+            )
+            outgoing_angle = math.atan2(
+                following[1] - vertex[1], following[0] - vertex[0]
+            )
+            angle_difference = (outgoing_angle - incoming_angle + math.pi) % (
+                2 * math.pi
+            ) - math.pi
+            angle = incoming_angle + angle_difference / 2
+            self._build_line_marker(
+                pdf_group,
+                polyline,
+                line_path,
+                "marker-mid",
+                False,
+                inherited_style,
+                (vertex[0], vertex[1], angle),
+            )
 
     def build_clip_path_tag(self, clip_path: "Element") -> None:
         """Produce the lookup for a <clipPath> tag, whose children make the clipping path."""

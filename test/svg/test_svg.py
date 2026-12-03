@@ -1960,6 +1960,77 @@ class TestSVGObject:
         assert len(group.path_items) == 2
         assert tuple(group.path_items[1].transform) == pytest.approx((1, 0, 0, 1, 1, 5))
 
+    def test_svg_polyline_marker_mid_on_intermediate_vertices(self):
+        svg_data = """
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 90">
+                <defs>
+                    <marker id="arrow" markerWidth="10" markerHeight="10"
+                            refX="9" refY="5" orient="auto"
+                            markerUnits="userSpaceOnUse">
+                        <path d="M 0 0 L 10 5 L 0 10 Z" />
+                    </marker>
+                </defs>
+                <polyline points="10,20 40,20 40,50 40,80"
+                          fill="none" stroke="black"
+                          marker-mid="url(#arrow)" />
+            </svg>
+        """
+        svg = fpdf.svg.SVGObject(svg_data)
+
+        assert len(svg.base_group.path_items) == 3
+        assert tuple(svg.base_group.path_items[1].transform) == pytest.approx(
+            (0.70710678, 0.70710678, -0.70710678, 0.70710678, 37.17157288, 10.10050506)
+        )
+        assert tuple(svg.base_group.path_items[2].transform) == pytest.approx(
+            (0, 1, -1, 0, 45, 41)
+        )
+        pdf = fpdf.FPDF(unit="pt", format=(80, 90))
+        pdf.add_page()
+        svg.draw_to_page(pdf)
+        pdf.output()
+
+    def test_svg_polyline_marker_mid_inherited_from_group(self):
+        svg_data = """
+            <svg xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <marker id="arrow" markerUnits="userSpaceOnUse" orient="auto">
+                        <path d="M 0 0 L 10 5 L 0 10 Z" />
+                    </marker>
+                </defs>
+                <g marker-mid="url(#arrow)">
+                    <polyline points="0,0 10,0 10,10" />
+                </g>
+            </svg>
+        """
+        svg = fpdf.svg.SVGObject(svg_data)
+
+        group = svg.base_group.path_items[0]
+        assert len(group.path_items) == 2
+        assert tuple(group.path_items[1].transform) == pytest.approx(
+            (0.70710678, 0.70710678, -0.70710678, 0.70710678, 10, 0)
+        )
+
+    def test_svg_polyline_marker_mid_preserved_by_use(self):
+        svg_data = """
+            <svg xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <marker id="arrow" markerUnits="userSpaceOnUse" orient="auto">
+                        <path d="M 0 0 L 10 5 L 0 10 Z" />
+                    </marker>
+                    <polyline id="marked" points="0,0 10,0 10,10"
+                              marker-mid="url(#arrow)" />
+                </defs>
+                <use href="#marked" />
+            </svg>
+        """
+        svg = fpdf.svg.SVGObject(svg_data)
+
+        used_polyline = svg.base_group.path_items[0]
+        assert len(used_polyline.path_items) == 2
+        assert tuple(used_polyline.path_items[1].transform) == pytest.approx(
+            (0.70710678, 0.70710678, -0.70710678, 0.70710678, 10, 0)
+        )
+
     @pytest.mark.parametrize(
         "group_attrs",
         ['marker-end="url(#arrow)"', 'style="marker-end: url(#arrow)"'],
