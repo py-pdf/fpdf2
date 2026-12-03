@@ -571,6 +571,10 @@ class HTML2FPDF(HTMLParser):
         self.td_th: Optional[dict[str, Any]] = (
             None  # becomes a dict of attributes when processing <td>/<th> tags
         )
+        # whether the parser is inside the <thead> of the current table,
+        # and how many <tr> rows that <thead> has: they are the heading rows
+        self.in_thead = False
+        self.thead_rows = 0
         #                    "inserted" is a special attribute indicating that a cell has be inserted in self.table_row
 
         self.tag_styles = _scale_units(pdf, DEFAULT_TAG_STYLES)
@@ -1376,6 +1380,8 @@ class HTML2FPDF(HTMLParser):
             else:
                 spacing = 0.0
             self.first_row_widths = []
+            self.in_thead = False
+            self.thead_rows = 0
             self.table = Table(
                 self.pdf,
                 align=align,
@@ -1387,11 +1393,15 @@ class HTML2FPDF(HTMLParser):
                 gutter_height=spacing,
             )
             self._ln()
+        if tag == "thead" and self.table is not None:
+            self.in_thead = True
         if tag == "tr":
             if not self.table:
                 raise FPDFException("Invalid HTML: <tr> used outside any <table>")
             self.tr = {k.lower(): v for k, v in attrs_dict.items()}
             self.table_row = self.table.row()
+            if self.in_thead:
+                self.thead_rows += 1
         if tag in ("td", "th"):
             if not self.table or not self.table_row:
                 raise FPDFException(f"Invalid HTML: <{tag}> used outside any <tr>")
@@ -1584,6 +1594,12 @@ class HTML2FPDF(HTMLParser):
                 for j, cell in enumerate(row.cells):
                     if isinstance(cell, Cell) and cell.rowspan > len(rows) - i:
                         row.cells[j] = replace(cell, rowspan=len(rows) - i)
+            # like browsers, every row of a <thead> is a heading row,
+            # so that a <th rowspan> inside the <thead> stays within the heading
+            # pylint: disable=protected-access
+            if self.thead_rows > 1 and self.table._first_row_as_headings:
+                self.table._num_heading_rows = self.thead_rows
+            self.in_thead = False
             if None in self.first_row_widths and any(self.first_row_widths):
                 # some cells of the first row have no width: they share the rest
                 # pylint: disable=protected-access
@@ -1607,6 +1623,8 @@ class HTML2FPDF(HTMLParser):
             self._table_anchors.clear()
             self.table = None
             self._ln()
+        if tag == "thead":
+            self.in_thead = False
         if tag == "tr":
             self.tr = None
             self.table_row = None
