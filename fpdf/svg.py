@@ -1598,22 +1598,22 @@ def _transform_path_operators(operators: str, transform: Transform) -> str:
 
     result: list[str] = []
     operands: list[str] = []
-    for token in operators.split():
-        count = _PATH_OPERANDS.get(token)
+    for word in operators.split():
+        count = _PATH_OPERANDS.get(word)
         if count is None:
-            operands.append(token)
+            operands.append(word)
             continue
         values = [float(value) for value in operands[-count:]]
         result.extend(operands[:-count])
         operands = []
-        if token == "re":
+        if word == "re":
             # a transformed rectangle is not always a rectangle
             x, y, width, height = values
             result += [point(x, y), "m", point(x + width, y), "l"]
             result += [point(x + width, y + height), "l", point(x, y + height), "l h"]
         else:
             result += [point(*values[i : i + 2]) for i in range(0, count, 2)]
-            result.append(token)
+            result.append(word)
     return " ".join(result + operands)
 
 
