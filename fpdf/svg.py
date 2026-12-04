@@ -791,7 +791,6 @@ def apply_styles(
                 style[key] = norm_value
     stylable.style.auto_close = False
 
-    applied_opacities: set[str] = set()
     if allow_fill_and_stroke:
         for attr_name, converter in svg_attr_map.items():
             attr_value = _normalize_css_value(style.get(attr_name))
@@ -807,23 +806,19 @@ def apply_styles(
             ):
                 attr_value = current_color
             if attr_value is not None:
-                name, value = converter(attr_value)
-                setattr(stylable.style, name, value)
-                if value is not GraphicsStyle.INHERIT:
-                    applied_opacities.add(name)
+                setattr(stylable.style, *converter(attr_value))
 
     # handle this separately for now
     opacity_str = _normalize_css_value(style.get("opacity"))
     if opacity_str is None:
         opacity_str = _normalize_css_value(svg_element.attrib.get("opacity"))
-    # "inherit" keeps the opacity of the parent, as when the property is not set;
-    # it is not inherited, so unset is the initial value, as initial is: 1, which
-    # leaves the fill-opacity and the stroke-opacity of the element as they are
-    if opacity_str is not None and opacity_str.strip().lower() in ("unset", "initial"):
-        for name in ("fill_opacity", "stroke_opacity"):
-            if name not in applied_opacities:
-                setattr(stylable.style, name, 1)
-    elif opacity_str is not None and opacity_str.strip().lower() != "inherit":
+    # opacity is not inherited, but a child cannot undo the opacity of its parent: so
+    # inherit, unset and initial leave the opacities as when the property is not set
+    if opacity_str is not None and opacity_str.strip().lower() not in (
+        "inherit",
+        "unset",
+        "initial",
+    ):
         # out-of-range values are clamped, as for fill-opacity and stroke-opacity
         opacity = clamp_float(0.0, 1.0)(opacity_str)
         stylable.style.fill_opacity = opacity

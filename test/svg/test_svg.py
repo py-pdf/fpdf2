@@ -5,7 +5,7 @@ import re
 import zlib
 
 import fpdf
-from ..conftest import assert_pdf_equal
+from ..conftest import EPOCH, assert_pdf_equal
 
 from xml.etree.ElementTree import fromstring as parse_xml_str
 import pytest
@@ -2268,14 +2268,28 @@ def test_svg_css_wide_keywords_unset_and_initial(prop, initial, keyword, declara
 
 @pytest.mark.parametrize("keyword", ["unset", "initial"])
 @pytest.mark.parametrize("attributes", ['opacity="{}"', 'style="opacity: {}"'])
-def test_svg_opacity_unset_and_initial(keyword, attributes):
-    # opacity is not inherited: both are its initial value, 1, not the one of the group
-    svg = fpdf.svg.SVGObject(
-        '<svg xmlns="http://www.w3.org/2000/svg"><g opacity="0.5">'
-        f"<rect width='5' height='5' {attributes.format(keyword)}/></g></svg>"
-    )
-    style = svg.base_group.path_items[0].path_items[0].style
-    assert (style.fill_opacity, style.stroke_opacity) == (1, 1)
+@pytest.mark.parametrize(
+    "group",
+    ['opacity="0.5"', 'fill-opacity=".25" stroke-opacity=".75" stroke="blue"'],
+)
+def test_svg_opacity_unset_and_initial(keyword, attributes, group):
+    # the same PDF as without the property: the opacities of the group are kept
+    def render(rect_attributes):
+        pdf = fpdf.FPDF()
+        pdf.creation_date = EPOCH
+        pdf.add_page()
+        pdf.image(
+            BytesIO(
+                (
+                    '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+                    f'<g {group}><rect width="10" height="10" {rect_attributes}/></g>'
+                    "</svg>"
+                ).encode()
+            )
+        )
+        return bytes(pdf.output())
+
+    assert render(attributes.format(keyword)) == render("")
 
 
 @pytest.mark.parametrize("prop", ["fill", "stroke"])
