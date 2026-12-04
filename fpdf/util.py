@@ -84,6 +84,13 @@ def resolve_length(length_str: str, default_unit: str = "pt") -> float:
     if not unit:
         unit = default_unit
 
+    # as in CSS, units are matched in any case, such as PX or q
+    if unit not in absolute_length_units:
+        unit = next(
+            (name for name in absolute_length_units if name.lower() == unit.lower()),
+            unit,
+        )
+
     try:
         return float(value) * absolute_length_units[unit]
     except KeyError:

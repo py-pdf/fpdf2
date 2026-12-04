@@ -2308,3 +2308,12 @@ def test_svg_opacity_inherit(attributes):
     # the rect in the group keeps the opacity of the group, the other has none
     assert pdf_bytes.count(b"/ca 0.5") == 1
     assert pdf_bytes.count(b"/CA 0.5") == 1
+
+
+@pytest.mark.parametrize(
+    "length, same_as",
+    [("5PX", "5px"), ("2Mm", "2mm"), ("1IN", "1in"), ("4q", "4Q"), ("3PT", "3pt")],
+)
+def test_svg_length_unit_in_any_case(length, same_as):
+    assert fpdf.svg.resolve_length(length) == fpdf.svg.resolve_length(same_as)
+
