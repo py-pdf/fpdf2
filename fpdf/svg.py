@@ -18,7 +18,7 @@ from contextlib import contextmanager
 from copy import copy, deepcopy
 from dataclasses import dataclass
 from os import PathLike
-from typing import TYPE_CHECKING, Any, Callable, Iterator, NamedTuple, Optional
+from typing import TYPE_CHECKING, Any, Callable, Generator, NamedTuple, Optional
 
 # nosemgrep: python.lang.security.use-defused-xml.use-defused-xml
 from xml.etree.ElementTree import fromstring as parse_xml_str  # nosec B405
@@ -2308,7 +2308,7 @@ class SVGObject:
         return self._pattern_parents.get(element)
 
     @contextmanager
-    def _in_shadow_tree(self, root: "Element") -> Iterator[None]:
+    def _in_shadow_tree(self, root: "Element") -> Generator[None, None, None]:
         """Match the selectors as in the copy of an element that a <use> draws."""
         saved = (self._shadow_root, self._selector_rules_cache, self._selector_memos)
         self._shadow_root = root
