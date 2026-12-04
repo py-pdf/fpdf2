@@ -7,7 +7,7 @@ import unicodedata
 from collections import deque
 from dataclasses import dataclass, replace
 from operator import itemgetter
-from typing import Optional, TypedDict
+from typing import Optional, Sequence, TypedDict
 
 from .enums import TextDirection
 
@@ -555,7 +555,9 @@ class BidiParagraph:
     __slots__ = (
         "text",
         "alias",
+        "aliases",
         "sentinel",
+        "sentinels",
         "base_direction",
         "debug",
         "preserve_bn_chars",
@@ -570,21 +572,34 @@ class BidiParagraph:
         debug: bool = False,
         preserve_bn_chars: bool = False,
         alias: Optional[str] = None,
+        aliases: Optional[Sequence[str]] = None,
     ) -> None:
         self.alias = alias
+        self.aliases = tuple(
+            sorted(
+                set(([alias] if alias else []) + list(aliases or ())),
+                key=len,
+                reverse=True,
+            )
+        )
         self.sentinel: Optional[str] = None
-        if alias and alias in text:
+        self.sentinels: dict[str, str] = {}
+        for alias_to_protect in self.aliases:
+            if alias_to_protect not in text:
+                continue
             for cand in self.SENTINEL_CANDIDATES:
-                if cand not in text:
-                    self.sentinel = cand
+                if cand not in text and cand not in self.sentinels:
+                    self.sentinels[cand] = alias_to_protect
+                    if alias_to_protect == alias:
+                        self.sentinel = cand
                     break
-            if self.sentinel is None:
+            else:
                 LOGGER.warning(
                     "No unused sentinel is available to protect the page-count alias "
                     "during bidirectional text processing; continuing without alias protection."
                 )
-            else:
-                text = text.replace(alias, self.sentinel)
+                continue
+            text = text.replace(alias_to_protect, cand)
 
         self.text = text
         self.base_direction = (
@@ -618,9 +633,12 @@ class BidiParagraph:
     def get_reordered_string(self) -> str:
         "Used for conformance validation"
         s = "".join(c.character for c in self.reorder_resolved_levels())
-        if self.alias and self.sentinel:
-            s = s.replace(self.sentinel, self.alias)
-        return s
+        return self._restore_aliases(s)
+
+    def _restore_aliases(self, text: str) -> str:
+        for sentinel_character, alias in self.sentinels.items():
+            text = text.replace(sentinel_character, alias)
+        return text
 
     def get_bidi_fragments(self) -> tuple[tuple[str, TextDirection], ...]:
         return self.split_bidi_fragments()
@@ -775,11 +793,7 @@ class BidiParagraph:
         for c in self.characters:
             if c.get_direction_from_level() != current_direction:
                 if current_fragment:
-                    frag_text = (
-                        current_fragment.replace(self.sentinel, self.alias)
-                        if self.alias and self.sentinel
-                        else current_fragment
-                    )
+                    frag_text = self._restore_aliases(current_fragment)
                     bidi_fragments.append(
                         (
                             frag_text,
@@ -794,11 +808,7 @@ class BidiParagraph:
                 current_direction = c.get_direction_from_level()
             current_fragment += c.character
         if current_fragment:
-            frag_text = (
-                current_fragment.replace(self.sentinel, self.alias)
-                if self.alias and self.sentinel
-                else current_fragment
-            )
+            frag_text = self._restore_aliases(current_fragment)
             bidi_fragments.append(
                 (
                     frag_text,
