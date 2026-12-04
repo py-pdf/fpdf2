@@ -2226,6 +2226,21 @@ _STAR = 'points="50,5 20,95 95,35 5,35 80,95"'
             f'<polygon fill-rule="evenodd" {_STAR}/>', "W", id="fill-rule-is-ignored"
         ),
         pytest.param(
+            f'<polygon clip-rule="evenodd" style="clip-rule:bogus" {_STAR}/>',
+            "W*",
+            id="invalid-style-keeps-attribute",
+        ),
+        pytest.param(
+            f'<polygon clip-rule="evenodd" fill-rule="bogus" {_STAR}/>',
+            "W*",
+            id="invalid-fill-rule",
+        ),
+        pytest.param(
+            '<path style="clip-rule:evenodd;fill-rule:bogus" d="M50 5L20 95H80Z"/>',
+            "W*",
+            id="invalid-fill-rule-of-a-path",
+        ),
+        pytest.param(
             f'<polygon clip-rule="evenodd" fill-rule="nonzero" {_STAR}/>',
             "W*",
             id="clip-rule-and-fill-rule",

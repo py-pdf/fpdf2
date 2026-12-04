@@ -754,6 +754,9 @@ def apply_styles(
 
     if allow_fill_and_stroke:
         for attr_name, converter in svg_attr_map.items():
+            # a shape of a <clipPath> clips by its clip-rule: its fill-rule is not read
+            if attr_name == "fill-rule" and isinstance(stylable, ClippingPath):
+                continue
             attr_value = _normalize_css_value(style.get(attr_name))
             if attr_value is None:
                 attr_value = _normalize_css_value(svg_element.attrib.get(attr_name))
@@ -3467,12 +3470,19 @@ class SVGObject:
         return rule or inherited_rule or "nonzero"
 
     def _own_clip_rule(self, element: "Element") -> Optional[str]:
-        value = _get_attr_or_style(element, "clip-rule", self._style_map_for(element))
-        if value is not None and value.strip().lower() in ("nonzero", "evenodd"):
-            return value.strip().lower()
-        if value is not None and value.strip().lower() == "initial":
-            return "nonzero"
-        # inherit, unset, or an invalid value: the element takes the rule of its parent
+        # an invalid declaration is discarded, so it does not hide the attribute
+        for declared in (
+            self._style_map_for(element).get("clip-rule"),
+            element.attrib.get("clip-rule"),
+        ):
+            value = (_normalize_css_value(declared) or "").strip().lower()
+            if value in ("nonzero", "evenodd"):
+                return value
+            if value == "initial":
+                return "nonzero"
+            if value in ("inherit", "unset"):
+                break
+        # the element takes the rule of its parent
         return None
 
     def _ancestors_font_style(self, element: "Element") -> dict[str, Any]:
