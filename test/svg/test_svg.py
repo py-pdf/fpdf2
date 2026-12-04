@@ -2420,3 +2420,37 @@ def test_svg_opacity_inherit(attributes):
     # the rect in the group keeps the opacity of the group, the other has none
     assert pdf_bytes.count(b"/ca 0.5") == 1
     assert pdf_bytes.count(b"/CA 0.5") == 1
+
+
+_BOX = '<rect width="5" height="5" fill="red" stroke="blue"'
+
+
+@pytest.mark.parametrize(
+    "content, stroke_first",
+    [
+        (f'<g paint-order="stroke"><g paint-order="inherit">{_BOX}/></g></g>', True),
+        (f'<g paint-order="stroke"><g paint-order="unset">{_BOX}/></g></g>', True),
+        (f'<g paint-order="stroke">{_BOX} id="r"/></g><use href="#r"/>', None),
+        (
+            "<style>rect { paint-order: stroke }</style>"
+            f'{_BOX} style="paint-order: bogus"/>',
+            True,
+        ),
+    ],
+)
+def test_svg_paint_order_cascade(content, stroke_first):
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+        f"{content}</svg>"
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    # the paint operators of the paths: S strokes, f fills and B does both
+    operators = re.findall(r"re (S|f|B)\b", output)
+    if stroke_first:
+        assert operators == ["S", "f"]
+    else:
+        # the shape where it is defined, then the copy of the <use>
+        assert operators == ["S", "f", "B"]

@@ -1573,6 +1573,19 @@ def _stroke_first(value: Optional[str]) -> Optional[bool]:
     return order.index("stroke") < order.index("fill")
 
 
+def _resolve_inherited_paint_order(
+    style: dict[str, Any], inherited_style: Optional[dict[str, Any]]
+) -> None:
+    """A paint-order of inherit or unset is the one of the parent."""
+    value = style.get("paint-order")
+    if isinstance(value, str) and value.strip().lower() in ("inherit", "unset"):
+        parent_value = (inherited_style or {}).get("paint-order")
+        if parent_value is None:
+            del style["paint-order"]
+        else:
+            style["paint-order"] = parent_value
+
+
 # A universal selector or an element name, such as "*" or "rect"
 CSS_TYPE_SELECTOR_RE = re.compile(r"\*|[A-Za-z][\w-]*")
 
@@ -2248,7 +2261,9 @@ class SVGObject:
         def apply_rules(rules: dict[str, Any]) -> None:
             for key, declared in rules.items():
                 value, is_important = _split_important(declared)
-                if key in important and not is_important:
+                if (key in important and not is_important) or (
+                    key == "paint-order" and not _is_valid_paint_order(value)
+                ):
                     continue
                 style_map[key] = value
                 if is_important:
@@ -2269,7 +2284,9 @@ class SVGObject:
         inline = _parse_css_declarations(tag.attrib.get("style", ""))
         for key, declared in inline.items():
             value, is_important = _split_important(declared)
-            if key in important and not is_important:
+            if (key in important and not is_important) or (
+                key == "paint-order" and not _is_valid_paint_order(value)
+            ):
                 continue
             norm_value = _normalize_css_value(value)
             if norm_value is not None:
@@ -2296,11 +2313,7 @@ class SVGObject:
         if isinstance(declared_order, str) and not _is_valid_paint_order(
             declared_order
         ):
-            # an invalid declaration is ignored: the next one of the cascade applies
-            del style_map["paint-order"]
-            attr_order = _normalize_css_value(tag.attrib.get("paint-order"))
-            if attr_order is not None and _is_valid_paint_order(attr_order):
-                style_map["paint-order"] = attr_order
+            del style_map["paint-order"]  # an invalid attribute
         return style_map
 
     @force_nodocument
@@ -2713,6 +2726,7 @@ class SVGObject:
                 _resolve_relative_font_size(inherited, parent_style)
                 _resolve_relative_letter_spacing(inherited, parent_style)
                 _resolve_inherited_color(inherited, parent_style)
+                _resolve_inherited_paint_order(inherited, parent_style)
             empty = copy(element)
             empty.attrib = {}
             apply_styles(group, empty, inherited)
@@ -3172,6 +3186,9 @@ class SVGObject:
         use_paint_order = _get_attr_or_style(xref, "paint-order", style_map)
         if use_paint_order is None or use_paint_order.lower() in ("inherit", "unset"):
             use_paint_order = (inherited_style or {}).get("paint-order")
+        if use_paint_order is None and element is not None:
+            if self._ancestor_sets_paint_order(element):
+                use_paint_order = "normal"
         if element is not None and (
             use_paint_order is not None or self._has_em_lengths(element)
         ):
@@ -3235,6 +3252,15 @@ class SVGObject:
         # a <use> can itself be referenced, as Inkscape does for a clone of a clone
         self.update_xref(xref.attrib.get("id"), pdf_group)
         return pdf_group
+
+    def _ancestor_sets_paint_order(self, element: "Element") -> bool:
+        """Whether an ancestor of an element gives it a paint-order."""
+        ancestor = self._pattern_parents.get(element)
+        while ancestor is not None:
+            if "paint-order" in self._style_map_for(ancestor):
+                return True
+            ancestor = self._pattern_parents.get(ancestor)
+        return False
 
     def _has_em_lengths(self, element: "Element") -> bool:
         """
@@ -3329,6 +3355,7 @@ class SVGObject:
         _resolve_relative_font_size(merged_style, inherited_style)
         _resolve_relative_letter_spacing(merged_style, inherited_style)
         _resolve_inherited_color(merged_style, inherited_style)
+        _resolve_inherited_paint_order(merged_style, inherited_style)
         if pdf_group is None:
             pdf_group = GraphicsContext()
         self._record_resolved_elements(1)
@@ -3509,6 +3536,7 @@ class SVGObject:
         _resolve_relative_font_size(merged_style, inherited_style)
         _resolve_relative_letter_spacing(merged_style, inherited_style)
         _resolve_inherited_color(merged_style, inherited_style)
+        _resolve_inherited_paint_order(merged_style, inherited_style)
         self._merge_inherited_paints(switch, local_style, inherited_style, merged_style)
         pdf_group = GraphicsContext()
         self._record_resolved_elements(1)
@@ -3816,6 +3844,7 @@ class SVGObject:
         _resolve_relative_font_size(effective_style, inherited_style)
         _resolve_relative_letter_spacing(effective_style, inherited_style)
         _resolve_inherited_color(effective_style, inherited_style)
+        _resolve_inherited_paint_order(effective_style, inherited_style)
         for attr in ("fill", "stroke"):
             value = _get_attr_or_style(text_tag, attr, local_style)
             inherited_value = (inherited_style or {}).get(attr)
@@ -3967,6 +3996,7 @@ class SVGObject:
                 child_effective_style.update(child_local_style)
                 _resolve_relative_font_size(child_effective_style, effective_style)
                 _resolve_relative_letter_spacing(child_effective_style, effective_style)
+                _resolve_inherited_paint_order(child_effective_style, effective_style)
                 fam, emph, size, _anchor = _parse_font_attrs(
                     child, child_effective_style
                 )
