@@ -153,6 +153,20 @@ def test_template_nominal_json(tmp_path):
     assert_pdf_equal(tmpl, HERE / "template_nominal_hardcoded.pdf", tmp_path)
 
 
+def test_template_csv_barcode_type_with_padding():
+    """A barcode row needs no x2, whatever whitespace surrounds its type.
+
+    The type is stripped before it is converted, but the check that exempts
+    BC and C39 from the mandatory x2 read the raw field, so a space after the
+    delimiter made an optional x2 mandatory.
+    """
+    tmpl = Template()
+    tmpl.parse_csv(HERE / "barcode_padded_type.csv", delimiter=";")
+    (element,) = tmpl.elements
+    assert element["type"] == "BC"
+    assert "x2" not in element
+
+
 def test_template_nominal_csv(tmp_path):
     """Same data as in docs/Templates.md
     The numeric_text tests for a regression."""
