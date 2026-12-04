@@ -1341,10 +1341,10 @@ class TestSVGObject:
         "content",
         [
             '<defs><path id="p" d="M0 0H5V5z" color="blue" fill="context-stroke"/>'
-            '<use id="inner" href="#p" stroke="currentColor"/></defs>'
-            '<use href="#inner" color="red"/>',
+            + '<use id="inner" href="#p" stroke="currentColor"/></defs>'
+            + '<use href="#inner" color="red"/>',
             '<defs><g id="g" fill="blue"><path d="M0 0H5V5z" fill="context-stroke"/>'
-            '</g></defs><g stroke="red"><use href="#g" stroke="INHERIT"/></g>',
+            + '</g></defs><g stroke="red"><use href="#g" stroke="INHERIT"/></g>',
         ],
     )
     def test_svg_context_stroke_inherited_color_and_keyword_case(self, content):
