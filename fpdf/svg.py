@@ -222,6 +222,7 @@ class SymbolInfo(NamedTuple):
     width: Optional[float]
     height: Optional[float]
     preserve_aspect_ratio: str = "xMidYMid meet"
+    overflow: str = "hidden"
 
 
 @force_nodocument
@@ -3046,6 +3047,14 @@ class SVGObject:
                     preserve_aspect_ratio=symbol.attrib.get(
                         "preserveAspectRatio", "xMidYMid meet"
                     ),
+                    overflow=(
+                        _get_attr_or_style(
+                            symbol, "overflow", self._style_map_for(symbol)
+                        )
+                        or "hidden"
+                    )
+                    .strip()
+                    .lower(),
                 )
         return group
 
@@ -3153,10 +3162,10 @@ class SVGObject:
                 offset_y = (height - scale_y) * (
                     0 if "YMin" in alignment else 1 if "YMax" in alignment else 0.5
                 )
-            if "slice" in preserve and alignment != "none" and vw > 0 and vh > 0:
+            if symbol_info.overflow not in ("visible", "auto") and scale_x and scale_y:
                 # The symbol is clipped to its viewport, the width and height of the
-                # <use>, which the slice of its viewBox overflows: in the unit square
-                # of the group, the viewport is not the whole square
+                # <use>, unless its overflow says otherwise: in the unit square of
+                # the group, the viewport is not the whole square
                 viewport = ClippingPath()
                 viewport.rectangle(
                     -offset_x / scale_x,

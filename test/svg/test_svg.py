@@ -1880,7 +1880,8 @@ class TestSVGObject:
         svg = fpdf.svg.SVGObject(svg_data)
         symbol_use = svg.base_group.path_items[0]
         assert tuple(symbol_use.transform) == pytest.approx((10, 0, 0, 10, 5, 5))
-        assert tuple(symbol_use.path_items[0].transform) == pytest.approx(
+        clipped = symbol_use.path_items[0]
+        assert tuple(clipped.path_items[0].transform) == pytest.approx(
             (0.5, 0, 0, 0.5, 0, 0)
         )
 
@@ -1959,10 +1960,10 @@ class TestSVGObject:
         )
 
     @pytest.mark.parametrize("aspect_ratio", ["xMidYMid meet", "none"])
-    def test_svg_symbol_without_slice_is_not_clipped(self, aspect_ratio):
+    def test_svg_symbol_with_visible_overflow_is_not_clipped(self, aspect_ratio):
         svg_data = (
             '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">'
-            f'<symbol id="myDot" viewBox="0 0 2 2" preserveAspectRatio="{aspect_ratio}">'
+            f'<symbol id="myDot" viewBox="0 0 2 2" preserveAspectRatio="{aspect_ratio}" overflow="visible">'
             '<circle cx="1" cy="1" r="1" />'
             "</symbol>"
             '<use href="#myDot" width="40" height="20" />'
@@ -1993,7 +1994,8 @@ class TestSVGObject:
         svg = fpdf.svg.SVGObject(svg_data)
         symbol_use = svg.base_group.path_items[0]
         assert tuple(symbol_use.transform) == pytest.approx((10, 0, 0, 10, 5, 5))
-        assert tuple(symbol_use.path_items[0].transform) == pytest.approx(
+        clipped = symbol_use.path_items[0]
+        assert tuple(clipped.path_items[0].transform) == pytest.approx(
             (0.5, 0, 0, 0.5, -5, -5)
         )
 
@@ -2348,3 +2350,35 @@ def test_svg_opacity_inherit(attributes):
     # the rect in the group keeps the opacity of the group, the other has none
     assert pdf_bytes.count(b"/ca 0.5") == 1
     assert pdf_bytes.count(b"/CA 0.5") == 1
+
+
+@pytest.mark.parametrize(
+    "preserve, overflow, clipped",
+    [
+        ("xMidYMid meet", "", True),
+        ("none", "", True),
+        ("xMidYMid slice", "", True),
+        ("xMidYMid slice", 'overflow="visible"', False),
+        ("xMidYMid meet", 'style="overflow: visible"', False),
+    ],
+)
+def test_svg_symbol_overflow(preserve, overflow, clipped):
+    # the artwork extends past the viewBox of the symbol
+    pdf = fpdf.FPDF(unit="pt", format=(100, 100))
+    pdf.compress = False
+    pdf.add_page()
+    pdf.image(
+        BytesIO(
+            (
+                '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">'
+                f'<symbol id="s" viewBox="0 0 10 10" preserveAspectRatio="{preserve}" '
+                f'{overflow}><rect x="-5" width="20" height="10"/></symbol>'
+                '<use href="#s" x="20" y="20" width="40" height="20"/></svg>'
+            ).encode()
+        ),
+        x=0,
+        y=0,
+        w=100,
+        h=100,
+    )
+    assert (b" W n" in bytes(pdf.output())) == clipped
