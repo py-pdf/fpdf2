@@ -2408,3 +2408,49 @@ def test_svg_opacity_inherit(attributes):
     # the rect in the group keeps the opacity of the group, the other has none
     assert pdf_bytes.count(b"/ca 0.5") == 1
     assert pdf_bytes.count(b"/CA 0.5") == 1
+
+
+@pytest.mark.parametrize("value", ["nan%", "inf%"])
+def test_svg_percentage_that_is_not_finite(value):
+    with pytest.raises(ValueError):
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+            f'<line x2="{value}" y2="10" stroke="black"/></svg>'
+        )
+
+
+@pytest.mark.parametrize(
+    "defs, use",
+    [
+        ('<rect id="r" width="100%" height="50%"/>', '<use href="#r"/>'),
+        (
+            '<clipPath id="c"><rect width="100%" height="50%"/></clipPath>',
+            '<rect width="30" height="30" clip-path="url(#c)"/>',
+        ),
+    ],
+)
+def test_svg_percentage_in_the_viewport_where_it_is_used(defs, use):
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">'
+        f'<defs>{defs}</defs><symbol id="s" viewBox="0 0 20 10">{use}</symbol>'
+        '<use href="#s" width="20" height="10"/></svg>'
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    assert "0 0 20 5 re" in output
+    assert "0 0 200 50 re" not in output
+
+
+def test_svg_percentage_without_root_size_in_millimeters():
+    pdf = fpdf.FPDF(unit="mm")
+    pdf.compress = False
+    pdf.add_page()
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg">'
+        '<rect width="100%" height="100%"/></svg>'
+    )
+    width, height, _ = svg.transform_to_page_viewport(pdf)
+    assert (width, height) == pytest.approx((pdf.epw, pdf.eph))
+    assert svg.pattern_viewport == pytest.approx((pdf.epw * pdf.k, pdf.eph * pdf.k))

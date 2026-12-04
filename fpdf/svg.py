@@ -1233,7 +1233,10 @@ def _em_length(
                 size = math.sqrt((viewport[0] ** 2 + viewport[1] ** 2) / 2)
             else:
                 size = viewport[axis]
-            return float(length_str.strip()[:-1]) / 100 * size
+            resolved = float(length_str.strip()[:-1]) / 100 * size
+            if not math.isfinite(resolved):
+                raise ValueError(f"Length {length_str!r} is not a finite number")
+            return resolved
         match = unit_splitter.fullmatch(length_str)
         unit = match.group("unit") if match else None
         if match is None or unit not in ("em", "ex"):
@@ -2044,6 +2047,8 @@ class SVGObject:
         )
         if _viewport is not None:
             self.pattern_viewport = _viewport
+        # the viewport of the shapes outside a <symbol>
+        self._document_viewport = self.pattern_viewport
         self._check_svg_limits(svg_tree)
         # A <use> of an element that is itself hidden draws nothing.
         self._hidden_references = {
@@ -2924,6 +2929,9 @@ class SVGObject:
             # a percentage of the viewport, in the units of the SVG: the viewport is in
             # the units of the document, which are `scale` points
             vp_width = self.width * width * scale / 100
+        elif self.width is None and not self.viewbox:
+            # the viewport of the page, in the units of the SVG, as for a percentage
+            vp_width = width * scale
         else:
             vp_width = self.width if self.width is not None else width
 
@@ -2938,6 +2946,8 @@ class SVGObject:
                     'SVG "height" is a percentage, hence a viewport height is required'
                 )
             vp_height = self.height * height * scale / 100
+        elif self.height is None and not self.viewbox:
+            vp_height = height * scale
         else:
             vp_height = self.height if self.height is not None else height
 
@@ -3165,7 +3175,8 @@ class SVGObject:
             return pdf_group
         self._record_resolved_elements(1 + referenced_cost)
         element = self._elements_by_id.get(ref)
-        if element is not None and self._has_em_lengths(element):
+        other_viewport = element is not None and self._needs_other_viewport(element)
+        if element is not None and (other_viewport or self._has_em_lengths(element)):
             # the em and ex of the referenced shapes are relative to the font size
             # that the <use> gives them, as its copy inherits from it
             use_style = {**(inherited_style or {}), **style_map}
@@ -3173,6 +3184,8 @@ class SVGObject:
             font_style = {}
             if "font-size" in use_style:
                 font_style["font-size"] = use_style["font-size"]
+            elif not self._has_em_lengths(element):
+                font_style = self._ancestors_font_style(element)
             referenced = self._rebuild_for_use(ref, element, font_style)
         else:
             referenced = deepcopy(referenced)
@@ -3223,6 +3236,17 @@ class SVGObject:
         # a <use> can itself be referenced, as Inkscape does for a clone of a clone
         self.update_xref(xref.attrib.get("id"), pdf_group)
         return pdf_group
+
+    def _needs_other_viewport(self, element: "Element") -> bool:
+        """
+        Whether an element has percentages and is drawn in another viewport than the
+        one it was built with, that of the document, as inside a <symbol>.
+        """
+        return self.pattern_viewport != self._document_viewport and any(
+            node.tag in shape_tags
+            and any(value.strip().endswith("%") for value in node.attrib.values())
+            for node in element.iter()
+        )
 
     def _has_em_lengths(self, element: "Element") -> bool:
         """
@@ -3666,6 +3690,13 @@ class SVGObject:
             )
             return
         clipping_path = self.cross_references.get(clipping_path_id)
+        if self._needs_other_viewport(element):
+            # build its shapes again, for the viewport where it is applied
+            saved = self.cross_references.pop(clipping_path_id, None)
+            self.build_clip_path_tag(element)
+            clipping_path = self.cross_references.pop(clipping_path_id, None)
+            if saved is not None:
+                self.cross_references[clipping_path_id] = saved
         if clipping_path is None:
             # A <clipPath> without any shape it can clip with, such as one without
             # children or with only a <g>, is empty: it clips the whole element away
