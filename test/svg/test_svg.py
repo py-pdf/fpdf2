@@ -2510,9 +2510,9 @@ def test_svg_use_with_a_stroke_width_keeps_its_color():
 
 def test_svg_use_does_not_rebuild_a_shape_with_its_own_width():
     svg = fpdf.svg.SVGObject(
-        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">'
-        '<defs><rect id="r" width="50" height="50" stroke="red" stroke-width="3"/>'
-        '</defs><use href="#r" stroke-width="6"/></svg>',
+        """<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
+        <defs><rect id="r" width="50" height="50" stroke="red" stroke-width="3"/>
+        </defs><use href="#r" stroke-width="6"/></svg>""",
         svg_limits=fpdf.svg.SVGLimits(max_resolved_elements=5),
     )
     assert svg.base_group.path_items
