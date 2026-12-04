@@ -1539,6 +1539,39 @@ class TestSVGObject:
         output = bytes(pdf.output()).decode("latin-1")
         assert re.findall(r"1 0 0 -1 [\d.]+ ([\d.]+) Tm", output) == baselines
 
+    def test_svg_text_dominant_baseline_use_keeps_font_size(self):
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40" '
+            'font-family="helvetica"><defs><text id="t" y="20">a</text></defs>'
+            '<g font-size="20"><use href="#t" dominant-baseline="auto"/></g></svg>'
+        ).draw_to_page(pdf)
+        output = bytes(pdf.output()).decode("latin-1")
+        assert re.findall(r"([\d.]+) Tf", output) == ["12"]
+        assert re.findall(r"1 0 0 -1 [\d.]+ ([\d.]+) Tm", output) == ["20"]
+
+    @pytest.mark.parametrize(
+        "style",
+        [
+            'style="dominant-baseline: bogus"',
+            'class="bad"',
+        ],
+    )
+    def test_svg_text_dominant_baseline_invalid_declaration(self, style):
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40" '
+            'font-family="helvetica" font-size="20">'
+            "<style>.bad { dominant-baseline: bogus }</style>"
+            f'<text y="20" dominant-baseline="middle" {style}>a</text></svg>'
+        ).draw_to_page(pdf)
+        output = bytes(pdf.output()).decode("latin-1")
+        assert re.findall(r"1 0 0 -1 [\d.]+ ([\d.]+) Tm", output) == ["25.23"]
+
     @pytest.mark.parametrize(
         "font_file, baseline",
         [

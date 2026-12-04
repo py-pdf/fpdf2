@@ -1144,6 +1144,19 @@ DOMINANT_BASELINES = (
 _OTHER_BASELINES = ("auto", "alphabetic", "initial")
 
 
+def _is_invalid_declaration(name: str, value: str) -> bool:
+    """
+    Whether a stylesheet or inline declaration is to be dropped, so that it does not
+    hide a valid one that comes before it in the cascade.
+    """
+    return name == "dominant-baseline" and value.strip().lower() not in (
+        *DOMINANT_BASELINES,
+        *_OTHER_BASELINES,
+        "inherit",
+        "unset",
+    )
+
+
 def _resolve_inherited_baseline(
     style: dict[str, Any], inherited_style: Optional[dict[str, Any]]
 ) -> None:
@@ -2019,6 +2032,8 @@ class SVGObject:
         }
         self._em_lengths_cache: dict["Element", bool] = {}
         self._text_cache: dict["Element", bool] = {}
+        self._root = svg_tree
+        self._parents: Optional[dict["Element", "Element"]] = None
         # the gradients already parsed when a url() referenced them
         self._looked_up_gradients: set[str] = set()
         self._elements_by_id = {
@@ -2228,7 +2243,9 @@ class SVGObject:
         def apply_rules(rules: dict[str, Any]) -> None:
             for key, declared in rules.items():
                 value, is_important = _split_important(declared)
-                if key in important and not is_important:
+                if (key in important and not is_important) or _is_invalid_declaration(
+                    key, value
+                ):
                     continue
                 style_map[key] = value
                 if is_important:
@@ -2249,7 +2266,9 @@ class SVGObject:
         inline = _parse_css_declarations(tag.attrib.get("style", ""))
         for key, declared in inline.items():
             value, is_important = _split_important(declared)
-            if key in important and not is_important:
+            if (key in important and not is_important) or _is_invalid_declaration(
+                key, value
+            ):
                 continue
             norm_value = _normalize_css_value(value)
             if norm_value is not None:
@@ -3149,8 +3168,14 @@ class SVGObject:
             # takes the dominant-baseline of the <use>
             _resolve_relative_font_size(use_style, inherited_style)
             font_style = {}
-            if "font-size" in use_style:
-                font_style["font-size"] = use_style["font-size"]
+            if self._has_em_lengths(element):
+                size_style = use_style
+            else:
+                # a copy made for the baseline of a text keeps the font size that
+                # the text has where it is defined
+                size_style = self._defined_style(element)
+            if "font-size" in size_style:
+                font_style["font-size"] = size_style["font-size"]
             if use_baseline is not None:
                 font_style["dominant-baseline"] = use_baseline
             referenced = self._rebuild_for_use(ref, element, font_style)
@@ -3258,6 +3283,23 @@ class SVGObject:
                             pending.append(target)
             cache[element] = found
         return cache[element]
+
+    def _defined_style(self, element: "Element") -> dict[str, Any]:
+        """The style, with its font size, that the ancestors of an element give it."""
+        if self._parents is None:
+            self._parents = {
+                child: parent for parent in self._root.iter() for child in parent
+            }
+        ancestors = []
+        while element in self._parents:
+            element = self._parents[element]
+            ancestors.append(element)
+        style: dict[str, Any] = {}
+        for ancestor in reversed(ancestors):
+            merged = {**style, **self._style_map_for(ancestor)}
+            _resolve_relative_font_size(merged, style)
+            style = merged
+        return style
 
     def _rebuild_for_use(
         self, ref: str, element: "Element", font_style: dict[str, Any]
