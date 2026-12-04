@@ -3181,6 +3181,10 @@ class SVGObject:
                 font_style["font-size"] = use_style["font-size"]
             if use_width is not None:
                 font_style[_INHERITED_STROKE_WIDTH] = use_width
+            # and a currentColor of the copy is the color that the <use> gives it
+            color = _current_color(style_map, inherited_style)
+            if color is not None:
+                font_style["color"] = color
             referenced = self._rebuild_for_use(ref, element, font_style)
         else:
             referenced = deepcopy(referenced)
@@ -3235,7 +3239,7 @@ class SVGObject:
     def _sets_stroke(self, element: "Element") -> bool:
         """
         Whether an element, or what it draws, also through a <use>, sets a stroke of
-        its own.
+        its own without a stroke-width that hides the one of the <use>.
         """
         if element not in self._stroke_cache:
             found = False
@@ -3246,28 +3250,31 @@ class SVGObject:
                 if node in seen:
                     continue
                 seen.add(node)
-                for descendant in node.iter():
-                    stroke = _get_attr_or_style(
-                        descendant, "stroke", self._style_map_for(descendant)
+                style_map = self._style_map_for(node)
+                width = _get_attr_or_style(node, "stroke-width", style_map)
+                if width is not None and width.strip().lower() != "inherit":
+                    # nothing below can inherit the width of the <use>
+                    continue
+                stroke = _get_attr_or_style(node, "stroke", style_map)
+                if stroke is not None and stroke.strip().lower() not in (
+                    "none",
+                    "inherit",
+                ):
+                    found = True
+                    break
+                pending.extend(node)
+                if node.tag in xmlns_lookup("svg", "use"):
+                    ref = next(
+                        (
+                            node.attrib[key]
+                            for key in xmlns_lookup("xlink", "href")
+                            if key in node.attrib
+                        ),
+                        None,
                     )
-                    if stroke is not None and stroke.strip().lower() not in (
-                        "none",
-                        "inherit",
-                    ):
-                        found = True
-                        break
-                    if descendant.tag in xmlns_lookup("svg", "use"):
-                        ref = next(
-                            (
-                                descendant.attrib[key]
-                                for key in xmlns_lookup("xlink", "href")
-                                if key in descendant.attrib
-                            ),
-                            None,
-                        )
-                        target = self._elements_by_id.get(ref) if ref else None
-                        if target is not None:
-                            pending.append(target)
+                    target = self._elements_by_id.get(ref) if ref else None
+                    if target is not None:
+                        pending.append(target)
             self._stroke_cache[element] = found
         return self._stroke_cache[element]
 

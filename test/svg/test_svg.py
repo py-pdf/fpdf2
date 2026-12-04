@@ -2478,3 +2478,41 @@ def test_svg_opacity_inherit(attributes):
     # the rect in the group keeps the opacity of the group, the other has none
     assert pdf_bytes.count(b"/ca 0.5") == 1
     assert pdf_bytes.count(b"/CA 0.5") == 1
+
+
+def _svg_page(body):
+    pdf = fpdf.FPDF(unit="pt", format=(100, 100))
+    pdf.compress = False
+    pdf.add_page()
+    pdf.image(
+        BytesIO(
+            (
+                '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" '
+                f'viewBox="0 0 100 100">{body}</svg>'
+            ).encode()
+        ),
+        x=0,
+        y=0,
+        w=100,
+        h=100,
+    )
+    return bytes(pdf.output())
+
+
+def test_svg_use_with_a_stroke_width_keeps_its_color():
+    content = _svg_page(
+        '<defs><rect id="r" width="50" height="50" fill="none" stroke="currentColor"/>'
+        '</defs><use href="#r" color="red" stroke-width="6"/>'
+    )
+    assert b"1 0 0 RG" in content
+    assert b"6 w" in content or b"/LW 6" in content
+
+
+def test_svg_use_does_not_rebuild_a_shape_with_its_own_width():
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">'
+        '<defs><rect id="r" width="50" height="50" stroke="red" stroke-width="3"/>'
+        '</defs><use href="#r" stroke-width="6"/></svg>',
+        svg_limits=fpdf.svg.SVGLimits(max_resolved_elements=5),
+    )
+    assert svg.base_group.path_items
