@@ -22,6 +22,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.write_html()` makes the `id` of an element, and the `name` of an `<a>`, a named destination, so that `<a href="#...">` links within the document work, like in browsers, instead of raising `FPDFException: Named destination ... was referenced but never set` - thanks to @RavSinghChandan
 ### Fixed
 * SVG: a `stroke-width` in `em` or `ex` no longer fails with `ValueError: 1.5em uses unsupported relative length em`; it is relative to the font size of the element, as in CSS.
+* `FPDF.rect()` and `FPDF.arc()` now raise a clear `ValueError` for a NaN or infinite position or dimension, instead of writing `nan` or `inf` into the page, which is not a valid PDF number
 * `FPDF.cell()`, `FPDF.multi_cell()` and `FPDF.write()` now raise a `ValueError` for a non-finite `w` or `h`, instead of writing `nan` into the content stream and corrupting the current position
 * SVG: an `opacity` of `inherit`, in an attribute or a style, no longer fails with `ValueError: could not convert string to float: 'inherit'`; it keeps the opacity of the parent.
 * `FPDF.get_page_label()` and tables of contents now write page labels of the `A` and `a` styles after `Z` as `AA`, `BB`, `CC`..., as the PDF specification defines them and PDF viewers display them, instead of `AA`, `AB`, `AC`... - thanks to @Kernel-Hunter
@@ -42,6 +43,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.write_html()`: a link with `href="#"`, as in the "Back to top" links of many web pages, now goes to the top of the document, like in browsers, instead of making `output()` fail with `FPDFException: Named destination '' was referenced but never set` - thanks to @RavSinghChandan
 * SVG: a gradient in `userSpaceOnUse` units on a shape inside nested transformed groups, such as `<g transform="scale(2)"><g transform="translate(10 0)">`, now gets the transforms of the groups from the innermost to the outermost, as a shape does: it got them the other way round, so the gradient was misplaced and, for example, the translation was 10 instead of 20 - thanks to @RavSinghChandan
 * `FPDF.output()` no longer fails with `struct.error: unpack requires a buffer of 2 bytes` for a font with Apple bitmap tables, such as the `Geneva.ttf` and `Cochin.ttc` of macOS: their `bdat` and `bloc` tables are now dropped when subsetting, like the `EBDT` and `EBLC` tables they correspond to - thanks to @RavSinghChandan
+* SVG: a gradient set as the `fill` or `stroke` of a `<use>`, as in the icon sprites that write `<use href="#icon" fill="url(#gradient)"/>`, is now the paint of what it draws, like the gradient of a `<g>`: it was ignored, so the shape was not drawn at all unless it had a paint of its own - thanks to @RavSinghChandan
 * SVG: `SVGObject.draw_to_page()` and `transform_to_page_viewport()` on a document whose unit is not `pt` now place the `viewBox` of an SVG as they do on a document in `pt`: its origin, as in the `viewBox="-117 -19 325 173"` of Mermaid's git graphs, and its alignment when the aspect ratio of the `viewBox` is not that of the SVG, were converted to the unit of the document twice, so the drawing was shifted and could fall outside the page - thanks to @RavSinghChandan
 * SVG: a gradient in `objectBoundingBox` units, the default, on a shape inside a transformed group, or in an SVG whose `viewBox` does not start at 0, now follows the transforms of the group and of the `viewBox`, as a `userSpaceOnUse` gradient already did: it was placed as if they were not there, so the radial gradients of the nodes of Graphviz graphs, which are drawn in a translated group, appeared as a single color - thanks to @RavSinghChandan
 * `FPDF.add_font()` now accepts a TrueType or OpenType font without an `OS/2` table, which is optional in Apple fonts such as the `Courier.ttc` and `LastResort.otf` of macOS, instead of failing with `KeyError: 'OS/2'`; its weight then comes from the bold bit of `head.macStyle`, and strikethrough is drawn as for the core fonts - thanks to @RavSinghChandan
@@ -131,6 +133,9 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.rect_clip()`, `FPDF.elliptic_clip()` and `FPDF.round_clip()` raise a clear `ValueError` for NaN or infinite coordinates or dimensions, instead of writing them into the page, which is not a valid PDF number - thanks to @agustin18
 * `FPDF.image()` raises a clear `ValueError` for a NaN or infinite `x`, `y`, `w` or `h`, instead of writing `nan` or `inf` into the page, which is not a valid PDF number - thanks to @agustin18
 * Add image validation to properly reject EPS images.
+* Count newly rendered SVG pattern tiles toward the SVG complexity limit.
+* `FPDF.add_link()` and `FPDF.set_link()` now require a finite numeric `zoom` or the default `"null"` value, preventing invalid zoom strings from altering the generated PDF structure.
+* Reject Windows UNC and device paths when loading images, including images referenced from HTML and SVG, to prevent a resource access policy bypass.
 
 ## [2.9.0] - 2026-10-29
 ### Added
