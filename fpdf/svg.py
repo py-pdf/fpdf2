@@ -15,7 +15,7 @@ import logging
 import math
 import re
 from copy import copy, deepcopy
-from dataclasses import astuple, dataclass
+from dataclasses import dataclass
 from os import PathLike
 from typing import TYPE_CHECKING, Any, Callable, NamedTuple, Optional
 
@@ -66,6 +66,7 @@ from .pattern import shape_linear_gradient, shape_radial_gradient
 from .util import absolute_length_units  # pyright: ignore[reportUnusedImport]
 from .util import relative_length_units  # pyright: ignore[reportUnusedImport]
 from .util import (
+    number_to_str,
     resolve_length,
     unit_splitter,
 )
@@ -1550,24 +1551,65 @@ class _SVGClippingPath(ClippingPath):
         last_item: Any,
         initial_point: Any,
     ) -> tuple[str, Any, Any]:
-        rendered, last_item, initial_point = super().render(
-            resource_registry, style, last_item, initial_point
-        )
         transform = self._root_graphics_context.transform
-        if transform is not None:
-            try:
-                inverse = transform.inverse()
-            except ValueError:
-                # A transform that collapses the path leaves no area to clip with
-                empty = ClippingPath()
-                empty.rectangle(0, 0, 0, 0)
-                return empty.render(resource_registry, style, last_item, initial_point)
-            # "+ 0.0" turns a negative zero into 0
-            undo = Transform(*(value + 0.0 for value in astuple(inverse)))
-            rendered += " " + undo.render(last_item)[0]
-        return rendered, last_item, initial_point
+        if transform is None:
+            return super().render(resource_registry, style, last_item, initial_point)
+        if transform.a * transform.d == transform.b * transform.c:
+            # A transform that collapses the path leaves no area to clip with
+            empty = ClippingPath()
+            empty.rectangle(0, 0, 0, 0)
+            return empty.render(resource_registry, style, last_item, initial_point)
+        # The points are transformed here, instead of with a cm operator to undo
+        # afterwards: a matrix and its inverse, once rounded, may not cancel out
+        self._root_graphics_context.transform = None
+        try:
+            rendered, last_item, initial_point = super().render(
+                resource_registry, style, last_item, initial_point
+            )
+        finally:
+            self._root_graphics_context.transform = transform
+        return _transform_path_operators(rendered, transform), last_item, initial_point
 
 
+# the number of operands of the PDF path construction operators
+_PATH_OPERANDS = {"m": 2, "l": 2, "c": 6, "v": 4, "y": 4, "re": 4}
+
+
+def _transform_path_operators(operators: str, transform: Transform) -> str:
+    """Apply a transform to the points of the path construction operators."""
+
+    def point(x: float, y: float) -> str:
+        # "+ 0.0" turns a negative zero into 0
+        return " ".join(
+            number_to_str(value + 0.0)
+            for value in (
+                transform.a * x + transform.c * y + transform.e,
+                transform.b * x + transform.d * y + transform.f,
+            )
+        )
+
+    result: list[str] = []
+    operands: list[str] = []
+    for token in operators.split():
+        count = _PATH_OPERANDS.get(token)
+        if count is None:
+            operands.append(token)
+            continue
+        values = [float(value) for value in operands[-count:]]
+        result.extend(operands[:-count])
+        operands = []
+        if token == "re":
+            # a transformed rectangle is not always a rectangle
+            x, y, width, height = values
+            result += [point(x, y), "m", point(x + width, y), "l"]
+            result += [point(x + width, y + height), "l", point(x, y + height), "l h"]
+        else:
+            result += [point(*values[i : i + 2]) for i in range(0, count, 2)]
+            result.append(token)
+    return " ".join(result + operands)
+
+
+@force_nodocument
 class ShapeBuilder:
     """A namespace within which methods for converting basic shapes can be looked up."""
 
@@ -2849,6 +2891,8 @@ class SVGObject:
             self.build_group(root_tag, base_group)
 
         self.base_group = base_group
+        # the transform of the <svg> itself, which the viewport transforms keep
+        self._root_transform: Optional[Transform] = base_group.transform
 
     def transform_to_page_viewport(
         self, pdf: "FPDF", align_viewbox: bool = True
@@ -2971,6 +3015,10 @@ class SVGObject:
                     x=vp_width / 2 - (vw / 2) * w_ratio,
                     y=vp_height / 2 - (vh / 2) * h_ratio,
                 )
+
+        # the transform of the <svg> applies outside of its viewBox
+        if self._root_transform is not None:
+            transform = transform @ self._root_transform
 
         if scale != 1:
             # the transforms above are in user units, the unit of the document is last

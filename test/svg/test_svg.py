@@ -2052,8 +2052,9 @@ def test_svg_transform_of_a_clip_path_shape_does_not_move_the_content(child):
         f'<defs><path id="p" d="M0 0H50V100" fill="red"/>'
         f'<clipPath id="c"><path {flip} d="M0 0H70V70H0Z"/></clipPath></defs>' + content
     )
-    # the flip is undone right after the clipping path
-    assert re.search(r"cm 0 0 m 70 0 l 70 70 l 0 70 l h W n 1 0 0 -1 0 100 cm", output)
+    # the points of the clipping path are flipped, and nothing after it
+    assert "0 100 m 70 100 l 70 30 l 0 30 l h W n" in output
+    assert "1 0 0 -1 0 100 cm" not in output.split(" W n", 1)[1]
 
 
 @pytest.mark.parametrize("transform", ["scale(0)", "scale(0 1)", "matrix(0 0 0 0 0 0)"])
@@ -2462,3 +2463,41 @@ def test_svg_opacity_inherit(attributes):
     # the rect in the group keeps the opacity of the group, the other has none
     assert pdf_bytes.count(b"/ca 0.5") == 1
     assert pdf_bytes.count(b"/CA 0.5") == 1
+
+
+def _clipped_content(body, root=""):
+    pdf = fpdf.FPDF(unit="pt", format=(100, 100))
+    pdf.compress = False
+    pdf.add_page()
+    pdf.image(
+        BytesIO(
+            (
+                '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" '
+                f'viewBox="0 0 100 100" {root}>{body}'
+                '<rect width="100" height="100" fill="red" clip-path="url(#c)"/></svg>'
+            ).encode()
+        ),
+        x=0,
+        y=0,
+        w=100,
+        h=100,
+    )
+    return bytes(pdf.output())
+
+
+def test_svg_clip_path_with_a_scale_that_rounds():
+    # a matrix of 0.00006 and its inverse, each rounded, did not cancel out
+    content = _clipped_content(
+        '<clipPath id="c"><rect width="1000000" height="100" '
+        'transform="scale(.00006 1)"/></clipPath>'
+    )
+    assert b"0 0 m 60 0 l 60 100 l 0 100 l h W n" in content
+    assert b"16666.6667" not in content
+
+
+def test_svg_root_clip_path_keeps_the_root_transform():
+    content = _clipped_content(
+        '<clipPath id="c"><rect width="20" height="20"/></clipPath>',
+        root='transform="translate(30 10)"',
+    )
+    assert b"1 0 0 1 30 10 cm" in content
