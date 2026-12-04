@@ -53,9 +53,12 @@ def test_pdfa_forbids_file_attachment_hide_icon(dc):
 def test_pdfa_2_and_4_allows_only_pdf_and_warns(tmp_path, caplog, dc):
     pdf = FPDF(enforce_compliance=dc)
     pdf.add_page()
+    # PDF Checker 2.6.0 accepts a PDF/A-2B attachment in PDF/A-2U but
+    # rejects a PDF/A-2U attachment that passes validation on its own.
+    embedded_dc = DocumentCompliance.PDFA_2B if dc == DocumentCompliance.PDFA_2U else dc
     with caplog.at_level(logging.WARNING):
         pdf.embed_file(
-            bytes=minimal_pdf(dc),
+            bytes=minimal_pdf(embedded_dc),
             basename="a.pdf",
             modification_date=EPOCH,
             mime_type="application/pdf",

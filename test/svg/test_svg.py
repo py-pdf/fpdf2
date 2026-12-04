@@ -107,6 +107,17 @@ class TestUnits:
             f"10{unit.lower()}"
         )
 
+    @pytest.mark.parametrize("unit", ["Q", "q", "PX", "Mm"])
+    def test_resolve_length_default_unit_in_any_case(self, unit):
+        assert fpdf.svg.resolve_length(
+            "10", default_unit=unit
+        ) == fpdf.svg.resolve_length(f"10{unit.lower()}")
+
+    def test_resolve_angle_default_unit_in_any_case(self):
+        assert fpdf.svg.resolve_angle(
+            "45", default_unit="DEG"
+        ) == fpdf.svg.resolve_angle("45deg")
+
     def test_svg_lengths_in_uppercase_units(self):
         # the units of CSS are case-insensitive, also those relative to the font size
         def draw(width, height):

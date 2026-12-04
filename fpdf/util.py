@@ -82,7 +82,7 @@ def resolve_length(length_str: str, default_unit: str = "pt") -> float:
         raise ValueError(f"Unable to parse '{length_str}' as a length") from None
     value, unit = match.groups()
     # units are ASCII case-insensitive in CSS: 10PX is 10px
-    unit = unit.lower() or default_unit
+    unit = (unit or default_unit).lower()
 
     try:
         return float(value) * absolute_length_units[unit]
