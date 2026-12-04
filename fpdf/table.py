@@ -329,9 +329,8 @@ class Table:
                 # repeat headings on top:
                 self._fpdf.y += self._outer_border_margin[1]
                 for row_idx in range(self._num_heading_rows):
-                    if (
-                        row_idx > 0
-                    ):  # same spacing between heading rows as on the 1st page
+                    # same spacing between heading rows as on the 1st page:
+                    if row_idx > 0:
                         self._fpdf.y += self._gutter_height
                     self._render_table_row(
                         row_idx,
