@@ -1924,6 +1924,8 @@ def svg_path_converter(pdf_path: PaintedPath, svg_path: str) -> None:
 
 
 class _PathMarkerSegment(NamedTuple):
+    """A path segment's endpoints and tangent vectors at both ends."""
+
     start: tuple[float, float]
     end: tuple[float, float]
     outgoing_tangent: tuple[float, float]
@@ -1931,12 +1933,16 @@ class _PathMarkerSegment(NamedTuple):
 
 
 class _PathMarkerPen:
+    """Collect SVG path segments and their endpoint tangents for marker placement."""
+
     def __init__(self) -> None:
+        """Initialize an empty collection of marker-bearing subpaths."""
         self.subpaths: list[list[_PathMarkerSegment]] = []
         self.current_point: Optional[tuple[float, float]] = None
         self.subpath_start: Optional[tuple[float, float]] = None
 
     def moveTo(self, point: tuple[float, float]) -> None:
+        """Start a new subpath at ``point``."""
         self.current_point = self.subpath_start = point
         self.subpaths.append([])
 
@@ -1946,6 +1952,7 @@ class _PathMarkerPen:
         outgoing_tangent: tuple[float, float],
         incoming_tangent: tuple[float, float],
     ) -> None:
+        """Record one segment and advance the current point."""
         assert self.current_point is not None
         self.subpaths[-1].append(
             _PathMarkerSegment(
@@ -1955,6 +1962,7 @@ class _PathMarkerPen:
         self.current_point = endpoint
 
     def lineTo(self, point: tuple[float, float]) -> None:
+        """Record a straight segment, whose tangent is constant."""
         assert self.current_point is not None
         tangent = (point[0] - self.current_point[0], point[1] - self.current_point[1])
         self._add_segment(point, tangent, tangent)
@@ -1965,6 +1973,7 @@ class _PathMarkerPen:
         control2: tuple[float, float],
         endpoint: tuple[float, float],
     ) -> None:
+        """Record a cubic Bézier segment using its endpoint derivatives."""
         start = self.current_point
         assert start is not None
         outgoing = (control1[0] - start[0], control1[1] - start[1])
@@ -1982,6 +1991,7 @@ class _PathMarkerPen:
     def qCurveTo(
         self, control: tuple[float, float], endpoint: tuple[float, float]
     ) -> None:
+        """Record a quadratic Bézier segment using its endpoint derivatives."""
         start = self.current_point
         assert start is not None
         outgoing = (control[0] - start[0], control[1] - start[1])
@@ -2001,6 +2011,7 @@ class _PathMarkerPen:
         sweep: bool,
         endpoint: tuple[float, float],
     ) -> None:
+        """Record an elliptical arc as one segment, not its cubic approximations."""
         if not rx or not ry:
             self.lineTo(endpoint)
             return
@@ -2030,17 +2041,22 @@ class _PathMarkerPen:
             self.current_point = endpoint
 
     def closePath(self) -> None:
+        """Close the current subpath with a straight segment when necessary."""
         assert self.subpath_start is not None
         if self.current_point != self.subpath_start:
             self.lineTo(self.subpath_start)
 
     def endPath(self) -> None:
+        """End the current subpath without changing its recorded segments."""
         pass
 
 
 class SVGObject:
     """
     A representation of an SVG that has been converted to a PDF representation.
+
+    SVG line markers are supported on ``<line>``, ``<polyline>``, and ``<path>``
+    elements with ``orient="auto"`` and ``markerUnits="userSpaceOnUse"``.
     """
 
     @classmethod
@@ -3666,6 +3682,7 @@ class SVGObject:
         line_path: PaintedPath,
         inherited_style: Optional[dict[str, Any]] = None,
     ) -> None:
+        """Place a line's ``marker-start`` at its first endpoint."""
         self._build_line_marker(
             pdf_group, line, line_path, "marker-start", True, inherited_style
         )
@@ -3678,6 +3695,7 @@ class SVGObject:
         line_path: PaintedPath,
         inherited_style: Optional[dict[str, Any]] = None,
     ) -> None:
+        """Place a line's ``marker-end`` at its final endpoint."""
         self._build_line_marker(
             pdf_group, line, line_path, "marker-end", False, inherited_style
         )
@@ -3693,6 +3711,7 @@ class SVGObject:
         inherited_style: Optional[dict[str, Any]] = None,
         position_and_angle: Optional[tuple[float, float, float]] = None,
     ) -> None:
+        """Resolve and render a marker, applying the marked element's opacity and clip."""
         style_map = dict(inherited_style or {})
         style_map.update(self._style_map_for(line))
         marker_value = _get_attr_or_style(line, marker_attribute, style_map)
@@ -3796,6 +3815,7 @@ class SVGObject:
         line_path: PaintedPath,
         inherited_style: Optional[dict[str, Any]] = None,
     ) -> None:
+        """Place a ``marker-mid`` at each interior polyline vertex."""
         points = ShapeBuilder._complete_points(polyline.attrib.get("points", ""))
         coordinates = [float(value) for value in points.split()]
         vertices = list(zip(coordinates[::2], coordinates[1::2]))
@@ -3831,6 +3851,7 @@ class SVGObject:
         path: PaintedPath,
         inherited_style: Optional[dict[str, Any]] = None,
     ) -> None:
+        """Place path markers using segment endpoint tangents and join bisectors."""
         if path_element in self._path_markers_built:
             return
         style_map = dict(inherited_style or {})
