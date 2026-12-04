@@ -78,7 +78,23 @@ pdf.set_page_label(
 
 If you need to get the current page label, for example, to display it in a header or footer, you can use the `get_page_label()` method.
 
-!!! warning "In case of a [table of contents](DocumentOutlineAndTableOfContents.md) spanning **more than one page**, the page number returned by `get_page_label()` will be **incorrect**.<br>_cf._ [GitHub issue #1343](https://github.com/py-pdf/fpdf2/issues/1343)"
+When `insert_toc_placeholder(..., allow_extra_pages=True)` inserts pages, `get_page_label()` still returns the current label immediately. Text already written with it is not changed when the pages are reordered. Use `page_label_placeholder()` in text that needs the final label. The built-in `TableOfContents` uses this deferred behavior for its entries automatically.
+
+```python
+from fpdf import FPDF
+
+class NumberedPDF(FPDF):
+    def footer(self):
+        self.set_y(-15)
+        self.cell(
+            w=0,
+            h=10,
+            text=f"Page {self.page_label_placeholder(dummy_width_string='000')}",
+            align="C",
+        )
+```
+
+Use `page_no_placeholder()` instead when the footer should show the physical page index rather than its page label. `dummy_width_string` reserves space for the final number or label; make it wide enough for the document's numbering style.
 
 ---
 

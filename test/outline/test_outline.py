@@ -1,12 +1,15 @@
+import re
+from io import BytesIO
 from pathlib import Path
+from test.conftest import LOREM_IPSUM, assert_pdf_equal
+from typing import cast
 
 import pytest
+from pypdf import PageObject, PdfReader
 
 from fpdf import FPDF, TextStyle, TitleStyle, errors
 from fpdf.enums import Align, MethodReturnValue
 from fpdf.outline import TableOfContents
-
-from test.conftest import LOREM_IPSUM, assert_pdf_equal
 
 HERE = Path(__file__).resolve().parent
 
@@ -545,7 +548,7 @@ def test_toc_extra_pages_with_labels(tmp_path, test_number):
             return
         pdf.set_y(pdf.h - 10)
         pdf.set_font("helvetica", "", 12)
-        pdf.cell(text=pdf.get_page_label(), center=True)
+        pdf.cell(text=pdf.page_label_placeholder(dummy_width_string="000"), center=True)
 
     pdf = FPDF()
     pdf.footer = footer
@@ -717,8 +720,12 @@ def test_toc_no_reset_page_indices(tmp_path):  # cf. issue 1343
     class CustomFPDF(FPDF):
         def footer(self):
             self.set_y(-15)
-            # The page number inserted below is incorrect there :(
-            p(pdf, "Page %s of {nb}" % self.get_page_label(), align="C")
+            p(
+                pdf,
+                "Page %s of {nb}"
+                % self.page_label_placeholder(dummy_width_string="000"),
+                align="C",
+            )
 
     pdf = CustomFPDF()
     pdf.set_font("Helvetica", size=12)
@@ -744,12 +751,236 @@ def test_toc_no_reset_page_indices(tmp_path):  # cf. issue 1343
     assert_pdf_equal(pdf, HERE / "toc_no_reset_page_indices.pdf", tmp_path)
 
 
+@pytest.mark.parametrize(
+    "reset_page_indices,section_label_style",
+    [(True, None), (True, "D"), (False, "D"), (True, "R"), (False, "R")],
+)
+def test_toc_extra_pages_defer_page_numbers_until_after_reordering(
+    reset_page_indices, section_label_style
+):
+    class NumberedPDF(FPDF):
+        def __init__(self):
+            super().__init__()
+            self.footer_call_count = 0
+
+        def footer(self):
+            self.footer_call_count += 1
+            self.set_y(-15)
+            self.set_font("Helvetica", size=8)
+            label_dummy_width = "M" * 8 if section_label_style == "R" else "000"
+            page_number_alias = self.page_no_placeholder(dummy_width_string="000")
+            page_label_alias = self.page_label_placeholder(
+                dummy_width_string=label_dummy_width
+            )
+            self.cell(
+                w=0,
+                h=10,
+                text=f"Page {page_number_alias} (label {page_label_alias}) of {{nb}}",
+                align="C",
+            )
+            self.set_font("Helvetica", size=12)
+
+    pdf = NumberedPDF()
+    pdf.set_font("Helvetica", size=12)
+    pdf.add_page()
+    if section_label_style is not None:
+        pdf.set_page_label(label_style="R")
+    pdf.start_section("Test", level=0)
+    pdf.insert_toc_placeholder(
+        TableOfContents().render_toc,
+        allow_extra_pages=True,
+        reset_page_indices=reset_page_indices,
+    )
+    if section_label_style == "D":
+        pdf.set_page_label(label_style="D")
+
+    text = (
+        "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod "
+        "tempor incididunt ut labore et dolore magna aliqua."
+    )
+    for section_number in range(1, 56):
+        if section_number > 1:
+            pdf.add_page()
+        pdf.start_section(f"Section {section_number}", level=1)
+        p(pdf, f"Section {section_number}")
+        p(pdf, text)
+
+    page_count_before_toc_insertion = pdf.pages_count
+    reader = PdfReader(BytesIO(pdf.output()))
+    page_count = len(reader.pages)
+
+    assert page_count == page_count_before_toc_insertion + 1
+    assert pdf.footer_call_count == page_count
+    actual_footer_page_numbers = []
+    page_labels = reader.page_labels
+    for page_number, page in enumerate(reader.pages, start=1):
+        match = re.search(r"Page (\d+) \(label (.*?)\) of (\d+)", page.extract_text())
+        assert match is not None
+        actual_footer_page_numbers.append(
+            (int(match.group(1)), match.group(2), int(match.group(3)))
+        )
+
+    expected_footer_page_numbers = [
+        (page_number, page_labels[page_number - 1], page_count)
+        for page_number in range(1, page_count + 1)
+    ]
+
+    toc_text = "\n".join(page.extract_text() for page in reader.pages[:2])
+    toc_page_numbers = {
+        int(section_number): page_number
+        for section_number, page_number in re.findall(
+            r"Section (\d+)\s+\.+\s+(\S+)", toc_text
+        )
+    }
+    expected_toc_page_numbers = {
+        section_number: page_labels[section_number + 1]
+        for section_number in range(1, 56)
+    }
+    expected_section_pages = [section_number + 2 for section_number in range(1, 56)]
+    assert pdf.footer_call_count == page_count
+    assert (actual_footer_page_numbers, toc_page_numbers) == (
+        expected_footer_page_numbers,
+        expected_toc_page_numbers,
+    )
+    assert [destination.page_number for destination in pdf.links.values()] == (
+        expected_section_pages
+    )
+
+
+def test_table_of_contents_without_extra_pages_uses_current_page_labels():
+    pdf = FPDF()
+    pdf.set_font("Helvetica")
+    pdf.add_page()
+    pdf.insert_toc_placeholder(TableOfContents().render_toc)
+    pdf.start_section("Section 1")
+
+    reader = PdfReader(BytesIO(pdf.output()))
+    page = cast(PageObject, reader.pages[0])
+    assert len(reader.pages) == 2
+    assert re.search(
+        r"Section 1\s+\.+\s+2", page.extract_text()  # pylint: disable=no-member
+    )
+
+
+def test_page_number_placeholders_work_without_toc():
+    pdf = FPDF()
+    pdf.set_font("Helvetica")
+    pdf.add_page(label_style="R")
+    pdf.alias_nb_pages(None)
+    p(
+        pdf,
+        f"Page {pdf.page_no_placeholder()} " f"(label {pdf.page_label_placeholder()})",
+    )
+
+    assert isinstance(pdf.page_no(), int)
+    assert isinstance(pdf.get_page_label(), str)
+    page = cast(PageObject, PdfReader(BytesIO(pdf.output())).pages[0])
+    page_text = page.extract_text()  # pylint: disable=no-member
+    assert "Page 1 (label I)" in page_text
+
+
+def test_page_number_placeholder_takes_precedence_over_overlapping_total_alias():
+    pdf = FPDF()
+    pdf.set_font("Helvetica")
+    pdf.add_page()
+    pdf.alias_nb_pages("::page-number-placeholder:")
+    p(pdf, f"Page {pdf.page_no_placeholder()}")
+
+    page = cast(PageObject, PdfReader(BytesIO(pdf.output())).pages[0])
+    page_text = page.extract_text()  # pylint: disable=no-member
+    assert "Page 1" in page_text
+    assert "page-number-placeholder" not in page_text
+
+
+@pytest.mark.parametrize(
+    "page_label,warning_message",
+    [(False, "The page number '10' is wider"), (True, "The page label '10' is wider")],
+)
+def test_page_number_placeholders_warn_when_value_exceeds_reserved_width(
+    page_label, warning_message
+):
+    pdf = FPDF()
+    pdf.set_font("Helvetica")
+    for _ in range(10):
+        pdf.add_page()
+    if page_label:
+        pdf.set_page_label(label_style="D", label_start=10)
+    placeholder = (
+        pdf.page_label_placeholder if page_label else pdf.page_no_placeholder
+    )(page_number=10, dummy_width_string="0")
+    p(pdf, placeholder)
+
+    with pytest.warns(UserWarning, match=warning_message):
+        pdf.output()
+
+
+def test_page_number_placeholder_rejects_invalid_target_and_empty_width():
+    pdf = FPDF()
+    pdf.add_page()
+
+    with pytest.raises(ValueError, match="existing page"):
+        pdf.page_no_placeholder(page_number=2)
+    with pytest.raises(ValueError, match="must not be empty"):
+        pdf.page_label_placeholder(dummy_width_string="")
+
+
+def test_output_without_text_substitutions():
+    pdf = FPDF()
+    pdf.alias_nb_pages(None)
+    pdf.set_font("Helvetica")
+    pdf.add_page()
+    p(pdf, "No page number placeholders here")
+
+    reader = PdfReader(BytesIO(pdf.output()))
+    page = cast(PageObject, reader.pages[0])
+    page_text = page.extract_text()  # pylint: disable=no-member
+    assert "No page number placeholders here" in page_text
+
+
+@pytest.mark.parametrize(
+    "label_style,expected_character",
+    [("D", "8"), ("R", "M"), ("r", "m"), ("A", "W"), ("a", "w")],
+)
+def test_toc_page_label_dummy_width_for_large_page_counts(
+    label_style, expected_character
+):
+    pdf = FPDF()
+    pdf.set_font("Helvetica")
+    pdf.add_page(label_style=label_style, label_prefix="Section-")
+
+    dummy_width = TableOfContents()._get_page_label_dummy_width(  # pylint: disable=protected-access
+        pdf, 1, 10_002
+    )
+
+    assert dummy_width.startswith("Section-")
+    assert dummy_width.endswith(
+        expected_character * (len(dummy_width) - len("Section-"))
+    )
+
+
+def test_toc_page_label_dummy_width_without_counter():
+    pdf = FPDF()
+    pdf.set_font("Helvetica")
+    pdf.add_page(label_prefix="Appendix-")
+
+    assert (
+        TableOfContents()._get_page_label_dummy_width(  # pylint: disable=protected-access
+            pdf, 1, 10_002
+        )
+        == "Appendix-"
+    )
+
+
 def test_footer_leaking_style_on_toc(tmp_path):
     class CustomFPDF(FPDF):
         def footer(self):
             self.set_y(-15)
             self.set_font("Helvetica", size=8)
-            self.cell(w=0, text=f"PAGE {self.get_page_label()}", align="C")
+            self.cell(
+                w=0,
+                text=f"PAGE {self.page_label_placeholder(dummy_width_string='000')}",
+                align="C",
+            )
 
     pdf = CustomFPDF()
     pdf.set_font("Helvetica", size=16)

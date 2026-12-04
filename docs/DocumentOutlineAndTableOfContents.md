@@ -47,7 +47,23 @@ Parameters:
 - **pages**: The number of pages that the ToC will span, including the current one. A page break occurs for each page specified.
 - **allow_extra_pages**: If `True`, allows unlimited additional pages to be added to the ToC as needed. These extra ToC pages are initially created at the end of the document and then reordered when the final PDF is produced.
 
-**Note**: Enabling `allow_extra_pages` may affect page numbering for headers or footers. Since extra ToC pages are added after the document content, they might cause page numbers to appear out of sequence. To maintain consistent numbering, use (Page Labels)[PageLabels.md] to assign a specific numbering style to the ToC pages. When using Page Labels, any extra ToC pages will follow the numbering style of the first ToC page.
+When `allow_extra_pages=True`, the built-in `TableOfContents` resolves its entry labels after any inserted pages have been reordered. For page numbers in a custom header or footer, use `page_no_placeholder()` or `page_label_placeholder()` instead of `page_no()` or `get_page_label()`, whose values are immediate and cannot be updated after the page order changes. The `dummy_width_string` argument reserves space for the final value.
+
+Custom ToC renderers can pass `section.page_number` to `page_label_placeholder()` to defer the displayed label for that destination page.
+
+```python
+from fpdf import FPDF
+
+class NumberedPDF(FPDF):
+    def footer(self):
+        self.set_y(-15)
+        self.cell(
+            w=0,
+            h=10,
+            text=f"Page {self.page_no_placeholder(dummy_width_string='000')}/{{nb}}",
+            align="C",
+        )
+```
 
 ### Reference Implementation
 _New in [:octicons-tag-24: 2.8.2](https://github.com/py-pdf/fpdf2/blob/master/CHANGELOG.md)_
