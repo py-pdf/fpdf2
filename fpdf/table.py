@@ -303,12 +303,16 @@ class Table:
                     rows_info[i].pagebreak_height
                     for i in range(self._num_heading_rows + 1)
                 )
+                + self._gutter_height * self._num_heading_rows
             )
         for i in range(len(self.rows)):
             pagebreak_height = rows_info[i].pagebreak_height
+            # the vertical gutter added above every row but the 1st must fit too,
+            # else the row overflows the page and each of its cells breaks the page
+            gutter_above = self._gutter_height if i > 0 else 0
             # pylint: disable=protected-access
             page_break = self._fpdf._perform_page_break_if_need_be(  # pyright: ignore[reportPrivateUsage]
-                pagebreak_height
+                gutter_above + pagebreak_height
             )
             if (
                 page_break
@@ -325,6 +329,10 @@ class Table:
                 # repeat headings on top:
                 self._fpdf.y += self._outer_border_margin[1]
                 for row_idx in range(self._num_heading_rows):
+                    if (
+                        row_idx > 0
+                    ):  # same spacing between heading rows as on the 1st page
+                        self._fpdf.y += self._gutter_height
                     self._render_table_row(
                         row_idx,
                         rows_info[row_idx],

@@ -768,3 +768,41 @@ def test_html_table_thead_with_one_row_is_unchanged(tmp_path):
         "<table><tr><th>a</th><th>b</th></tr><tr><td>1</td><td>2</td></tr></table>"
     )
     assert_pdf_equal(pdf, expected, tmp_path)
+
+
+def test_html_table_thead_starting_with_a_td_keeps_its_heading_rows(tmp_path):
+    "An explicit <thead> sets the heading rows, even if its first cell is a <td>."
+    rows = "".join(f"<tr><td>Region {i}</td><td>{i}</td></tr>" for i in range(60))
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(f"""<table border="1">
+  <thead>
+    <tr><td>Sales</td><th>2026</th></tr>
+    <tr><th>Region</th><th>Q1</th></tr>
+  </thead>
+  <tbody>{rows}</tbody>
+</table>""")
+    assert pdf.pages_count == 2
+    assert_pdf_equal(pdf, HERE / "html_table_thead_starting_with_a_td.pdf", tmp_path)
+
+
+def test_html_table_thead_with_cellspacing_on_several_pages(tmp_path):
+    "Repeated heading rows keep the same cellspacing between them as on the 1st page."
+    rows = "".join(
+        f"<tr><td>Region {i}</td><td>{i}</td><td>{2 * i}</td></tr>" for i in range(25)
+    )
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(f"""<table border="1" cellspacing="12">
+  <thead>
+    <tr><th rowspan="2">Region</th><th colspan="2">2026</th></tr>
+    <tr><th>Q1</th><th>Q2</th></tr>
+  </thead>
+  <tbody>{rows}</tbody>
+</table>""")
+    # 2 pages: before, the cellspacing was not counted when breaking pages, so
+    # a row was split over 3 extra pages, one cell per page
+    assert pdf.pages_count == 2
+    assert_pdf_equal(
+        pdf, HERE / "html_table_thead_with_cellspacing_on_several_pages.pdf", tmp_path
+    )

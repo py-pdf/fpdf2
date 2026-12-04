@@ -1393,7 +1393,7 @@ class HTML2FPDF(HTMLParser):
                 gutter_height=spacing,
             )
             self._ln()
-        if tag == "thead" and self.table is not None:
+        if tag == "thead" and self.table is not None and not self.table.rows:
             self.in_thead = True
         if tag == "tr":
             if not self.table:
@@ -1411,8 +1411,12 @@ class HTML2FPDF(HTMLParser):
                 if "align" not in self.td_th:
                     self.td_th["align"] = "CENTER"
                 self.td_th["b"] = True
-            elif len(self.table.rows) == 1 and not self.table_row.cells:
-                # => we are in the 1st <tr>, and the 1st cell is a <td>
+            elif (
+                len(self.table.rows) == 1
+                and not self.table_row.cells
+                and not self.in_thead
+            ):
+                # => we are in the 1st <tr>, outside any <thead>, and the 1st cell is a <td>
                 # => we do not treat the first row as a header
                 # pylint: disable=protected-access
                 self.table._first_row_as_headings = (
@@ -1594,10 +1598,12 @@ class HTML2FPDF(HTMLParser):
                 for j, cell in enumerate(row.cells):
                     if isinstance(cell, Cell) and cell.rowspan > len(rows) - i:
                         row.cells[j] = replace(cell, rowspan=len(rows) - i)
-            # like browsers, every row of a <thead> is a heading row,
-            # so that a <th rowspan> inside the <thead> stays within the heading
+            # like browsers, the rows of an explicit <thead> are the heading rows,
+            # whatever their cells are, so that a <th rowspan> inside the <thead>
+            # stays within the heading; tables without one keep the first-cell rule
             # pylint: disable=protected-access
-            if self.thead_rows > 1 and self.table._first_row_as_headings:
+            if self.thead_rows:
+                self.table._first_row_as_headings = True
                 self.table._num_heading_rows = self.thead_rows
             self.in_thead = False
             if None in self.first_row_widths and any(self.first_row_widths):
