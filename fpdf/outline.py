@@ -13,7 +13,7 @@ Usage documentation at: <https://py-pdf.github.io/fpdf2/DocumentOutlineAndTableO
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Iterator, Optional, Sequence
 
-from .enums import Align, XPos, YPos
+from .enums import Align, PageLabelStyle, XPos, YPos
 from .fonts import TextStyle
 from .structure_tree import StructElem
 from .syntax import DestinationXYZ, PDFObject, PDFString
@@ -180,6 +180,8 @@ class TableOfContents:
         self.level_indent = level_indent
         self.line_spacing = line_spacing
         self.ignore_pages_before_toc = ignore_pages_before_toc
+        self._page_label_placeholder_width_cache: dict[tuple[Any, ...], str] = {}
+        self._max_page_number_placeholder: Optional[int] = None
 
     def get_text_style(self, pdf: "FPDF", item: OutlineSection) -> TextStyle:
         if self.use_section_title_styles and pdf.section_title_styles[item.level]:
@@ -192,10 +194,20 @@ class TableOfContents:
 
     def render_toc_item(self, pdf: "FPDF", item: OutlineSection) -> None:
         link = pdf.add_link(page=item.page_number)
-        page_label = pdf.pages[item.page_number].get_label()
 
         # render the text on the left
         with pdf.use_text_style(self.get_text_style(pdf, item)):
+            max_page_number = self._max_page_number_placeholder or pdf.pages_count + 1
+            if pdf.toc_placeholder and pdf.toc_placeholder.allow_extra_pages:
+                page_label = pdf.page_label_placeholder(
+                    item.page_number,
+                    dummy_width_string=self._get_page_label_dummy_width(
+                        pdf, item.page_number, max_page_number
+                    ),
+                    align=Align.R,
+                )
+            else:
+                page_label = pdf.pages[item.page_number].get_label()
             indent = item.level * self.level_indent
             pdf.set_x(pdf.l_margin + indent)
             pdf.multi_cell(
@@ -252,9 +264,62 @@ class TableOfContents:
                 h=pdf.font_size * self.line_spacing,
             )
 
+    def _get_page_label_dummy_width(
+        self, pdf: "FPDF", page_number: int, max_page_number: int
+    ) -> str:
+        page_label = pdf.pages[page_number].get_page_label()
+        if page_label is None:
+            return "8" * max(3, len(str(max_page_number)))
+        style = page_label.get_style()
+        prefix = page_label.get_prefix()
+        if style is None:
+            return str(page_label) or "8" * max(3, len(str(max_page_number)))
+        last_page = max(1, page_label.get_start(), max_page_number)
+        if style == PageLabelStyle.NUMBER:
+            return prefix + "8" * max(3, len(str(last_page)))
+
+        font = pdf.current_font
+        cache_key = (
+            style,
+            prefix,
+            last_page,
+            id(font),
+            getattr(font, "fontkey", None),
+            getattr(font, "i", None),
+            pdf.font_size_pt,
+            pdf.font_stretching,
+            pdf.char_spacing,
+            repr(pdf.text_shaping),
+        )
+        if cache_key in self._page_label_placeholder_width_cache:
+            return self._page_label_placeholder_width_cache[cache_key]
+
+        if last_page <= 10_000:
+            labels = (
+                str(type(page_label)(style, prefix, start))
+                for start in range(1, last_page + 1)
+            )
+            dummy_width_string = max(labels, key=pdf.get_string_width)
+        elif style in (PageLabelStyle.UPPER_ROMAN, PageLabelStyle.LOWER_ROMAN):
+            letter = "M" if style == PageLabelStyle.UPPER_ROMAN else "m"
+            max_roman_length = last_page // 1000 + 4 * len(str(last_page))
+            dummy_width_string = prefix + letter * max_roman_length
+        else:
+            letter = "W" if style == PageLabelStyle.UPPER_LETTER else "w"
+            max_letter_length = (last_page - 1) // 26 + 1
+            dummy_width_string = prefix + letter * max_letter_length
+        self._page_label_placeholder_width_cache[cache_key] = dummy_width_string
+        return dummy_width_string
+
     def render_toc(self, pdf: "FPDF", outline: list[OutlineSection]) -> None:
         "This method can be overridden by subclasses to customize the Table of Contents style."
         assert pdf.toc_placeholder is not None
+        self._page_label_placeholder_width_cache.clear()
+        self._max_page_number_placeholder = (
+            pdf.pages_count + len(outline) + 1
+            if pdf.toc_placeholder.allow_extra_pages
+            else None
+        )
         for section in outline:
             if (
                 self.ignore_pages_before_toc

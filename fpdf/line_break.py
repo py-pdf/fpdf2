@@ -16,6 +16,7 @@ from typing import (
     Callable,
     NamedTuple,
     Optional,
+    Protocol,
     Sequence,
     cast,
 )
@@ -30,6 +31,13 @@ from .graphics_state import GraphicsState
 from .util import FloatTolerance, escape_parens
 
 StateStackType = GraphicsState
+
+
+class PageNumberTarget(Protocol):
+    def index(self) -> int: ...  # pragma: no cover  # pragma: no branch
+
+    def get_label(self) -> str: ...  # pragma: no cover  # pragma: no branch
+
 
 SOFT_HYPHEN = "\u00ad"
 HYPHEN = "\u002d"
@@ -451,6 +459,10 @@ class TotalPagesSubstitutionFragment(Fragment):
         self.uuid = uuid4()
         self.dummy_width_string = dummy_width_string
         self.align = Align.coerce(align) if align is not None else Align.L
+        self._substitution_description = "total page count"
+        self._overflow_guidance = (
+            "Use a longer alias with alias_nb_pages() to reserve more space."
+        )
         # Use dummy_width_string for layout phase width calculation if characters are not empty (non-cloned)
         # and text shaping is active.
         if self.characters and self.graphics_state.text_shaping:
@@ -532,10 +544,7 @@ class TotalPagesSubstitutionFragment(Fragment):
 
         if replacement_width > dummy_width:
             warnings.warn(
-                f"The total page count '{replacement_text}' is wider than the reserved "
-                f"alias width for '{alias_name}'. Use a longer alias with "
-                "alias_nb_pages() to reserve more space.",
-                UserWarning,
+                self._get_overflow_warning(replacement_text, alias_name), UserWarning
             )
 
         shift = self._get_alias_shift(dummy_width - replacement_width)
@@ -572,6 +581,52 @@ class TotalPagesSubstitutionFragment(Fragment):
                 )
 
         return super().render_pdf_text(*self._render_args, **self._render_kwargs)
+
+    def _get_overflow_warning(self, replacement_text: str, alias_name: str) -> str:
+        return (
+            f"The {self._substitution_description} '{replacement_text}' is wider "
+            f"than the reserved alias width for '{alias_name}'. "
+            f"{self._overflow_guidance}"
+        )
+
+
+class PageNumberSubstitutionFragment(TotalPagesSubstitutionFragment):
+    """A text fragment resolved against a page after ToC insertion is complete."""
+
+    def __init__(
+        self,
+        *args: Any,
+        target_page: PageNumberTarget,
+        page_label: bool = False,
+        **kwargs: Any,
+    ) -> None:
+        super().__init__(*args, **kwargs)
+        self.target_page = target_page
+        self.page_label = page_label
+        self._substitution_description = "page label" if page_label else "page number"
+        self._overflow_guidance = (
+            "Pass a longer dummy_width_string to the page number placeholder "
+            "to reserve more space."
+        )
+
+    def clone(
+        self, characters: list[str] | str = "", link: Optional[int | str] = None
+    ) -> "PageNumberSubstitutionFragment":
+        return PageNumberSubstitutionFragment(
+            characters=characters,
+            graphics_state=self.graphics_state,
+            k=self.k,
+            link=link,
+            dummy_width_string=self.dummy_width_string,
+            align=self.align,
+            target_page=self.target_page,
+            page_label=self.page_label,
+        )
+
+    def get_replacement_text(self) -> str:
+        if self.page_label:
+            return self.target_page.get_label()
+        return str(self.target_page.index())
 
 
 class TextLine(NamedTuple):
