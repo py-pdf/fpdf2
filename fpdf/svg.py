@@ -186,6 +186,49 @@ def _substitute_css_var(
     return "".join(parts).strip()
 
 
+def _cyclic_properties(references: dict[str, list[str]]) -> set[str]:
+    """
+    The properties that are part of a cycle of references: those of the strongly
+    connected components, found with Tarjan's algorithm, without recursion.
+    """
+    cyclic: set[str] = set()
+    order: dict[str, int] = {}
+    lowest: dict[str, int] = {}
+    stack: list[str] = []
+    on_stack: set[str] = set()
+    for root in references:
+        if root in order:
+            continue
+        pending = [(root, iter(references[root]))]
+        order[root] = lowest[root] = len(order)
+        stack.append(root)
+        on_stack.add(root)
+        while pending:
+            name, remaining = pending[-1]
+            reference = next(remaining, None)
+            if reference is not None:
+                if reference not in order:
+                    order[reference] = lowest[reference] = len(order)
+                    stack.append(reference)
+                    on_stack.add(reference)
+                    pending.append((reference, iter(references[reference])))
+                elif reference in on_stack:
+                    lowest[name] = min(lowest[name], order[reference])
+                continue
+            pending.pop()
+            if pending:
+                parent = pending[-1][0]
+                lowest[parent] = min(lowest[parent], lowest[name])
+            if lowest[name] == order[name]:
+                component = [stack.pop()]
+                while component[-1] != name:
+                    component.append(stack.pop())
+                on_stack.difference_update(component)
+                if len(component) > 1 or name in references[name]:
+                    cyclic.update(component)
+    return cyclic
+
+
 def _compute_custom_properties(
     own: dict[str, str], inherited: dict[str, Optional[str]]
 ) -> dict[str, Optional[str]]:
@@ -218,32 +261,26 @@ def _compute_custom_properties(
             return None
         return [name, references_of(name), 0]
 
+    for name in _cyclic_properties({name: references_of(name) for name in own}):
+        computed[name] = None
+        depths[name] = 0
+
     # without recursion, as a long chain of references would exceed its limit
     for root in own:
         frame = start(root) if root not in computed else None
         stack = [frame] if frame is not None else []
-        active: set[str] = {root} if stack else set()
         while stack:
             frame = stack[-1]
             name, references, index = frame
             if index < len(references):
                 frame[2] += 1
                 reference = references[index]
-                if reference in active:
-                    names = [pending[0] for pending in stack]
-                    for cyclic in names[names.index(reference) :]:
-                        computed[cyclic] = None
-                        depths[cyclic] = 0
-                elif reference not in computed:
+                if reference not in computed:
                     child = start(reference)
                     if child is not None:
                         stack.append(child)
-                        active.add(reference)
                 continue
             stack.pop()
-            active.discard(name)
-            if name in computed:
-                continue
             depth = max((depths[reference] + 1 for reference in references), default=0)
             depths[name] = depth
             computed[name] = (
@@ -261,14 +298,27 @@ def _compute_custom_properties(
 
 
 # the initial values of the properties that are not inherited and that a var() can set
-_INITIAL_VALUES = {"opacity": "1", "transform": "none"}
+_INITIAL_VALUES = {
+    "opacity": "1",
+    "transform": "none",
+    "stop-color": "black",
+    "stop-opacity": "1",
+}
+
+
+def _stop_color(color: str) -> Any:
+    return svgcolor(_light_color(color))
 
 
 def _is_valid_value(name: str, value: str) -> bool:
     """Whether the converter of a property accepts a value, as after a var()."""
     converter = svg_attr_map.get(name)
-    if name == "opacity":
+    if name in ("opacity", "stop-opacity"):
         converter = clamp_float(0.0, 1.0)
+    elif name == "stop-color":
+
+        converter = _stop_color
+
     elif name == "transform":
         converter = convert_transforms
     if converter is None:
@@ -2477,25 +2527,14 @@ class SVGObject:
     @staticmethod
     def _parse_gradient_stops(
         gradient_element: "Element",
-        custom_properties: Optional[
-            Callable[["Element"], dict[str, Optional[str]]]
-        ] = None,
+        style_map_for: Optional[Callable[["Element"], dict[str, Any]]] = None,
     ) -> list[tuple[float, DeviceRGB | DeviceGray]]:
         """
-        Parse <stop> children of a gradient element. A var() in the stop-color or
-        stop-opacity of a stop is replaced by its custom property, or else its
-        fallback; one that is invalid is the initial value.
+        Parse <stop> children of a gradient element. With style_map_for, the styles
+        of a stop come from the stylesheets and its style, with each var() replaced.
         """
         stops: list[tuple[float, DeviceRGB | DeviceGray]] = []
         opacity_converter = clamp_float(0.0, 1.0)
-
-        def resolve(
-            stop: "Element", value: Optional[str], initial: str
-        ) -> Optional[str]:
-            if value is None or "var(" not in value.lower():
-                return value
-            properties = custom_properties(stop) if custom_properties else {}
-            return _substitute_css_var(value, properties) or initial
 
         for stop_element in gradient_element:
             tag_name = without_ns(stop_element.tag)
@@ -2514,41 +2553,29 @@ class SVGObject:
             stop_color = None
             stop_opacity = 1.0
 
+            style_dict = (
+                style_map_for(stop_element)
+                if style_map_for
+                else _parse_style_attribute(stop_element.attrib.get("style", ""))
+            )
             if "stop-opacity" in stop_element.attrib:
                 try:
                     stop_opacity = opacity_converter(
-                        resolve(stop_element, stop_element.attrib["stop-opacity"], "1")
-                        or "1"
+                        stop_element.attrib.get("stop-opacity") or "1"
                     )
                 except ValueError:
                     pass
 
-            style = stop_element.attrib.get("style", "")
-            if style:
-                style_dict = _parse_style_attribute(style)
-                stop_color = resolve(
-                    stop_element, style_dict.get("stop-color"), "black"
-                )
-                stop_opacity_str = resolve(
-                    stop_element, style_dict.get("stop-opacity"), "1"
-                )
-                if stop_opacity_str:
-                    try:
-                        stop_opacity = opacity_converter(stop_opacity_str)
-                    except ValueError:
-                        LOGGER.warning(
-                            "Invalid stop-opacity value: %s", stop_opacity_str
-                        )
+            stop_color = style_dict.get("stop-color")
+            stop_opacity_str = style_dict.get("stop-opacity")
+            if stop_opacity_str:
+                try:
+                    stop_opacity = opacity_converter(stop_opacity_str)
+                except ValueError:
+                    LOGGER.warning("Invalid stop-opacity value: %s", stop_opacity_str)
 
             if stop_color is None:
-                stop_color = (
-                    resolve(
-                        stop_element,
-                        stop_element.attrib.get("stop-color", "black"),
-                        "black",
-                    )
-                    or "black"
-                )
+                stop_color = stop_element.attrib.get("stop-color", "black")
 
             try:
                 color_obj = svgcolor(_light_color(stop_color))
@@ -2683,7 +2710,7 @@ class SVGObject:
                 LOGGER.warning("Could not parse gradientTransform: %s", e)
 
         stops = (
-            self._parse_gradient_stops(stops_element, self._custom_properties)
+            self._parse_gradient_stops(stops_element, self._style_map_for)
             if stops_element is not None
             else []
         )
@@ -2766,7 +2793,7 @@ class SVGObject:
                 LOGGER.warning("Could not parse gradientTransform: %s", e)
 
         stops = (
-            self._parse_gradient_stops(stops_element, self._custom_properties)
+            self._parse_gradient_stops(stops_element, self._style_map_for)
             if stops_element is not None
             else []
         )

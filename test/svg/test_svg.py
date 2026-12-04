@@ -2476,3 +2476,56 @@ def test_svg_opacity_inherit(attributes):
     # the rect in the group keeps the opacity of the group, the other has none
     assert pdf_bytes.count(b"/ca 0.5") == 1
     assert pdf_bytes.count(b"/CA 0.5") == 1
+
+
+@pytest.mark.parametrize(
+    "properties",
+    [
+        "--a: var(--b) var(--c); --b: var(--a); --c: var(--b, lime)",
+        "--c: var(--b, lime); --b: var(--a); --a: var(--b) var(--c)",
+    ],
+)
+def test_svg_css_var_overlapping_cycles(properties):
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+        f'<rect width="5" height="5" style="{properties}; fill: var(--c, red)"/></svg>'
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    assert "1 0 0 rg" in output
+    assert "0 1 0 rg" not in output
+
+
+@pytest.mark.parametrize(
+    "stop, color",
+    [
+        ('<stop stop-color="var(--bad)"/>', "0 0 0"),
+        ('<stop style="stop-color: var(--bad)"/>', "0 0 0"),
+        ('<stop class="hot"/>', "0 1 0"),
+    ],
+)
+def test_svg_css_var_gradient_stops(stop, color):
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" '
+        'style="--bad: bogus; --lime: lime">'
+        "<style>.hot { stop-color: var(--lime) }</style>"
+        f'<linearGradient id="g">{stop}<stop offset="1" stop-color="blue"/>'
+        '</linearGradient><rect width="5" height="5" fill="url(#g)"/></svg>'
+    ).draw_to_page(pdf)
+    assert f"/C0 [{color}]" in bytes(pdf.output()).decode("latin-1")
+
+
+def test_svg_css_var_invalid_gradient_stop_opacity():
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" '
+        'style="--bad: bogus"><linearGradient id="g">'
+        '<stop stop-opacity=".3" style="stop-opacity: var(--bad)"/>'
+        "</linearGradient></svg>"
+    )
+    style = svg._style_map_for(svg._elements_by_id["#g"][0])
+    assert style["stop-opacity"] == "1"
