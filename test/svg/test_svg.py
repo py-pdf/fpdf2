@@ -2316,4 +2316,3 @@ def test_svg_opacity_inherit(attributes):
 )
 def test_svg_length_unit_in_any_case(length, same_as):
     assert fpdf.svg.resolve_length(length) == fpdf.svg.resolve_length(same_as)
-
