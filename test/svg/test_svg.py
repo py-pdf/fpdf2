@@ -2346,6 +2346,29 @@ def test_svg_percentage_size_in_the_units_of_the_document(unit):
             '<g font-size="10" stroke="red" stroke-width="2em"><rect {R} font-size="40"/></g>',
             b"/LW 20",
         ),
+        # relative to the font size of the <use>, for a group that it draws
+        (
+            (
+                '<defs><g id="u" stroke="red" stroke-width="1em"><rect {R}/></g></defs>'
+                '<use href="#u" font-size="40"/>'
+            ),
+            b"/LW 40",
+        ),
+        # the declaration of a nested group wins over the inherited width
+        (
+            (
+                '<g style="font-size:10;stroke:red;stroke-width:2em">'
+                '<g font-size="40" stroke-width="1em"><rect {R}/></g></g>'
+            ),
+            b"/LW 40",
+        ),
+        (
+            (
+                '<g style="font-size:10;stroke:red;stroke-width:2em">'
+                '<switch font-size="40" stroke-width="1em"><rect {R}/></switch></g>'
+            ),
+            b"/LW 40",
+        ),
     ],
     ids=(
         "attribute em",
@@ -2366,6 +2389,9 @@ def test_svg_percentage_size_in_the_units_of_the_document(unit):
         "use of a rectangle",
         "pattern",
         "computed where declared",
+        "use of a group",
+        "nested group declaration",
+        "nested switch declaration",
     ),
 )
 def test_svg_stroke_width_in_em_and_ex(element, width):

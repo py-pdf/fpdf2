@@ -1185,6 +1185,21 @@ def _resolve_relative_letter_spacing(
     style_map["letter-spacing"] = f"{float(match.group('value')) * factor * size}pt"
 
 
+def _keep_own_stroke_width(
+    element: "Element", local_style: dict[str, Any], style_map: dict[str, Any]
+) -> None:
+    """The stroke-width attribute of an element wins over an inherited width."""
+    value = _normalize_css_value(element.attrib.get("stroke-width"))
+    if (
+        value is not None
+        # only an inherited width can hide the attribute
+        and "stroke-width" in style_map
+        and "stroke-width" not in local_style
+        and value.strip().lower() != "inherit"
+    ):
+        style_map["stroke-width"] = value
+
+
 def _resolve_relative_stroke_width(style_map: dict[str, Any]) -> None:
     """
     Make a stroke-width in em or ex absolute, against the font size of the element
@@ -3218,10 +3233,8 @@ class SVGObject:
                     ):
                         found = True
                         break
-                    if (
-                        descendant.tag in shape_tags
-                        or descendant.tag in xmlns_lookup("svg", "path")
-                    ) and _is_em_length(
+                    # of a shape, or of a group that passes it to its shapes
+                    if _is_em_length(
                         self._style_map_for(descendant).get("stroke-width")
                         or descendant.attrib.get("stroke-width", "")
                     ):
@@ -3297,6 +3310,7 @@ class SVGObject:
             if key != "transform"
         }
         merged_style.update(local_style)
+        _keep_own_stroke_width(group, local_style, merged_style)
         _resolve_relative_font_size(merged_style, inherited_style)
         _resolve_relative_letter_spacing(merged_style, inherited_style)
         _resolve_relative_stroke_width(merged_style)
@@ -3435,6 +3449,7 @@ class SVGObject:
             if key != "transform"
         }
         merged_style.update(local_style)
+        _keep_own_stroke_width(switch, local_style, merged_style)
         _resolve_relative_font_size(merged_style, inherited_style)
         _resolve_relative_letter_spacing(merged_style, inherited_style)
         _resolve_relative_stroke_width(merged_style)
