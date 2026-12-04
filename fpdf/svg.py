@@ -3290,7 +3290,7 @@ class SVGObject:
             self._parents = {
                 child: parent for parent in self._root.iter() for child in parent
             }
-        ancestors = []
+        ancestors: list["Element"] = []
         while element in self._parents:
             element = self._parents[element]
             ancestors.append(element)
