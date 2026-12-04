@@ -629,6 +629,11 @@ def svg_opacity(opacitystr: str) -> Any:
     return clamp_float(0.0, 1.0)(opacitystr)
 
 
+def _is_inherit(value: Optional[str]) -> bool:
+    """Whether a property is left to the parent: not set, or the inherit keyword."""
+    return value is None or str(value).strip().lower() == "inherit"
+
+
 # the context paints that each property can take, and the property of the <use> they are
 _CONTEXT_PAINT_KEYWORDS = {
     "fill": {"context-fill": "fill", "context-stroke": "stroke"},
@@ -3139,6 +3144,9 @@ class SVGObject:
             font_style = {}
             if "font-size" in use_style:
                 font_style["font-size"] = use_style["font-size"]
+            if uses_context_paint and "color" in use_style:
+                # for a currentColor of a <use> drawn by this one
+                font_style["color"] = use_style["color"]
             context = (
                 self._context_paints_of_use(xref, style_map, inherited_style)
                 if uses_context_paint
@@ -3250,16 +3258,16 @@ class SVGObject:
             value = _get_attr_or_style(xref, attr, style_map)
             # else inherited, also as a presentation attribute of an ancestor
             node: Optional["Element"] = xref
-            while value in (None, "inherit") and node is not None:
+            while _is_inherit(value) and node is not None:
                 if node is enclosing_element:
                     value = enclosing_context[attr]
                     break
                 node = self._pattern_parents.get(node)
                 if node is not None:
                     value = _get_attr_or_style(node, attr, self._style_map_for(node))
-            if value in (None, "inherit"):
+            if _is_inherit(value):
                 value = (inherited_style or {}).get(attr)
-            if value is None:
+            if value is None or _is_inherit(value):
                 # not set on the <use> or anywhere above it: the initial value
                 value = {"fill": "black", "stroke": "none"}.get(attr, "1")
             elif _is_current_color(value):

@@ -1337,6 +1337,28 @@ class TestSVGObject:
         path = svg.base_group.path_items[0].path_items[0].path_items[0]
         assert path.style.fill_opacity == 1
 
+    @pytest.mark.parametrize(
+        "content",
+        [
+            '<defs><path id="p" d="M0 0H5V5z" color="blue" fill="context-stroke"/>'
+            '<use id="inner" href="#p" stroke="currentColor"/></defs>'
+            '<use href="#inner" color="red"/>',
+            '<defs><g id="g" fill="blue"><path d="M0 0H5V5z" fill="context-stroke"/>'
+            '</g></defs><g stroke="red"><use href="#g" stroke="INHERIT"/></g>',
+        ],
+    )
+    def test_svg_context_stroke_inherited_color_and_keyword_case(self, content):
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+            f"{content}</svg>"
+        ).draw_to_page(pdf)
+        output = bytes(pdf.output()).decode("latin-1")
+        # the fill in effect where the path is drawn
+        assert "1 0 0 rg 0 0 m" in output
+
     def test_svg_context_fill_through_a_group(self):
         # the fill of a group between the <use> and the path does not replace it
         svg = fpdf.svg.SVGObject(
