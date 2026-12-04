@@ -14,10 +14,11 @@ import colorsys
 import logging
 import math
 import re
+from contextlib import contextmanager
 from copy import copy, deepcopy
 from dataclasses import dataclass
 from os import PathLike
-from typing import TYPE_CHECKING, Any, Callable, NamedTuple, Optional
+from typing import TYPE_CHECKING, Any, Callable, Iterator, NamedTuple, Optional
 
 # nosemgrep: python.lang.security.use-defused-xml.use-defused-xml
 from xml.etree.ElementTree import fromstring as parse_xml_str  # nosec B405
@@ -2014,6 +2015,9 @@ class SVGObject:
             int,
             tuple[dict[tuple[int, "Element"], bool], dict[tuple[int, "Element"], bool]],
         ] = {}
+        # the element a <use> is copying: selectors do not match above it
+        self._shadow_root: Optional["Element"] = None
+        self._shadow_differs_cache: dict["Element", bool] = {}
         self.gradient_definitions: dict[str, GradientPaint] = (
             {}
         )  # Store parsed gradients by ID
@@ -2264,7 +2268,7 @@ class SVGObject:
                 compound = compounds[index]
                 result = compound.matches(element)
                 if result and index > 0:
-                    parent = self._pattern_parents.get(element)
+                    parent = self._selector_parent(element)
                     if parent is None:
                         result = False
                     elif compound.combinator == ">":
@@ -2280,7 +2284,7 @@ class SVGObject:
             chain: list["Element"] = []
             node = element
             while (index, node) not in ancestor_matched:
-                parent = self._pattern_parents.get(node)
+                parent = self._selector_parent(node)
                 chain.append(node)
                 if parent is None:
                     result = False
@@ -2296,6 +2300,41 @@ class SVGObject:
             return result
 
         return matches(len(compounds) - 1, tag)
+
+    def _selector_parent(self, element: "Element") -> Optional["Element"]:
+        """The parent that selectors see: none above the element a <use> copies."""
+        if element is self._shadow_root:
+            return None
+        return self._pattern_parents.get(element)
+
+    @contextmanager
+    def _in_shadow_tree(self, root: "Element") -> Iterator[None]:
+        """Match the selectors as in the copy of an element that a <use> draws."""
+        saved = (self._shadow_root, self._selector_rules_cache, self._selector_memos)
+        self._shadow_root = root
+        self._selector_rules_cache, self._selector_memos = {}, {}
+        try:
+            yield
+        finally:
+            (
+                self._shadow_root,
+                self._selector_rules_cache,
+                self._selector_memos,
+            ) = saved
+
+    def _shadow_tree_differs(self, element: "Element") -> bool:
+        """
+        Whether the selector rules of an element or a descendant are not the same in
+        the copy that a <use> draws, as one of them matches through an ancestor.
+        """
+        if not self.css_selector_rules:
+            return False
+        if element not in self._shadow_differs_cache:
+            in_document = [self._selector_rules_for(node) for node in element.iter()]
+            with self._in_shadow_tree(element):
+                in_copy = [self._selector_rules_for(node) for node in element.iter()]
+            self._shadow_differs_cache[element] = in_document != in_copy
+        return self._shadow_differs_cache[element]
 
     def _selector_rules_for(
         self, tag: "Element"
@@ -3247,7 +3286,9 @@ class SVGObject:
             return pdf_group
         self._record_resolved_elements(1 + referenced_cost)
         element = self._elements_by_id.get(ref)
-        if element is not None and self._has_em_lengths(element):
+        if element is not None and (
+            self._shadow_tree_differs(element) or self._has_em_lengths(element)
+        ):
             # the em and ex of the referenced shapes are relative to the font size
             # that the <use> gives them, as its copy inherits from it
             use_style = {**(inherited_style or {}), **style_map}
@@ -3255,7 +3296,17 @@ class SVGObject:
             font_style = {}
             if "font-size" in use_style:
                 font_style["font-size"] = use_style["font-size"]
-            referenced = self._rebuild_for_use(ref, element, font_style)
+            elif not self._has_em_lengths(element):
+                # the font size that the element has where it is defined
+                ancestor = self._pattern_parents.get(element)
+                while ancestor is not None:
+                    size = self._style_map_for(ancestor).get("font-size")
+                    if size is not None:
+                        font_style["font-size"] = size
+                        break
+                    ancestor = self._pattern_parents.get(ancestor)
+            with self._in_shadow_tree(element):
+                referenced = self._rebuild_for_use(ref, element, font_style)
         else:
             referenced = deepcopy(referenced)
         pattern_paints: dict[str, Optional[SVGPatternPaint]] = {}

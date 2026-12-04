@@ -2343,3 +2343,17 @@ def test_svg_opacity_inherit(attributes):
     # the rect in the group keeps the opacity of the group, the other has none
     assert pdf_bytes.count(b"/ca 0.5") == 1
     assert pdf_bytes.count(b"/CA 0.5") == 1
+
+
+@pytest.mark.parametrize("selector", ["defs rect", "#d > rect"])
+def test_svg_css_ancestor_selector_does_not_match_a_use_copy(selector):
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+        f"<style>{selector} {{ fill: red }}</style>"
+        '<defs id="d"><rect id="r" width="5" height="5"/></defs>'
+        '<use href="#r"/></svg>'
+    ).draw_to_page(pdf)
+    assert "1 0 0 rg" not in bytes(pdf.output()).decode("latin-1")
