@@ -39,12 +39,13 @@ class Transition(ABC):
 
     @staticmethod
     def _check_angle(direction: _AngleT, allowed: tuple[_AngleT, ...]) -> _AngleT:
-        "Return `direction` if it is one of the `allowed` angles, else raise ValueError"
-        if direction not in allowed:
-            *others, last = allowed
-            choices = f"{', '.join(str(angle) for angle in others)} or {last}"
-            raise ValueError(f"Unsupported direction '{direction}', must {choices}")
-        return direction
+        "Return `direction` normalized to the matching `allowed` angle, else raise ValueError"
+        for angle in allowed:
+            if direction == angle:
+                return angle
+        *others, last = allowed
+        choices = f"{', '.join(str(angle) for angle in others)} or {last}"
+        raise ValueError(f"Unsupported direction '{direction}', must {choices}")
 
 
 class SplitTransition(Transition):

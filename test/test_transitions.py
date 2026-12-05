@@ -75,6 +75,22 @@ def test_transition_serialize(transition, expected):
     assert transition.serialize() == expected
 
 
+def test_transition_angle_normalization():
+    for transition in (WipeTransition(False), WipeTransition(0.0)):
+        assert type(transition.direction) is int
+        assert transition.direction == 0
+        assert transition.serialize() == "<</Type /Trans /S /Wipe /Di 0>>"
+
+    fly_default = FlyTransition("H")
+    assert fly_default.direction is None
+    assert fly_default.serialize() == "<</Type /Trans /S /Fly /Di 0>>"
+
+    fly_explicit = FlyTransition("V", False)
+    assert type(fly_explicit.direction) is int
+    assert fly_explicit.direction == 0
+    assert fly_explicit.serialize() == "<</Type /Trans /S /Fly /Di 0>>"
+
+
 def test_transition_errors():
     pdf = FPDF()
     pdf.set_font("Helvetica", size=120)

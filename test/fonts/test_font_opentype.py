@@ -5,6 +5,7 @@ from pathlib import Path
 import pypdf
 from fontTools.cffLib import CFFFontSet
 from fontTools.ttLib import TTFont
+from pypdf.generic import ArrayObject, StreamObject
 
 from fpdf import FPDF
 
@@ -64,7 +65,9 @@ def test_name_keyed_cff_font_embeds_cff_font_program():
     # the TrueType format). A CIDToGIDMap is only allowed in a
     # CIDFontType2 (ISO 32000-1, 9.7.4.1)
     font = reader.pages[0]["/Resources"]["/Font"]["/F1"]
-    cid_font = font["/DescendantFonts"][0].get_object()
+    descendants = font["/DescendantFonts"]
+    assert isinstance(descendants, ArrayObject)
+    cid_font = descendants[0].get_object()
     assert cid_font["/Subtype"] == "/CIDFontType0"
     assert "/CIDToGIDMap" not in cid_font
 
@@ -78,7 +81,8 @@ def test_name_keyed_cff_font_embeds_cff_font_program():
 
     # Other than the ToUnicode CMap (type 2), the encoding CMap maps
     # codes to CIDs, so it has type 1 (Adobe Technical Note #5099)
-    encoding = font["/Encoding"].get_object()
+    encoding = font["/Encoding"]
+    assert isinstance(encoding, StreamObject)
     assert b"/CMapType 1 def" in encoding.get_data()
 
     # The CIDFont and its embedded encoding CMap must declare the same
