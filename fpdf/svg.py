@@ -96,6 +96,12 @@ TRANSFORM_GETTER = re.compile(
     r"(matrix|rotate|scale|scaleX|scaleY|skew|skewX|skewY|translate|translateX|translateY)\(([^()]*)\)"
 )
 
+# Two numbers of a transform need nothing between them before a sign or a second
+# decimal point, as in "translate(10-5)" or "scale(.5.5)"
+_ADJACENT_NUMBERS_RE = re.compile(
+    r"(?<=[\d.a-z%])(?<![\d.]e)(?=[+-])|(\.\d+)(?=\.)", re.IGNORECASE
+)
+
 # One coordinate of a points attribute, with the whitespace and comma that may follow it
 COORDINATE_RE = re.compile(r"\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*,?")
 CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
@@ -1743,7 +1749,7 @@ def convert_transforms(tfstr: str) -> Transform:
     # pylint: disable=redefined-loop-name
     transform = Transform.identity()
     for tf_type, args in parsed:
-        args = args.strip()
+        args = _ADJACENT_NUMBERS_RE.sub(r"\1 ", args.strip())
         if tf_type == "matrix":
             a, b, c, d, e, f = tuple(float(n) for n in NUMBER_SPLIT.split(args))
             transform = Transform(a, b, c, d, e, f) @ transform
