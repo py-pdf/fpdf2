@@ -374,8 +374,28 @@ class FlexTemplate:
         if element.get("underline"):
             style += "U"
         self.splitting_pdf.set_font(element["font"], style, element["size"])
-        w_cell = element["w"] if "w" in element else element["x2"] - element["x1"]
-        h_cell = element["h"] if "h" in element else element["y2"] - element["y1"]
+        # Without w (resp. h), a cursor-relative element's size depends on the
+        # cursor position at render time, so it cannot be determined here.
+        if "w" in element:
+            w_cell = element["w"]
+        elif "x1" in element and "x2" in element:
+            w_cell = element["x2"] - element["x1"]
+        else:
+            raise ValueError(
+                f"Cannot split text for element '{element['name']}': its width"
+                " depends on the cursor position. Please specify 'w' or both"
+                " 'x1' and 'x2'."
+            )
+        if "h" in element:
+            h_cell = element["h"]
+        elif "y1" in element and "y2" in element:
+            h_cell = element["y2"] - element["y1"]
+        else:
+            raise ValueError(
+                f"Cannot split text for element '{element['name']}': its height"
+                " depends on the cursor position. Please specify 'h' or both"
+                " 'y1' and 'y2'."
+            )
         return self.splitting_pdf.multi_cell(  # type: ignore[return-value]
             w=w_cell,
             h=h_cell,

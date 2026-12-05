@@ -312,6 +312,11 @@ requiring manually calculated coordinates.
 This approach is especially useful for dynamically generated content,
 such as descriptions, addresses, and invoice items.
 
+Note that `split_multicell()` needs to know the size of the text cell
+independently of the cursor position. For relative text elements used with
+it, specify `w` and `h` (or `x1`/`x2` and `y1`/`y2`); otherwise a
+`ValueError` is raised.
+
 Fields that are not relevant to a specific element type will be ignored there,
 but if not left empty, they must still adhere to the specified data type (in dicts, string fields may be None).
 

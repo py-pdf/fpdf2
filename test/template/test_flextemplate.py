@@ -1509,3 +1509,38 @@ def test_xy_pos_partially_relative_text(elements, expected_cell_xy):
     assert (w, h) == pytest.approx((40, 10))
     assert pdf.get_x() == pytest.approx(expected_cell_xy[0] + 40)
     assert pdf.get_y() == pytest.approx(expected_cell_xy[1])
+
+
+def test_split_multicell_cursor_dependent_size():
+    pdf = FPDF()
+    pdf.add_page()
+    templ = FlexTemplate(
+        pdf,
+        elements=[
+            # x2 without x1: width depends on the cursor x position
+            {
+                "name": "no_x1",
+                "type": "T",
+                "x2": 80,
+                "h": 5,
+                "font": "helvetica",
+                "size": 10,
+            },
+            # neither h nor y1: height depends on the cursor y position
+            {"name": "no_y1", "type": "T", "w": 60, "font": "helvetica", "size": 10},
+            # w and h: size is fully defined
+            {
+                "name": "w_h",
+                "type": "T",
+                "w": 60,
+                "h": 5,
+                "font": "helvetica",
+                "size": 10,
+            },
+        ],
+    )
+    with raises(ValueError, match="'x1' and 'x2'"):
+        templ.split_multicell("some text", "no_x1")
+    with raises(ValueError, match="'y1' and 'y2'"):
+        templ.split_multicell("some text", "no_y1")
+    assert templ.split_multicell("some text", "w_h") == ["some text"]
