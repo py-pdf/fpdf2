@@ -378,6 +378,12 @@ test_svg_transforms = (
         id="combined transforms with exponents",
     ),
     pytest.param(
+        "translate(10-5) scale(.5.5) matrix(1 0 0 1-1e-1+2)",
+        Transform.translation(x=-0.1, y=2).scale(0.5, 0.5).translate(10, -5),
+        no_error(),
+        id="numbers without a separator",
+    ),
+    pytest.param(
         "matrix(1,2,3,4,5,6)",
         Transform(1, 2, 3, 4, 5, 6),
         no_error(),
