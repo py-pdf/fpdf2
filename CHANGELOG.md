@@ -20,6 +20,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 ### Added
 * Chinese translation of the [Tuto 7 - Creating PDF/A Documents](https://py-pdf.github.io/fpdf2/Tutorial-zh.html#-pdfa) tutorial section - _cf._ [issue #267](https://github.com/py-pdf/fpdf2/issues/267) - _cf._ [PR #2138](https://github.com/py-pdf/fpdf2/pull/2138) - thanks to @zheng-guannan577*
 * `FPDF.write_html()` makes the `id` of an element, and the `name` of an `<a>`, a named destination, so that `<a href="#...">` links within the document work, like in browsers, instead of raising `FPDFException: Named destination ... was referenced but never set` - thanks to @RavSinghChandan
+* Support cursor-relative positioning of text elements in FlexTemplate. Text elements can now use the current PDF cursor position instead of fixed coordinates. Added `w` and `h` properties to define template element dimensions, and `new_x` and `new_y` properties to control the cursor position after rendering. This simplifies layouts with dynamically sized and multi-line text.
 ### Fixed
 * `FPDF.rect()` and `FPDF.arc()` now raise a clear `ValueError` for a NaN or infinite position or dimension, instead of writing `nan` or `inf` into the page, which is not a valid PDF number
 * `FPDF.cell()`, `FPDF.multi_cell()` and `FPDF.write()` now raise a `ValueError` for a non-finite `w` or `h`, instead of writing `nan` into the content stream and corrupting the current position
@@ -135,7 +136,6 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * Count newly rendered SVG pattern tiles toward the SVG complexity limit.
 * `FPDF.add_link()` and `FPDF.set_link()` now require a finite numeric `zoom` or the default `"null"` value, preventing invalid zoom strings from altering the generated PDF structure.
 * Reject Windows UNC and device paths when loading images, including images referenced from HTML and SVG, to prevent a resource access policy bypass.
-* Support cursor-relative positioning of text elements in FlexTemplate. Text elements can now use the current PDF cursor position instead of fixed coordinates. Added `w` and `h` properties to define template element dimensions, and `new_x` and `new_y` properties to control the cursor position after rendering. This simplifies layouts with dynamically sized and multi-line text.
 
 ## [2.9.0] - 2026-10-29
 ### Added
