@@ -865,10 +865,17 @@ class FlexTemplate:
                         self.handlers[handler_name](**ele)
                 # need to move cursor if absolute new positions are requested
                 # and offsets are applied
-                if "new_x" in ele and ele["new_x"] in ["LMARGIN", "RMARGIN"]:
+                # (coerce, as FPDF.cell() accepts these values case-insensitively)
+                if ele.get("new_x") is not None and XPos.coerce(ele["new_x"]) in (
+                    XPos.LMARGIN,
+                    XPos.RMARGIN,
+                ):
                     self.pdf.set_x(self.pdf.get_x() + offsetx)
 
-                if "new_y" in ele and ele["new_y"] in ["TMARGIN", "BMARGIN"]:
+                if ele.get("new_y") is not None and YPos.coerce(ele["new_y"]) in (
+                    YPos.TMARGIN,
+                    YPos.BMARGIN,
+                ):
                     current_x = self.pdf.get_x()
                     self.pdf.set_y(self.pdf.get_y() + offsety)
                     self.pdf.set_x(current_x)  # set_y is overwriting x!

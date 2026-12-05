@@ -1544,3 +1544,38 @@ def test_split_multicell_cursor_dependent_size():
     with raises(ValueError, match="'y1' and 'y2'"):
         templ.split_multicell("some text", "no_y1")
     assert templ.split_multicell("some text", "w_h") == ["some text"]
+
+
+@pytest.mark.parametrize(
+    "new_x, new_y",
+    [
+        ("LMARGIN", "TMARGIN"),
+        ("lmargin", "tmargin"),
+        ("LMargin", "TMargin"),
+    ],
+)
+def test_xy_pos_margin_values_case_insensitive(new_x, new_y):
+    # FPDF.cell() accepts new_x/new_y case-insensitively,
+    # the offsets must be applied for all spellings.
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica")
+    FlexTemplate(
+        pdf,
+        elements=[
+            {
+                "name": "text",
+                "type": "T",
+                "x1": 0,
+                "y1": 0,
+                "w": 20,
+                "h": 5,
+                "text": "x",
+                "new_x": new_x,
+                "new_y": new_y,
+            }
+        ],
+    ).render(offsetx=30, offsety=40)
+
+    assert pdf.get_x() == pytest.approx(pdf.l_margin + 30)
+    assert pdf.get_y() == pytest.approx(pdf.t_margin + 40)
