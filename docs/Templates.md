@@ -237,7 +237,10 @@ subsequent elements depends on the amount of text rendered.
 
 For text elements, `x1` and `y1` can be omitted to use the current cursor
 position. The `w` and `h` properties define the dimensions of the text
-cell. The `new_x` and `new_y` properties control the cursor position
+cell. If `h` (and `y2`) is omitted, the line height of the font is used.
+If `w` (and `x2`) is omitted, a single line cell is as wide as its text,
+and a multiline cell extends up to the right page margin.
+The `new_x` and `new_y` properties control the cursor position
 after rendering the text.
 
 The following values are supported:
@@ -314,8 +317,8 @@ such as descriptions, addresses, and invoice items.
 
 Note that `split_multicell()` needs to know the size of the text cell
 independently of the cursor position. For relative text elements used with
-it, specify `w` and `h` (or `x1`/`x2` and `y1`/`y2`); otherwise a
-`ValueError` is raised.
+it, specify `w` (or both `x1` and `x2`), and do not give `y2` without `y1`
+(unless `h` is given); otherwise a `ValueError` is raised.
 
 Fields that are not relevant to a specific element type will be ignored there,
 but if not left empty, they must still adhere to the specified data type (in dicts, string fields may be None).

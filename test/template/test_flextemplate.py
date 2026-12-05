@@ -1526,8 +1526,17 @@ def test_split_multicell_cursor_dependent_size():
                 "font": "helvetica",
                 "size": 10,
             },
-            # neither h nor y1: height depends on the cursor y position
-            {"name": "no_y1", "type": "T", "w": 60, "font": "helvetica", "size": 10},
+            # y2 without y1: height depends on the cursor y position
+            {
+                "name": "no_y1",
+                "type": "T",
+                "w": 60,
+                "y2": 80,
+                "font": "helvetica",
+                "size": 10,
+            },
+            # neither h nor y2: default line height, not cursor dependent
+            {"name": "no_h", "type": "T", "w": 60, "font": "helvetica", "size": 10},
             # w and h: size is fully defined
             {
                 "name": "w_h",
@@ -1544,6 +1553,7 @@ def test_split_multicell_cursor_dependent_size():
     with raises(ValueError, match="'y1' and 'y2'"):
         templ.split_multicell("some text", "no_y1")
     assert templ.split_multicell("some text", "w_h") == ["some text"]
+    assert len(templ.split_multicell("some text " * 20, "no_h")) > 1
 
 
 @pytest.mark.parametrize(
@@ -1579,3 +1589,61 @@ def test_xy_pos_margin_values_case_insensitive(new_x, new_y):
 
     assert pdf.get_x() == pytest.approx(pdf.l_margin + 30)
     assert pdf.get_y() == pytest.approx(pdf.t_margin + 40)
+
+
+def _spy_text_calls(pdf):
+    """Record (method, x, y, w, h) of every outermost, non dry-run
+    cell()/multi_cell() call."""
+    calls = []
+    depth = [0]  # multi_cell(dry_run=True) calls itself again internally
+    for name in ("cell", "multi_cell"):
+        orig = getattr(pdf, name)
+
+        def spy(*args, _orig=orig, _name=name, **kwargs):
+            if depth[0] == 0 and not kwargs.get("dry_run"):
+                calls.append(
+                    (_name, pdf.get_x(), pdf.get_y(), kwargs["w"], kwargs["h"])
+                )
+            depth[0] += 1
+            try:
+                return _orig(*args, **kwargs)
+            finally:
+                depth[0] -= 1
+
+        setattr(pdf, name, spy)
+    return calls
+
+
+@pytest.mark.parametrize(
+    "element, expected_method, expected_w",
+    [
+        # no w/x2: single line cell fits the text width
+        ({"x1": 10}, "cell", None),
+        ({}, "cell", None),
+        # no w/x2: multi_cell extends up to the right margin
+        ({"multiline": True}, "multi_cell", 0),
+        ({"multiline": False}, "cell", 0),
+        # given w is used as is
+        ({"w": 20}, "cell", 20),
+    ],
+    ids=["x1_only", "relative", "multiline", "trimmed", "w_only"],
+)
+def test_text_size_defaults_without_w_h(element, expected_method, expected_w):
+    # Without h/y2 (resp. w/x2) the size of a cursor-relative text element
+    # must fall back to the defaults of cell()/multi_cell(), not be computed
+    # relative to coordinate 0 (which gave negative sizes).
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica")
+    pdf.set_xy(20, 100)
+    calls = _spy_text_calls(pdf)
+    FlexTemplate(
+        pdf, elements=[{"name": "a", "type": "T", "text": "Hello", **element}]
+    ).render()
+
+    assert len(calls) == 1
+    method, _, y, w, h = calls[0]
+    assert method == expected_method
+    assert y == pytest.approx(100)
+    assert w == expected_w
+    assert h is None

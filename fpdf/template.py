@@ -148,11 +148,9 @@ class FlexTemplate:
             for k in ("x1", "y1", "x2", "y2"):
                 if k not in e and not cursor_text:
                     raise KeyError(f"Mandatory key '{k}' missing in input data")
-            if cursor_text and "y2" not in e:
-                if "h" in e:
-                    e["y2"] = e.get("y1", 0) + e["h"]
-                else:
-                    e["y2"] = e.get("y1", 0)
+            # Cursor-positioned text without h/y2 (resp. w/x2) is deliberately
+            # left without y2 (resp. x2): its size then defaults to the font's
+            # line height (resp. to the text width or up to the right margin).
             if not "size" in e and e["type"] == "C39":
                 if "w" in e:
                     e["size"] = e["w"]
@@ -386,10 +384,13 @@ class FlexTemplate:
                 " depends on the cursor position. Please specify 'w' or both"
                 " 'x1' and 'x2'."
             )
+        h_cell: Optional[float]
         if "h" in element:
             h_cell = element["h"]
         elif "y1" in element and "y2" in element:
             h_cell = element["y2"] - element["y1"]
+        elif "y2" not in element:
+            h_cell = None  # default line height, like when rendering
         else:
             raise ValueError(
                 f"Cannot split text for element '{element['name']}': its height"
@@ -411,8 +412,8 @@ class FlexTemplate:
         *_: Any,
         x1: Optional[float] = None,
         y1: Optional[float] = None,
-        x2: float = 0,
-        y2: float = 0,
+        x2: Optional[float] = None,
+        y2: Optional[float] = None,
         w: Optional[float] = None,
         h: Optional[float] = None,
         text: str = "",
@@ -463,8 +464,20 @@ class FlexTemplate:
                 pdf.get_x() if x1 is None else x1,
                 pdf.get_y() if y1 is None else y1,
             )
-        width = w if w is not None else x2 - (x1 if x1 is not None else pdf.get_x())
-        height = h if h is not None else y2 - (y1 if y1 is not None else pdf.get_y())
+        # Without any width (w/x2) or height (h/y2) information, fall back to
+        # the defaults of cell()/multi_cell(): text width (single line) or up
+        # to the right margin (multi_cell), and the font's line height.
+        width: Optional[float] = None
+        if w is not None:
+            width = w
+        elif x2 is not None:
+            width = x2 - (x1 if x1 is not None else pdf.get_x())
+        height: Optional[float] = None
+        if h is not None:
+            height = h
+        elif y2 is not None:
+            height = y2 - (y1 if y1 is not None else pdf.get_y())
+        mc_width = 0 if width is None else width  # multi_cell() needs a number
 
         # set default values, because cell() does not know how to
         # treat None as value for new_x, new_y
@@ -487,7 +500,7 @@ class FlexTemplate:
             )
         elif multiline:  # automatic word - warp
             pdf.multi_cell(
-                w=width,
+                w=mc_width,
                 h=height,
                 text=text,
                 border=0,
@@ -499,7 +512,7 @@ class FlexTemplate:
             )
         else:  # trim to fit exactly the space defined
             text = pdf.multi_cell(  # type: ignore[index,assignment]
-                w=width,
+                w=mc_width,
                 h=height,
                 text=text,
                 align=align,
@@ -508,7 +521,7 @@ class FlexTemplate:
                 output="LINES",
             )[0]
             pdf.cell(
-                w=width,
+                w=mc_width,
                 h=height,
                 text=text,
                 border=0,
