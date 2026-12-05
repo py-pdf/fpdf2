@@ -1399,3 +1399,113 @@ def test_xy_pos_for_non_text_template():
 
     assert pdf.get_x() == pytest.approx(30.0)
     assert pdf.get_y() == pytest.approx(40.0)
+
+
+def test_xy_pos_for_empty_absolute_text():
+    # An empty legacy (absolute) text element is skipped and must not
+    # move the cursor, even when scale and offsets are applied.
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica")
+    pdf.set_xy(20, 30)
+    FlexTemplate(
+        pdf,
+        elements=[
+            {
+                "name": "blank",
+                "type": "T",
+                "x1": 10,
+                "y1": 10,
+                "x2": 50,
+                "y2": 20,
+                "text": "",
+            }
+        ],
+    ).render(offsetx=40, offsety=50, scale=2)
+
+    assert pdf.get_x() == pytest.approx(20.0)
+    assert pdf.get_y() == pytest.approx(30.0)
+
+
+def test_xy_pos_after_skipped_relative_text():
+    # A skipped (empty) relative text element must not consume the initial
+    # scaling/offset of the cursor: the next rendered element still starts
+    # at the scaled and offset cursor position.
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica")
+    pdf.set_xy(20, 30)
+    FlexTemplate(
+        pdf,
+        elements=[
+            {"name": "blank", "type": "T", "w": 10, "h": 5, "text": ""},
+            {"name": "text", "type": "T", "w": 10, "h": 5, "text": "x", "priority": 1},
+        ],
+    ).render(offsetx=40, offsety=50, scale=2)
+
+    # start at (20 * 2 + 40, 30 * 2 + 50), then move right by w * scale
+    assert pdf.get_x() == pytest.approx(100.0)
+    assert pdf.get_y() == pytest.approx(110.0)
+
+
+@pytest.mark.parametrize(
+    "elements, expected_cell_xy",
+    [
+        # only x1 given: x from x1, y from the scaled/offset cursor
+        (
+            [{"name": "a", "type": "T", "x1": 10, "w": 20, "h": 5, "text": "x"}],
+            (10 * 2 + 40, 30 * 2 + 50),
+        ),
+        # only y1 given: x from the scaled/offset cursor, y from y1
+        (
+            [{"name": "a", "type": "T", "y1": 10, "w": 20, "h": 5, "text": "x"}],
+            (20 * 2 + 40, 10 * 2 + 50),
+        ),
+        # a skipped blank absolute element must not consume the cursor scaling
+        (
+            [
+                {
+                    "name": "b",
+                    "type": "T",
+                    "x1": 10,
+                    "y1": 10,
+                    "x2": 50,
+                    "y2": 20,
+                    "text": "",
+                },
+                {
+                    "name": "a",
+                    "type": "T",
+                    "x1": 10,
+                    "w": 20,
+                    "h": 5,
+                    "text": "x",
+                    "priority": 1,
+                },
+            ],
+            (10 * 2 + 40, 30 * 2 + 50),
+        ),
+    ],
+    ids=["x1_only", "y1_only", "blank_abs_then_x1_only"],
+)
+def test_xy_pos_partially_relative_text(elements, expected_cell_xy):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica")
+    pdf.set_xy(20, 30)
+    cells = []
+    orig_cell = pdf.cell
+
+    def spy_cell(*args, **kwargs):
+        cells.append((pdf.get_x(), pdf.get_y(), kwargs["w"], kwargs["h"]))
+        return orig_cell(*args, **kwargs)
+
+    pdf.cell = spy_cell
+    FlexTemplate(pdf, elements=elements).render(offsetx=40, offsety=50, scale=2)
+
+    assert len(cells) == 1
+    x, y, w, h = cells[0]
+    assert (x, y) == pytest.approx(expected_cell_xy)
+    assert (w, h) == pytest.approx((40, 10))
+    assert pdf.get_x() == pytest.approx(expected_cell_xy[0] + 40)
+    assert pdf.get_y() == pytest.approx(expected_cell_xy[1])

@@ -786,11 +786,23 @@ class FlexTemplate:
         with self.pdf.local_context():
             for element in sorted_elements:
                 ele = element.copy()  # don't want to modify the callers original
-                # set the cursor once if text elements are given
-                if ele["type"].upper() == "T" and first_text:
-                    self.pdf.set_xy(scaled_cursor_x, scaled_cursor_y)
-                    first_text = False
                 ele["text"] = self.texts.get(ele["name"].lower(), ele.get("text", ""))
+                # Apply scale/offset to the starting cursor once, for the first
+                # text element that is actually rendered. Skipped (empty) text
+                # elements must leave the cursor untouched, and elements with
+                # absolute x1/y1 position themselves.
+                if (
+                    first_text
+                    and ele["type"].upper() == "T"
+                    and (
+                        ele["text"]
+                        or ele.get("new_x") is not None
+                        or ele.get("new_y") is not None
+                    )
+                ):
+                    if "x1" not in ele or "y1" not in ele:
+                        self.pdf.set_xy(scaled_cursor_x, scaled_cursor_y)
+                    first_text = False
                 if scale != 1.0:
                     if "w" in ele:
                         ele["w"] *= scale
