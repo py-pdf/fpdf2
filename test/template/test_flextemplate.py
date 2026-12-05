@@ -1647,3 +1647,94 @@ def test_text_size_defaults_without_w_h(element, expected_method, expected_w):
     assert y == pytest.approx(100)
     assert w == expected_w
     assert h is None
+
+
+def test_text_override_with_empty_string_is_skipped():
+    # Blanking an element with default text via template[name] = "" must
+    # skip it, without consuming the initial scaling of the cursor.
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica")
+    pdf.set_xy(20, 30)
+    templ = FlexTemplate(
+        pdf,
+        elements=[
+            {"name": "a", "type": "T", "w": 10, "h": 5, "text": "default"},
+            {"name": "b", "type": "T", "w": 10, "h": 5, "text": "x", "priority": 1},
+        ],
+    )
+    templ["a"] = ""
+    calls = _spy_text_calls(pdf)
+    templ.render(offsetx=40, offsety=50, scale=2)
+
+    assert [c[1:3] for c in calls] == [pytest.approx((80, 110))]
+
+
+def test_rotation_pivot_of_relative_text():
+    # The rotation pivot of a cursor-relative element is the scaled and
+    # offset cursor position.
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica")
+    pdf.set_xy(20, 30)
+    pivots = []
+    orig_rotation = pdf.rotation
+
+    def spy_rotation(angle, x=None, y=None):
+        pivots.append((angle, x, y))
+        return orig_rotation(angle, x, y)
+
+    pdf.rotation = spy_rotation
+    FlexTemplate(
+        pdf,
+        elements=[
+            {"name": "a", "type": "T", "w": 10, "h": 5, "text": "x", "rotate": 90}
+        ],
+    ).render(offsetx=40, offsety=50, scale=2)
+
+    assert pivots == [(90, pytest.approx(80), pytest.approx(110))]
+
+
+def test_x2_without_x1_scaled():
+    # Without x1, the cell spans from the (scaled) cursor to the scaled x2.
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica")
+    pdf.set_xy(20, 30)
+    calls = _spy_text_calls(pdf)
+    FlexTemplate(
+        pdf, elements=[{"name": "a", "type": "T", "x2": 60, "h": 5, "text": "x"}]
+    ).render(offsetx=10, scale=2)
+
+    _, x, y, w, h = calls[0]
+    assert (x, y) == pytest.approx((50, 60))
+    assert (w, h) == pytest.approx((80, 10))
+    assert pdf.get_x() == pytest.approx(130)
+
+
+def test_relative_text_from_csv(tmp_path):
+    # CSV columns: name;type;x1;y1;x2;y2;font;size;bold;italic;underline;
+    # foreground;background;align;text;priority;multiline;rotate;wrapmode;
+    # keep_aspect_ratio;w;h;new_x;new_y
+    csv_path = tmp_path / "relative.csv"
+    rows = [
+        "a;T;;;;;helvetica;10;0;0;0;0;;L;hello;0;;;;;20;5;lmargin;next",
+        "b;T;;;;;helvetica;10;0;0;0;0;;L;world;1;;;;;20;5;;",
+    ]
+    csv_path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica")
+    pdf.set_xy(20, 30)
+    templ = FlexTemplate(pdf)
+    templ.parse_csv(csv_path, delimiter=";", encoding="utf-8")
+    calls = _spy_text_calls(pdf)
+    templ.render(offsetx=30)
+
+    # "a" starts at the offset cursor; "lmargin" (lower case) gets the offset,
+    # "next" moves below it; "b" (empty new_x/new_y) follows from there.
+    assert [c[1:3] for c in calls] == [
+        pytest.approx((50, 30)),
+        pytest.approx((pdf.l_margin + 30, 35)),
+    ]
+    assert pdf.get_x() == pytest.approx(pdf.l_margin + 30 + 20)
