@@ -256,6 +256,41 @@ logging.getLogger("fpdf.svg").propagate = False
 - basic CSS styling via `style="..."` attributes and class rules in `<style>` tags
 - clipping paths
 - gradients: `<linearGradient>` and `<radialGradient>` elements with stops, opacity, transforms, and spread methods
+- limited SVG markers on `<line>`, `<polyline>`, and `<path>` elements (see below)
+
+### SVG markers ###
+
+Markers can be defined inside `<defs>` and referenced by their ID. `fpdf2`
+supports `marker-start` and `marker-end` on `<line>` elements, `marker-mid` on
+`<polyline>` elements, and all three marker positions on `<path>` elements.
+Path markers work on line segments, cubic and quadratic Bézier curves, and
+elliptical arcs. Endpoint markers follow the tangent of the first or last
+segment; mid-markers at joins follow the angle bisector of the adjoining
+segment tangents.
+
+The marker must use `orient="auto"` and
+`markerUnits="userSpaceOnUse"`. Markers with a `viewBox`, or the default
+`markerUnits="strokeWidth"`, are not supported. Marker properties are inherited
+from parent groups, and markers are retained when a marked element is
+referenced with `<use>`. The marked element's opacity and clipping also apply
+to its markers.
+
+```xml
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10"
+            refX="9" refY="5" orient="auto"
+            markerUnits="userSpaceOnUse">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="red"/>
+    </marker>
+  </defs>
+  <line x1="10" y1="10" x2="110" y2="10"
+        marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <polyline points="10,40 60,25 110,40" marker-mid="url(#arrow)"/>
+  <path d="M 10 70 Q 60 45 110 70"
+        marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+</svg>
+```
 
 ## Currently Unsupported Notable SVG Features ##
 
@@ -269,7 +304,7 @@ rendering as a completely blank PDF.
 
 There are some common SVG features that are currently **unsupported**, but that `fpdf2` could end up supporting with the help of contributors :
 
-- `<marker>`
+- markers on shapes other than the supported `<line>`, `<polyline>`, and `<path>` cases above
 - `<pattern>`
 - embedded non-image content (including nested SVGs)
 - `<textPath>`

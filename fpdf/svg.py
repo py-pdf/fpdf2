@@ -25,6 +25,7 @@ from xml.etree.ElementTree import fromstring as parse_xml_str  # nosec B405
 from fontTools.svgLib.path import (
     parse_path,  # pyright: ignore[reportUnknownVariableType]
 )
+from fontTools.svgLib.path.arc import EllipticalArc
 
 from . import html
 from .drawing import (
@@ -1922,9 +1923,140 @@ def svg_path_converter(pdf_path: PaintedPath, svg_path: str) -> None:
         raise ValueError("Path does not start with move item")
 
 
+class _PathMarkerSegment(NamedTuple):
+    """A path segment's endpoints and tangent vectors at both ends."""
+
+    start: tuple[float, float]
+    end: tuple[float, float]
+    outgoing_tangent: tuple[float, float]
+    incoming_tangent: tuple[float, float]
+
+
+class _PathMarkerPen:
+    """Collect SVG path segments and their endpoint tangents for marker placement."""
+
+    def __init__(self) -> None:
+        """Initialize an empty collection of marker-bearing subpaths."""
+        self.subpaths: list[list[_PathMarkerSegment]] = []
+        self.current_point: Optional[tuple[float, float]] = None
+        self.subpath_start: Optional[tuple[float, float]] = None
+
+    def moveTo(self, point: tuple[float, float]) -> None:
+        """Start a new subpath at ``point``."""
+        self.current_point = self.subpath_start = point
+        self.subpaths.append([])
+
+    def _add_segment(
+        self,
+        endpoint: tuple[float, float],
+        outgoing_tangent: tuple[float, float],
+        incoming_tangent: tuple[float, float],
+    ) -> None:
+        """Record one segment and advance the current point."""
+        assert self.current_point is not None
+        self.subpaths[-1].append(
+            _PathMarkerSegment(
+                self.current_point, endpoint, outgoing_tangent, incoming_tangent
+            )
+        )
+        self.current_point = endpoint
+
+    def lineTo(self, point: tuple[float, float]) -> None:
+        """Record a straight segment, whose tangent is constant."""
+        assert self.current_point is not None
+        tangent = (point[0] - self.current_point[0], point[1] - self.current_point[1])
+        self._add_segment(point, tangent, tangent)
+
+    def curveTo(
+        self,
+        control1: tuple[float, float],
+        control2: tuple[float, float],
+        endpoint: tuple[float, float],
+    ) -> None:
+        """Record a cubic Bézier segment using its endpoint derivatives."""
+        start = self.current_point
+        assert start is not None
+        outgoing = (control1[0] - start[0], control1[1] - start[1])
+        if outgoing == (0, 0):
+            outgoing = (control2[0] - start[0], control2[1] - start[1])
+        if outgoing == (0, 0):
+            outgoing = (endpoint[0] - start[0], endpoint[1] - start[1])
+        incoming = (endpoint[0] - control2[0], endpoint[1] - control2[1])
+        if incoming == (0, 0):
+            incoming = (endpoint[0] - control1[0], endpoint[1] - control1[1])
+        if incoming == (0, 0):
+            incoming = (endpoint[0] - start[0], endpoint[1] - start[1])
+        self._add_segment(endpoint, outgoing, incoming)
+
+    def qCurveTo(
+        self, control: tuple[float, float], endpoint: tuple[float, float]
+    ) -> None:
+        """Record a quadratic Bézier segment using its endpoint derivatives."""
+        start = self.current_point
+        assert start is not None
+        outgoing = (control[0] - start[0], control[1] - start[1])
+        incoming = (endpoint[0] - control[0], endpoint[1] - control[1])
+        if outgoing == (0, 0):
+            outgoing = (endpoint[0] - start[0], endpoint[1] - start[1])
+        if incoming == (0, 0):
+            incoming = (endpoint[0] - start[0], endpoint[1] - start[1])
+        self._add_segment(endpoint, outgoing, incoming)
+
+    def arcTo(
+        self,
+        rx: float,
+        ry: float,
+        rotation: float,
+        large_arc: bool,
+        sweep: bool,
+        endpoint: tuple[float, float],
+    ) -> None:
+        """Record an elliptical arc as one segment, not its cubic approximations."""
+        if not rx or not ry:
+            self.lineTo(endpoint)
+            return
+        assert self.current_point is not None
+        arc = EllipticalArc(
+            complex(*self.current_point),
+            rx,
+            ry,
+            rotation,
+            large_arc,
+            sweep,
+            complex(*endpoint),
+        )
+        start = self.current_point
+        first_segment_index = len(self.subpaths[-1])
+        arc.draw(self)
+        arc_segments = self.subpaths[-1][first_segment_index:]
+        if arc_segments:
+            self.subpaths[-1][first_segment_index:] = [
+                _PathMarkerSegment(
+                    start,
+                    endpoint,
+                    arc_segments[0].outgoing_tangent,
+                    arc_segments[-1].incoming_tangent,
+                )
+            ]
+            self.current_point = endpoint
+
+    def closePath(self) -> None:
+        """Close the current subpath with a straight segment when necessary."""
+        assert self.subpath_start is not None
+        if self.current_point != self.subpath_start:
+            self.lineTo(self.subpath_start)
+
+    def endPath(self) -> None:
+        """End the current subpath without changing its recorded segments."""
+        pass
+
+
 class SVGObject:
     """
     A representation of an SVG that has been converted to a PDF representation.
+
+    SVG line markers are supported on ``<line>``, ``<polyline>``, and ``<path>``
+    elements with ``orient="auto"`` and ``markerUnits="userSpaceOnUse"``.
     """
 
     @classmethod
@@ -1969,7 +2101,10 @@ class SVGObject:
         self._resolved_element_count = 0
         self.cross_references: dict[str, Any] = {}
         self._cross_reference_costs: dict[str, int] = {}
+        self._cross_reference_markers: dict[str, GraphicsContext] = {}
+        self._path_markers_built: set["Element"] = set()
         self.symbol_info: dict[str, SymbolInfo] = {}
+        self._markers_in_progress: set[str] = set()
         self.css_class_styles: dict[str, dict[str, Any]] = {}
         # rules of "*" and element names, such as matplotlib's * { stroke-linejoin: round }
         self.css_type_styles: dict[str, dict[str, Any]] = {}
@@ -1991,6 +2126,11 @@ class SVGObject:
             for element in svg_tree.iter()
             if element.tag in xmlns_lookup("svg", "pattern")
             and element.attrib.get("id")
+        }
+        self._marker_elements = {
+            "#" + element.attrib["id"]: element
+            for element in svg_tree.iter()
+            if element.tag in xmlns_lookup("svg", "marker") and element.attrib.get("id")
         }
         self._gradient_cache: dict[
             "Element", tuple[dict[str, str], Optional["Element"]]
@@ -2245,6 +2385,9 @@ class SVGObject:
             "font-size",
             "font-style",
             "font-weight",
+            "marker-start",
+            "marker-mid",
+            "marker-end",
             "letter-spacing",
             "text-anchor",
             "white-space",
@@ -3026,11 +3169,24 @@ class SVGObject:
                 )
                 self.build_group(child, None, self._ancestors_font_style(child))
             elif child.tag in xmlns_lookup("svg", "path"):
-                self.build_path(child)
+                path = self.build_path(child)
+                self._build_path_markers(
+                    GraphicsContext(),
+                    child,
+                    path,
+                    self._ancestors_font_style(child),
+                )
             elif child.tag in xmlns_lookup("svg", "image"):
                 self.build_image(child)
             elif child.tag in shape_tags:
-                self.build_shape(child, self._ancestors_font_style(child))
+                shape_path = self.build_shape(child, self._ancestors_font_style(child))
+                if child.tag in xmlns_lookup("svg", "line"):
+                    marker_group = GraphicsContext()
+                    self._build_line_marker_start(marker_group, child, shape_path)
+                    self._build_line_marker_end(marker_group, child, shape_path)
+                elif child.tag in xmlns_lookup("svg", "polyline"):
+                    marker_group = GraphicsContext()
+                    self._build_polyline_marker_mid(marker_group, child, shape_path)
             elif child.tag in xmlns_lookup("svg", "use"):
                 self.build_xref(child)
             elif child.tag in xmlns_lookup("svg", "linearGradient"):
@@ -3039,6 +3195,9 @@ class SVGObject:
                 self._parse_radial_gradient(child)
             elif child.tag in xmlns_lookup("svg", "pattern"):
                 # Definitions are resolved lazily, including forward references.
+                continue
+            elif child.tag in xmlns_lookup("svg", "marker"):
+                # Markers are resolved lazily at the referencing line.
                 continue
             elif child.tag in xmlns_lookup("svg", "clipPath"):
                 # Already built in convert_graphics()
@@ -3151,6 +3310,10 @@ class SVGObject:
         if pattern_paints and isinstance(referenced, (GraphicsContext, PaintedPath)):
             self._bind_reference_patterns(referenced, pattern_paints)
         pdf_group.add_item(referenced, False)
+        marker_group = self._cross_reference_markers.get(ref)
+        if marker_group is not None:
+            self._record_resolved_elements(_resolved_element_cost(marker_group))
+            pdf_group.add_item(deepcopy(marker_group), False)
 
         placement_transform = None
         if "x" in xref.attrib or "y" in xref.attrib:
@@ -3329,7 +3492,7 @@ class SVGObject:
         if child.tag in xmlns_lookup("svg", "defs"):
             self.handle_defs(child)
         elif child.tag in xmlns_lookup(
-            "svg", "pattern", "linearGradient", "radialGradient"
+            "svg", "pattern", "linearGradient", "radialGradient", "marker"
         ):
             return
         elif child.tag in xmlns_lookup("svg", "style"):
@@ -3356,10 +3519,16 @@ class SVGObject:
             path = self.build_path(child, inherited_style)
             self._apply_inherited_pattern(path, child, inherited_style)
             pdf_group.add_item(path, False)
+            self._build_path_markers(pdf_group, child, path, inherited_style)
         elif child.tag in shape_tags:
             path = self.build_shape(child, inherited_style)
             self._apply_inherited_pattern(path, child, inherited_style)
             pdf_group.add_item(path, False)
+            if child.tag in xmlns_lookup("svg", "line"):
+                self._build_line_marker_start(pdf_group, child, path, inherited_style)
+                self._build_line_marker_end(pdf_group, child, path, inherited_style)
+            elif child.tag in xmlns_lookup("svg", "polyline"):
+                self._build_polyline_marker_mid(pdf_group, child, path, inherited_style)
         elif child.tag in xmlns_lookup("svg", "use"):
             pdf_group.add_item(self.build_xref(child, inherited_style), False)
         elif child.tag in xmlns_lookup("svg", "image"):
@@ -3523,6 +3692,271 @@ class SVGObject:
         return shape_path
 
     @force_nodocument
+    def _build_line_marker_start(
+        self,
+        pdf_group: GraphicsContext,
+        line: "Element",
+        line_path: PaintedPath,
+        inherited_style: Optional[dict[str, Any]] = None,
+    ) -> None:
+        """Place a line's ``marker-start`` at its first endpoint."""
+        self._build_line_marker(
+            pdf_group, line, line_path, "marker-start", True, inherited_style
+        )
+
+    @force_nodocument
+    def _build_line_marker_end(
+        self,
+        pdf_group: GraphicsContext,
+        line: "Element",
+        line_path: PaintedPath,
+        inherited_style: Optional[dict[str, Any]] = None,
+    ) -> None:
+        """Place a line's ``marker-end`` at its final endpoint."""
+        self._build_line_marker(
+            pdf_group, line, line_path, "marker-end", False, inherited_style
+        )
+
+    @force_nodocument
+    def _build_line_marker(
+        self,
+        pdf_group: GraphicsContext,
+        line: "Element",
+        line_path: PaintedPath,
+        marker_attribute: str,
+        at_start: bool,
+        inherited_style: Optional[dict[str, Any]] = None,
+        position_and_angle: Optional[tuple[float, float, float]] = None,
+    ) -> None:
+        """Resolve and render a marker, applying the marked element's opacity and clip."""
+        style_map = dict(inherited_style or {})
+        style_map.update(self._style_map_for(line))
+        marker_value = _get_attr_or_style(line, marker_attribute, style_map)
+        if marker_value is not None and marker_value.lower() == "inherit":
+            marker_value = (inherited_style or {}).get(marker_attribute)
+        marker_id = self._extract_gradient_id(marker_value)
+        if marker_id is None:
+            return
+        marker = self._marker_elements.get(marker_id)
+        if marker is None:
+            LOGGER.warning("Ignoring missing SVG marker reference: %s", marker_id)
+            return
+        if marker.attrib.get("markerUnits", "strokeWidth") != "userSpaceOnUse":
+            LOGGER.warning(
+                'Ignoring SVG marker %s: only markerUnits="userSpaceOnUse" is supported',
+                marker_id,
+            )
+            return
+        if marker.attrib.get("viewBox"):
+            LOGGER.warning(
+                "Ignoring SVG marker %s: marker viewBox is not yet supported",
+                marker_id,
+            )
+            return
+        if marker.attrib.get("orient", "0") != "auto":
+            LOGGER.warning(
+                'Ignoring SVG marker %s: only orient="auto" is supported',
+                marker_id,
+            )
+            return
+
+        if marker_id in self._markers_in_progress:
+            raise ValueError(f"Cyclic SVG marker reference: {marker_id}")
+        max_depth = self.svg_limits.max_use_depth
+        if max_depth is not None and len(self._markers_in_progress) >= max_depth:
+            raise FPDFSvgLimitExceeded("SVG marker reference exceeds max_use_depth")
+        self._markers_in_progress.add(marker_id)
+        try:
+            marker_group = self.build_group(marker)
+        finally:
+            self._markers_in_progress.remove(marker_id)
+        if position_and_angle is None:
+            x1 = resolve_length(line.attrib["x1"])
+            y1 = resolve_length(line.attrib["y1"])
+            x2 = resolve_length(line.attrib["x2"])
+            y2 = resolve_length(line.attrib["y2"])
+            angle = math.atan2(y2 - y1, x2 - x1)
+            x, y = (x1, y1) if at_start else (x2, y2)
+        else:
+            x, y, angle = position_and_angle
+        ref_x = resolve_length(marker.attrib.get("refX", "0"))
+        ref_y = resolve_length(marker.attrib.get("refY", "0"))
+        placement = (
+            Transform.translation(-ref_x, -ref_y)
+            @ Transform.rotation(theta=angle)
+            @ Transform.translation(x, y)
+        )
+        if line_path.transform is not None:
+            placement = placement @ line_path.transform
+        if marker_group.transform is not None:
+            placement = marker_group.transform @ placement
+        marker_group.transform = placement
+
+        marker_style = self._style_map_for(line)
+        line_opacity = _get_attr_or_style(line, "opacity", marker_style)
+        line_clipping_path = line_path.clipping_path
+        if line_opacity is not None or line_clipping_path is not None:
+            marker_container = GraphicsContext()
+            if line_opacity is not None:
+                opacity = clamp_float(0.0, 1.0)(line_opacity)
+                marker_container.style.fill_opacity = opacity
+                marker_container.style.stroke_opacity = opacity
+            if line_clipping_path is not None:
+                line_clipping_path = deepcopy(line_clipping_path)
+                if line_path.transform is not None:
+                    if line_clipping_path.transform is None:
+                        line_clipping_path.transform = line_path.transform
+                    else:
+                        line_clipping_path.transform = (
+                            line_path.transform @ line_clipping_path.transform
+                        )
+                marker_container.clipping_path = line_clipping_path
+            marker_container.add_item(marker_group, False)
+            marker_group = marker_container
+
+        line_id = line.attrib.get("id")
+        if line_id:
+            line_key = line_id if line_id.startswith("#") else "#" + line_id
+            cached_markers = self._cross_reference_markers.get(line_key)
+            if cached_markers is None:
+                self._cross_reference_markers[line_key] = deepcopy(marker_group)
+            else:
+                cached_markers.add_item(marker_group)
+        pdf_group.add_item(marker_group, False)
+
+    @force_nodocument
+    def _build_polyline_marker_mid(
+        self,
+        pdf_group: GraphicsContext,
+        polyline: "Element",
+        line_path: PaintedPath,
+        inherited_style: Optional[dict[str, Any]] = None,
+    ) -> None:
+        """Place a ``marker-mid`` at each interior polyline vertex."""
+        points = ShapeBuilder._complete_points(polyline.attrib.get("points", ""))
+        coordinates = [float(value) for value in points.split()]
+        vertices = list(zip(coordinates[::2], coordinates[1::2]))
+        for index in range(1, len(vertices) - 1):
+            previous = vertices[index - 1]
+            vertex = vertices[index]
+            following = vertices[index + 1]
+            incoming_angle = math.atan2(
+                vertex[1] - previous[1], vertex[0] - previous[0]
+            )
+            outgoing_angle = math.atan2(
+                following[1] - vertex[1], following[0] - vertex[0]
+            )
+            angle_difference = (outgoing_angle - incoming_angle + math.pi) % (
+                2 * math.pi
+            ) - math.pi
+            angle = incoming_angle + angle_difference / 2
+            self._build_line_marker(
+                pdf_group,
+                polyline,
+                line_path,
+                "marker-mid",
+                False,
+                inherited_style,
+                (vertex[0], vertex[1], angle),
+            )
+
+    @force_nodocument
+    def _build_path_markers(
+        self,
+        pdf_group: GraphicsContext,
+        path_element: "Element",
+        path: PaintedPath,
+        inherited_style: Optional[dict[str, Any]] = None,
+    ) -> None:
+        """Place path markers using segment endpoint tangents and join bisectors."""
+        if path_element in self._path_markers_built:
+            return
+        style_map = dict(inherited_style or {})
+        style_map.update(self._style_map_for(path_element))
+        if not any(
+            self._extract_gradient_id(
+                _get_attr_or_style(path_element, attribute, style_map)
+            )
+            for attribute in ("marker-start", "marker-mid", "marker-end")
+        ):
+            return
+        self._path_markers_built.add(path_element)
+        path_data = path_element.attrib.get("d")
+        if not path_data:
+            return
+
+        marker_pen = _PathMarkerPen()
+        try:
+            parse_path(path_data, marker_pen)
+        except (ValueError, IndexError):
+            if not marker_pen.subpaths:
+                prefix = _longest_readable_path_prefix(path_data)
+                if prefix is None:
+                    raise
+                marker_pen = _PathMarkerPen()
+                parse_path(prefix, marker_pen)
+
+        for segments in marker_pen.subpaths:
+            if not segments:
+                continue
+            first_segment = segments[0]
+            self._build_line_marker(
+                pdf_group,
+                path_element,
+                path,
+                "marker-start",
+                True,
+                inherited_style,
+                (
+                    first_segment.start[0],
+                    first_segment.start[1],
+                    math.atan2(
+                        first_segment.outgoing_tangent[1],
+                        first_segment.outgoing_tangent[0],
+                    ),
+                ),
+            )
+            for previous, following in zip(segments, segments[1:]):
+                incoming_angle = math.atan2(
+                    previous.incoming_tangent[1], previous.incoming_tangent[0]
+                )
+                outgoing_angle = math.atan2(
+                    following.outgoing_tangent[1], following.outgoing_tangent[0]
+                )
+                angle_difference = (outgoing_angle - incoming_angle + math.pi) % (
+                    2 * math.pi
+                ) - math.pi
+                self._build_line_marker(
+                    pdf_group,
+                    path_element,
+                    path,
+                    "marker-mid",
+                    False,
+                    inherited_style,
+                    (
+                        previous.end[0],
+                        previous.end[1],
+                        incoming_angle + angle_difference / 2,
+                    ),
+                )
+            last_segment = segments[-1]
+            self._build_line_marker(
+                pdf_group,
+                path_element,
+                path,
+                "marker-end",
+                False,
+                inherited_style,
+                (
+                    last_segment.end[0],
+                    last_segment.end[1],
+                    math.atan2(
+                        last_segment.incoming_tangent[1],
+                        last_segment.incoming_tangent[0],
+                    ),
+                ),
+            )
+
     def build_clip_path_tag(self, clip_path: "Element") -> None:
         """Produce the lookup for a <clipPath> tag, whose children make the clipping path."""
         clip_id = clip_path.attrib.get("id")

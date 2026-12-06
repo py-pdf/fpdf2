@@ -4,7 +4,8 @@ from pathlib import Path
 import re
 import zlib
 
-import fpdf
+import fpdf.drawing
+import fpdf.svg
 from ..conftest import assert_pdf_equal
 
 from xml.etree.ElementTree import fromstring as parse_xml_str
@@ -1867,6 +1868,434 @@ class TestSVGObject:
         svg = fpdf.svg.SVGObject(svg_data)
         assert svg is not None
         assert "#rond" in svg.cross_references
+
+    @pytest.mark.parametrize(
+        "line_attrs, expected_transform",
+        [
+            ('x1="10" y1="10" x2="50" y2="10"', (1, 0, 0, 1, 41, 5)),
+            ('x1="10" y1="0" x2="10" y2="40"', (0, 1, -1, 0, 15, 31)),
+            (
+                'x1="10" y1="10" x2="50" y2="10" transform="translate(5, 0)"',
+                (1, 0, 0, 1, 46, 5),
+            ),
+        ],
+    )
+    def test_svg_line_marker_end(self, line_attrs, expected_transform):
+        svg_data = f"""
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 20">
+                <defs>
+                    <marker id="arrow" markerWidth="10" markerHeight="10"
+                            refX="9" refY="5" orient="auto"
+                            markerUnits="userSpaceOnUse">
+                        <path d="M 0 0 L 10 5 L 0 10 Z" />
+                    </marker>
+                </defs>
+                <line {line_attrs} stroke="black" marker-end="url(#arrow)" />
+            </svg>
+        """
+        svg = fpdf.svg.SVGObject(svg_data)
+
+        assert len(svg.base_group.path_items) == 2
+        assert tuple(svg.base_group.path_items[1].transform) == pytest.approx(
+            expected_transform
+        )
+        pdf = fpdf.FPDF(unit="pt", format=(60, 20))
+        pdf.add_page()
+        svg.draw_to_page(pdf)
+        pdf.output()
+
+    @pytest.mark.parametrize(
+        "line_attrs, expected_transform",
+        [
+            ('x1="10" y1="10" x2="50" y2="10"', (1, 0, 0, 1, 1, 5)),
+            ('x1="10" y1="0" x2="10" y2="40"', (0, 1, -1, 0, 15, -9)),
+            (
+                'x1="10" y1="10" x2="50" y2="10" transform="translate(5, 0)"',
+                (1, 0, 0, 1, 6, 5),
+            ),
+        ],
+    )
+    def test_svg_line_marker_start(self, line_attrs, expected_transform):
+        svg_data = f"""
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 20">
+                <defs>
+                    <marker id="arrow" markerWidth="10" markerHeight="10"
+                            refX="9" refY="5" orient="auto"
+                            markerUnits="userSpaceOnUse">
+                        <path d="M 0 0 L 10 5 L 0 10 Z" />
+                    </marker>
+                </defs>
+                <line {line_attrs} stroke="black" marker-start="url(#arrow)" />
+            </svg>
+        """
+        svg = fpdf.svg.SVGObject(svg_data)
+
+        assert len(svg.base_group.path_items) == 2
+        assert tuple(svg.base_group.path_items[1].transform) == pytest.approx(
+            expected_transform
+        )
+        pdf = fpdf.FPDF(unit="pt", format=(60, 20))
+        pdf.add_page()
+        svg.draw_to_page(pdf)
+        pdf.output()
+
+    def test_svg_line_marker_start_inherited_from_group(self):
+        svg_data = """
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 20">
+                <defs>
+                    <marker id="arrow" markerWidth="10" markerHeight="10"
+                            refX="9" refY="5" orient="auto"
+                            markerUnits="userSpaceOnUse">
+                        <path d="M 0 0 L 10 5 L 0 10 Z" />
+                    </marker>
+                </defs>
+                <g marker-start="url(#arrow)">
+                    <line x1="10" y1="10" x2="50" y2="10" stroke="black" />
+                </g>
+            </svg>
+        """
+        svg = fpdf.svg.SVGObject(svg_data)
+
+        group = svg.base_group.path_items[0]
+        assert len(group.path_items) == 2
+        assert tuple(group.path_items[1].transform) == pytest.approx((1, 0, 0, 1, 1, 5))
+
+    def test_svg_polyline_marker_mid_on_intermediate_vertices(self):
+        svg_data = """
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 90">
+                <defs>
+                    <marker id="arrow" markerWidth="10" markerHeight="10"
+                            refX="9" refY="5" orient="auto"
+                            markerUnits="userSpaceOnUse">
+                        <path d="M 0 0 L 10 5 L 0 10 Z" />
+                    </marker>
+                </defs>
+                <polyline points="10,20 40,20 40,50 40,80"
+                          fill="none" stroke="black"
+                          marker-mid="url(#arrow)" />
+            </svg>
+        """
+        svg = fpdf.svg.SVGObject(svg_data)
+
+        assert len(svg.base_group.path_items) == 3
+        assert tuple(svg.base_group.path_items[1].transform) == pytest.approx(
+            (0.70710678, 0.70710678, -0.70710678, 0.70710678, 37.17157288, 10.10050506)
+        )
+        assert tuple(svg.base_group.path_items[2].transform) == pytest.approx(
+            (0, 1, -1, 0, 45, 41)
+        )
+        pdf = fpdf.FPDF(unit="pt", format=(80, 90))
+        pdf.add_page()
+        svg.draw_to_page(pdf)
+        pdf.output()
+
+    def test_svg_polyline_marker_mid_inherited_from_group(self):
+        svg_data = """
+            <svg xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <marker id="arrow" markerUnits="userSpaceOnUse" orient="auto">
+                        <path d="M 0 0 L 10 5 L 0 10 Z" />
+                    </marker>
+                </defs>
+                <g marker-mid="url(#arrow)">
+                    <polyline points="0,0 10,0 10,10" />
+                </g>
+            </svg>
+        """
+        svg = fpdf.svg.SVGObject(svg_data)
+
+        group = svg.base_group.path_items[0]
+        assert len(group.path_items) == 2
+        assert tuple(group.path_items[1].transform) == pytest.approx(
+            (0.70710678, 0.70710678, -0.70710678, 0.70710678, 10, 0)
+        )
+
+    def test_svg_polyline_marker_mid_preserved_by_use(self):
+        svg_data = """
+            <svg xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <marker id="arrow" markerUnits="userSpaceOnUse" orient="auto">
+                        <path d="M 0 0 L 10 5 L 0 10 Z" />
+                    </marker>
+                    <polyline id="marked" points="0,0 10,0 10,10"
+                              marker-mid="url(#arrow)" />
+                </defs>
+                <use href="#marked" />
+            </svg>
+        """
+        svg = fpdf.svg.SVGObject(svg_data)
+
+        used_polyline = svg.base_group.path_items[0]
+        assert len(used_polyline.path_items) == 2
+        assert tuple(used_polyline.path_items[1].transform) == pytest.approx(
+            (0.70710678, 0.70710678, -0.70710678, 0.70710678, 10, 0)
+        )
+
+    def test_svg_path_curve_markers_follow_tangents(self):
+        svg_data = """
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 90">
+                <defs>
+                    <marker id="arrow" markerWidth="10" markerHeight="10"
+                            refX="9" refY="5" orient="auto"
+                            markerUnits="userSpaceOnUse">
+                        <path d="M 0 0 L 10 5 L 0 10 Z" />
+                    </marker>
+                </defs>
+                <path d="M 10 50 C 10 20 40 20 40 50 L 70 50"
+                      fill="none" stroke="black"
+                      marker-start="url(#arrow)"
+                      marker-mid="url(#arrow)"
+                      marker-end="url(#arrow)" />
+            </svg>
+        """
+        svg = fpdf.svg.SVGObject(svg_data)
+
+        assert len(svg.base_group.path_items) == 4
+        assert tuple(svg.base_group.path_items[1].transform) == pytest.approx(
+            (0, -1, 1, 0, 5, 59)
+        )
+        assert tuple(svg.base_group.path_items[2].transform) == pytest.approx(
+            (0.70710678, 0.70710678, -0.70710678, 0.70710678, 37.17157288, 40.10050506)
+        )
+        assert tuple(svg.base_group.path_items[3].transform) == pytest.approx(
+            (1, 0, 0, 1, 61, 45)
+        )
+        pdf = fpdf.FPDF(unit="pt", format=(80, 90))
+        pdf.add_page()
+        svg.draw_to_page(pdf)
+        pdf.output()
+
+    def test_svg_path_quadratic_curve_marker_end_tangent(self):
+        svg_data = """
+            <svg xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <marker id="arrow" markerUnits="userSpaceOnUse" orient="auto">
+                        <path d="M 0 0 L 10 5 L 0 10 Z" />
+                    </marker>
+                </defs>
+                <path d="M 0 0 Q 10 20 20 0" marker-end="url(#arrow)" />
+            </svg>
+        """
+        svg = fpdf.svg.SVGObject(svg_data)
+
+        assert len(svg.base_group.path_items) == 2
+        assert tuple(svg.base_group.path_items[1].transform) == pytest.approx(
+            (0.4472136, -0.89442719, 0.89442719, 0.4472136, 20, 0)
+        )
+
+    def test_svg_path_arc_marker_end_tangent(self):
+        svg_data = """
+            <svg xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <marker id="arrow" markerUnits="userSpaceOnUse" orient="auto">
+                        <path d="M 0 0 L 10 5 L 0 10 Z" />
+                    </marker>
+                </defs>
+                <path d="M 0 0 A 10 10 0 0 1 20 0"
+                      marker-end="url(#arrow)" />
+            </svg>
+        """
+        svg = fpdf.svg.SVGObject(svg_data)
+
+        assert len(svg.base_group.path_items) == 2
+        assert tuple(svg.base_group.path_items[1].transform) == pytest.approx(
+            (0, 1, -1, 0, 20, 0)
+        )
+
+    def test_svg_path_arc_has_no_markers_at_approximation_segments(self):
+        svg_data = """
+            <svg xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <marker id="arrow" markerUnits="userSpaceOnUse" orient="auto">
+                        <path d="M 0 0 L 10 5 L 0 10 Z" />
+                    </marker>
+                </defs>
+                <path d="M 0 0 L 20 0 A 10 10 0 0 1 40 0"
+                      marker-mid="url(#arrow)" />
+            </svg>
+        """
+        svg = fpdf.svg.SVGObject(svg_data)
+
+        assert len(svg.base_group.path_items) == 2
+
+    def test_svg_path_curve_marker_preserved_by_use(self):
+        svg_data = """
+            <svg xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <marker id="arrow" markerUnits="userSpaceOnUse" orient="auto">
+                        <path d="M 0 0 L 10 5 L 0 10 Z" />
+                    </marker>
+                    <path id="curved" d="M 0 0 C 0 20 20 20 20 0"
+                          marker-start="url(#arrow)" marker-end="url(#arrow)" />
+                </defs>
+                <use href="#curved" />
+            </svg>
+        """
+        svg = fpdf.svg.SVGObject(svg_data)
+
+        used_path = svg.base_group.path_items[0]
+        assert len(used_path.path_items) == 2
+        marker_group = used_path.path_items[1]
+        assert len(marker_group.path_items) == 2
+        assert tuple(marker_group.transform) == pytest.approx((0, 1, -1, 0, 0, 0))
+        assert tuple(marker_group.path_items[1].transform) == pytest.approx(
+            (0, -1, 1, 0, 20, 0)
+        )
+
+    def test_svg_path_curve_marker_mid_inherited_from_group(self):
+        svg_data = """
+            <svg xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <marker id="arrow" markerUnits="userSpaceOnUse" orient="auto">
+                        <path d="M 0 0 L 10 5 L 0 10 Z" />
+                    </marker>
+                </defs>
+                <g marker-mid="url(#arrow)">
+                    <path d="M 0 0 L 10 0 Q 20 10 30 0" />
+                </g>
+            </svg>
+        """
+        svg = fpdf.svg.SVGObject(svg_data)
+
+        group = svg.base_group.path_items[0]
+        assert len(group.path_items) == 2
+        assert tuple(group.path_items[1].transform) == pytest.approx(
+            (0.92387953, 0.38268343, -0.38268343, 0.92387953, 10, 0)
+        )
+
+    @pytest.mark.parametrize(
+        "group_attrs",
+        ['marker-end="url(#arrow)"', 'style="marker-end: url(#arrow)"'],
+    )
+    def test_svg_line_marker_end_inherited_from_group(self, group_attrs):
+        svg_data = f"""
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 20">
+                <defs>
+                    <marker id="arrow" markerWidth="10" markerHeight="10"
+                            refX="9" refY="5" orient="auto"
+                            markerUnits="userSpaceOnUse">
+                        <path d="M 0 0 L 10 5 L 0 10 Z" />
+                    </marker>
+                </defs>
+                <g {group_attrs}>
+                    <line x1="10" y1="10" x2="50" y2="10" stroke="black" />
+                </g>
+            </svg>
+        """
+        svg = fpdf.svg.SVGObject(svg_data)
+
+        group = svg.base_group.path_items[0]
+        assert len(group.path_items) == 2
+        assert tuple(group.path_items[1].transform) == pytest.approx(
+            (1, 0, 0, 1, 41, 5)
+        )
+
+    def test_svg_line_marker_end_none_overrides_group(self):
+        svg_data = """
+            <svg xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <marker id="arrow" markerUnits="userSpaceOnUse" orient="auto">
+                        <path d="M 0 0 L 10 5 L 0 10 Z" />
+                    </marker>
+                </defs>
+                <g marker-end="url(#arrow)">
+                    <line x1="0" y1="0" x2="20" y2="0" marker-end="none" />
+                </g>
+            </svg>
+        """
+        svg = fpdf.svg.SVGObject(svg_data)
+
+        assert len(svg.base_group.path_items[0].path_items) == 1
+
+    def test_svg_line_marker_end_preserved_by_use(self):
+        svg_data = """
+            <svg xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <marker id="arrow" markerWidth="10" markerHeight="10"
+                            refX="9" refY="5" orient="auto"
+                            markerUnits="userSpaceOnUse">
+                        <path d="M 0 0 L 10 5 L 0 10 Z" />
+                    </marker>
+                    <line id="marked" x1="10" y1="10" x2="50" y2="10"
+                          marker-end="url(#arrow)" />
+                </defs>
+                <use href="#marked" x="5" y="5" />
+            </svg>
+        """
+        svg = fpdf.svg.SVGObject(svg_data)
+
+        used_line = svg.base_group.path_items[0]
+        assert len(used_line.path_items) == 2
+        assert tuple(used_line.path_items[1].transform) == pytest.approx(
+            (1, 0, 0, 1, 41, 5)
+        )
+
+    def test_svg_line_marker_end_respects_line_opacity(self, tmp_path):
+        svg_data = """
+            <svg xmlns="http://www.w3.org/2000/svg" width="60" height="20"
+                 viewBox="0 0 60 20">
+                <defs>
+                    <marker id="arrow" markerWidth="10" markerHeight="10"
+                            refX="9" refY="5" orient="auto"
+                            markerUnits="userSpaceOnUse">
+                        <path d="M 0 0 L 10 5 L 0 10 Z" />
+                    </marker>
+                </defs>
+                <line x1="10" y1="10" x2="50" y2="10" stroke="black"
+                      opacity="0" marker-end="url(#arrow)" />
+            </svg>
+        """
+        svg = fpdf.svg.SVGObject(svg_data)
+        pdf = fpdf.FPDF(unit="pt", format=(60, 20))
+        pdf.add_page()
+        svg.draw_to_page(pdf)
+
+        assert_pdf_equal(
+            pdf, GENERATED_PDF_DIR / "line_marker_opacity_zero.pdf", tmp_path
+        )
+
+    def test_svg_line_marker_end_respects_line_clipping(self, tmp_path):
+        svg_data = """
+            <svg xmlns="http://www.w3.org/2000/svg" width="60" height="20"
+                 viewBox="0 0 60 20">
+                <defs>
+                    <marker id="arrow" markerWidth="10" markerHeight="10"
+                            refX="9" refY="5" orient="auto"
+                            markerUnits="userSpaceOnUse">
+                        <path d="M 0 0 L 10 5 L 0 10 Z" />
+                    </marker>
+                    <clipPath id="line-clip">
+                        <rect x="0" y="0" width="48" height="20" />
+                    </clipPath>
+                </defs>
+                <line x1="10" y1="10" x2="50" y2="10" stroke="black"
+                      transform="translate(5, 0)"
+                      clip-path="url(#line-clip)" marker-end="url(#arrow)" />
+            </svg>
+        """
+        svg = fpdf.svg.SVGObject(svg_data)
+        pdf = fpdf.FPDF(unit="pt", format=(60, 20))
+        pdf.add_page()
+        svg.draw_to_page(pdf)
+
+        assert_pdf_equal(pdf, GENERATED_PDF_DIR / "line_marker_clipping.pdf", tmp_path)
+
+    def test_svg_marker_reference_cycle(self):
+        svg_data = """
+            <svg xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <marker id="arrow" markerUnits="userSpaceOnUse" orient="auto">
+                        <line x1="0" y1="0" x2="10" y2="0"
+                              marker-end="url(#arrow)" />
+                    </marker>
+                </defs>
+                <line x1="0" y1="0" x2="20" y2="0"
+                      marker-end="url(#arrow)" />
+            </svg>
+        """
+
+        with pytest.raises(ValueError, match="Cyclic SVG marker reference"):
+            fpdf.svg.SVGObject(svg_data)
 
     def test_svg_symbol_uses_symbol_dimensions(self):
         svg_data = (
