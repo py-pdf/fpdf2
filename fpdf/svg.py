@@ -1969,7 +1969,9 @@ class SVGObject:
         self._resolved_element_count = 0
         self.cross_references: dict[str, Any] = {}
         self._cross_reference_costs: dict[str, int] = {}
+        self._cross_reference_markers: dict[str, GraphicsContext] = {}
         self.symbol_info: dict[str, SymbolInfo] = {}
+        self._markers_in_progress: set[str] = set()
         self.css_class_styles: dict[str, dict[str, Any]] = {}
         # rules of "*" and element names, such as matplotlib's * { stroke-linejoin: round }
         self.css_type_styles: dict[str, dict[str, Any]] = {}
@@ -1992,6 +1994,10 @@ class SVGObject:
             if element.tag in xmlns_lookup("svg", "pattern")
             and element.attrib.get("id")
         }
+        self._marker_elements = {
+            "#" + element.attrib["id"]: element
+            for element in svg_tree.iter()
+            if element.tag in xmlns_lookup("svg", "marker") and element.attrib.get("id")
         self._gradient_cache: dict[
             "Element", tuple[dict[str, str], Optional["Element"]]
         ] = {}
@@ -2245,6 +2251,7 @@ class SVGObject:
             "font-size",
             "font-style",
             "font-weight",
+            "marker-end",
             "letter-spacing",
             "text-anchor",
             "white-space",
@@ -3030,6 +3037,9 @@ class SVGObject:
             elif child.tag in xmlns_lookup("svg", "image"):
                 self.build_image(child)
             elif child.tag in shape_tags:
+                shape_path = self.build_shape(child)
+                if child.tag in xmlns_lookup("svg", "line"):
+                    self._build_line_marker_end(GraphicsContext(), child, shape_path)
                 self.build_shape(child, self._ancestors_font_style(child))
             elif child.tag in xmlns_lookup("svg", "use"):
                 self.build_xref(child)
@@ -3039,6 +3049,9 @@ class SVGObject:
                 self._parse_radial_gradient(child)
             elif child.tag in xmlns_lookup("svg", "pattern"):
                 # Definitions are resolved lazily, including forward references.
+                continue
+            elif child.tag in xmlns_lookup("svg", "marker"):
+                # Markers are resolved lazily at the referencing line.
                 continue
             elif child.tag in xmlns_lookup("svg", "clipPath"):
                 # Already built in convert_graphics()
@@ -3151,6 +3164,10 @@ class SVGObject:
         if pattern_paints and isinstance(referenced, (GraphicsContext, PaintedPath)):
             self._bind_reference_patterns(referenced, pattern_paints)
         pdf_group.add_item(referenced, False)
+        marker_group = self._cross_reference_markers.get(ref)
+        if marker_group is not None:
+            self._record_resolved_elements(_resolved_element_cost(marker_group))
+            pdf_group.add_item(deepcopy(marker_group), False)
 
         placement_transform = None
         if "x" in xref.attrib or "y" in xref.attrib:
@@ -3329,7 +3346,7 @@ class SVGObject:
         if child.tag in xmlns_lookup("svg", "defs"):
             self.handle_defs(child)
         elif child.tag in xmlns_lookup(
-            "svg", "pattern", "linearGradient", "radialGradient"
+            "svg", "pattern", "linearGradient", "radialGradient", "marker"
         ):
             return
         elif child.tag in xmlns_lookup("svg", "style"):
@@ -3360,6 +3377,8 @@ class SVGObject:
             path = self.build_shape(child, inherited_style)
             self._apply_inherited_pattern(path, child, inherited_style)
             pdf_group.add_item(path, False)
+            if child.tag in xmlns_lookup("svg", "line"):
+                self._build_line_marker_end(pdf_group, child, path, inherited_style)
         elif child.tag in xmlns_lookup("svg", "use"):
             pdf_group.add_item(self.build_xref(child, inherited_style), False)
         elif child.tag in xmlns_lookup("svg", "image"):
@@ -3523,6 +3542,99 @@ class SVGObject:
         return shape_path
 
     @force_nodocument
+    def _build_line_marker_end(
+        self,
+        pdf_group: GraphicsContext,
+        line: "Element",
+        line_path: PaintedPath,
+        inherited_style: Optional[dict[str, Any]] = None,
+    ) -> None:
+        style_map = dict(inherited_style or {})
+        style_map.update(self._style_map_for(line))
+        marker_value = _get_attr_or_style(line, "marker-end", style_map)
+        if marker_value is not None and marker_value.lower() == "inherit":
+            marker_value = (inherited_style or {}).get("marker-end")
+        marker_id = self._extract_gradient_id(marker_value)
+        if marker_id is None:
+            return
+        marker = self._marker_elements.get(marker_id)
+        if marker is None:
+            LOGGER.warning("Ignoring missing SVG marker reference: %s", marker_id)
+            return
+        if marker.attrib.get("markerUnits", "strokeWidth") != "userSpaceOnUse":
+            LOGGER.warning(
+                'Ignoring SVG marker %s: only markerUnits="userSpaceOnUse" is supported',
+                marker_id,
+            )
+            return
+        if marker.attrib.get("viewBox"):
+            LOGGER.warning(
+                "Ignoring SVG marker %s: marker viewBox is not yet supported",
+                marker_id,
+            )
+            return
+        if marker.attrib.get("orient", "0") != "auto":
+            LOGGER.warning(
+                'Ignoring SVG marker %s: only orient="auto" is supported',
+                marker_id,
+            )
+            return
+
+        if marker_id in self._markers_in_progress:
+            raise ValueError(f"Cyclic SVG marker reference: {marker_id}")
+        max_depth = self.svg_limits.max_use_depth
+        if max_depth is not None and len(self._markers_in_progress) >= max_depth:
+            raise FPDFSvgLimitExceeded("SVG marker reference exceeds max_use_depth")
+        self._markers_in_progress.add(marker_id)
+        try:
+            marker_group = self.build_group(marker)
+        finally:
+            self._markers_in_progress.remove(marker_id)
+        x1 = resolve_length(line.attrib["x1"])
+        y1 = resolve_length(line.attrib["y1"])
+        x2 = resolve_length(line.attrib["x2"])
+        y2 = resolve_length(line.attrib["y2"])
+        angle = math.atan2(y2 - y1, x2 - x1)
+        ref_x = resolve_length(marker.attrib.get("refX", "0"))
+        ref_y = resolve_length(marker.attrib.get("refY", "0"))
+        placement = (
+            Transform.translation(-ref_x, -ref_y)
+            @ Transform.rotation(theta=angle)
+            @ Transform.translation(x2, y2)
+        )
+        if line_path.transform is not None:
+            placement = placement @ line_path.transform
+        if marker_group.transform is not None:
+            placement = marker_group.transform @ placement
+        marker_group.transform = placement
+
+        marker_style = self._style_map_for(line)
+        line_opacity = _get_attr_or_style(line, "opacity", marker_style)
+        line_clipping_path = line_path.clipping_path
+        if line_opacity is not None or line_clipping_path is not None:
+            marker_container = GraphicsContext()
+            if line_opacity is not None:
+                opacity = clamp_float(0.0, 1.0)(line_opacity)
+                marker_container.style.fill_opacity = opacity
+                marker_container.style.stroke_opacity = opacity
+            if line_clipping_path is not None:
+                line_clipping_path = deepcopy(line_clipping_path)
+                if line_path.transform is not None:
+                    if line_clipping_path.transform is None:
+                        line_clipping_path.transform = line_path.transform
+                    else:
+                        line_clipping_path.transform = (
+                            line_path.transform @ line_clipping_path.transform
+                        )
+                marker_container.clipping_path = line_clipping_path
+            marker_container.add_item(marker_group, False)
+            marker_group = marker_container
+
+        line_id = line.attrib.get("id")
+        if line_id:
+            line_key = line_id if line_id.startswith("#") else "#" + line_id
+            self._cross_reference_markers[line_key] = deepcopy(marker_group)
+        pdf_group.add_item(marker_group, False)
     def build_clip_path_tag(self, clip_path: "Element") -> None:
         """Produce the lookup for a <clipPath> tag, whose children make the clipping path."""
         clip_id = clip_path.attrib.get("id")
