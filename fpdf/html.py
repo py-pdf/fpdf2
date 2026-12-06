@@ -352,6 +352,28 @@ def _css_color(color: Optional[str]) -> Optional[DeviceRGB | DeviceGray]:
         return None
 
 
+# CSS list-style-type values that have an <ol type> equivalent
+OL_LIST_STYLE_TYPES = {
+    "decimal": "1",
+    "lower-alpha": "a",
+    "lower-latin": "a",
+    "upper-alpha": "A",
+    "upper-latin": "A",
+    "lower-roman": "i",
+    "upper-roman": "I",
+}
+
+
+def _ol_list_style_type(css_style: dict[str, str]) -> Optional[str]:
+    """Return the <ol type> given by the list-style-type (or list-style) CSS property, if any"""
+    if "list-style-type" in css_style:
+        return OL_LIST_STYLE_TYPES.get(css_style["list-style-type"].strip().lower())
+    for token in css_style.get("list-style", "").lower().split():
+        if token in OL_LIST_STYLE_TYPES:
+            return OL_LIST_STYLE_TYPES[token]
+    return None
+
+
 def parse_css_style(style_attr: str) -> dict[str, str]:
     """Parse `style="..."` HTML attributes, and return a dict of key-value"""
     style: dict[str, str] = {}
@@ -1191,9 +1213,10 @@ class HTML2FPDF(HTMLParser):
             self.bullet.append(start - 1)
             ol_type = attrs_dict.get("type") or "1"
             # like browsers, an unknown type (they are case-sensitive) gives numbers
-            self.ol_type[self.indent] = (
-                ol_type if ol_type in ("1", "a", "A", "i", "I") else "1"
-            )
+            if ol_type not in ("1", "a", "A", "i", "I"):
+                ol_type = "1"
+            # like browsers, a list-style-type CSS property takes precedence over the type attribute
+            self.ol_type[self.indent] = _ol_list_style_type(css_style) or ol_type
             line_height_str = css_style.get("line-height") or attrs_dict.get(
                 "line-height"
             )
