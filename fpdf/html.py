@@ -828,7 +828,25 @@ class HTML2FPDF(HTMLParser):
             if not self.render_title_tag:
                 return
         if self.td_th is not None:
+            raw_data = data
             data = data.strip()
+            if self.td_th.get("text_continues"):
+                # the text of the cell was only split by a comment (or a processing
+                # instruction or declaration), which is not displayed: like browsers,
+                # it goes on in the same cell
+                assert self.table_row is not None
+                if not data:
+                    self.td_th["space_pending"] = True
+                    return
+                index = self.td_th["cell_index"]
+                cell = self.table_row.cells[index]
+                assert isinstance(cell, Cell)
+                space = self.td_th.get("space_pending") or raw_data[0].isspace()
+                self.table_row.cells[index] = replace(
+                    cell, text=cell.text + (" " if space else "") + data
+                )
+                self.td_th["space_pending"] = raw_data[-1].isspace()
+                return
             if not data:
                 return
             if "inserted" in self.td_th:
@@ -892,6 +910,9 @@ class HTML2FPDF(HTMLParser):
                 rowspan=rowspan,
             )
             self.td_th["inserted"] = True
+            self.td_th["cell_index"] = len(self.table_row.cells) - 1
+            self.td_th["text_continues"] = True
+            self.td_th["space_pending"] = raw_data[-1].isspace()
         elif self.table is not None:
             # ignore anything else than td inside a table
             pass
@@ -930,6 +951,8 @@ class HTML2FPDF(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self._pre_started = False
+        if self.td_th is not None:
+            self.td_th["text_continues"] = False
         attrs_dict: dict[str, str | None] = dict(attrs)
         del attrs
         css_style = parse_css_style(attrs_dict.get("style") or "")
@@ -1505,6 +1528,8 @@ class HTML2FPDF(HTMLParser):
                 self._page_break_after_paragraph = True
 
     def handle_endtag(self, tag: str) -> None:
+        if self.td_th is not None:
+            self.td_th["text_continues"] = False
         while (
             self._tags_stack
             and tag != self._tags_stack[-1]
