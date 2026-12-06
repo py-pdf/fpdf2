@@ -886,6 +886,7 @@ class HTML2FPDF(HTMLParser):
             self.table_row.cell(
                 text=data,
                 align=align,
+                link=self.href or None,
                 style=font_style,
                 colspan=colspan,
                 rowspan=rowspan,
