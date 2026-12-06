@@ -20,6 +20,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 ### Added
 * Chinese translation of the [Tuto 7 - Creating PDF/A Documents](https://py-pdf.github.io/fpdf2/Tutorial-zh.html#-pdfa) tutorial section - _cf._ [issue #267](https://github.com/py-pdf/fpdf2/issues/267) - _cf._ [PR #2138](https://github.com/py-pdf/fpdf2/pull/2138) - thanks to @zheng-guannan577*
 * `FPDF.write_html()` makes the `id` of an element, and the `name` of an `<a>`, a named destination, so that `<a href="#...">` links within the document work, like in browsers, instead of raising `FPDFException: Named destination ... was referenced but never set` - thanks to @RavSinghChandan
+* `FPDF.write_html()` numbers a `<ol reversed>` downwards, like browsers do: from its `start` attribute, or else from its number of items, so `<ol reversed><li>a</li><li>b</li><li>c</li></ol>` is numbered 3., 2., 1. instead of 1., 2., 3.
 ### Fixed
 * `FlexTemplate.parse_csv()` and `Template.parse_csv()` no longer fail with `FPDFException: Mandatory value 'x2' missing in csv data` for a `BC` or `C39` row whose type field is padded, such as `bc; BC;21.0;14.0;;25.0`: those two types need no `x2`, but the check that exempts them read the field before it was stripped, so a space after the delimiter made `x2` mandatory - thanks to @Krushil-Dhankecha
 * `FPDF.rect()` and `FPDF.arc()` now raise a clear `ValueError` for a NaN or infinite position or dimension, instead of writing `nan` or `inf` into the page, which is not a valid PDF number
