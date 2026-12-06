@@ -384,6 +384,12 @@ test_svg_transforms = (
         id="numbers without a separator",
     ),
     pytest.param(
+        "translate(100-5) scale(1e-2.5)",
+        Transform.scaling(x=0.01, y=0.5).translate(100, -5),
+        no_error(),
+        id="exponent followed by a number without a separator",
+    ),
+    pytest.param(
         "matrix(1,2,3,4,5,6)",
         Transform(1, 2, 3, 4, 5, 6),
         no_error(),

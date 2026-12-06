@@ -97,10 +97,18 @@ TRANSFORM_GETTER = re.compile(
 )
 
 # Two numbers of a transform need nothing between them before a sign or a second
-# decimal point, as in "translate(10-5)" or "scale(.5.5)"
+# decimal point, as in "translate(10-5)" or "scale(1e-2.5)". A number is matched
+# whole, with its exponent and unit, and is separated from a number that follows.
 _ADJACENT_NUMBERS_RE = re.compile(
-    r"(?<=[\d.a-z%])(?<![\d.]e)(?=[+-])|(\.\d+)(?=\.)", re.IGNORECASE
+    r"([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?(?:[a-z]+|%)?)([+\-.]?)",
+    re.IGNORECASE,
 )
+
+
+def _separate_numbers(match: re.Match[str]) -> str:
+    number, following = match.groups()
+    return f"{number} {following}" if following else number
+
 
 # One coordinate of a points attribute, with the whitespace and comma that may follow it
 COORDINATE_RE = re.compile(r"\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*,?")
@@ -1749,7 +1757,7 @@ def convert_transforms(tfstr: str) -> Transform:
     # pylint: disable=redefined-loop-name
     transform = Transform.identity()
     for tf_type, args in parsed:
-        args = _ADJACENT_NUMBERS_RE.sub(r"\1 ", args.strip())
+        args = _ADJACENT_NUMBERS_RE.sub(_separate_numbers, args.strip())
         if tf_type == "matrix":
             a, b, c, d, e, f = tuple(float(n) for n in NUMBER_SPLIT.split(args))
             transform = Transform(a, b, c, d, e, f) @ transform
