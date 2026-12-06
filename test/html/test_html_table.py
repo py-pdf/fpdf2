@@ -1,6 +1,8 @@
+from io import BytesIO
 from pathlib import Path
 
 import pytest
+from pypdf import PdfReader
 
 from fpdf import FPDF, FPDFException, HTML2FPDF, TextStyle
 from fpdf.actions import URIAction
@@ -752,3 +754,64 @@ def test_html_table_widths_do_not_shrink_with_cellspacing(monkeypatch):
     )
     assert widths[0] * pdf.k == pytest.approx(200)
     assert sum(widths.values()) + 30 == pytest.approx(pdf.epw)
+
+
+def _cell_texts(monkeypatch, html):
+    "The text of the cells of the single row of a write_html() table"
+    rows = []
+    original_row = Table.row
+
+    def row(self, *args, **kwargs):
+        rows.append(original_row(self, *args, **kwargs))
+        return rows[-1]
+
+    monkeypatch.setattr(Table, "row", row)
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(f"<table><tr>{html}</tr></table>")
+    (only_row,) = rows
+    return [cell.text for cell in only_row.cells if hasattr(cell, "text")]
+
+
+@pytest.mark.parametrize(
+    "html, texts",
+    [
+        ("<td>a<br>b</td><td>c</td>", ["a\nb", "c"]),
+        ("<td>a<br/>b<br />c</td>", ["a\nb\nc"]),
+        ("<td>a<br><br>b</td>", ["a\n\nb"]),
+        ("<td><br>a</td>", ["\na"]),
+        ("<td>a<br></td>", ["a"]),
+        ("<th>a<br>b</th>", ["a\nb"]),
+        ("<td><b>a<br>b</b></td>", ["a\nb"]),
+        ('<td colspan="2">a<br>b</td>', ["a\nb"]),
+    ],
+)
+def test_html_table_cell_with_br(monkeypatch, html, texts):
+    "Like browsers, a <br> in a table cell starts a new line of the cell."
+    assert _cell_texts(monkeypatch, html)[: len(texts)] == texts
+
+
+def test_html_table_cell_with_br_renders(tmp_path):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html("<table><tr><td>a<br>b</td></tr></table>")
+    text = PdfReader(BytesIO(pdf.output())).pages[0].extract_text()
+    assert ["a", "b"] == text.split()
+
+
+@pytest.mark.parametrize(
+    "html, tag",
+    [
+        ("<td><b>a</b><br>b</td>", "br"),
+        ("<td>a<br><b>b</b></td>", "b"),
+    ],
+)
+def test_html_table_cell_with_br_and_another_style(html, tag):
+    "A cell has a single style: text after a <br> with another style is still unsupported."
+    pdf = FPDF()
+    pdf.add_page()
+    with pytest.raises(NotImplementedError) as error:
+        pdf.write_html(f"<table><tr>{html}</tr></table>")
+    assert str(error.value) == (
+        f"Unsupported nested HTML tags inside <td> element: <{tag}>"
+    )
