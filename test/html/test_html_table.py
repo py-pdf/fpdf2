@@ -184,6 +184,20 @@ def test_html_table_with_imgs_captions_and_colspan(caplog, tmp_path):
     )
 
 
+def test_html_table_with_caption(tmp_path):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica", size=12)
+    pdf.write_html("""<p>Before the table</p>
+    <table border="1">
+        <caption>Table 1: <b>Sales</b> by region</caption>
+        <thead><tr><th>Region</th><th>Q1</th></tr></thead>
+        <tbody><tr><td>US</td><td>10</td></tr></tbody>
+    </table>
+    <p>After the table</p>""")
+    assert_pdf_equal(pdf, HERE / "html_table_with_caption.pdf", tmp_path)
+
+
 def test_html_table_with_empty_cell_contents(tmp_path):  # issue 349
     pdf = FPDF()
     pdf.set_font_size(30)

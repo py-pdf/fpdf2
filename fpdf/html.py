@@ -550,6 +550,8 @@ class HTML2FPDF(HTMLParser):
         # <title>-related properties:
         self.render_title_tag = render_title_tag
         self._in_title = False
+        # True between the <caption> and </caption> of a <table>:
+        self._in_caption = False
         # id / <a name> targets waiting for the next text to be rendered:
         self._pending_anchors: list[str] = []
         # those of a <table> or its cells, set once the table is rendered:
@@ -892,8 +894,8 @@ class HTML2FPDF(HTMLParser):
                 rowspan=rowspan,
             )
             self.td_th["inserted"] = True
-        elif self.table is not None:
-            # ignore anything else than td inside a table
+        elif self.table is not None and not self._in_caption:
+            # ignore anything else than td and caption inside a table
             pass
         elif self._pre_formatted:  # pre blocks
             # If we want to mimic the exact HTML semantics about newlines at the
@@ -1492,6 +1494,11 @@ class HTML2FPDF(HTMLParser):
             self.pdf.char_vpos = CharVPos.SUP
         if tag == "sub":
             self.pdf.char_vpos = CharVPos.SUB
+        if tag == "caption" and self.table is not None and self.td_th is None:
+            # like browsers, the caption is centered above the table,
+            # which is rendered later, on </table>
+            self._in_caption = True
+            self._new_paragraph(align=Align.C)
         if tag == "title":
             self._in_title = True
         if tag in ("style", "script"):
@@ -1641,6 +1648,9 @@ class HTML2FPDF(HTMLParser):
             self.pdf.char_vpos = CharVPos.LINE
         if tag == "sub":
             self.pdf.char_vpos = CharVPos.LINE
+        if tag == "caption" and self._in_caption:
+            self._end_paragraph()
+            self._in_caption = False
         if tag == "title":
             self._in_title = False
         if tag in ("style", "script"):
