@@ -5,7 +5,7 @@ Usage documentation at: <https://py-pdf.github.io/fpdf2/PageFormatAndOrientation
 from typing import TYPE_CHECKING, Optional
 
 from .enums import Duplex, PageBoundaries, PageMode, TextDirection
-from .syntax import Name, build_obj_dict, create_dictionary_string
+from .syntax import Name, PDFArray, build_obj_dict, create_dictionary_string
 
 if TYPE_CHECKING:
     from .encryption import StandardSecurityHandler
@@ -170,6 +170,9 @@ class ViewerPreferences:
     def print_page_range(self, print_page_range: Optional[list[int]]) -> None:
         if print_page_range is not None:
             self._set_min_pdf_version("1.7")
+            # A plain list reaches the output through str(), which separates its
+            # numbers with commas. A PDF array separates them with spaces.
+            print_page_range = PDFArray(print_page_range)
         self._print_page_range = print_page_range
 
     @property
