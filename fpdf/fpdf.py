@@ -4948,6 +4948,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             text_script = get_unicode_script(text[0])
             if text_script not in (
                 UnicodeScript.COMMON,
+                UnicodeScript.INHERITED,
                 UnicodeScript.UNKNOWN,
                 current_text_script,
             ):

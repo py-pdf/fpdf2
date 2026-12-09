@@ -113,6 +113,22 @@ def test_arabic_right_to_left(tmp_path):  # issue #549
     assert_pdf_equal(pdf, HERE / "arabic.pdf", tmp_path)
 
 
+def test_combining_marks_are_shaped_with_their_base_letter(tmp_path):
+    # Arabic harakat and Latin combining accents belong to the Unicode script
+    # "Inherited": they must stay in the shaping run of the letter they follow,
+    # so that Arabic letters keep joining and the marks are positioned on them.
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.add_font(family="NotoNaskhArabic", fname=HERE / "NotoNaskhArabic-Regular.ttf")
+    pdf.add_font(family="NotoSans", fname=FONTS_DIR / "NotoSans-Regular.ttf")
+    pdf.set_text_shaping(True)
+    pdf.set_font("NotoNaskhArabic", size=24)
+    pdf.cell(text="بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("NotoSans", size=24)
+    pdf.cell(text="Café mañana å", new_x="LMARGIN", new_y="NEXT")
+    assert_pdf_equal(pdf, HERE / "combining_marks.pdf", tmp_path)
+
+
 def test_multi_cell_markdown_with_shaping(tmp_path):
     pdf = FPDF()
     pdf.add_page()
