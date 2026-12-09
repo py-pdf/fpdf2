@@ -137,6 +137,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * Count newly rendered SVG pattern tiles toward the SVG complexity limit.
 * `FPDF.add_link()` and `FPDF.set_link()` now require a finite numeric `zoom` or the default `"null"` value, preventing invalid zoom strings from altering the generated PDF structure.
 * Reject Windows UNC and device paths when loading images, including images referenced from HTML and SVG, to prevent a resource access policy bypass.
+* `FPDF.image()` now draws a palette image whose palette is in RGBA, such as the one that `Image.quantize()` gives to an RGBA image, in its colors, keeping the alpha of its palette as transparency, instead of shifting its colors as if the palette were in RGB, and no longer fails with `TypeError: a bytes-like object is required, not 'tuple'` for a TIFF image in mode `PA`
 
 ## [2.9.0] - 2026-10-29
 ### Added

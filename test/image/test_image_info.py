@@ -191,3 +191,51 @@ def test_get_img_info_32_bit_integer_image():
     assert zlib.decompress(info["data"]) == bytes(
         [0, 0, 0, 0, 128, 128, 128, 255, 255, 255]
     )
+
+
+def test_get_img_info_palette_rgba():
+    # Image.quantize() gives an RGBA palette to the P image of an RGBA image,
+    # whose 4 bytes per color were read as RGB triplets, shifting the colors:
+    rgba = Image.new("RGBA", (2, 1), (255, 0, 0, 255))
+    rgba.putpixel((1, 0), (0, 0, 255, 128))
+    img = rgba.quantize(colors=2)
+    assert img.mode == "P" and img.palette.mode == "RGBA"
+    info = fpdf.image_parsing.get_img_info("rgba_palette", img)
+    assert info["cs"] == "Indexed"
+    assert len(info["pal"]) % 3 == 0
+    indexes = list(img.tobytes())
+    colors = [tuple(info["pal"][3 * i : 3 * i + 3]) for i in indexes]
+    assert colors == [(255, 0, 0), (0, 0, 255)]
+    # the alpha of the palette is kept as a soft mask:
+    assert zlib.decompress(info["smask"]) == b"\x00\xff\x80"
+
+
+def test_get_img_info_palette_rgba_opaque():
+    img = Image.new("RGBA", (2, 1), (0, 255, 0, 255)).quantize(colors=2)
+    assert img.palette.mode == "RGBA"
+    info = fpdf.image_parsing.get_img_info("rgba_palette_opaque", img)
+    assert tuple(info["pal"][:3]) == (0, 255, 0)
+    assert "smask" not in info
+
+
+def test_get_img_info_tiff_pa():
+    # The palette of a TIFF file is only read when its image is loaded:
+    img = Image.new("PA", (2, 1))
+    img.putpalette([255, 0, 0, 0, 0, 255])
+    img.putpixel((1, 0), (1, 255))
+    blob = BytesIO()
+    img.save(blob, format="TIFF")
+    info = fpdf.image_parsing.get_img_info(BytesIO(blob.getvalue()))
+    assert isinstance(info["pal"], bytes)
+    assert info["pal"][:6] == bytes([255, 0, 0, 0, 0, 255])
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    pdf.image(blob.getvalue())
+    pdf.output()
+
+
+def test_get_img_info_pa_with_putpalette():
+    img = Image.new("PA", (2, 1))
+    img.putpalette([255, 0, 0, 0, 0, 255])
+    info = fpdf.image_parsing.get_img_info("pa_putpalette", img)
+    assert info["pal"][:6] == bytes([255, 0, 0, 0, 0, 255])
