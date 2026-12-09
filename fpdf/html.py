@@ -1570,15 +1570,15 @@ class HTML2FPDF(HTMLParser):
                 self._pre_started = False
             if tag in BLOCK_TAGS:
                 self._end_paragraph()
-        if tag in ("ul", "ol"):
+        # like browsers, an end tag without a matching start tag is ignored:
+        if tag in ("ul", "ol") and self.bullet:
             self._end_paragraph()
             if tag == "ol":
-                self.ol_type.pop(self.indent)
+                self.ol_type.pop(self.indent, None)
             self.indent -= 1
             self.line_height_stack.pop()
             self.bullet.pop()
-        if tag == "table":
-            assert self.table is not None
+        if tag == "table" and self.table is not None:
             # like browsers, a rowspan that goes past the last row stops at the last row
             rows = self.table.rows
             for i, row in enumerate(rows):
@@ -1611,12 +1611,12 @@ class HTML2FPDF(HTMLParser):
         if tag == "tr":
             self.tr = None
             self.table_row = None
-        if tag in ("td", "th"):
-            assert (
-                self.td_th is not None
-                and self.tr is not None
-                and self.table_row is not None
-            )
+        if (
+            tag in ("td", "th")
+            and self.td_th is not None
+            and self.tr is not None
+            and self.table_row is not None
+        ):
             if "inserted" not in self.td_th:
                 # handle_data() was not called => we call it to produce an empty cell:
                 bgcolor = color_as_decimal(

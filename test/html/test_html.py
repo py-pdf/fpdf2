@@ -10,7 +10,7 @@ from fpdf.drawing import DeviceRGB
 from fpdf.errors import FPDFException, PDFAComplianceError
 from fpdf.html import ol_prefix, ul_prefix
 from fpdf.util import int_to_letters
-from test.conftest import assert_pdf_equal, LOREM_IPSUM, assert_same_file
+from test.conftest import EPOCH, assert_pdf_equal, LOREM_IPSUM, assert_same_file
 
 HERE = Path(__file__).resolve().parent
 FONT_DIR = HERE / ".." / "fonts"
@@ -714,6 +714,33 @@ def test_warn_on_tags_not_matching(caplog):
     assert " Unexpected HTML end tag </p>" in caplog.text
     pdf.write_html("<p></a>")
     assert " Unexpected HTML end tag </a>" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "html, html_with_stray_end_tags",
+    (
+        ("<ul><li>a</li></ul>b", "<ul><li>a</li></ul></ul>b"),
+        ("<ol><li>a</li></ol>b", "</ol><ol><li>a</li></ol></ol>b"),
+        ("<ul><li>a</li></ul>b", "<ul><li>a</li></ol></ul>b"),
+        (
+            "<table><tr><td>a</td><td>b</td></tr></table>c",
+            "</table><table><tr><td>a</td></td><td>b</td></th></tr></table></table>c",
+        ),
+        ("a", "</td></th>a"),
+    ),
+)
+def test_html_end_tags_without_start_tag(html, html_with_stray_end_tags, caplog):
+    # like browsers, an end tag without a matching start tag is ignored,
+    # instead of failing with IndexError, KeyError or AssertionError:
+    def render(html_text):
+        pdf = FPDF()
+        pdf.set_creation_date(EPOCH)
+        pdf.add_page()
+        pdf.write_html(html_text)
+        return bytes(pdf.output())
+
+    assert render(html_with_stray_end_tags) == render(html)
+    assert "Unexpected HTML end tag" in caplog.text
 
 
 def test_html_unorthodox_headings_hierarchy(tmp_path):  # issue 631
