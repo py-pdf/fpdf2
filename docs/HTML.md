@@ -201,6 +201,8 @@ For example:
 
 * `<table>` cells can contain `<td><b><em>nested tags forming a single text block</em></b></td>`, but **not** `<td><b>arbitrarily</b> nested <em>tags</em></td>` - _cf._ [issue #845](https://github.com/py-pdf/fpdf2/issues/845)
 
+A `<ol reversed>` without a `start` attribute is numbered down from its number of items, which `fpdf2` counts in the HTML it receives at once. Pass the whole list in one call: if the list is split across several calls to `HTML2FPDF.feed()`, only the items of the first call are counted.
+
 You can also check the currently open GitHub issues with the tag `html`:
 [label:html is:open](https://github.com/py-pdf/fpdf2/issues?q=is%3Aopen+label%3Ahtml)
 

@@ -1789,10 +1789,12 @@ def ol_prefix(ol_type: str, index: int) -> int | str:
             return index
         letters = int_to_letters(index - 1)
         return letters.lower() if ol_type == "a" else letters
-    if ol_type == "I":
-        return int2roman(index)
-    if ol_type == "i":
-        return int2roman(index).lower()
+    if ol_type in ("I", "i"):
+        # Like browsers: plain numbers below 1, which have no Roman numeral.
+        if index < 1:
+            return index
+        roman = int2roman(index)
+        return roman if ol_type == "I" else roman.lower()
     raise NotImplementedError(f"Unsupported type: {ol_type}")
 
 

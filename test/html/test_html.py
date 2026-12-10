@@ -1387,6 +1387,14 @@ def test_html_li_value_restarts_the_numbering_mid_list():
         ),
         ('<ol reversed type="i"><li>a</li><li>b</li></ol>', ["ii.", "i."]),
         (
+            '<ol reversed type="i" start="1"><li>a</li><li>b</li><li>c</li></ol>',
+            ["i.", "0.", "-1."],
+        ),
+        (
+            '<ol reversed type="A" start="1"><li>a</li><li>b</li></ol>',
+            ["A.", "0."],
+        ),
+        (
             "<ol reversed><li>a<ol><li>b</li><li>c</li></ol></li><li>d</li></ol>",
             ["2.", "1.", "2.", "1."],
         ),
