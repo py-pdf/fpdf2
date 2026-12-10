@@ -2846,6 +2846,34 @@ def test_svg_css_var_gradient_stops(stop, color):
     assert f"/C0 [{color}]" in bytes(pdf.output()).decode("latin-1")
 
 
+@pytest.mark.parametrize(
+    "offset, expected",
+    [
+        ("0.25", 0.25),
+        (".5", 0.5),
+        ("+5e-1", 0.5),
+        ("50%", 0.5),
+        ("150%", 1.0),
+        ("-1", 0.0),
+        ("abc", 0.0),
+        ("50 %", 0.0),
+        ("0.5px", 0.0),
+        ("0,5", 0.0),
+        ("%", 0.0),
+        ("", 0.0),
+        ("nan", 0.0),
+        ("inf", 0.0),
+    ],
+)
+def test_svg_gradient_stop_offset_syntax(offset, expected):
+    # An offset that is not a number or a percentage has the initial value, 0
+    gradient = parse_xml_str(
+        f'<linearGradient><stop offset="{offset}" stop-color="red"/></linearGradient>'
+    )
+    stops = fpdf.svg.SVGObject._parse_gradient_stops(gradient)
+    assert [offset for offset, _ in stops] == [expected]
+
+
 def test_svg_css_var_invalid_gradient_stop_opacity():
     svg = fpdf.svg.SVGObject(
         '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" '

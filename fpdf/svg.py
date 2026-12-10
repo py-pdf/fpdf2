@@ -2082,6 +2082,10 @@ def _reads_as_path(svg_path: str) -> bool:
     return bool(pen.first_is_move)
 
 
+_STOP_OFFSET_RE = re.compile(
+    r"([-+]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][-+]?[0-9]+)?)(%)?"
+)
+
 # The numbers and arc flags of path data, read as fontTools reads them
 _PATH_NUMBER_RE = re.compile(
     r"[-+]?(?:(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?|\.[0-9]+(?:[eE][-+]?[0-9]+)?)"
@@ -2622,11 +2626,16 @@ class SVGObject:
                 continue
 
             # The initial value of offset is 0
-            offset_str = stop_element.attrib.get("offset", "0").strip()
-            if offset_str.endswith("%"):
-                offset = float(offset_str[:-1]) / 100.0
-            else:
-                offset = float(offset_str)
+            # An offset that is not a number or a percentage is invalid, so it keeps
+            # the initial value
+            offset_match = _STOP_OFFSET_RE.fullmatch(
+                stop_element.attrib.get("offset", "0").strip()
+            )
+            offset = 0.0
+            if offset_match:
+                offset = float(offset_match.group(1))
+                if offset_match.group(2):
+                    offset /= 100.0
 
             offset = max(0.0, min(1.0, offset))
 
