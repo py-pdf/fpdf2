@@ -393,7 +393,7 @@ class SVGLimits:
     "Maximum depth allowed while resolving nested SVG <use> references."
 
     max_resolved_elements: int | None = 100_000
-    "Maximum number of elements allowed after resolving SVG control flow."
+    "Maximum number of elements allowed after resolving SVG control flow and instantiating pattern tiles."
 
     def __post_init__(self) -> None:
         self._validate_limit("max_use_depth", self.max_use_depth)
@@ -816,7 +816,41 @@ def svg_paint(colorstr: Optional[str]) -> Any:
         return None
     if colorstr and colorstr.strip().lower() == "transparent":
         return None
+    if colorstr and colorstr.strip().lower() in ("context-fill", "context-stroke"):
+        # The paint of the context element, as in the icons of Firefox. A <use>
+        # replaces it with its own paint, see SVGObject._context_paints; outside a
+        # <use>, the context is the document drawing the SVG, so it is inherited, as
+        # from the color set on the FPDF
+        return GraphicsStyle.INHERIT
     return optional(colorstr, svgcolor)
+
+
+@force_nodocument
+def svg_opacity(opacitystr: str) -> Any:
+    """A fill-opacity or stroke-opacity, which can be that of the context element."""
+    if opacitystr.strip().lower() in ("context-fill-opacity", "context-stroke-opacity"):
+        return GraphicsStyle.INHERIT
+    return clamp_float(0.0, 1.0)(opacitystr)
+
+
+def _is_inherit(value: Optional[str]) -> bool:
+    """Whether a property is left to the parent: not set, or the inherit keyword."""
+    return value is None or str(value).strip().lower() == "inherit"
+
+
+# the context paints that each property can take, and the property of the <use> they are
+_CONTEXT_PAINT_KEYWORDS = {
+    "fill": {"context-fill": "fill", "context-stroke": "stroke"},
+    "stroke": {"context-fill": "fill", "context-stroke": "stroke"},
+    "fill-opacity": {
+        "context-fill-opacity": "fill-opacity",
+        "context-stroke-opacity": "stroke-opacity",
+    },
+    "stroke-opacity": {
+        "context-fill-opacity": "fill-opacity",
+        "context-stroke-opacity": "stroke-opacity",
+    },
+}
 
 
 @force_nodocument
@@ -843,7 +877,7 @@ svg_attr_map: dict[str, Any] = {
     # https://www.w3.org/TR/SVG11/painting.html#FillOpacityProperty
     "fill-opacity": lambda filopstr: (
         "fill_opacity",
-        inheritable(filopstr, clamp_float(0.0, 1.0)),
+        inheritable(filopstr, svg_opacity),
     ),
     # https://www.w3.org/TR/SVG11/painting.html#StrokeProperty
     "stroke": lambda colorstr: ("stroke_color", svg_paint(colorstr)),
@@ -878,7 +912,7 @@ svg_attr_map: dict[str, Any] = {
     # https://www.w3.org/TR/SVG11/painting.html#StrokeOpacityProperty
     "stroke-opacity": lambda stropstr: (
         "stroke_opacity",
-        inheritable(stropstr, clamp_float(0.0, 1.0)),
+        inheritable(stropstr, svg_opacity),
     ),
 }
 
@@ -1015,11 +1049,17 @@ class SVGPatternPaint(PatternPaint):
     local_bbox = True
 
     def __init__(  # pylint: disable=super-init-not-called
-        self, group: GraphicsContext, attributes: dict[str, str], svg: "SVGObject"
+        self,
+        group: GraphicsContext,
+        attributes: dict[str, str],
+        svg: "SVGObject",
+        record_resolved_elements: Callable[[int], None],
     ) -> None:
         # SVG definitions bind to a document only when _tile_for() creates a tile.
         self._colored = True
         self.group = group
+        self._tile_cost = _resolved_element_cost(group)
+        self._record_resolved_elements = record_resolved_elements
         self.attributes = attributes
         self.svg = svg
         self.units = GradientUnits.coerce(
@@ -1118,6 +1158,8 @@ class SVGPatternPaint(PatternPaint):
             @ unit_matrix
             @ self.svg_transform
         )
+        # Charge before cloning and rendering the resolved pattern contents.
+        self._record_resolved_elements(self._tile_cost)
         tile = PatternPaint(catalog, width, height, width, height, matrix)
         wrapper = GraphicsContext()
         wrapper.transform = content_matrix
@@ -1299,21 +1341,45 @@ _FONT_SIZE_KEYWORDS = {
 _RELATIVE_FONT_SIZE_KEYWORDS = {"larger": 1.2, "smaller": 1 / 1.2}
 
 
+def _resolve_font_family_keyword(
+    style_map: dict[str, Any], inherited_style: Optional[dict[str, Any]]
+) -> None:
+    """
+    A font-family of inherit, or of unset as it is inherited, is the one of the parent,
+    and initial is the default font family, as when there is nothing to inherit.
+    """
+    value = style_map.get("font-family")
+    if not isinstance(value, str):
+        return
+    keyword = value.strip().lower()
+    if keyword in ("inherit", "unset", "initial"):
+        parent_family = (inherited_style or {}).get("font-family")
+        style_map["font-family"] = (
+            parent_family if keyword != "initial" and parent_family else "sans-serif"
+        )
+
+
 def _resolve_relative_font_size(
     style_map: dict[str, Any], inherited_style: Optional[dict[str, Any]]
 ) -> None:
     """
     Make a relative font-size (em, ex, % or larger and smaller) or a font-size keyword
     absolute, against the inherited one, so that descendants inherit the computed
-    size, as in CSS.
+    size, as in CSS. The font-family keywords inherit, unset and initial are resolved
+    along with it.
     """
+    _resolve_font_family_keyword(style_map, inherited_style)
     value = style_map.get("font-size")
     if not isinstance(value, str):
         return
     keyword = value.strip().lower()
-    if keyword == "inherit":
-        # the initial value, medium, when there is nothing to inherit
-        style_map["font-size"] = (inherited_style or {}).get("font-size") or "16px"
+    if keyword in ("inherit", "unset", "initial"):
+        # unset is inherit, as the font-size is inherited; initial is medium, which
+        # is also the size when there is nothing to inherit
+        inherited_size = (inherited_style or {}).get("font-size")
+        style_map["font-size"] = (
+            inherited_size if keyword != "initial" and inherited_size else "16px"
+        )
         return
     if keyword in _FONT_SIZE_KEYWORDS:
         style_map["font-size"] = (
@@ -1882,9 +1948,9 @@ class ShapeBuilder:
         return " ".join(coordinates)
 
     @classmethod
-    def polyline(cls, tag: "Element") -> PaintedPath:
+    def polyline(cls, tag: "Element", clipping_path: bool = False) -> PaintedPath:
         """Convert an SVG <polyline> into a PDF path."""
-        path = cls.new_path(tag)
+        path = cls.new_path(tag, clipping_path)
         points = cls._complete_points(tag.attrib.get("points", ""))
         if points:
             svg_path_converter(path, "M" + points)
@@ -2178,6 +2244,10 @@ class SVGObject:
             and element.attrib.get("id")
         }
         self._custom_properties_cache: dict["Element", dict[str, Optional[str]]] = {}
+        # the element each <use> being built draws, with the fill, stroke and their
+        # opacities of the <use>, for the context-fill and context-stroke in it
+        self._context_paints: list[tuple["Element", dict[str, Optional[str]]]] = []
+        self._context_paint_cache: dict["Element", bool] = {}
         self._em_lengths_cache: dict["Element", bool] = {}
         # the gradients already parsed when a url() referenced them
         self._looked_up_gradients: set[str] = set()
@@ -2381,7 +2451,10 @@ class SVGObject:
         return display is not None and display.strip().lower() == "none"
 
     def _style_map_for(
-        self, tag: "Element", substitute_vars: bool = True
+        self,
+        tag: "Element",
+        substitute_vars: bool = True,
+        resolve_context: bool = True,
     ) -> dict[str, Any]:
         style_map: dict[str, Any] = {}
         # an !important declaration of a stylesheet wins over a normal inline one
@@ -2435,6 +2508,13 @@ class SVGObject:
                     style_map.setdefault(attr, norm_value)
         if substitute_vars:
             self._substitute_css_vars(tag, style_map)
+        if resolve_context and self._context_paints:
+            context = self._context_paints[-1][1]
+            for attr, keywords in _CONTEXT_PAINT_KEYWORDS.items():
+                paint = style_map.get(attr, tag.attrib.get(attr))
+                source = keywords.get(str(paint).strip().lower())
+                if source is not None and context[source] is not None:
+                    style_map[attr] = context[source]
         return style_map
 
     def _custom_properties(self, tag: "Element") -> dict[str, Optional[str]]:
@@ -2929,7 +3009,9 @@ class SVGObject:
                     )
                 },
             )
-            paint = SVGPatternPaint(group, dict(element.attrib), self)
+            paint = SVGPatternPaint(
+                group, dict(element.attrib), self, self._record_resolved_elements
+            )
             self.pattern_definitions[pattern_id] = paint
             return deepcopy(paint)
         finally:
@@ -3364,7 +3446,10 @@ class SVGObject:
             return pdf_group
         self._record_resolved_elements(1 + referenced_cost)
         element = self._elements_by_id.get(ref)
-        if element is not None and self._has_em_lengths(element):
+        uses_context_paint = element is not None and self._uses_context_paint(element)
+        if element is not None and (
+            uses_context_paint or self._has_em_lengths(element)
+        ):
             # the em and ex of the referenced shapes are relative to the font size
             # that the <use> gives them, as its copy inherits from it
             use_style = {**(inherited_style or {}), **style_map}
@@ -3372,17 +3457,34 @@ class SVGObject:
             font_style = {}
             if "font-size" in use_style:
                 font_style["font-size"] = use_style["font-size"]
-            referenced = self._rebuild_for_use(ref, element, font_style)
+            if uses_context_paint and "color" in use_style:
+                # for a currentColor of a <use> drawn by this one
+                font_style["color"] = use_style["color"]
+            context = (
+                self._context_paints_of_use(xref, style_map, inherited_style)
+                if uses_context_paint
+                else None
+            )
+            referenced = self._rebuild_for_use(ref, element, font_style, context)
         else:
             referenced = deepcopy(referenced)
-        pattern_paints: dict[str, Optional[SVGPatternPaint]] = {}
+        pattern_paints: dict[str, Optional[SVGPatternPaint | GradientPaint]] = {}
         for attr in ("fill", "stroke"):
-            value = _get_attr_or_style(xref, attr, style_map)
+            own_value = _get_attr_or_style(xref, attr, style_map)
+            value = own_value
             if value in (None, "inherit"):
                 value = (inherited_style or {}).get(attr)
             pattern_id = self._extract_gradient_id(value) if value else None
             if pattern_id in self._pattern_elements:
                 pattern_paints[attr + "_color"] = self._get_pattern_paint(pattern_id)
+            elif own_value not in (None, "inherit"):
+                # a gradient set on the <use> is the paint of each shape it draws,
+                # sized by the bounds of the shape
+                gradient_id = self._extract_gradient_id(own_value)
+                if gradient_id and self._gradient_definition(gradient_id):
+                    pattern_paints[attr + "_color"] = self.gradient_definitions[
+                        gradient_id
+                    ]
         if pattern_paints and isinstance(referenced, (GraphicsContext, PaintedPath)):
             self._bind_reference_patterns(referenced, pattern_paints)
         pdf_group.add_item(referenced, False)
@@ -3423,6 +3525,79 @@ class SVGObject:
         self.update_xref(xref.attrib.get("id"), pdf_group)
         return pdf_group
 
+    def _uses_context_paint(self, element: "Element") -> bool:
+        """
+        Whether an element or one of its descendants paints with context-fill & co,
+        also through the elements a <use> in it draws (a cycle of <use> was refused
+        by _check_svg_limits()). The result of each element is kept, so that elements
+        drawn by many <use>, also in a <switch> that is not drawn, are read once.
+        """
+        if element not in self._context_paint_cache:
+            found = False
+            for descendant in element.iter():
+                # the styles as written, not with the context paints of an outer <use>
+                styles = self._style_map_for(descendant, resolve_context=False)
+                if any(
+                    str(value).strip().lower().startswith("context-")
+                    for attr in _CONTEXT_PAINT_KEYWORDS
+                    for value in (styles.get(attr), descendant.attrib.get(attr))
+                ):
+                    found = True
+                elif descendant.tag in xmlns_lookup("svg", "use"):
+                    ref = next(
+                        (
+                            descendant.attrib[key]
+                            for key in xmlns_lookup("xlink", "href")
+                            if key in descendant.attrib
+                        ),
+                        None,
+                    )
+                    referenced = self._elements_by_id.get(ref) if ref else None
+                    found = referenced is not None and self._uses_context_paint(
+                        referenced
+                    )
+                if found:
+                    break
+            self._context_paint_cache[element] = found
+        return self._context_paint_cache[element]
+
+    def _context_paints_of_use(
+        self,
+        xref: "Element",
+        style_map: dict[str, Any],
+        inherited_style: Optional[dict[str, Any]],
+    ) -> dict[str, Optional[str]]:
+        """
+        The fill, stroke and their opacities of a <use>, for the context-fill,
+        context-stroke and their opacities of the element it draws.
+        """
+        # a <use> drawn by another <use> inherits from it, past the element it draws
+        enclosing_element, enclosing_context = (
+            self._context_paints[-1] if self._context_paints else (None, {})
+        )
+        context: dict[str, Optional[str]] = {}
+        for attr in ("fill", "stroke", "fill-opacity", "stroke-opacity"):
+            value = _get_attr_or_style(xref, attr, style_map)
+            # else inherited, also as a presentation attribute of an ancestor
+            node: Optional["Element"] = xref
+            while _is_inherit(value) and node is not None:
+                if node is enclosing_element:
+                    value = enclosing_context[attr]
+                    break
+                node = self._pattern_parents.get(node)
+                if node is not None:
+                    value = _get_attr_or_style(node, attr, self._style_map_for(node))
+            if _is_inherit(value):
+                value = (inherited_style or {}).get(attr)
+            if value is None or _is_inherit(value):
+                # not set on the <use> or anywhere above it: the initial value
+                value = {"fill": "black", "stroke": "none"}.get(attr, "1")
+            elif _is_current_color(value):
+                # the color of the <use>, not the one of the element it draws
+                value = _current_color(style_map, inherited_style) or value
+            context[attr] = value
+        return context
+
     def _has_em_lengths(self, element: "Element") -> bool:
         """
         Whether an element, or what it draws, also through a <use>, has a shape with a
@@ -3459,20 +3634,33 @@ class SVGObject:
         return self._em_lengths_cache[element]
 
     def _rebuild_for_use(
-        self, ref: str, element: "Element", font_style: dict[str, Any]
+        self,
+        ref: str,
+        element: "Element",
+        font_style: dict[str, Any],
+        context: Optional[dict[str, Optional[str]]] = None,
     ) -> Any:
-        """Build the element a <use> draws again, with the font size of the <use>."""
+        """
+        Build the element a <use> draws again, with the font size of the <use>, and
+        its context-fill, context-stroke and their opacities replaced by those of the
+        <use> when given.
+        """
         ids = ["#" + e.attrib["id"] for e in element.iter() if e.attrib.get("id")]
         saved = [
             (key, self.cross_references[key], self._cross_reference_costs[key])
             for key in ids
             if key in self.cross_references
         ]
+        if context is not None:
+            self._context_paints.append((element, context))
         try:
             self._build_group_child(GraphicsContext(), element, font_style)
             rebuilt = self.cross_references[ref]
         finally:
-            # the definition itself keeps the font size of its own ancestors
+            if context is not None:
+                self._context_paints.pop()
+            # the definition itself keeps the font size of its own ancestors, and its
+            # context paints, for the other <use>
             for key, referenced, cost in saved:
                 self.cross_references[key] = referenced
                 self._cross_reference_costs[key] = cost
@@ -3481,7 +3669,7 @@ class SVGObject:
     def _bind_reference_patterns(
         self,
         node: GraphicsContext | PaintedPath,
-        paints: dict[str, Optional[SVGPatternPaint]],
+        paints: dict[str, Optional[SVGPatternPaint | GradientPaint]],
     ) -> None:
         """Resolve inherited reference paints at each leaf's own bounds."""
         inherited = {
@@ -3491,7 +3679,15 @@ class SVGObject:
         }
         if isinstance(node, PaintedPath):
             for attr, paint in inherited.items():
-                setattr(node.style, attr, deepcopy(paint))
+                setattr(
+                    node.style,
+                    attr,
+                    (
+                        _clone_gradient_paint(paint)
+                        if isinstance(paint, GradientPaint)
+                        else deepcopy(paint)
+                    ),
+                )
             return
         for item in node.path_items:
             if isinstance(item, (GraphicsContext, PaintedPath)):
