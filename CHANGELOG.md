@@ -140,6 +140,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * Count newly rendered SVG pattern tiles toward the SVG complexity limit.
 * `FPDF.add_link()` and `FPDF.set_link()` now require a finite numeric `zoom` or the default `"null"` value, preventing invalid zoom strings from altering the generated PDF structure.
 * Reject Windows UNC and device paths when loading images, including images referenced from HTML and SVG, to prevent a resource access policy bypass.
+* `FPDF.write_html()` now ends a `<td>` or `<th>` without its end tag, which is optional in HTML, at the start of the next cell or row, or at the end of its row or table, as browsers do: such an empty cell was dropped, shifting the next cells of its row, and text after the table failed with `IndexError: list index out of range`, or with `NotImplementedError: Unsupported nested HTML tags inside <td> element`
 
 ## [2.9.0] - 2026-10-29
 ### Added
