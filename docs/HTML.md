@@ -167,7 +167,7 @@ pdf.output("html_helvetica.pdf")
 * `<a>`: links (and `href` attribute) to a file, URL, or page number.
 * `<pre>` & `<code>` tags
 * `<img>`: images (and `src`, `width`, `height` attributes)
-* `<ol>`, `<ul>`, `<li>`: ordered, unordered and list items (can be nested)
+* `<ol>`, `<ul>`, `<li>`: ordered, unordered and list items (can be nested). An `<ol>` is numbered according to its `type` attribute, or a `list-style-type` style
 * `<dl>`, `<dt>`, `<dd>`: description list, title, details (can be nested)
 * `<sup>`, `<sub>`: superscript and subscript text
 * `<table>`: (with `align`, `border`, `width`, `cellpadding`, `cellspacing` attributes) those tags are rendered using [fpdf2 Tables layout](https://py-pdf.github.io/fpdf2/Tables.html) and the following sub-tags are supported:

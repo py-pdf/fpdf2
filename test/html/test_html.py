@@ -1366,6 +1366,58 @@ def test_html_li_value(tmp_path, html, equivalent):
     assert_pdf_equal(pdf, expected, tmp_path)
 
 
+@pytest.mark.parametrize(
+    "html, equivalent",
+    [
+        (
+            '<ol style="list-style-type: lower-roman"><li>a</li><li>b</li></ol>',
+            '<ol type="i"><li>a</li><li>b</li></ol>',
+        ),
+        (
+            '<ol style="list-style-type:Upper-Alpha"><li>a</li><li>b</li></ol>',
+            '<ol type="A"><li>a</li><li>b</li></ol>',
+        ),
+        (
+            '<ol style="list-style-type: lower-latin" start="3"><li>a</li></ol>',
+            '<ol type="a" start="3"><li>a</li></ol>',
+        ),
+        (
+            '<ol type="a" style="list-style-type: decimal"><li>a</li></ol>',
+            "<ol><li>a</li></ol>",
+        ),
+        (
+            '<ol style="list-style: upper-roman inside"><li>a</li><li>b</li></ol>',
+            '<ol type="I"><li>a</li><li>b</li></ol>',
+        ),
+        (
+            '<ol type="i" style="list-style-type: unknown"><li>a</li></ol>',
+            '<ol type="i"><li>a</li></ol>',
+        ),
+        (
+            '<ol style="list-style-type: lower-roman; list-style: upper-alpha"><li>a</li></ol>',
+            '<ol type="A"><li>a</li></ol>',
+        ),
+        (
+            '<ol style="list-style: upper-alpha; list-style-type: lower-roman"><li>a</li></ol>',
+            '<ol type="i"><li>a</li></ol>',
+        ),
+        (
+            '<ol style="LIST-STYLE-TYPE: lower-roman"><li>a</li><li>b</li></ol>',
+            '<ol type="i"><li>a</li><li>b</li></ol>',
+        ),
+    ],
+)
+def test_html_ol_list_style_type(tmp_path, html, equivalent):
+    "Like browsers, list-style-type numbers an <ol>, taking precedence over its type attribute."
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(html)
+    expected = FPDF()
+    expected.add_page()
+    expected.write_html(equivalent)
+    assert_pdf_equal(pdf, expected, tmp_path)
+
+
 def test_html_li_value_restarts_the_numbering_mid_list():
     pdf = FPDF()
     pdf.add_page()
