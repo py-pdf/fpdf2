@@ -1570,8 +1570,13 @@ class HTML2FPDF(HTMLParser):
                 self._pre_started = False
             if tag in BLOCK_TAGS:
                 self._end_paragraph()
-        # like browsers, an end tag without a matching start tag is ignored:
-        if tag in ("ul", "ol") and self.bullet:
+        # like browsers, an end tag without a matching start tag is ignored
+        # (the bullet of an <ol> is its item number, the bullet of an <ul> a string):
+        if (
+            tag in ("ul", "ol")
+            and self.bullet
+            and isinstance(self.bullet[-1], int) == (tag == "ol")
+        ):
             self._end_paragraph()
             if tag == "ol":
                 self.ol_type.pop(self.indent, None)

@@ -722,6 +722,8 @@ def test_warn_on_tags_not_matching(caplog):
         ("<ul><li>a</li></ul>b", "<ul><li>a</li></ul></ul>b"),
         ("<ol><li>a</li></ol>b", "</ol><ol><li>a</li></ol></ol>b"),
         ("<ul><li>a</li></ul>b", "<ul><li>a</li></ol></ul>b"),
+        ("<ul><li>a</li><li>b</li></ul>c", "<ul><li>a</li></ol><li>b</li></ul>c"),
+        ("<ol><li>a</li><li>b</li></ol>c", "<ol><li>a</li></ul><li>b</li></ol>c"),
         (
             "<table><tr><td>a</td><td>b</td></tr></table>c",
             "</table><table><tr><td>a</td></td><td>b</td></th></tr></table></table>c",
