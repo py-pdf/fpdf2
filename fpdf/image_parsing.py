@@ -803,10 +803,16 @@ def get_img_info(
     elif img.mode == "P":
         dpn, bpc, colspace = 1, 8, "Indexed"
         info["data"] = _to_data(img, image_filter)
-        info["pal"] = img.palette.palette if img.palette is not None else None
+        info["pal"] = _rgb_palette(img)
 
-        # check if the P image has transparency
-        if img.info.get("transparency", None) is not None and image_filter not in (
+        # check if the P image has transparency, from a tRNS chunk or from the
+        # alpha of an RGBA palette, as Image.quantize() gives to an RGBA image
+        has_transparency = img.info.get("transparency", None) is not None or (
+            img.palette is not None
+            and img.palette.mode == "RGBA"
+            and _has_alpha(img.convert("RGBA"))
+        )
+        if has_transparency and image_filter not in (
             "DCTDecode",
             "JPXDecode",
         ):
@@ -816,7 +822,7 @@ def get_img_info(
             )
     elif img.mode == "PA":
         dpn, bpc, colspace = 1, 8, "Indexed"
-        info["pal"] = img.palette.palette if img.palette is not None else None
+        info["pal"] = _rgb_palette(img)
         alpha_channel = slice(1, None, 2)
         info["data"] = _to_data(img, image_filter, remove_slice=alpha_channel)
         if _has_alpha(img) and image_filter not in (
@@ -1147,6 +1153,17 @@ def _to_zdata(
         data_with_padding.extend(data[i : i + row_size])
 
     return zlib.compress(data_with_padding, level=SETTINGS.compression_level)
+
+
+def _rgb_palette(img: "PILImage") -> Optional[bytes]:
+    """
+    Return the palette of a P or PA image as RGB triplets, as the /Indexed /DeviceRGB
+    color space expects them: the palette of an image can be in another mode, such as
+    the RGBA palette that `Image.quantize()` gives to an RGBA image, and it is only
+    read from some files, such as TIFF files, when the image is loaded.
+    """
+    palette = img.getpalette()
+    return bytes(palette) if palette is not None else None
 
 
 def _has_alpha(img: "PILImage") -> bool:
