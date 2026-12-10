@@ -431,6 +431,35 @@ def _fill_missing_widths(
     return [share if w is None else next(filled) for w in widths]
 
 
+class _ListItemCounter(HTMLParser):
+    """
+    Count the items of every <ol> of a document, in the order the <ol> start,
+    so that a reversed list without a start attribute can begin at its number
+    of items, like in browsers.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.counts: list[int] = []
+        # one entry per open list: the index of its count, or None for a <ul>
+        self._open_lists: list[int | None] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "ol":
+            self._open_lists.append(len(self.counts))
+            self.counts.append(0)
+        elif tag == "ul":
+            self._open_lists.append(None)
+        elif tag == "li" and self._open_lists:
+            index = self._open_lists[-1]
+            if index is not None:
+                self.counts[index] += 1
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in ("ol", "ul") and self._open_lists:
+            self._open_lists.pop()
+
+
 class HTML2FPDF(HTMLParser):
     "Render basic HTML to FPDF"
 
@@ -546,6 +575,10 @@ class HTML2FPDF(HTMLParser):
         self.ol_type: dict[int, str] = (
             {}
         )  # when inside a <ol> tag, can be "a", "A", "i", "I" or "1"
+        # when inside a <ol> tag, 1, or -1 for a <ol reversed>:
+        self.ol_step: dict[int, int] = {}
+        # the number of items of each <ol> not started yet, in document order:
+        self._ol_item_counts: list[int] = []
         self.bullet: list[int | str] = []
         # <title>-related properties:
         self.render_title_tag = render_title_tag
@@ -1181,14 +1214,18 @@ class HTML2FPDF(HTMLParser):
             self._end_paragraph()
         if tag == "ol":
             self.indent += 1
-            start = 1
+            item_count = self._ol_item_counts.pop(0) if self._ol_item_counts else 0
+            # like browsers, a <ol reversed> counts down, by default from its number of items
+            step = -1 if "reversed" in attrs_dict else 1
+            start = 1 if step == 1 else item_count
             if "start" in attrs_dict:
-                start_str = attrs_dict["start"] or "1"
+                start_str = attrs_dict["start"] or ""
                 try:
                     start = int(start_str)
                 except ValueError:
-                    start = 1
-            self.bullet.append(start - 1)
+                    pass
+            self.bullet.append(start - step)
+            self.ol_step[self.indent] = step
             ol_type = attrs_dict.get("type") or "1"
             # like browsers, an unknown type (they are case-sensitive) gives numbers
             self.ol_type[self.indent] = (
@@ -1232,7 +1269,7 @@ class HTML2FPDF(HTMLParser):
             if not isinstance(bullet, int):
                 bullet = ul_prefix(bullet, self.pdf.is_ttf_font)
             if not isinstance(bullet, str):
-                bullet += 1
+                bullet += self.ol_step.get(self.indent, 1)
                 # like browsers, <li value="N"> numbers this item N and the next ones from there
                 try:
                     bullet = int((attrs_dict.get("value") or "").strip())
@@ -1574,6 +1611,7 @@ class HTML2FPDF(HTMLParser):
             self._end_paragraph()
             if tag == "ol":
                 self.ol_type.pop(self.indent)
+                self.ol_step.pop(self.indent)
             self.indent -= 1
             self.line_height_stack.pop()
             self.bullet.pop()
@@ -1647,6 +1685,10 @@ class HTML2FPDF(HTMLParser):
             self._in_style_or_script = False
 
     def feed(self, data: str) -> None:
+        counter = _ListItemCounter()
+        counter.feed(data)
+        counter.close()
+        self._ol_item_counts.extend(counter.counts)
         super().feed(data)
         while self._tags_stack and self._tags_stack[-1] in self.HTML_UNCLOSED_TAGS:
             self._tags_stack.pop()
@@ -1747,10 +1789,12 @@ def ol_prefix(ol_type: str, index: int) -> int | str:
             return index
         letters = int_to_letters(index - 1)
         return letters.lower() if ol_type == "a" else letters
-    if ol_type == "I":
-        return int2roman(index)
-    if ol_type == "i":
-        return int2roman(index).lower()
+    if ol_type in ("I", "i"):
+        # Like browsers: plain numbers below 1, which have no Roman numeral.
+        if index < 1:
+            return index
+        roman = int2roman(index)
+        return roman if ol_type == "I" else roman.lower()
     raise NotImplementedError(f"Unsupported type: {ol_type}")
 
 

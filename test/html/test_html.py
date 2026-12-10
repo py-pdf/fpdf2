@@ -1375,6 +1375,49 @@ def test_html_li_value_restarts_the_numbering_mid_list():
     assert ["1.", "10.", "11."] == [line.split()[0] for line in text.splitlines()]
 
 
+@pytest.mark.parametrize(
+    "html, numbers",
+    [
+        ("<ol reversed><li>a</li><li>b</li><li>c</li></ol>", ["3.", "2.", "1."]),
+        ('<ol reversed start="10"><li>a</li><li>b</li></ol>', ["10.", "9."]),
+        ('<ol reversed start="x"><li>a</li><li>b</li></ol>', ["2.", "1."]),
+        (
+            '<ol reversed><li>a</li><li value="7">b</li><li>c</li></ol>',
+            ["3.", "7.", "6."],
+        ),
+        ('<ol reversed type="i"><li>a</li><li>b</li></ol>', ["ii.", "i."]),
+        (
+            '<ol reversed type="i" start="1"><li>a</li><li>b</li><li>c</li></ol>',
+            ["i.", "0.", "-1."],
+        ),
+        (
+            '<ol reversed type="A" start="1"><li>a</li><li>b</li></ol>',
+            ["A.", "0."],
+        ),
+        (
+            "<ol reversed><li>a<ol><li>b</li><li>c</li></ol></li><li>d</li></ol>",
+            ["2.", "1.", "2.", "1."],
+        ),
+        (
+            "<ol><li>a<ol reversed><li>b</li><li>c</li></ol></li><li>d</li></ol>",
+            ["1.", "2.", "1.", "2."],
+        ),
+        (
+            "<ol reversed><li>a</li></ol><ol reversed><li>b</li><li>c</li></ol>",
+            ["1.", "2.", "1."],
+        ),
+    ],
+)
+def test_html_ol_reversed(html, numbers):
+    "Like browsers, a <ol reversed> counts down, by default from its number of items."
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(html)
+    page = PdfReader(BytesIO(pdf.output())).pages[0]
+    text = page.extract_text()  # pylint: disable=no-member
+    assert numbers == [line.split()[0] for line in text.splitlines() if line.strip()]
+
+
 def test_html_ol_with_more_than_26_lettered_items():
     pdf = FPDF()
     pdf.add_page()
