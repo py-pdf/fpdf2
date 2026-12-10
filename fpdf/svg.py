@@ -2798,6 +2798,9 @@ class SVGObject:
         if not stops:
             LOGGER.warning("Linear gradient '%s' has no valid stops, skipping", grad_id)
             return
+        if (x1_val, y1_val) == (x2_val, y2_val):
+            # the area is painted with the color of the last stop
+            stops = stops[-1:]
 
         gradient = shape_linear_gradient(
             x1=x1_val,
@@ -2845,7 +2848,7 @@ class SVGObject:
         fy_val = self._convert_gradient_coordinate(fy, str(cy_val))
         fr_val = self._convert_gradient_coordinate(fr, "0")
 
-        if r_val <= 0:
+        if r_val < 0:
             LOGGER.warning(
                 "Radial gradient '%s' has invalid radius %s, skipping", grad_id, r_val
             )
@@ -2880,6 +2883,10 @@ class SVGObject:
         if not stops:
             LOGGER.warning("Radial gradient '%s' has no valid stops, skipping", grad_id)
             return
+        if r_val == 0:
+            # the area is painted with the color of the last stop
+            stops = stops[-1:]
+            r_val = 1.0
 
         gradient = shape_radial_gradient(
             cx=cx_val,

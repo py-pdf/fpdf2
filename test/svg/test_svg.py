@@ -2846,6 +2846,45 @@ def test_svg_css_var_gradient_stops(stop, color):
     assert f"/C0 [{color}]" in bytes(pdf.output()).decode("latin-1")
 
 
+@pytest.mark.parametrize(
+    "gradient",
+    [
+        '<radialGradient id="g" r="0">{stops}</radialGradient>',
+        '<radialGradient id="g" r="0%" spreadMethod="repeat">{stops}</radialGradient>',
+        '<linearGradient id="g" x1="0.5" x2="0.5">{stops}</linearGradient>',
+        (
+            '<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="5" y1="2" '
+            'x2="5" y2="2" spreadMethod="reflect">{stops}</linearGradient>'
+        ),
+    ],
+)
+def test_svg_degenerate_gradient_is_the_color_of_the_last_stop(gradient):
+    stops = '<stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/>'
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs>'
+        f'{gradient.format(stops=stops)}</defs><rect width="5" height="5" fill="url(#g)"/></svg>'
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    assert "/C0 [0 0 1]" in output
+    assert "/C0 [1 0 0]" not in output
+
+
+def test_svg_radial_gradient_with_a_negative_radius_is_skipped():
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs>'
+        '<radialGradient id="g" r="-1"><stop offset="0" stop-color="red"/>'
+        '<stop offset="1" stop-color="blue"/></radialGradient></defs>'
+        '<rect width="5" height="5" fill="url(#g)"/></svg>'
+    ).draw_to_page(pdf)
+    assert "/ShadingType" not in bytes(pdf.output()).decode("latin-1")
+
+
 def test_svg_css_var_invalid_gradient_stop_opacity():
     svg = fpdf.svg.SVGObject(
         '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" '
