@@ -815,3 +815,55 @@ def test_html_table_cell_with_br_and_another_style(html, tag):
     assert str(error.value) == (
         f"Unsupported nested HTML tags inside <td> element: <{tag}>"
     )
+
+
+@pytest.mark.parametrize(
+    "html, tag",
+    [
+        (
+            '<td><a href="https://example.com/first">First</a><br>'
+            '<a href="https://example.com/second">Second</a></td>',
+            "a",
+        ),
+        (
+            '<td><font size="10">First</font><br><font size="20">Second</font></td>',
+            "font",
+        ),
+        (
+            '<td><font color="#ff0000">First</font><br>'
+            '<font color="#0000ff">Second</font></td>',
+            "font",
+        ),
+    ],
+)
+def test_html_table_cell_with_br_and_another_link_or_font(html, tag):
+    """
+    A cell has a single link and a single style: text after a <br> in the same tags,
+    but with another link or font, is still unsupported.
+    """
+    pdf = FPDF()
+    pdf.add_page()
+    with pytest.raises(NotImplementedError) as error:
+        pdf.write_html(f"<table><tr>{html}</tr></table>")
+    assert str(error.value) == (
+        f"Unsupported nested HTML tags inside <td> element: <{tag}>"
+    )
+
+
+@pytest.mark.parametrize(
+    "html, texts",
+    [
+        (
+            '<td><a href="https://example.com/">First</a><br>'
+            '<a href="https://example.com/">Second</a></td>',
+            ["First\nSecond"],
+        ),
+        (
+            '<td><font size="10">First</font><br><font size="10">Second</font></td>',
+            ["First\nSecond"],
+        ),
+    ],
+)
+def test_html_table_cell_with_br_and_the_same_link_or_font(monkeypatch, html, texts):
+    "Text after a <br> with the same link and style goes on in the same cell."
+    assert _cell_texts(monkeypatch, html)[: len(texts)] == texts

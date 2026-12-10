@@ -572,10 +572,11 @@ class HTML2FPDF(HTMLParser):
             None  # becomes a dict of attributes when processing <td>/<th> tags
         )
         #                    "inserted" is a special attribute indicating that a cell has be inserted in self.table_row
-        # the text cell inserted for the current <td>/<th>, the open tags when it was inserted,
-        # and the number of <br> met since its last text:
+        # the text cell inserted for the current <td>/<th>, the open tags, link and style
+        # when it was inserted, and the number of <br> met since its last text:
         self._td_th_cell: Optional[Cell] = None
         self._td_th_cell_tags: tuple[str, ...] = ()
+        self._td_th_cell_format: Optional[tuple[object, ...]] = None
         self._td_th_line_breaks = 0
 
         self.tag_styles = _scale_units(pdf, DEFAULT_TAG_STYLES)
@@ -843,9 +844,11 @@ class HTML2FPDF(HTMLParser):
                     and cell is not None
                     and cell.img is None
                     and self._open_tags() == self._td_th_cell_tags
+                    and self._td_th_format() == self._td_th_cell_format
                 ):
                     # like browsers, a <br> starts a new line of the cell; the text
-                    # after it must have the same style, as the cell has a single one
+                    # after it must have the same style and link, as the cell has
+                    # a single one of each
                     assert self.table_row is not None
                     index = next(
                         i for i, c in enumerate(self.table_row.cells) if c is cell
@@ -921,6 +924,7 @@ class HTML2FPDF(HTMLParser):
             )
             self._td_th_cell = new_cell if isinstance(new_cell, Cell) else None
             self._td_th_cell_tags = self._open_tags()
+            self._td_th_cell_format = self._td_th_format()
             self.td_th["inserted"] = True
         elif self.table is not None:
             # ignore anything else than td inside a table
@@ -1433,6 +1437,7 @@ class HTML2FPDF(HTMLParser):
             self.td_th["tag"] = tag
             self._td_th_cell = None
             self._td_th_cell_tags = ()
+            self._td_th_cell_format = None
             self._td_th_line_breaks = 0
             if tag == "th":
                 if "align" not in self.td_th:
@@ -1681,6 +1686,19 @@ class HTML2FPDF(HTMLParser):
             self._in_title = False
         if tag in ("style", "script"):
             self._in_style_or_script = False
+
+    def _td_th_format(self) -> tuple[object, ...]:
+        "What gives the text of a table cell its link and style"
+        assert self.td_th is not None
+        return (
+            self.href,
+            self.font_family,
+            self.font_size_pt,
+            self.font_color,
+            self.td_th.get("b"),
+            self.td_th.get("i"),
+            self.td_th.get("U"),
+        )
 
     def _open_tags(self) -> tuple[str, ...]:
         "The open tags, without the ones that are never closed, such as <br>"
