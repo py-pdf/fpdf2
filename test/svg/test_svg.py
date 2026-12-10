@@ -2846,6 +2846,42 @@ def test_svg_css_var_gradient_stops(stop, color):
     assert f"/C0 [{color}]" in bytes(pdf.output()).decode("latin-1")
 
 
+@pytest.mark.parametrize(
+    "offsets, bounds",
+    [
+        # two stops at the same offset make a hard edge
+        ((0.5, 0.5), "/Bounds [0.499999 0.5]"),
+        ((1, 1), "/Bounds [0.999999]"),
+        # an offset above 1 is 1
+        ((2, 3), "/Bounds [0.999999]"),
+        # an offset below that of the previous stop is that of the previous stop
+        ((1, 0), "/Bounds [0.999999]"),
+        ((0.6, 0.2, 0.9), "/Bounds [0.599999 0.6 0.9]"),
+        # offsets in order are left alone
+        ((0, 1), None),
+        ((0.25, 0.75), "/Bounds [0.25 0.75]"),
+    ],
+)
+def test_svg_gradient_stop_offsets(offsets, bounds):
+    stops = "".join(
+        f'<stop offset="{offset}" stop-color="{color}"/>'
+        for offset, color in zip(offsets, ("red", "lime", "blue"))
+    )
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+        f'<linearGradient id="g">{stops}</linearGradient>'
+        '<rect width="5" height="5" fill="url(#g)"/></svg>'
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    if bounds is None:
+        assert "/Bounds" not in output
+    else:
+        assert bounds in output
+
+
 def test_svg_css_var_invalid_gradient_stop_opacity():
     svg = fpdf.svg.SVGObject(
         '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" '
