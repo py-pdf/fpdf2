@@ -3634,7 +3634,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         annotation = AnnotationDict(
             type,
             contents=text,
-            x=y_min,
+            x=x_min,
             y=y_max,
             width=x_max - x_min,
             height=y_max - y_min,
