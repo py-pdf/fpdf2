@@ -2846,6 +2846,24 @@ def test_svg_css_var_gradient_stops(stop, color):
     assert f"/C0 [{color}]" in bytes(pdf.output()).decode("latin-1")
 
 
+@pytest.mark.parametrize(
+    "color, expected",
+    [
+        ("rgb(300,0,0)", (1, 0, 0)),
+        ("rgb(-5,0,255)", (0, 0, 1)),
+        ("rgb(0,0,256)", (0, 0, 1)),
+        ("rgb(0%,120%,-10%)", (0, 1, 0)),
+        ("rgba(300,0,-4,0.5)", (1, 0, 0)),
+        ("rgb(255,0,0)", (1, 0, 0)),
+        ("rgb(100%,0%,0%)", (1, 0, 0)),
+    ],
+)
+def test_svg_comma_rgb_channels_out_of_range_are_clamped(color, expected):
+    # as in CSS, rather than failing with "1.17 not in range [0.0, 1.0]"
+    rgb = fpdf.svg.svgcolor(color)
+    assert (rgb.r, rgb.g, rgb.b) == pytest.approx(expected)
+
+
 def test_svg_css_var_invalid_gradient_stop_opacity():
     svg = fpdf.svg.SVGObject(
         '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" '
