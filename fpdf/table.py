@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 from typing import (
     TYPE_CHECKING,
     Any,
+    Callable,
     Iterator,
     Literal,
     Optional,
@@ -131,6 +132,10 @@ class Table:
         self.rows: list[Row] = []
         # (page, y) where each row was rendered, set by render()
         self.row_positions: list[tuple[int, float]] = []
+        # a caption rendered above the table, on the same page as its first rows:
+        # its height, and the function that renders it (set by HTML2FPDF)
+        self._caption_height = 0.0
+        self._render_caption: Optional[Callable[[], None]] = None
 
         if not math.isfinite(gutter_height) or gutter_height < 0:
             raise ValueError(
@@ -294,6 +299,16 @@ class Table:
         repeat_headings = (
             self._repeat_headings is TableHeadingsDisplay.ON_TOP_OF_EVERY_PAGE
         )
+        if self._render_caption is not None and rows_info:
+            # Keep the caption on the page of the headings and the first row:
+            first_rows = min(len(rows_info), self._num_heading_rows + 1)
+            # pylint: disable=protected-access
+            self._fpdf._perform_page_break_if_need_be(  # pyright: ignore[reportPrivateUsage]
+                self._caption_height
+                + sum(rows_info[i].pagebreak_height for i in range(first_rows))
+            )
+            self._render_caption()
+            self._fpdf.x = self._fpdf.l_margin
         self._fpdf.y += self._outer_border_margin[1]
         if len(self.rows) > self._num_heading_rows > 0:
             # We avoid having the heading rows alone on a page - issue #1391
