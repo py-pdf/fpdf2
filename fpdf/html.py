@@ -364,14 +364,23 @@ OL_LIST_STYLE_TYPES = {
 }
 
 
-def _ol_list_style_type(css_style: dict[str, str]) -> Optional[str]:
-    """Return the <ol type> given by the list-style-type (or list-style) CSS property, if any"""
-    if "list-style-type" in css_style:
-        return OL_LIST_STYLE_TYPES.get(css_style["list-style-type"].strip().lower())
-    for token in css_style.get("list-style", "").lower().split():
-        if token in OL_LIST_STYLE_TYPES:
-            return OL_LIST_STYLE_TYPES[token]
-    return None
+def _ol_list_style_type(style_attr: str) -> Optional[str]:
+    """
+    Return the <ol type> given by the list-style-type or list-style CSS
+    properties of a style attribute, if any. Like in browsers, property names
+    are case-insensitive and the last declaration that gives a type wins.
+    """
+    ol_type = None
+    for declaration in style_attr.split(";"):
+        name, _, value = declaration.partition(":")
+        name, value = name.strip().lower(), value.strip().lower()
+        if name == "list-style-type":
+            ol_type = OL_LIST_STYLE_TYPES.get(value, ol_type)
+        elif name == "list-style":
+            for token in value.split():
+                if token in OL_LIST_STYLE_TYPES:
+                    ol_type = OL_LIST_STYLE_TYPES[token]
+    return ol_type
 
 
 def parse_css_style(style_attr: str) -> dict[str, str]:
@@ -1216,7 +1225,9 @@ class HTML2FPDF(HTMLParser):
             if ol_type not in ("1", "a", "A", "i", "I"):
                 ol_type = "1"
             # like browsers, a list-style-type CSS property takes precedence over the type attribute
-            self.ol_type[self.indent] = _ol_list_style_type(css_style) or ol_type
+            self.ol_type[self.indent] = (
+                _ol_list_style_type(attrs_dict.get("style") or "") or ol_type
+            )
             line_height_str = css_style.get("line-height") or attrs_dict.get(
                 "line-height"
             )

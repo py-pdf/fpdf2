@@ -1393,6 +1393,18 @@ def test_html_li_value(tmp_path, html, equivalent):
             '<ol type="i" style="list-style-type: unknown"><li>a</li></ol>',
             '<ol type="i"><li>a</li></ol>',
         ),
+        (
+            '<ol style="list-style-type: lower-roman; list-style: upper-alpha"><li>a</li></ol>',
+            '<ol type="A"><li>a</li></ol>',
+        ),
+        (
+            '<ol style="list-style: upper-alpha; list-style-type: lower-roman"><li>a</li></ol>',
+            '<ol type="i"><li>a</li></ol>',
+        ),
+        (
+            '<ol style="LIST-STYLE-TYPE: lower-roman"><li>a</li><li>b</li></ol>',
+            '<ol type="i"><li>a</li><li>b</li></ol>',
+        ),
     ],
 )
 def test_html_ol_list_style_type(tmp_path, html, equivalent):
