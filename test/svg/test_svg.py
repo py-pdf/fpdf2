@@ -1130,6 +1130,83 @@ class TestSVGObject:
             pdf, GENERATED_PDF_DIR / f"{svg_file.stem}{file_suffix}.pdf", tmp_path
         )
 
+    @pytest.mark.parametrize(
+        "shape, operators, absent",
+        [
+            # the paint server does not exist: the fallback paint is used
+            ('<rect width="5" height="5" fill="url(#nope) blue"/>', ["0 0 1 rg"], []),
+            (
+                '<rect width="5" height="5" fill="none" stroke="url(#nope) lime"/>',
+                ["0 1 0 RG"],
+                [],
+            ),
+            (
+                '<rect width="5" height="5" fill="url(\'#nope\') rgb(0, 0, 255)"/>',
+                ["0 0 1 rg"],
+                [],
+            ),
+            (
+                '<rect width="5" height="5" style="fill: url(#nope) blue"/>',
+                ["0 0 1 rg"],
+                [],
+            ),
+            (
+                '<rect width="5" height="5" fill="url(other.svg#nope) blue"/>',
+                ["0 0 1 rg"],
+                [],
+            ),
+            (
+                '<g fill="url(#nope) blue"><rect width="5" height="5"/></g>',
+                ["0 0 1 rg"],
+                [],
+            ),
+            (
+                (
+                    '<g color="lime"><rect width="5" height="5" '
+                    'fill="url(#nope) currentColor"/></g>'
+                ),
+                ["0 1 0 rg"],
+                [],
+            ),
+            # no fallback, or a fallback of none: nothing is painted
+            ('<rect width="5" height="5" fill="url(#nope)"/>', [], ["0 0 1 rg"]),
+            ('<rect width="5" height="5" fill="url(#nope) none"/>', [], [" rg"]),
+            # the paint server exists: its paint is used, even when it paints nothing
+            (
+                (
+                    '<defs><linearGradient id="g"><stop offset="0" stop-color="red"/>'
+                    '<stop offset="1" stop-color="red"/></linearGradient></defs>'
+                    '<rect width="5" height="5" fill="url(#g) blue"/>'
+                ),
+                [],
+                ["0 0 1 rg"],
+            ),
+            (
+                (
+                    '<defs><linearGradient id="g"/></defs>'
+                    '<rect width="5" height="5" fill="url(#g) blue"/>'
+                ),
+                [],
+                ["0 0 1 rg"],
+            ),
+        ],
+    )
+    def test_svg_paint_fallback_of_a_missing_paint_server(
+        self, shape, operators, absent
+    ):
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+            f"{shape}</svg>"
+        ).draw_to_page(pdf)
+        output = bytes(pdf.output()).decode("latin-1")
+        for operator in operators:
+            assert operator in output
+        for operator in absent:
+            assert operator not in output
+
     def test_svg_context_fill_is_the_color_of_the_fpdf(self):
         # as in the icons of Firefox: the document that draws the SVG is its context
         pdf = fpdf.FPDF()

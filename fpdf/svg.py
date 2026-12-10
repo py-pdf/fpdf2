@@ -621,6 +621,15 @@ def svg_paint(colorstr: Optional[str]) -> Any:
     return optional(colorstr, svgcolor)
 
 
+_URL_PAINT_RE = re.compile(r"\s*url\(\s*[^)]*\)\s*(?P<fallback>\S.*)?$", re.DOTALL)
+
+
+def _url_paint_fallback(value: str) -> Optional[str]:
+    """The fallback paint after a url() reference, such as the blue in "url(#id) blue"."""
+    match = _URL_PAINT_RE.match(value)
+    return match.group("fallback") if match else None
+
+
 @force_nodocument
 def svg_opacity(opacitystr: str) -> Any:
     """A fill-opacity or stroke-opacity, which can be that of the context element."""
@@ -2716,7 +2725,12 @@ class SVGObject:
             empty = copy(element)
             empty.attrib = {}
             apply_styles(group, empty, inherited)
-            self._apply_gradient_paint(group, empty, inherited)
+            self._apply_gradient_paint(
+                group,
+                empty,
+                inherited,
+                current_color=_current_color(inherited, None),
+            )
             self.build_group(
                 element,
                 group,
@@ -2763,6 +2777,7 @@ class SVGObject:
         stylable: PaintedPath | GraphicsContext,
         svg_element: "Element",
         style_map: Optional[dict[str, Any]] = None,
+        current_color: Optional[str] = None,
     ) -> None:
         """Apply gradient paint to fill or stroke if a url(#gradientId) reference is found."""
         fill_value = _get_attr_or_style(svg_element, "fill", style_map)
@@ -2794,6 +2809,16 @@ class SVGObject:
                 else:
                     paint = self._get_pattern_paint(pattern_id)
                     setattr(stylable.style, attr + "_color", paint)
+            elif value and (
+                pattern_id is None or pattern_id not in self._gradient_elements
+            ):
+                # the paint server does not exist: the fallback paint, as in
+                # fill="url(#missing) blue", is used instead
+                fallback = _url_paint_fallback(value)
+                if fallback and _is_current_color(fallback) and current_color:
+                    fallback = current_color
+                if fallback:
+                    setattr(stylable.style, attr + "_color", svg_paint(fallback))
 
     def _apply_inherited_pattern(
         self, path: PaintedPath, element: "Element", inherited: dict[str, Any]
@@ -3449,7 +3474,12 @@ class SVGObject:
             child for child in group if child.tag in xmlns_lookup("svg", "defs")
         ]:
             self.handle_defs(child)
-        self._apply_gradient_paint(pdf_group, group, merged_style)
+        self._apply_gradient_paint(
+            pdf_group,
+            group,
+            merged_style,
+            current_color=_current_color(merged_style, None),
+        )
 
         for child in group:
             self._build_group_child(pdf_group, child, merged_style)
@@ -3605,7 +3635,12 @@ class SVGObject:
             _with_inherited_current_color(style_map, path, inherited_style),
             current_color=_current_color(style_map, inherited_style),
         )
-        self._apply_gradient_paint(pdf_path, path, style_map)
+        self._apply_gradient_paint(
+            pdf_path,
+            path,
+            style_map,
+            current_color=_current_color(style_map, inherited_style),
+        )
         self.apply_clipping_path(pdf_path, path, style_map)
         svg_path = path.attrib.get("d")
         if svg_path is not None:
@@ -3661,7 +3696,12 @@ class SVGObject:
             _with_inherited_current_color(style_map, shape, inherited_style),
             current_color=_current_color(style_map, inherited_style),
         )
-        self._apply_gradient_paint(shape_path, shape, style_map)
+        self._apply_gradient_paint(
+            shape_path,
+            shape,
+            style_map,
+            current_color=_current_color(style_map, inherited_style),
+        )
         self.apply_clipping_path(shape_path, shape, style_map)
         self.update_xref(shape.attrib.get("id"), shape_path)
         return shape_path
@@ -3895,7 +3935,12 @@ class SVGObject:
             _with_inherited_current_color(local_style, text_tag, inherited_style),
             current_color=_current_color(effective_style, None),
         )
-        self._apply_gradient_paint(path, text_tag, effective_style)
+        self._apply_gradient_paint(
+            path,
+            text_tag,
+            effective_style,
+            current_color=_current_color(effective_style, None),
+        )
         self.apply_clipping_path(path, text_tag, effective_style)
 
         preserve_parent = _preserve_ws(effective_style, text_tag)
@@ -3930,7 +3975,12 @@ class SVGObject:
                 _with_inherited_current_color(style_map_for_tag, tag, effective_style),
                 current_color=_current_color(style_map_for_tag, effective_style),
             )
-            self._apply_gradient_paint(context, tag, style_map_for_tag)
+            self._apply_gradient_paint(
+                context,
+                tag,
+                style_map_for_tag,
+                current_color=_current_color(style_map_for_tag, effective_style),
+            )
             context.style.auto_close = GraphicsStyle.INHERIT
             overrides = any(
                 getattr(context.style, prop) is not GraphicsStyle.INHERIT
