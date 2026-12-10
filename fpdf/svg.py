@@ -2446,6 +2446,17 @@ class SVGObject:
                             if key not in existing or _overrides(existing[key], value):
                                 existing[key] = value
 
+    def _is_hidden(self, tag: "Element", inherited_style: dict[str, Any]) -> bool:
+        """Whether a shape, a text, an image or a <use> is not drawn, by its visibility."""
+        if tag.tag not in (
+            xmlns_lookup("svg", "path", "image", "text", "use") | shape_tags
+        ):
+            return False
+        visibility = self._style_map_for(tag).get(
+            "visibility", inherited_style.get("visibility")
+        )
+        return str(visibility).strip().lower() in ("hidden", "collapse")
+
     def _is_display_none(self, tag: "Element") -> bool:
         display = _get_attr_or_style(tag, "display", self._style_map_for(tag))
         return display is not None and display.strip().lower() == "none"
@@ -2499,6 +2510,7 @@ class SVGObject:
             "font-weight",
             "letter-spacing",
             "text-anchor",
+            "visibility",
             "white-space",
         )
         for attr in inheritable_attrs:
@@ -2506,6 +2518,8 @@ class SVGObject:
                 norm_value = _normalize_css_value(tag.attrib.get(attr))
                 if norm_value is not None:
                     style_map.setdefault(attr, norm_value)
+        if str(style_map.get("visibility", "")).strip().lower() == "inherit":
+            style_map.pop("visibility")
         if substitute_vars:
             self._substitute_css_vars(tag, style_map)
         if resolve_context and self._context_paints:
@@ -3748,6 +3762,10 @@ class SVGObject:
         if self._is_display_none(child):
             # The element and its children are not drawn, as for a hidden Inkscape
             # layer. It is still built, so that ids inside it can be referenced.
+            pdf_group = GraphicsContext()
+        elif self._is_hidden(child, inherited_style):
+            # A shape, text, image or <use> with visibility hidden is not drawn, while a
+            # child of a hidden group may be visible
             pdf_group = GraphicsContext()
         if child.tag in xmlns_lookup("svg", "defs"):
             self.handle_defs(child)

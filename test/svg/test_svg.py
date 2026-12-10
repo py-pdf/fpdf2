@@ -2846,6 +2846,66 @@ def test_svg_css_var_gradient_stops(stop, color):
     assert f"/C0 [{color}]" in bytes(pdf.output()).decode("latin-1")
 
 
+@pytest.mark.parametrize(
+    "body, drawn",
+    [
+        ('<rect width="5" height="5" fill="red" visibility="hidden"/>', set()),
+        ('<rect width="5" height="5" fill="red" style="visibility: collapse"/>', set()),
+        ('<rect width="5" height="5" fill="red" visibility="visible"/>', {"red"}),
+        ('<g visibility="hidden"><rect width="5" height="5" fill="red"/></g>', set()),
+        (
+            (
+                '<g visibility="hidden"><rect width="5" height="5" fill="red"/>'
+                '<rect width="5" height="5" fill="blue" visibility="visible"/></g>'
+            ),
+            {"blue"},
+        ),
+        (
+            (
+                '<g visibility="hidden"><g visibility="inherit">'
+                '<rect width="5" height="5" fill="red"/></g></g>'
+            ),
+            set(),
+        ),
+        (
+            (
+                "<style>.h { visibility: hidden }</style>"
+                '<path d="M0 0h5v5z" fill="red" class="h"/>'
+            ),
+            set(),
+        ),
+        (
+            (
+                '<defs><rect id="r" width="5" height="5" fill="red"/></defs>'
+                '<use href="#r" visibility="hidden"/>'
+            ),
+            set(),
+        ),
+        (
+            (
+                '<defs><rect id="r" width="5" height="5" fill="red"/></defs>'
+                '<use href="#r" visibility="hidden"/><use href="#r" x="5"/>'
+            ),
+            {"red"},
+        ),
+        ('<text y="5" fill="red" visibility="hidden">Hi</text>', set()),
+    ],
+)
+def test_svg_visibility(body, drawn):
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">{body}</svg>'
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    assert {
+        name
+        for name, operator in (("red", "1 0 0 rg"), ("blue", "0 0 1 rg"))
+        if operator in output
+    } == drawn
+
+
 def test_svg_css_var_invalid_gradient_stop_opacity():
     svg = fpdf.svg.SVGObject(
         '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" '
