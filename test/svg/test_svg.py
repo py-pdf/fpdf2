@@ -2846,6 +2846,36 @@ def test_svg_css_var_gradient_stops(stop, color):
     assert f"/C0 [{color}]" in bytes(pdf.output()).decode("latin-1")
 
 
+@pytest.mark.parametrize(
+    "root, gradient_attrs, stop_attrs, color",
+    [
+        # the color of the stop is inherited from the SVG, a gradient or the stop itself
+        (' color="lime"', "", "", "0 1 0"),
+        ("", ' color="lime"', "", "0 1 0"),
+        ("", "", ' color="lime"', "0 1 0"),
+        ("", "", ' style="color: lime"', "0 1 0"),
+        (' style="color: lime"', ' color="red"', ' color="lime"', "0 1 0"),
+        # currentColor as the color is that of the parent, and is black without any
+        (' color="lime"', ' color="currentColor"', "", "0 1 0"),
+        ("", "", "", "0 0 0"),
+    ],
+)
+def test_svg_gradient_stop_current_color(root, gradient_attrs, stop_attrs, color):
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"{root}>'
+        f'<linearGradient id="g"{gradient_attrs}>'
+        f'<stop offset="0" stop-color="currentColor"{stop_attrs}/>'
+        '<stop offset="1" stop-color="blue"/></linearGradient>'
+        '<rect width="5" height="5" fill="url(#g)"/></svg>'
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    assert f"/C0 [{color}]" in output
+    assert "/C1 [0 0 1]" in output
+
+
 def test_svg_css_var_invalid_gradient_stop_opacity():
     svg = fpdf.svg.SVGObject(
         '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" '
