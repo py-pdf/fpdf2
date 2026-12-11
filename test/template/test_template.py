@@ -167,6 +167,56 @@ def test_template_csv_barcode_type_with_padding():
     assert "x2" not in element
 
 
+def test_template_csv_barcode_type_in_lower_case():
+    """A barcode row needs no x2, whatever case its type is written in.
+
+    render() looks the handler up by the upper-cased type, so "bc" draws a
+    barcode, but the check that exempts BC and C39 from the mandatory x2
+    compared the type as written.
+    """
+    tmpl = Template()
+    tmpl.parse_csv(HERE / "barcode_lowercase_type.csv", delimiter=";")
+    (element,) = tmpl.elements
+    assert element["type"] == "bc"
+    assert "x2" not in element
+
+
+def test_template_barcode_type_in_lower_case():
+    """The x2 and size defaults of a barcode element ignore the type's case."""
+    tmpl = Template(
+        elements=[
+            {"name": "bc", "type": "bc", "x1": 20, "y1": 20, "y2": 30},
+            {"name": "c39", "type": "c39", "x1": 20, "y1": 40, "y2": 50},
+        ]
+    )
+    bc, c39 = tmpl.elements
+    assert bc["x2"] == 0
+    assert c39["x2"] == 0
+
+
+def test_template_code39_legacy_lower_case(tmp_path):
+    """The legacy x/y/w/h keys of a C39 element are read whatever its case.
+
+    Same values and reference file as test_template_code39_legacy.
+    """
+    elements = [
+        {
+            "name": "code39",
+            "type": "c39",
+            "x": 40,
+            "y": 50,
+            "w": 1.5,
+            "h": 20,
+            "text": "*Code 39 barcode*",
+            "priority": 1,
+        },
+    ]
+    with warns(DeprecationWarning):
+        tmpl = Template(format="A4", title="Sample Code 39 barcode", elements=elements)
+        tmpl.add_page()
+        assert_pdf_equal(tmpl, HERE / "template_code39.pdf", tmp_path)
+
+
 def test_template_nominal_csv(tmp_path):
     """Same data as in docs/Templates.md
     The numeric_text tests for a regression."""
