@@ -167,6 +167,33 @@ def test_template_csv_barcode_type_with_padding():
     assert "x2" not in element
 
 
+def test_template_getitem_case_insensitive():
+    """Element names are case-insensitive for "in" and for setting a value,
+    so reading a value must be too."""
+    elements = [
+        {
+            "name": "Title",
+            "type": "T",
+            "x1": 20,
+            "y1": 20,
+            "x2": 100,
+            "y2": 30,
+            "font": "helvetica",
+            "size": 12,
+            "text": "default title",
+        }
+    ]
+    tmpl = Template(elements=elements)
+    assert "Title" in tmpl and "TITLE" in tmpl
+    assert tmpl["Title"] == "default title"
+    assert tmpl["TITLE"] == "default title"
+    tmpl["Title"] = "new title"
+    assert tmpl["Title"] == "new title"
+    assert tmpl["title"] == "new title"
+    with raises(KeyError):
+        tmpl["missing"]  # pylint: disable=pointless-statement
+
+
 def test_template_nominal_csv(tmp_path):
     """Same data as in docs/Templates.md
     The numeric_text tests for a regression."""
