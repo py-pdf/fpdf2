@@ -170,9 +170,6 @@ class ViewerPreferences:
     def print_page_range(self, print_page_range: Optional[list[int]]) -> None:
         if print_page_range is not None:
             self._set_min_pdf_version("1.7")
-            # A plain list reaches the output through str(), which separates its
-            # numbers with commas. A PDF array separates them with spaces.
-            print_page_range = PDFArray(print_page_range)
         self._print_page_range = print_page_range
 
     @property
@@ -270,8 +267,13 @@ class ViewerPreferences:
         _security_handler: Optional["StandardSecurityHandler"] = None,
         _obj_id: Optional[int] = None,
     ) -> str:
+        key_values = {key: getattr(self, key) for key in dir(self)}
+        if key_values["print_page_range"] is not None:
+            # A plain list reaches the output through str(), which separates its
+            # numbers with commas. A PDF array separates them with spaces.
+            key_values["print_page_range"] = PDFArray(key_values["print_page_range"])
         obj_dict = build_obj_dict(
-            {key: getattr(self, key) for key in dir(self)},
+            key_values,
             _security_handler=_security_handler,
             _obj_id=_obj_id,
         )

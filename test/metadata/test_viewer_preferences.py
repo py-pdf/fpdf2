@@ -63,5 +63,18 @@ def test_viewer_preferences_print_page_range():
     assert b"/PrintPageRange [1 3 7 9]" in output
     root = PdfReader(BytesIO(output)).trailer["/Root"]
     assert root["/ViewerPreferences"]["/PrintPageRange"] == [1, 3, 7, 9]
-    # the attribute is still a list of the page numbers given
+    # the attribute is still the list of page numbers given
     assert pdf.viewer_preferences.print_page_range == [1, 3, 7, 9]
+
+
+def test_viewer_preferences_print_page_range_follows_the_caller_list():
+    # the array is built when the document is serialized, so an edit to the list the
+    # caller passed in still reaches the output
+    pages = [1, 2]
+    pdf = FPDF()
+    pdf.viewer_preferences = ViewerPreferences(print_page_range=pages)
+    pdf.add_page()
+    pages[1] = 1
+
+    assert pdf.viewer_preferences.print_page_range is pages
+    assert b"/PrintPageRange [1 1]" in bytes(pdf.output())
