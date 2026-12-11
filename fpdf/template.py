@@ -108,9 +108,12 @@ class FlexTemplate:
             # priority is optional, but we need a default for sorting.
             if not "priority" in e:
                 e["priority"] = 0
+            # render() looks the handler up by the upper-cased type, so the
+            # barcode special cases below have to read the type the same way.
+            etype = e["type"].upper() if isinstance(e["type"], str) else e["type"]
             for k in ("name", "type", "x1", "y1", "y2"):
                 if k not in e:
-                    if e["type"] == "C39":
+                    if etype == "C39":
                         # lots of legacy special casing.
                         # We need to do that here, so that rotation and scaling
                         # still work.
@@ -126,11 +129,11 @@ class FlexTemplate:
                     raise KeyError(f"Mandatory key '{k}' missing in input data")
             # x2 is optional for barcode types, but needed for offset rendering
             if "x2" not in e:
-                if e["type"] in ["BC", "C39"]:
+                if etype in ["BC", "C39"]:
                     e["x2"] = 0
                 else:
                     raise KeyError("Mandatory key 'x2' missing in input data")
-            if not "size" in e and e["type"] == "C39":
+            if not "size" in e and etype == "C39":
                 if "w" in e:
                     e["size"] = e["w"]
             if "dash_pattern" in e:
@@ -265,7 +268,10 @@ class FlexTemplate:
                     vs = val.strip()
                     if not vs:
                         if cfg[2]:  # mandatory
-                            if cfg[0] == "x2" and row[1].strip() in ["BC", "C39"]:
+                            if cfg[0] == "x2" and row[1].strip().upper() in [
+                                "BC",
+                                "C39",
+                            ]:
                                 # two types don't need x2, but offset rendering does
                                 pass
                             else:
