@@ -97,17 +97,18 @@ TRANSFORM_GETTER = re.compile(
 )
 
 # Two numbers of a transform need nothing between them before a sign or a second
-# decimal point, as in "translate(10-5)" or "scale(1e-2.5)". A number is matched
-# whole, with its exponent and unit, and is separated from a number that follows.
+# decimal point, as in "translate(10-5)" or "scale(.5.6.7)". A number is matched
+# whole, with its exponent and unit. A sign that follows it is taken to separate the
+# two; a decimal point is only looked at, because it starts the next number.
 _ADJACENT_NUMBERS_RE = re.compile(
-    r"([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?(?:[a-z]+|%)?)([+\-.]?)",
+    r"([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?(?:[a-z]+|%)?)(?:([+-])|(?=(\.)))?",
     re.IGNORECASE,
 )
 
 
 def _separate_numbers(match: re.Match[str]) -> str:
-    number, following = match.groups()
-    return f"{number} {following}" if following else number
+    number, sign, point = match.groups()
+    return f"{number} {sign or ''}" if sign or point else number
 
 
 # One coordinate of a points attribute, with the whitespace and comma that may follow it

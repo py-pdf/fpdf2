@@ -396,6 +396,18 @@ test_svg_transforms = (
         id="matrix",
     ),
     pytest.param(
+        "matrix(.5.6.7 1 10 20)",
+        Transform(0.5, 0.6, 0.7, 1, 10, 20),
+        no_error(),
+        id="three numbers with a leading point and no separator",
+    ),
+    pytest.param(
+        "matrix(1.5.6.7.8 2 3)",
+        Transform(1.5, 0.6, 0.7, 0.8, 2, 3),
+        no_error(),
+        id="a point that starts the next number is not taken by the one before",
+    ),
+    pytest.param(
         "rotate(30)",
         Transform.rotation_d(30),
         no_error(),
