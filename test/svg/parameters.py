@@ -378,10 +378,34 @@ test_svg_transforms = (
         id="combined transforms with exponents",
     ),
     pytest.param(
+        "translate(10-5) scale(.5.5) matrix(1 0 0 1-1e-1+2)",
+        Transform.translation(x=-0.1, y=2).scale(0.5, 0.5).translate(10, -5),
+        no_error(),
+        id="numbers without a separator",
+    ),
+    pytest.param(
+        "translate(100-5) scale(1e-2.5)",
+        Transform.scaling(x=0.01, y=0.5).translate(100, -5),
+        no_error(),
+        id="exponent followed by a number without a separator",
+    ),
+    pytest.param(
         "matrix(1,2,3,4,5,6)",
         Transform(1, 2, 3, 4, 5, 6),
         no_error(),
         id="matrix",
+    ),
+    pytest.param(
+        "matrix(.5.6.7 1 10 20)",
+        Transform(0.5, 0.6, 0.7, 1, 10, 20),
+        no_error(),
+        id="three numbers with a leading point and no separator",
+    ),
+    pytest.param(
+        "matrix(1.5.6.7.8 2 3)",
+        Transform(1.5, 0.6, 0.7, 0.8, 2, 3),
+        no_error(),
+        id="a point that starts the next number is not taken by the one before",
     ),
     pytest.param(
         "rotate(30)",
