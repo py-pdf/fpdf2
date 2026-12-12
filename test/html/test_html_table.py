@@ -752,3 +752,26 @@ def test_html_table_widths_do_not_shrink_with_cellspacing(monkeypatch):
     )
     assert widths[0] * pdf.k == pytest.approx(200)
     assert sum(widths.values()) + 30 == pytest.approx(pdf.epw)
+
+
+@pytest.mark.parametrize(
+    ("html", "text"),
+    [
+        ("<td>a<!-- note -->b</td>", "<td>ab</td>"),
+        ("<td>a <!-- note --> b</td>", "<td>a  b</td>"),
+        ("<td> a<!-- x --> <!-- y -->b <!-- z --></td>", "<td>a b</td>"),
+        ("<th>Total<!-- 2026 --> (EUR)</th>", "<th>Total (EUR)</th>"),
+        ("<td>A\n<!-- note -->B</td>", "<td>A\nB</td>"),
+        ("<td>A<!-- note -->\nB</td>", "<td>A\nB</td>"),
+        ("<td>A<!-- x -->\n<!-- y -->B</td>", "<td>A\nB</td>"),
+    ],
+)
+def test_html_table_cell_text_split_by_a_comment(html, text, tmp_path):
+    "Like browsers, a comment in the text of a cell is not shown and the text goes on."
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(f"<table><tr>{html}<td>next</td></tr></table>")
+    expected = FPDF()
+    expected.add_page()
+    expected.write_html(f"<table><tr>{text}<td>next</td></tr></table>")
+    assert_pdf_equal(pdf, expected, tmp_path)

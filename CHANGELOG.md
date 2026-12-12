@@ -140,6 +140,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * Count newly rendered SVG pattern tiles toward the SVG complexity limit.
 * `FPDF.add_link()` and `FPDF.set_link()` now require a finite numeric `zoom` or the default `"null"` value, preventing invalid zoom strings from altering the generated PDF structure.
 * Reject Windows UNC and device paths when loading images, including images referenced from HTML and SVG, to prevent a resource access policy bypass.
+* `FPDF.write_html()`: a comment in the text of a table cell, such as `<td>a<!-- note -->b</td>`, no longer raises `NotImplementedError: Unsupported nested HTML tags inside <td> element`; like in browsers, the comment is not shown and the text of the cell goes on
 
 ## [2.9.0] - 2026-10-29
 ### Added
