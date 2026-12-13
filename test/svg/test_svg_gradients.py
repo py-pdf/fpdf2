@@ -146,6 +146,57 @@ def test_gradient_stop_color_with_icc_color():
     assert stops[0][1] == DeviceGray(0.4)
 
 
+@pytest.mark.parametrize(
+    "stop, color",
+    [
+        # as written by Figma and VS Code: the custom property, or else its fallback
+        ('stop-color="var(--c, red)"', "#00ff00"),
+        ('style="stop-color: var(--c, red)"', "#00ff00"),
+        ('stop-color="var(--missing, #0000ff)"', "#0000ff"),
+        # not set and without a fallback: the initial value, black
+        ('stop-color="var(--missing)"', "#000000"),
+    ],
+)
+def test_gradient_stop_color_with_a_custom_property(stop, color):
+    svg = SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" style="--c: lime"><defs>'
+        f'<linearGradient id="g"><stop offset="0" {stop}/>'
+        '<stop offset="1" stop-color="white"/></linearGradient></defs>'
+        '<rect width="5" height="5" fill="url(#g)"/></svg>'
+    )
+    colors = svg.gradient_definitions["#g"].gradient.colors
+    # none of the stops is dropped
+    assert len(colors) == 2
+    assert (
+        colors[0].serialize().lower()
+        == {
+            "#00ff00": "0 1 0 rg",
+            "#0000ff": "0 0 1 rg",
+            "#000000": "0 g",
+        }[color]
+    )
+
+
+@pytest.mark.parametrize(
+    "stop",
+    [
+        'stop-opacity="var(--o, 0.5)"',
+        'style="stop-opacity: var(--o, 0.5)"',
+        'stop-opacity="var(--missing, 0.5)"',
+    ],
+)
+def test_gradient_stop_opacity_with_a_custom_property(stop):
+    svg = SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" style="--o: 0.5"><defs>'
+        f'<linearGradient id="g"><stop offset="0" stop-color="red" {stop}/>'
+        '<stop offset="1" stop-color="blue"/></linearGradient></defs>'
+        '<rect width="5" height="5" fill="url(#g)"/></svg>'
+    )
+    colors = svg.gradient_definitions["#g"].gradient.colors
+    assert len(colors) == 2
+    assert colors[0].a == pytest.approx(0.5)
+
+
 def test_gradient_stop_without_offset():
     # as in the Hugging Face logo on spaCy's website: a missing offset is 0
     gradient = fromstring(
@@ -830,3 +881,86 @@ def test_gradient_outside_defs_without_stops_warns_once(caplog):
     """
     SVGObject(svg)
     assert caplog.text.count("Linear gradient '#grad' has no valid stops") == 1
+
+
+@pytest.mark.parametrize(
+    "paint, shape, use_attributes, operator",
+    [
+        pytest.param("fill", "", "", b"scn", id="fill"),
+        pytest.param(
+            "stroke", ' fill="none"', ' stroke-width="4"', b"SCN", id="stroke"
+        ),
+    ],
+)
+@pytest.mark.parametrize(
+    "gradient",
+    [
+        pytest.param(
+            (
+                '<linearGradient id="g"><stop offset="0" stop-color="red"/>'
+                '<stop offset="1" stop-color="blue"/></linearGradient>'
+            ),
+            id="bounding-box",
+        ),
+        pytest.param(
+            (
+                '<radialGradient id="g" gradientUnits="userSpaceOnUse" '
+                'cx="50" cy="50" r="40"><stop offset="0" stop-color="red"/>'
+                '<stop offset="1" stop-color="blue"/></radialGradient>'
+            ),
+            id="user-space",
+        ),
+    ],
+)
+def test_gradient_on_a_use(gradient, paint, shape, use_attributes, operator):
+    # as in the icon sprites that write <use fill="url(#gradient)">
+    pdf = FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    SVGObject(
+        (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">'
+            f'<defs>{gradient}<rect id="r" x="10" y="10" width="80" height="80"{shape}/>'
+            f'</defs><use href="#r" {paint}="url(#g)"{use_attributes}/></svg>'
+        )
+    ).draw_to_page(pdf)
+    assert re.search(rb"/P\d+ " + operator, bytes(pdf.output()))
+
+
+def test_gradient_on_a_use_does_not_replace_the_fill_of_the_shape():
+    pdf = FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    SVGObject(
+        (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><defs>'
+            '<linearGradient id="g"><stop offset="0" stop-color="blue"/>'
+            '<stop offset="1" stop-color="lime"/></linearGradient>'
+            '<rect id="r" width="50" height="50" fill="red"/></defs>'
+            '<use href="#r" fill="url(#g)"/></svg>'
+        )
+    ).draw_to_page(pdf)
+    # the last fill color set before the rectangle is its own red
+    colors = re.findall(rb"/P\d+ scn|[\d.]+ [\d.]+ [\d.]+ rg", bytes(pdf.output()))
+    assert colors[-1] == b"1 0 0 rg"
+
+
+@pytest.mark.parametrize("paint", ["fill", "stroke"])
+def test_gradient_on_a_use_is_sized_by_each_shape_it_draws(paint):
+    # not by the bounds of all of them: each rectangle has the whole transition
+    pdf = FPDF(unit="pt")
+    pdf.compress = False
+    pdf.add_page()
+    SVGObject(
+        (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="40" '
+            'viewBox="0 0 200 40"><defs>'
+            '<linearGradient id="g"><stop offset="0" stop-color="red"/>'
+            '<stop offset="1" stop-color="blue"/></linearGradient>'
+            '<g id="two"><rect width="40" height="20"/>'
+            '<rect x="100" width="40" height="20"/></g>'
+            f'</defs><use href="#two" {paint}="url(#g)"/></svg>'
+        )
+    ).draw_to_page(pdf)
+    matrices = re.findall(rb"/Matrix \[([^\]]*)\]", bytes(pdf.output()))
+    assert matrices == [b"40 0 0 -20 0 841.89", b"40 0 0 -20 100 841.89"]
