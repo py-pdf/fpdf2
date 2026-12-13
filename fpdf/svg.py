@@ -541,9 +541,12 @@ def _comma_rgb_color(lowered: str) -> DeviceRGB | DeviceGray:
     if len(channels) == 4 and not re.fullmatch(r"[+-]?\d+", channels[3].strip()):
         return _css_rgb_color(lowered)
     # and its R, G and B are integers or percentages: other numbers, such as
-    # rgb(0.8, 127.5, 14.2), are those of CSS Color 4
+    # rgb(0.8, 127.5, 14.2), are those of CSS Color 4, and so are the values
+    # that are out of range, rgb(300, 0, 0), which CSS clamps
     if any(
-        not re.fullmatch(r"[+-]?\d+%?", channel.strip()) for channel in channels[:3]
+        not re.fullmatch(r"[+-]?\d+%?", channel.strip())
+        or not 0 <= int(channel.strip().rstrip("%")) <= (100 if "%" in channel else 255)
+        for channel in channels[:3]
     ):
         if len(channels) not in (3, 4) or not re.fullmatch(
             r"rgba?\([^()]*\)", re.sub(r"\s+", "", lowered)
