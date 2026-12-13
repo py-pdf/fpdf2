@@ -352,3 +352,14 @@ def test_annotation_invalid_border_width(add_annotation, border_width):
     pdf.add_page()
     with pytest.raises(ValueError, match="border width must be zero or a positive"):
         add_annotation(pdf, border_width)
+
+
+def test_text_markup_annotation_rect_encloses_quad_points():
+    pdf = FPDF()
+    pdf.add_page()
+    # one quadrilateral: x from 100 to 200, y from 600 to 620
+    quad_points = (100, 620, 200, 620, 100, 600, 200, 600)
+    annotation = pdf.add_text_markup_annotation(
+        "Highlight", "Comment", quad_points=quad_points
+    )
+    assert annotation.rect == "[100 600 200 620]"
