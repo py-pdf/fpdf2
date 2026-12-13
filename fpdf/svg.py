@@ -2579,16 +2579,34 @@ class SVGObject:
                 style_map.pop(key, None)
 
     @force_nodocument
+    def _gradient_viewport(self, units: GradientUnits) -> tuple[float, float]:
+        """
+        The size that 100% is in the coordinates of a gradient: 1 for the bounding
+        box of the shape, the size of the viewport for the user space.
+        """
+        if units == GradientUnits.OBJECT_BOUNDING_BOX:
+            return 1.0, 1.0
+        if self.viewbox:
+            return self.viewbox[2], self.viewbox[3]
+        return float(self.width or 300), float(self.height or 150)
+
+    @force_nodocument
     @staticmethod
-    def _convert_gradient_coordinate(value: str, default: str = "0") -> float:
-        """Convert SVG gradient coordinate (percentage or number) to float."""
+    def _convert_gradient_coordinate(
+        value: str, default: str = "0", percent_of: float = 1.0
+    ) -> float:
+        """
+        Convert SVG gradient coordinate (percentage or number) to float.
+        A percentage is a fraction of percent_of: 1 for an objectBoundingBox
+        gradient, the size of the viewport for a userSpaceOnUse one.
+        """
         if value is None or value == "":
             value = default
 
         value = value.strip()
 
         if value.endswith("%"):
-            coordinate = float(value[:-1]) / 100.0
+            coordinate = float(value[:-1]) / 100.0 * percent_of
         else:
             try:
                 coordinate = float(value)
@@ -2763,16 +2781,17 @@ class SVGObject:
         x2 = attrs.get("x2", "100%")
         y2 = attrs.get("y2", "0%")
 
-        x1_val = self._convert_gradient_coordinate(x1, "0")
-        y1_val = self._convert_gradient_coordinate(y1, "0")
-        x2_val = self._convert_gradient_coordinate(x2, "1")
-        y2_val = self._convert_gradient_coordinate(y2, "0")
-
         units_str = attrs.get("gradientUnits", "objectBoundingBox")
         if units_str == "userSpaceOnUse":
             units = GradientUnits.USER_SPACE_ON_USE
         else:
             units = GradientUnits.OBJECT_BOUNDING_BOX
+        width, height = self._gradient_viewport(units)
+
+        x1_val = self._convert_gradient_coordinate(x1, "0", width)
+        y1_val = self._convert_gradient_coordinate(y1, "0", height)
+        x2_val = self._convert_gradient_coordinate(x2, "1", width)
+        y2_val = self._convert_gradient_coordinate(y2, "0", height)
 
         spread_str = attrs.get("spreadMethod", "pad")
         try:
@@ -2838,25 +2857,28 @@ class SVGObject:
         fy = attrs.get("fy", cy)
         fr = attrs.get("fr", "0%")
 
-        cx_val = self._convert_gradient_coordinate(cx, "0.5")
-        cy_val = self._convert_gradient_coordinate(cy, "0.5")
-        r_val = self._convert_gradient_coordinate(r, "0.5")
-        fx_val = self._convert_gradient_coordinate(fx, str(cx_val))
-        fy_val = self._convert_gradient_coordinate(fy, str(cy_val))
-        fr_val = self._convert_gradient_coordinate(fr, "0")
-
-        if r_val <= 0:
-            LOGGER.warning(
-                "Radial gradient '%s' has invalid radius %s, skipping", grad_id, r_val
-            )
-            return
-
         units_str = attrs.get("gradientUnits", "objectBoundingBox")
         units = (
             GradientUnits.USER_SPACE_ON_USE
             if units_str == "userSpaceOnUse"
             else GradientUnits.OBJECT_BOUNDING_BOX
         )
+        width, height = self._gradient_viewport(units)
+        # the percentage of a length that is neither horizontal nor vertical
+        diagonal = math.sqrt((width * width + height * height) / 2)
+
+        cx_val = self._convert_gradient_coordinate(cx, "0.5", width)
+        cy_val = self._convert_gradient_coordinate(cy, "0.5", height)
+        r_val = self._convert_gradient_coordinate(r, "0.5", diagonal)
+        fx_val = self._convert_gradient_coordinate(fx, str(cx_val), width)
+        fy_val = self._convert_gradient_coordinate(fy, str(cy_val), height)
+        fr_val = self._convert_gradient_coordinate(fr, "0", diagonal)
+
+        if r_val <= 0:
+            LOGGER.warning(
+                "Radial gradient '%s' has invalid radius %s, skipping", grad_id, r_val
+            )
+            return
 
         spread_str = attrs.get("spreadMethod", "pad")
         try:
