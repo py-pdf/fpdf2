@@ -635,3 +635,15 @@ def test_template_wrapmode(tmp_path):
     tmpl = Template(elements=charwrap_elements)
     tmpl.add_page()
     assert_pdf_equal(tmpl, HERE / "template_wrapmode.pdf", tmp_path)
+
+
+@mark.parametrize("blank", ["\n", ",,,,,,\n", "  \n"])
+def test_template_csv_with_blank_rows(tmp_path, blank):
+    # an empty line, or a row of empty fields, as spreadsheets export
+    csv_path = tmp_path / "blank_rows.csv"
+    csv_path.write_text(
+        f"first,T,10,10,50,20\n{blank}second,T,10,30,50,40\n{blank}", encoding="utf-8"
+    )
+    tmpl = Template()
+    tmpl.parse_csv(csv_path)
+    assert tmpl.keys == ["first", "second"]

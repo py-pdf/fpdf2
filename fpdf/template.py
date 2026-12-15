@@ -258,6 +258,8 @@ class FlexTemplate:
             encoding = locale.getpreferredencoding()
         with open(infile, encoding=encoding) as f:
             for row in csv.reader(f, delimiter=delimiter):
+                if not any(val.strip() for val in row):
+                    continue  # a blank line, or the empty rows of a spreadsheet
                 # fill in blanks for any missing items
                 row.extend([""] * (len(key_config) - len(row)))
                 kargs: dict[str, Any] = {}

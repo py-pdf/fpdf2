@@ -142,6 +142,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * Count newly rendered SVG pattern tiles toward the SVG complexity limit.
 * `FPDF.add_link()` and `FPDF.set_link()` now require a finite numeric `zoom` or the default `"null"` value, preventing invalid zoom strings from altering the generated PDF structure.
 * Reject Windows UNC and device paths when loading images, including images referenced from HTML and SVG, to prevent a resource access policy bypass.
+* `Template.parse_csv()` and `FlexTemplate.parse_csv()` now skip blank lines and rows of empty fields, as spreadsheets export, instead of failing with `FPDFException: Mandatory value 'name' missing in csv data` - thanks to @RavSinghChandan
 
 ## [2.9.0] - 2026-10-29
 ### Added
