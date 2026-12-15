@@ -892,6 +892,41 @@ def test_page_number_placeholder_takes_precedence_over_overlapping_total_alias()
     assert "page-number-placeholder" not in page_text
 
 
+def test_toc_page_number_placeholder_is_indivisible_during_line_breaking():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    pdf.insert_toc_placeholder(
+        TableOfContents().render_toc,
+        allow_extra_pages=True,
+    )
+    pdf.start_section("X" * 63)
+    pdf.cell(30, 10, "Body")
+
+    reader = PdfReader(BytesIO(pdf.output()))
+
+    assert len(reader.pages) == 2
+    toc_text = reader.pages[0].extract_text()
+    assert toc_text.count("2") == 1
+
+
+def test_adjacent_page_number_placeholders_keep_their_page_references():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    pdf.multi_cell(
+        100,
+        10,
+        pdf.page_no_placeholder(1) + pdf.page_no_placeholder(2),
+    )
+
+    reader = PdfReader(BytesIO(pdf.output()))
+    page_text = reader.pages[1].extract_text()
+
+    assert "12" in page_text
+
+
 @pytest.mark.parametrize(
     "page_label,warning_message",
     [(False, "The page number '10' is wider"), (True, "The page label '10' is wider")],

@@ -4977,7 +4977,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                     else "0" * len(alias)
                 )
                 yield TotalPagesSubstitutionFragment(
-                    alias,
+                    [alias],
                     self._get_current_graphics_state(),
                     self.k,
                     dummy_width_string=dummy_width_string,
@@ -4986,7 +4986,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             else:
                 placeholder = self._page_number_placeholders[alias]
                 yield PageNumberSubstitutionFragment(
-                    alias,
+                    [alias],
                     self._get_current_graphics_state(),
                     self.k,
                     dummy_width_string=placeholder.dummy_width_string,

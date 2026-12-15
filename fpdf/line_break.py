@@ -456,6 +456,7 @@ class TotalPagesSubstitutionFragment(Fragment):
         **kwargs: Any,
     ) -> None:
         super().__init__(*args, **kwargs)
+        self._placeholder_string = self.string
         self.uuid = uuid4()
         self.dummy_width_string = dummy_width_string
         self.align = Align.coerce(align) if align is not None else Align.L
@@ -486,7 +487,7 @@ class TotalPagesSubstitutionFragment(Fragment):
         chars: Optional[str] = None,
         initial_cs: bool = True,
     ) -> float:
-        if chars is None:
+        if chars is None or chars == self._placeholder_string:
             chars = self.dummy_width_string
         return super().get_width(start, end, chars, initial_cs)
 
@@ -621,6 +622,16 @@ class PageNumberSubstitutionFragment(TotalPagesSubstitutionFragment):
             align=self.align,
             target_page=self.target_page,
             page_label=self.page_label,
+        )
+
+    def has_same_style(self, other: "Fragment") -> bool:
+        return (
+            super().has_same_style(other)
+            and isinstance(other, PageNumberSubstitutionFragment)
+            and self.target_page is other.target_page
+            and self.page_label == other.page_label
+            and self.dummy_width_string == other.dummy_width_string
+            and self.align == other.align
         )
 
     def get_replacement_text(self) -> str:
