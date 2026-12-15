@@ -8,6 +8,7 @@ __author__ = "Mariano Reingart <reingart@gmail.com>"
 __copyright__ = "Copyright (C) 2010 Mariano Reingart"
 __license__ = "LGPL 3.0"
 
+import codecs
 import csv
 import json
 import locale
@@ -19,6 +20,11 @@ from .deprecation import get_stack_level
 from .enums import WrapMode
 from .errors import FPDFException
 from .fpdf import FPDF
+
+
+def _skip_bom(encoding: str) -> str:
+    """A byte order mark, which Excel writes in UTF-8 files, is not part of the text."""
+    return "utf-8-sig" if codecs.lookup(encoding).name == "utf-8" else encoding
 
 
 def _rgb(col: int) -> tuple[float, float, float]:
@@ -184,7 +190,7 @@ class FlexTemplate:
             infile (str, path-like object): The filepath of the JSON file.
             encoding (str): The character encoding of the file. Default is UTF-8.
         """
-        with open(infile, encoding=encoding) as f:
+        with open(infile, encoding=_skip_bom(encoding)) as f:
             data = json.load(f)
             for d in data:
                 fgval = d.get("foreground")
@@ -256,7 +262,7 @@ class FlexTemplate:
         self.elements = []
         if encoding is None:
             encoding = locale.getpreferredencoding()
-        with open(infile, encoding=encoding) as f:
+        with open(infile, encoding=_skip_bom(encoding)) as f:
             for row in csv.reader(f, delimiter=delimiter):
                 # fill in blanks for any missing items
                 row.extend([""] * (len(key_config) - len(row)))

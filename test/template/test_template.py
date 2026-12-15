@@ -635,3 +635,22 @@ def test_template_wrapmode(tmp_path):
     tmpl = Template(elements=charwrap_elements)
     tmpl.add_page()
     assert_pdf_equal(tmpl, HERE / "template_wrapmode.pdf", tmp_path)
+
+
+@mark.parametrize("encoding", ["utf-8", "UTF8"])
+def test_template_csv_and_json_with_a_byte_order_mark(tmp_path, encoding):
+    # as written by Excel for "CSV UTF-8"
+    csv_path = tmp_path / "bom.csv"
+    csv_path.write_text("name,T,10,10,50,20\n", encoding="utf-8-sig")
+    tmpl = Template()
+    tmpl.parse_csv(csv_path, encoding=encoding)
+    assert tmpl.keys == ["name"]
+
+    json_path = tmp_path / "bom.json"
+    json_path.write_text(
+        '[{"name": "name", "type": "T", "x1": 10, "y1": 10, "x2": 50, "y2": 20}]',
+        encoding="utf-8-sig",
+    )
+    tmpl = Template()
+    tmpl.parse_json(json_path, encoding=encoding)
+    assert tmpl.keys == ["name"]
