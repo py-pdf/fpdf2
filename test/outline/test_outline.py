@@ -906,7 +906,8 @@ def test_toc_page_number_placeholder_is_indivisible_during_line_breaking():
     reader = PdfReader(BytesIO(pdf.output()))
 
     assert len(reader.pages) == 2
-    toc_text = reader.pages[0].extract_text()
+    toc_page = cast(PageObject, reader.pages[0])
+    toc_text = toc_page.extract_text()  # pylint: disable=no-member
     assert toc_text.count("2") == 1
 
 
@@ -922,7 +923,8 @@ def test_adjacent_page_number_placeholders_keep_their_page_references():
     )
 
     reader = PdfReader(BytesIO(pdf.output()))
-    page_text = reader.pages[1].extract_text()
+    page = cast(PageObject, reader.pages[1])
+    page_text = page.extract_text()  # pylint: disable=no-member
 
     assert "12" in page_text
 
