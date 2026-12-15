@@ -142,6 +142,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * Count newly rendered SVG pattern tiles toward the SVG complexity limit.
 * `FPDF.add_link()` and `FPDF.set_link()` now require a finite numeric `zoom` or the default `"null"` value, preventing invalid zoom strings from altering the generated PDF structure.
 * Reject Windows UNC and device paths when loading images, including images referenced from HTML and SVG, to prevent a resource access policy bypass.
+* files embedded with `FPDF.embed_file()` or attached with `FPDF.file_attachment_annotation()` are now listed in the `/EmbeddedFiles` name tree sorted by name, as the PDF specification requires, instead of in the order they were added - thanks to @RavSinghChandan
 
 ## [2.9.0] - 2026-10-29
 ### Added
