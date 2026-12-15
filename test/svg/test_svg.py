@@ -2953,3 +2953,54 @@ def test_svg_css_var_invalid_gradient_stop_opacity():
     )
     style = svg._style_map_for(svg._elements_by_id["#g"][0])
     assert style["stop-opacity"] == "1"
+
+
+_PATTERN = (
+    '<defs><pattern id="p" width="2" height="2" patternUnits="userSpaceOnUse">'
+    '<rect width="1" height="1" fill="red"/></pattern>'
+    '<rect id="r" width="5" height="5"/>'
+    '<rect id="c" width="5" height="5" fill="context-fill"/></defs>'
+)
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        '<g fill="url(#p)"><rect width="5" height="5" fill="{}"/></g>',
+        '<g fill="url(#p)"><g fill="{}"><rect width="5" height="5"/></g></g>',
+        '<g fill="url(#p)"><switch fill="{}"><rect width="5" height="5"/></switch></g>',
+        '<g fill="url(#p)"><use href="#r" fill="{}"/></g>',
+        '<g fill="url(#p)"><text y="5" fill="{}">a</text></g>',
+        '<g color="red" fill="currentColor"><g fill="{}">'
+        + '<rect width="5" height="5" color="blue"/></g></g>',
+        '<g color="red" fill="currentColor"><text y="5" color="blue" fill="{}">a</text>'
+        + "</g>",
+        '<g fill="blue"><use href="#c" fill="{}"/></g>',
+        '<g fill="blue"><g fill="{}"><use href="#c"/></g></g>',
+    ],
+    ids=[
+        "shape",
+        "group",
+        "switch",
+        "use",
+        "text",
+        "current-group",
+        "current-text",
+        "context-use",
+        "context-ancestor",
+    ],
+)
+def test_svg_unset_renders_like_inherit(content):
+    def render(value):
+        pdf = fpdf.FPDF()
+        pdf.creation_date = EPOCH
+        pdf.set_font("helvetica", size=8)
+        pdf.add_page()
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+            f"{_PATTERN}{content.format(value)}</svg>"
+        )
+        pdf.image(BytesIO(svg.encode()))
+        return bytes(pdf.output())
+
+    assert render("unset") == render("inherit")
