@@ -607,7 +607,11 @@ def test_two_words_two_lines_break_by_space_justify():
     }
     for char in text:
         alphabet["normal"][char] = char_width
-    fragments = [FxFragment(text, _gs_normal, 1, None, alphabet)]
+    fragments = [
+        FxFragment(
+            text, gs_with_font(_gs_normal, alphabet["normal"]), 1, None, alphabet
+        )
+    ]
     multi_line_break = MultiLineBreak(fragments, test_width, [0, 0])
 
     res = multi_line_break.get_line()
@@ -657,7 +661,11 @@ def test_four_words_two_lines_break_by_space():
     }
     for char in text:
         alphabet["normal"][char] = char_width
-    fragments = [FxFragment(text, _gs_normal, 1, None, alphabet)]
+    fragments = [
+        FxFragment(
+            text, gs_with_font(_gs_normal, alphabet["normal"]), 1, None, alphabet
+        )
+    ]
     multi_line_break = MultiLineBreak(fragments, test_width_A, [0, 0])
     res = multi_line_break.get_line()
     exp = TextLine(
@@ -708,7 +716,11 @@ def test_four_words_two_lines_break_by_space_justify():
     }
     for char in text:
         alphabet["normal"][char] = char_width
-    fragments = [FxFragment(text, _gs_normal, 1, None, alphabet)]
+    fragments = [
+        FxFragment(
+            text, gs_with_font(_gs_normal, alphabet["normal"]), 1, None, alphabet
+        )
+    ]
     multi_line_break = MultiLineBreak(fragments, test_width_A, [0, 0], align=Align.J)
     res = multi_line_break.get_line()
     exp = TextLine(
@@ -1435,7 +1447,11 @@ def test_line_break_no_initial_newline():  # issue-847
     text = "X" * 50
     alphabet = {"normal": {}}
     alphabet["normal"]["X"] = 4.7
-    fragments = [FxFragment(text, _gs_normal, 1, None, alphabet)]
+    fragments = [
+        FxFragment(
+            text, gs_with_font(_gs_normal, alphabet["normal"]), 1, None, alphabet
+        )
+    ]
     multi_line_break = MultiLineBreak(fragments, 188, [0, 0])
     text_line = multi_line_break.get_line()
     assert text_line.fragments
