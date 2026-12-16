@@ -7062,8 +7062,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             )
         dest = DestinationXYZ(self.page, top=self.h_pt - self.y * self.k)
         outline_struct_elem = None
-        if self.section_title_styles:
-            text_style = self.section_title_styles[level]
+        text_style = self.section_title_styles.get(level)
+        if text_style is not None:
             # We first check if adding this multi-cell will trigger a page break:
             if text_style.size_pt is not None:
                 prev_font_size_pt = self.font_size_pt
