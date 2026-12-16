@@ -58,6 +58,41 @@ def test_reject_eps_images(source, tmp_path, monkeypatch):
         pdf.image(image)
 
 
+def test_pillow_cache_distinguishes_dimensions():
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    wide = Image.new("RGB", (8, 4))
+    tall = Image.new("RGB", (4, 8))
+    assert wide.tobytes() == tall.tobytes()
+
+    assert pdf.image(wide, w=20).rendered_height == 10
+    assert pdf.image(tall, w=20).rendered_height == 40
+    pdf.image(wide.copy(), w=20)
+    assert len(pdf.image_cache.images) == 2
+
+
+def test_pillow_cache_distinguishes_modes():
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    assert pdf.image(Image.new("CMYK", (4, 4)))["cs"] == "DeviceCMYK"
+    assert pdf.image(Image.new("RGBA", (4, 4)))["cs"] == "DeviceRGB"
+
+
+def test_pillow_cache_distinguishes_palettes_and_transparency():
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    image = Image.new("P", (4, 4))
+    image.putpalette(bytes([255, 0, 0]))
+    red = pdf.image(image)
+    image.putpalette(bytes([0, 0, 255]))
+    blue = pdf.image(image)
+    assert red["pal"] != blue["pal"]
+
+    image.info["transparency"] = 0
+    assert "smask" in pdf.image(image)
+    assert "smask" not in blue
+
+
 def test_get_img_info():
     short_keys = {"f", "h", "bpc", "w", "cs", "trns", "dp", "pal"}
     expected = json.loads((HERE / "image_info.json").read_text(encoding="utf8"))
