@@ -793,7 +793,8 @@ def test_html_table_caption_spans_the_table_width():
         '<table width="30%" align="left" border="1"><caption>Cap</caption>'
         "<tr><th>H</th></tr><tr><td>x</td></tr></table>"
     )
-    (_, _, caption_x, _), (_, _, heading_x, _) = _text_positions(pdf)[:2]
+    positions = _text_positions(pdf)
+    caption_x, heading_x = positions[0][2], positions[1][2]
     table_left = pdf.l_margin * pdf.k
     table_right = (pdf.l_margin + 0.3 * pdf.epw) * pdf.k
     caption_center = caption_x + pdf.get_string_width("Cap") * pdf.k / 2
