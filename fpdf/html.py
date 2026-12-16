@@ -772,7 +772,7 @@ class HTML2FPDF(HTMLParser):
             self.pdf._perform_page_break()  # pyright: ignore[reportPrivateUsage]
             self._page_break_after_paragraph = False
 
-    def _table_margins(self) -> dict[str, float]:
+    def _table_margins(self) -> tuple[float, float]:
         "The left and right margins of the current table, as Table.render() places it."
         assert self.table is not None
         # pylint: disable=protected-access
@@ -784,7 +784,7 @@ class HTML2FPDF(HTMLParser):
             left = self.pdf.w - self.pdf.r_margin - width
         else:
             left = self.pdf.l_margin
-        return {"l_margin": left, "r_margin": self.pdf.w - left - width}
+        return left, self.pdf.w - left - width
 
     def _take_table_anchors(self) -> None:
         "Keep the pending anchors of a table with the index of the row they are in."
@@ -1527,8 +1527,9 @@ class HTML2FPDF(HTMLParser):
             self._column.render()
             self._in_caption = True
             self._document_column = self._column
+            l_margin, r_margin = self._table_margins()
             self._caption_column = self._column = self.pdf.text_columns(
-                skip_leading_spaces=True, **self._table_margins()
+                skip_leading_spaces=True, l_margin=l_margin, r_margin=r_margin
             )
             self._new_paragraph(align=Align.C)
         if tag == "title":
