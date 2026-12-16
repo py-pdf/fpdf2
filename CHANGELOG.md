@@ -144,6 +144,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * Count newly rendered SVG pattern tiles toward the SVG complexity limit.
 * `FPDF.add_link()` and `FPDF.set_link()` now require a finite numeric `zoom` or the default `"null"` value, preventing invalid zoom strings from altering the generated PDF structure.
 * Reject Windows UNC and device paths when loading images, including images referenced from HTML and SVG, to prevent a resource access policy bypass.
+* `Template.parse_csv()` and `Template.parse_json()` now skip the byte order mark of a UTF-8 file, as Excel writes it: the name of the first CSV element started with it, so that element could not be set, and a JSON file failed with `JSONDecodeError` - thanks to @RavSinghChandan
 
 ## [2.9.0] - 2026-10-29
 ### Added
