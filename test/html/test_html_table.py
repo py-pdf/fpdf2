@@ -1,6 +1,8 @@
+from io import BytesIO
 from pathlib import Path
 
 import pytest
+from pypdf import PdfReader
 
 from fpdf import FPDF, FPDFException, HTML2FPDF, TextStyle
 from fpdf.actions import URIAction
@@ -182,6 +184,20 @@ def test_html_table_with_imgs_captions_and_colspan(caplog, tmp_path):
         'Ignoring width="50%" specified on a <td> that is not in the first <tr>'
         in caplog.text
     )
+
+
+def test_html_table_with_caption(tmp_path):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica", size=12)
+    pdf.write_html("""<p>Before the table</p>
+    <table border="1">
+        <caption>Table 1: <b>Sales</b> by region</caption>
+        <thead><tr><th>Region</th><th>Q1</th></tr></thead>
+        <tbody><tr><td>US</td><td>10</td></tr></tbody>
+    </table>
+    <p>After the table</p>""")
+    assert_pdf_equal(pdf, HERE / "html_table_with_caption.pdf", tmp_path)
 
 
 def test_html_table_with_empty_cell_contents(tmp_path):  # issue 349
@@ -752,3 +768,50 @@ def test_html_table_widths_do_not_shrink_with_cellspacing(monkeypatch):
     )
     assert widths[0] * pdf.k == pytest.approx(200)
     assert sum(widths.values()) + 30 == pytest.approx(pdf.epw)
+
+
+def _text_positions(pdf):
+    "(page index, text, x, y) of each text run of a document, in PDF points"
+    reader = PdfReader(BytesIO(pdf.output()))
+    positions = []
+    for index, page in enumerate(reader.pages):
+
+        def visit(text, _cm, tm, _font_dict, _font_size, index=index):
+            if text.strip():
+                positions.append((index, text.strip(), tm[4], tm[5]))
+
+        page.extract_text(visitor_text=visit)
+    return positions
+
+
+def test_html_table_caption_spans_the_table_width():
+    "Like browsers, a caption is centered across the table, not across the page."
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica", size=12)
+    pdf.write_html(
+        '<table width="30%" align="left" border="1"><caption>Cap</caption>'
+        "<tr><th>H</th></tr><tr><td>x</td></tr></table>"
+    )
+    (_, _, caption_x, _), (_, _, heading_x, _) = _text_positions(pdf)[:2]
+    table_left = pdf.l_margin * pdf.k
+    table_right = (pdf.l_margin + 0.3 * pdf.epw) * pdf.k
+    caption_center = caption_x + pdf.get_string_width("Cap") * pdf.k / 2
+    assert table_left < caption_x
+    assert caption_center == pytest.approx((table_left + table_right) / 2, abs=1)
+    assert caption_center == pytest.approx(
+        heading_x + pdf.get_string_width("H") * pdf.k / 2, abs=1
+    )
+
+
+def test_html_table_caption_stays_with_the_table():
+    "A caption goes to the next page with its table, instead of staying alone."
+    pdf = FPDF(format="A4")
+    pdf.add_page()
+    pdf.set_font("helvetica", size=12)
+    pdf.set_y(260)
+    pdf.write_html(
+        "<table><caption>Cap</caption><tr><th>H</th></tr><tr><td>x</td></tr></table>"
+    )
+    pages = {text: page for page, text, _, _ in _text_positions(pdf)}
+    assert pages == {"Cap": 1, "H": 1, "x": 1}
