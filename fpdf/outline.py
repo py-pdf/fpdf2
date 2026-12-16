@@ -182,8 +182,10 @@ class TableOfContents:
         self.ignore_pages_before_toc = ignore_pages_before_toc
 
     def get_text_style(self, pdf: "FPDF", item: OutlineSection) -> TextStyle:
-        if self.use_section_title_styles and pdf.section_title_styles[item.level]:
-            return pdf.section_title_styles[item.level]
+        if self.use_section_title_styles:
+            section_title_style = pdf.section_title_styles.get(item.level)
+            if section_title_style:
+                return section_title_style
         if isinstance(self.text_style.l_margin, (str, Align)):
             raise ValueError(
                 f"Unsupported l_margin value provided as TextStyle: {self.text_style.l_margin}"
