@@ -800,9 +800,25 @@ def test_html_table_thead_with_cellspacing_on_several_pages(tmp_path):
   </thead>
   <tbody>{rows}</tbody>
 </table>""")
-    # 2 pages: before, the cellspacing was not counted when breaking pages, so
-    # a row was split over 3 extra pages, one cell per page
     assert pdf.pages_count == 2
     assert_pdf_equal(
         pdf, HERE / "html_table_thead_with_cellspacing_on_several_pages.pdf", tmp_path
     )
+
+
+@pytest.mark.parametrize("next_section", ["tbody", "tfoot"])
+def test_html_table_thead_without_end_tag(next_section, tmp_path):
+    "</thead> can be omitted before <tbody> or <tfoot>: only the <thead> rows repeat."
+    rows = "".join(f"<tr><td>Region {i}</td><td>{i}</td></tr>" for i in range(60))
+    html = (
+        "<table><thead><tr><th>Region</th><th>Value</th></tr>{}"
+        f"<{next_section}>{rows}</{next_section}></table>"
+    )
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(html.format(""))
+    assert pdf.pages_count == 2
+    expected = FPDF()
+    expected.add_page()
+    expected.write_html(html.format("</thead>"))
+    assert_pdf_equal(pdf, expected, tmp_path)

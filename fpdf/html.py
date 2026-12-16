@@ -1395,6 +1395,9 @@ class HTML2FPDF(HTMLParser):
             self._ln()
         if tag == "thead" and self.table is not None and not self.table.rows:
             self.in_thead = True
+        if tag in ("tbody", "tfoot"):
+            # the </thead> end tag can be omitted before <tbody> or <tfoot>
+            self.in_thead = False
         if tag == "tr":
             if not self.table:
                 raise FPDFException("Invalid HTML: <tr> used outside any <table>")

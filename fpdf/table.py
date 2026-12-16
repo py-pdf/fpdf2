@@ -294,6 +294,12 @@ class Table:
         repeat_headings = (
             self._repeat_headings is TableHeadingsDisplay.ON_TOP_OF_EVERY_PAGE
         )
+        # space taken by the heading rows repeated on top of a new page:
+        repeated_headings_height = (
+            self._outer_border_margin[1]
+            + sum(info.height for info in rows_info[: self._num_heading_rows])
+            + self._gutter_height * max(self._num_heading_rows - 1, 0)
+        )
         self._fpdf.y += self._outer_border_margin[1]
         if len(self.rows) > self._num_heading_rows > 0:
             # We avoid having the heading rows alone on a page - issue #1391
@@ -325,7 +331,16 @@ class Table:
                 raise ValueError(
                     f"The row with index {i} is too high and cannot be rendered on a single page"
                 )
-            if page_break and repeat_headings and i >= self._num_heading_rows:
+            if (
+                page_break
+                and repeat_headings
+                and i >= self._num_heading_rows
+                # a row too high to fit below the headings is rendered alone,
+                # rather than being split across pages:
+                and not self._fpdf.will_page_break(
+                    repeated_headings_height + gutter_above + pagebreak_height
+                )
+            ):
                 # repeat headings on top:
                 self._fpdf.y += self._outer_border_margin[1]
                 for row_idx in range(self._num_heading_rows):
