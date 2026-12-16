@@ -378,8 +378,7 @@ def _ol_list_style_type(style_attr: str) -> Optional[str]:
             ol_type = OL_LIST_STYLE_TYPES.get(value, ol_type)
         elif name == "list-style":
             for token in value.split():
-                if token in OL_LIST_STYLE_TYPES:
-                    ol_type = OL_LIST_STYLE_TYPES[token]
+                ol_type = OL_LIST_STYLE_TYPES.get(token, ol_type)
     return ol_type
 
 
