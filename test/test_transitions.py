@@ -76,6 +76,7 @@ def test_transition_serialize(transition, expected):
 
 
 def test_transition_angle_normalization():
+    # pylint: disable=unidiomatic-typecheck
     for transition in (WipeTransition(False), WipeTransition(0.0)):
         assert type(transition.direction) is int
         assert transition.direction == 0
