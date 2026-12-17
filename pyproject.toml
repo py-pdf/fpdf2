@@ -48,7 +48,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
   "bandit",
-  "black",
+  "ruff",
   "mypy",
   "pre-commit",
   "pyright",
@@ -112,10 +112,18 @@ log_cli_level = "WARN"
 [tool.flake8]
 ignore = ["E203", "E221", "E241", "E251", "E701", "E731", "W503"]
 
-[tool.black]
+[tool.ruff]
 line-length = 88
-skip-string-normalization = false
-include = '\.pyi?$'
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+line-ending = "auto"
 
 [tool.isort]
 profile = "black"

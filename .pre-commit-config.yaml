@@ -15,10 +15,12 @@ repos:
       - id: check-merge-conflict
       - id: check-executables-have-shebangs
       - id: check-shebang-scripts-are-executable
-  - repo: https://github.com/psf/black
-    rev: 26.10.1
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
     hooks:
-      - id: black
+      id: ruff-check
+      args: [--fix]
+      - id: ruff-format
   - repo: https://github.com/crate-ci/typos
     rev: v1.51.1
     hooks:
