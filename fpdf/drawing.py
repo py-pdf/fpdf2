@@ -11,6 +11,7 @@ Usage documentation at: <https://py-pdf.github.io/fpdf2/Drawing.html>
 import math
 from collections import OrderedDict
 from contextlib import contextmanager
+from contextvars import ContextVar
 from copy import copy, deepcopy
 from dataclasses import dataclass
 from types import EllipsisType
@@ -1244,16 +1245,44 @@ class Renderable(Protocol):
     def end_point(self) -> Point: ...
 
 
+# set while the points of a path are written with a transform already applied
+_POINT_TRANSFORM: ContextVar[Optional[Transform]] = ContextVar(
+    "point_transform", default=None
+)
+
+
+@force_nodocument
+@contextmanager
+def points_transformed_by(transform: Transform) -> Generator[None, None, None]:
+    """
+    Apply a transform to the points of the paths rendered in this context, before they
+    are rounded, so that no cm operator is needed.
+    """
+    token = _POINT_TRANSFORM.set(transform)
+    try:
+        yield
+    finally:
+        _POINT_TRANSFORM.reset(token)
+
+
+def _render_point(pt: Point) -> str:
+    transform = _POINT_TRANSFORM.get()
+    if transform is not None:
+        pt = pt @ transform
+        pt = Point(pt.x + 0.0, pt.y + 0.0)  # turns a negative zero into 0
+    return pt.render()
+
+
 def _render_move(pt: Point) -> str:
-    return f"{pt.render()} m"
+    return f"{_render_point(pt)} m"
 
 
 def _render_line(pt: Point) -> str:
-    return f"{pt.render()} l"
+    return f"{_render_point(pt)} l"
 
 
 def _render_curve(ctrl1: Point, ctrl2: Point, end: Point) -> str:
-    return f"{ctrl1.render()} {ctrl2.render()} {end.render()} c"
+    return f"{_render_point(ctrl1)} {_render_point(ctrl2)} {_render_point(end)} c"
 
 
 class Move(NamedTuple):
@@ -2297,8 +2326,20 @@ class Rectangle(NamedTuple):
             the rectangle's origin.
         """
 
+        rendered = f"{self.org.render()} {self.size.render()} re"
+        if _POINT_TRANSFORM.get() is not None:
+            # a transformed rectangle is not always a rectangle
+            x, y, width, height = self.org.x, self.org.y, self.size.x, self.size.y
+            corners = [
+                Point(x + width, y),
+                Point(x + width, y + height),
+                Point(x, y + height),
+            ]
+            rendered = " ".join(
+                [_render_move(self.org), *[_render_line(c) for c in corners], "h"]
+            )
         return (
-            f"{self.org.render()} {self.size.render()} re",
+            rendered,
             Line(self.org),
             initial_point,
         )
