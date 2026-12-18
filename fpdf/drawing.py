@@ -2164,10 +2164,11 @@ class Arc(NamedTuple):
         if not curves:
             return "", last_item, initial_point
 
+        previous_items: list[Renderable] = [last_item, *curves[:-1]]
         return (
             " ".join(
                 curve.render(resource_registry, style, prev, initial_point)[0]
-                for prev, curve in zip([last_item, *curves[:-1]], curves)
+                for prev, curve in zip(previous_items, curves)
             ),
             curves[-1],
             initial_point,
