@@ -1,6 +1,7 @@
 from pathlib import Path
 from pytest import raises
 import qrcode
+from fpdf.errors import FPDFException
 from fpdf.fpdf import FPDF
 from fpdf.template import FlexTemplate
 from ..conftest import assert_pdf_equal
@@ -521,6 +522,42 @@ def test_flextemplate_leak(tmp_path):  # issue #570
     pdf.ln()
     pdf.cell(text="after", new_x="LEFT", new_y="NEXT")
     assert_pdf_equal(pdf, HERE / "flextemplate_leak.pdf", tmp_path)
+
+
+def test_flextemplate_split_multicell_with_registered_font():
+    pdf = FPDF()
+    template = FlexTemplate(
+        pdf,
+        elements=[
+            {
+                "name": "address",
+                "type": "T",
+                "x1": 10,
+                "y1": 10,
+                "x2": 54,
+                "y2": 17,
+                "font": "Invoice",
+                "size": 11,
+                "bold": True,
+                "italic": True,
+                "underline": True,
+            }
+        ],
+    )
+    text = "İstanbul, Çanakkale, Eskişehir, Iğdır"
+    with raises(FPDFException, match="Undefined font: invoiceBI"):
+        template.split_multicell(text, "address")
+
+    pdf.add_font("Invoice", "BI", HERE.parent / "fonts" / "DejaVuSans-BoldOblique.ttf")
+    font = pdf.fonts["invoiceBI"]
+    glyphs = list(font.subset.items())
+    assert template.split_multicell(text, "address") == [
+        "İstanbul,",
+        "Çanakkale,",
+        "Eskişehir, Iğdır",
+    ]
+    assert list(font.subset.items()) == glyphs
+    assert pdf.page_no() == 0
 
 
 def test_flextemplate_wrapmode(tmp_path):
