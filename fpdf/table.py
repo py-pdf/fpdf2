@@ -303,6 +303,7 @@ class Table:
                     rows_info[i].pagebreak_height
                     for i in range(self._num_heading_rows + 1)
                 )
+                + self._num_heading_rows * self._gutter_height
             )
         for i in range(len(self.rows)):
             pagebreak_height = rows_info[i].pagebreak_height

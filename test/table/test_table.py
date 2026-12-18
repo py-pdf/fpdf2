@@ -1249,3 +1249,15 @@ def test_table_with_gutter_height_and_page_break():
         assert y + row_height <= pdf.page_break_trigger, f"row on page {page} at {y=}"
     # and the headings are repeated on top of the second page:
     assert "(Heading 1) Tj" in pdf.pages[2].contents.decode("latin-1")
+
+
+def test_table_gutter_keeps_heading_with_first_row():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    # Two 8 mm rows fit in the remaining 18 mm, but not their 4 mm gutter.
+    pdf.set_y(pdf.page_break_trigger - 18)
+    with pdf.table(line_height=8, gutter_height=4) as table:
+        table.row(("Heading",))
+        table.row(("Value",))
+    assert [page for page, _ in table.row_positions] == [2, 2]
