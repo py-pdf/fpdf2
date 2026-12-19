@@ -55,7 +55,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/839867ddf1225aa23f2441b10f04f0bfd5c8c00f/fpdf/transitions.py#L63-L72" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1c8ef8667a5fb15e7e63c4b3e2f8b76f7c4119b7/fpdf/transitions.py#L64-L73" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class BlindsTransition(Transition):
     def __init__(self, dimension: str) -&gt; None:
@@ -66,7 +66,7 @@ el.replaceWith(d);
         _security_handler: Optional[&#34;StandardSecurityHandler&#34;] = None,
         _obj_id: Optional[int] = None,
     ) -&gt; str:
-        return f&#34;&lt;&lt;/Type /Trans /S /Blinds /DM /{self.dimension}&gt;&gt;&#34;</code></pre>
+        return f&#34;&lt;&lt;/Type /Trans /S /Blinds /Dm /{self.dimension}&gt;&gt;&#34;</code></pre>
 </details>
 <div class="desc"><p>Helper class that provides a standard way to create an ABC using
 inheritance.</p></div>
@@ -84,14 +84,14 @@ inheritance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/839867ddf1225aa23f2441b10f04f0bfd5c8c00f/fpdf/transitions.py#L67-L72" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1c8ef8667a5fb15e7e63c4b3e2f8b76f7c4119b7/fpdf/transitions.py#L68-L73" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def serialize(
     self,
     _security_handler: Optional[&#34;StandardSecurityHandler&#34;] = None,
     _obj_id: Optional[int] = None,
 ) -&gt; str:
-    return f&#34;&lt;&lt;/Type /Trans /S /Blinds /DM /{self.dimension}&gt;&gt;&#34;</code></pre>
+    return f&#34;&lt;&lt;/Type /Trans /S /Blinds /Dm /{self.dimension}&gt;&gt;&#34;</code></pre>
 </details>
 <div class="desc"></div>
 </dd>
@@ -105,7 +105,7 @@ inheritance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/839867ddf1225aa23f2441b10f04f0bfd5c8c00f/fpdf/transitions.py#L75-L84" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1c8ef8667a5fb15e7e63c4b3e2f8b76f7c4119b7/fpdf/transitions.py#L76-L85" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class BoxTransition(Transition):
     def __init__(self, direction: str) -&gt; None:
@@ -116,7 +116,7 @@ inheritance.</p></div>
         _security_handler: Optional[&#34;StandardSecurityHandler&#34;] = None,
         _obj_id: Optional[int] = None,
     ) -&gt; str:
-        return f&#34;&lt;&lt;/Type /Trans /S /Blinds /M /{self.direction}&gt;&gt;&#34;</code></pre>
+        return f&#34;&lt;&lt;/Type /Trans /S /Box /M /{self.direction}&gt;&gt;&#34;</code></pre>
 </details>
 <div class="desc"><p>Helper class that provides a standard way to create an ABC using
 inheritance.</p></div>
@@ -134,14 +134,14 @@ inheritance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/839867ddf1225aa23f2441b10f04f0bfd5c8c00f/fpdf/transitions.py#L79-L84" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1c8ef8667a5fb15e7e63c4b3e2f8b76f7c4119b7/fpdf/transitions.py#L80-L85" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def serialize(
     self,
     _security_handler: Optional[&#34;StandardSecurityHandler&#34;] = None,
     _obj_id: Optional[int] = None,
 ) -&gt; str:
-    return f&#34;&lt;&lt;/Type /Trans /S /Blinds /M /{self.direction}&gt;&gt;&#34;</code></pre>
+    return f&#34;&lt;&lt;/Type /Trans /S /Box /M /{self.direction}&gt;&gt;&#34;</code></pre>
 </details>
 <div class="desc"></div>
 </dd>
@@ -155,7 +155,7 @@ inheritance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/839867ddf1225aa23f2441b10f04f0bfd5c8c00f/fpdf/transitions.py#L147-L156" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1c8ef8667a5fb15e7e63c4b3e2f8b76f7c4119b7/fpdf/transitions.py#L156-L165" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class CoverTransition(Transition):
     def __init__(self, direction: int) -&gt; None:
@@ -166,7 +166,7 @@ inheritance.</p></div>
         _security_handler: Optional[&#34;StandardSecurityHandler&#34;] = None,
         _obj_id: Optional[int] = None,
     ) -&gt; str:
-        return f&#34;&lt;&lt;/Type /Trans /S /Cover /Di /{self.direction}&gt;&gt;&#34;</code></pre>
+        return f&#34;&lt;&lt;/Type /Trans /S /Cover /Di {self.direction}&gt;&gt;&#34;</code></pre>
 </details>
 <div class="desc"><p>Helper class that provides a standard way to create an ABC using
 inheritance.</p></div>
@@ -184,14 +184,14 @@ inheritance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/839867ddf1225aa23f2441b10f04f0bfd5c8c00f/fpdf/transitions.py#L151-L156" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1c8ef8667a5fb15e7e63c4b3e2f8b76f7c4119b7/fpdf/transitions.py#L160-L165" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def serialize(
     self,
     _security_handler: Optional[&#34;StandardSecurityHandler&#34;] = None,
     _obj_id: Optional[int] = None,
 ) -&gt; str:
-    return f&#34;&lt;&lt;/Type /Trans /S /Cover /Di /{self.direction}&gt;&gt;&#34;</code></pre>
+    return f&#34;&lt;&lt;/Type /Trans /S /Cover /Di {self.direction}&gt;&gt;&#34;</code></pre>
 </details>
 <div class="desc"></div>
 </dd>
@@ -204,7 +204,7 @@ inheritance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/839867ddf1225aa23f2441b10f04f0bfd5c8c00f/fpdf/transitions.py#L99-L105" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1c8ef8667a5fb15e7e63c4b3e2f8b76f7c4119b7/fpdf/transitions.py#L100-L106" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class DissolveTransition(Transition):
     def serialize(
@@ -230,7 +230,7 @@ inheritance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/839867ddf1225aa23f2441b10f04f0bfd5c8c00f/fpdf/transitions.py#L100-L105" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1c8ef8667a5fb15e7e63c4b3e2f8b76f7c4119b7/fpdf/transitions.py#L101-L106" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def serialize(
     self,
@@ -250,7 +250,7 @@ inheritance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/839867ddf1225aa23f2441b10f04f0bfd5c8c00f/fpdf/transitions.py#L171-L177" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1c8ef8667a5fb15e7e63c4b3e2f8b76f7c4119b7/fpdf/transitions.py#L180-L186" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class FadeTransition(Transition):
     def serialize(
@@ -258,7 +258,7 @@ inheritance.</p></div>
         _security_handler: Optional[&#34;StandardSecurityHandler&#34;] = None,
         _obj_id: Optional[int] = None,
     ) -&gt; str:
-        return &#34;&lt;&lt;/Type /Fade /S /Dissolve&gt;&gt;&#34;</code></pre>
+        return &#34;&lt;&lt;/Type /Trans /S /Fade&gt;&gt;&#34;</code></pre>
 </details>
 <div class="desc"><p>Helper class that provides a standard way to create an ABC using
 inheritance.</p></div>
@@ -276,14 +276,14 @@ inheritance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/839867ddf1225aa23f2441b10f04f0bfd5c8c00f/fpdf/transitions.py#L172-L177" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1c8ef8667a5fb15e7e63c4b3e2f8b76f7c4119b7/fpdf/transitions.py#L181-L186" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def serialize(
     self,
     _security_handler: Optional[&#34;StandardSecurityHandler&#34;] = None,
     _obj_id: Optional[int] = None,
 ) -&gt; str:
-    return &#34;&lt;&lt;/Type /Fade /S /Dissolve&gt;&gt;&#34;</code></pre>
+    return &#34;&lt;&lt;/Type /Trans /S /Fade&gt;&gt;&#34;</code></pre>
 </details>
 <div class="desc"></div>
 </dd>
@@ -297,10 +297,16 @@ inheritance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/839867ddf1225aa23f2441b10f04f0bfd5c8c00f/fpdf/transitions.py#L120-L132" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1c8ef8667a5fb15e7e63c4b3e2f8b76f7c4119b7/fpdf/transitions.py#L121-L141" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class FlyTransition(Transition):
     def __init__(self, dimension: str, direction: Optional[int] = None) -&gt; None:
+        &#34;&#34;&#34;
+        Args:
+            dimension (str): H(orizontal) or V(ertical). Selects the direction
+                if none is given: left to right, or top to bottom.
+            direction (int): 0 for left to right, 270 for top to bottom.
+        &#34;&#34;&#34;
         self.dimension = self._check_dimension(dimension)
         self.direction = self._check_angle(direction, (0, 270, None))
 
@@ -309,12 +315,23 @@ inheritance.</p></div>
         _security_handler: Optional[&#34;StandardSecurityHandler&#34;] = None,
         _obj_id: Optional[int] = None,
     ) -&gt; str:
-        return (
-            f&#34;&lt;&lt;/Type /Trans /S /Glitter /M /{self.dimension} /Di /{self.direction}&gt;&gt;&#34;
-        )</code></pre>
+        # A Fly transition has no Dm entry, only a direction
+        direction = self.direction
+        if direction is None:
+            direction = 0 if self.dimension == &#34;H&#34; else 270
+        return f&#34;&lt;&lt;/Type /Trans /S /Fly /Di {direction}&gt;&gt;&#34;</code></pre>
 </details>
 <div class="desc"><p>Helper class that provides a standard way to create an ABC using
-inheritance.</p></div>
+inheritance.</p>
+<dl>
+<dt>Args</dt>
+<dt>-----=</dt>
+<dt><strong><code>dimension</code></strong> :&ensp;<code>str</code></dt>
+<dd>H(orizontal) or V(ertical). Selects the direction
+if none is given: left to right, or top to bottom.</dd>
+<dt><strong><code>direction</code></strong> :&ensp;<code>int</code></dt>
+<dd>0 for left to right, 270 for top to bottom.</dd>
+</dl></div>
 <h3>Ancestors</h3>
 <ul class="hlist">
 <li><a title="fpdf.transitions.Transition" href="#fpdf.transitions.Transition">Transition</a></li>
@@ -329,16 +346,18 @@ inheritance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/839867ddf1225aa23f2441b10f04f0bfd5c8c00f/fpdf/transitions.py#L125-L132" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1c8ef8667a5fb15e7e63c4b3e2f8b76f7c4119b7/fpdf/transitions.py#L132-L141" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def serialize(
     self,
     _security_handler: Optional[&#34;StandardSecurityHandler&#34;] = None,
     _obj_id: Optional[int] = None,
 ) -&gt; str:
-    return (
-        f&#34;&lt;&lt;/Type /Trans /S /Glitter /M /{self.dimension} /Di /{self.direction}&gt;&gt;&#34;
-    )</code></pre>
+    # A Fly transition has no Dm entry, only a direction
+    direction = self.direction
+    if direction is None:
+        direction = 0 if self.dimension == &#34;H&#34; else 270
+    return f&#34;&lt;&lt;/Type /Trans /S /Fly /Di {direction}&gt;&gt;&#34;</code></pre>
 </details>
 <div class="desc"></div>
 </dd>
@@ -352,7 +371,7 @@ inheritance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/839867ddf1225aa23f2441b10f04f0bfd5c8c00f/fpdf/transitions.py#L108-L117" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1c8ef8667a5fb15e7e63c4b3e2f8b76f7c4119b7/fpdf/transitions.py#L109-L118" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class GlitterTransition(Transition):
     def __init__(self, direction: int) -&gt; None:
@@ -363,7 +382,7 @@ inheritance.</p></div>
         _security_handler: Optional[&#34;StandardSecurityHandler&#34;] = None,
         _obj_id: Optional[int] = None,
     ) -&gt; str:
-        return f&#34;&lt;&lt;/Type /Trans /S /Glitter /Di /{self.direction}&gt;&gt;&#34;</code></pre>
+        return f&#34;&lt;&lt;/Type /Trans /S /Glitter /Di {self.direction}&gt;&gt;&#34;</code></pre>
 </details>
 <div class="desc"><p>Helper class that provides a standard way to create an ABC using
 inheritance.</p></div>
@@ -381,14 +400,14 @@ inheritance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/839867ddf1225aa23f2441b10f04f0bfd5c8c00f/fpdf/transitions.py#L112-L117" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1c8ef8667a5fb15e7e63c4b3e2f8b76f7c4119b7/fpdf/transitions.py#L113-L118" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def serialize(
     self,
     _security_handler: Optional[&#34;StandardSecurityHandler&#34;] = None,
     _obj_id: Optional[int] = None,
 ) -&gt; str:
-    return f&#34;&lt;&lt;/Type /Trans /S /Glitter /Di /{self.direction}&gt;&gt;&#34;</code></pre>
+    return f&#34;&lt;&lt;/Type /Trans /S /Glitter /Di {self.direction}&gt;&gt;&#34;</code></pre>
 </details>
 <div class="desc"></div>
 </dd>
@@ -402,7 +421,7 @@ inheritance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/839867ddf1225aa23f2441b10f04f0bfd5c8c00f/fpdf/transitions.py#L135-L144" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1c8ef8667a5fb15e7e63c4b3e2f8b76f7c4119b7/fpdf/transitions.py#L144-L153" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class PushTransition(Transition):
     def __init__(self, direction: int) -&gt; None:
@@ -413,7 +432,7 @@ inheritance.</p></div>
         _security_handler: Optional[&#34;StandardSecurityHandler&#34;] = None,
         _obj_id: Optional[int] = None,
     ) -&gt; str:
-        return f&#34;&lt;&lt;/Type /Trans /S /Push /Di /{self.direction}&gt;&gt;&#34;</code></pre>
+        return f&#34;&lt;&lt;/Type /Trans /S /Push /Di {self.direction}&gt;&gt;&#34;</code></pre>
 </details>
 <div class="desc"><p>Helper class that provides a standard way to create an ABC using
 inheritance.</p></div>
@@ -431,14 +450,14 @@ inheritance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/839867ddf1225aa23f2441b10f04f0bfd5c8c00f/fpdf/transitions.py#L139-L144" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1c8ef8667a5fb15e7e63c4b3e2f8b76f7c4119b7/fpdf/transitions.py#L148-L153" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def serialize(
     self,
     _security_handler: Optional[&#34;StandardSecurityHandler&#34;] = None,
     _obj_id: Optional[int] = None,
 ) -&gt; str:
-    return f&#34;&lt;&lt;/Type /Trans /S /Push /Di /{self.direction}&gt;&gt;&#34;</code></pre>
+    return f&#34;&lt;&lt;/Type /Trans /S /Push /Di {self.direction}&gt;&gt;&#34;</code></pre>
 </details>
 <div class="desc"></div>
 </dd>
@@ -452,7 +471,7 @@ inheritance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/839867ddf1225aa23f2441b10f04f0bfd5c8c00f/fpdf/transitions.py#L50-L60" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1c8ef8667a5fb15e7e63c4b3e2f8b76f7c4119b7/fpdf/transitions.py#L51-L61" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class SplitTransition(Transition):
     def __init__(self, dimension: str, direction: str) -&gt; None:
@@ -464,7 +483,7 @@ inheritance.</p></div>
         _security_handler: Optional[&#34;StandardSecurityHandler&#34;] = None,
         _obj_id: Optional[int] = None,
     ) -&gt; str:
-        return f&#34;&lt;&lt;/Type /Trans /S /Split /DM /{self.dimension} /M /{self.direction}&gt;&gt;&#34;</code></pre>
+        return f&#34;&lt;&lt;/Type /Trans /S /Split /Dm /{self.dimension} /M /{self.direction}&gt;&gt;&#34;</code></pre>
 </details>
 <div class="desc"><p>Helper class that provides a standard way to create an ABC using
 inheritance.</p></div>
@@ -482,14 +501,14 @@ inheritance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/839867ddf1225aa23f2441b10f04f0bfd5c8c00f/fpdf/transitions.py#L55-L60" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1c8ef8667a5fb15e7e63c4b3e2f8b76f7c4119b7/fpdf/transitions.py#L56-L61" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def serialize(
     self,
     _security_handler: Optional[&#34;StandardSecurityHandler&#34;] = None,
     _obj_id: Optional[int] = None,
 ) -&gt; str:
-    return f&#34;&lt;&lt;/Type /Trans /S /Split /DM /{self.dimension} /M /{self.direction}&gt;&gt;&#34;</code></pre>
+    return f&#34;&lt;&lt;/Type /Trans /S /Split /Dm /{self.dimension} /M /{self.direction}&gt;&gt;&#34;</code></pre>
 </details>
 <div class="desc"></div>
 </dd>
@@ -502,7 +521,7 @@ inheritance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/839867ddf1225aa23f2441b10f04f0bfd5c8c00f/fpdf/transitions.py#L14-L47" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1c8ef8667a5fb15e7e63c4b3e2f8b76f7c4119b7/fpdf/transitions.py#L14-L48" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Transition(ABC):
     def serialize(
@@ -532,12 +551,13 @@ inheritance.</p></div>
 
     @staticmethod
     def _check_angle(direction: _AngleT, allowed: tuple[_AngleT, ...]) -&gt; _AngleT:
-        &#34;Return `direction` if it is one of the `allowed` angles, else raise ValueError&#34;
-        if direction not in allowed:
-            *others, last = allowed
-            choices = f&#34;{&#39;, &#39;.join(str(angle) for angle in others)} or {last}&#34;
-            raise ValueError(f&#34;Unsupported direction &#39;{direction}&#39;, must {choices}&#34;)
-        return direction</code></pre>
+        &#34;Return `direction` normalized to the matching `allowed` angle, else raise ValueError&#34;
+        for angle in allowed:
+            if direction == angle:
+                return angle
+        *others, last = allowed
+        choices = f&#34;{&#39;, &#39;.join(str(angle) for angle in others)} or {last}&#34;
+        raise ValueError(f&#34;Unsupported direction &#39;{direction}&#39;, must {choices}&#34;)</code></pre>
 </details>
 <div class="desc"><p>Helper class that provides a standard way to create an ABC using
 inheritance.</p></div>
@@ -568,7 +588,7 @@ inheritance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/839867ddf1225aa23f2441b10f04f0bfd5c8c00f/fpdf/transitions.py#L15-L20" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1c8ef8667a5fb15e7e63c4b3e2f8b76f7c4119b7/fpdf/transitions.py#L15-L20" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def serialize(
     self,
@@ -589,7 +609,7 @@ inheritance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/839867ddf1225aa23f2441b10f04f0bfd5c8c00f/fpdf/transitions.py#L159-L168" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1c8ef8667a5fb15e7e63c4b3e2f8b76f7c4119b7/fpdf/transitions.py#L168-L177" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class UncoverTransition(Transition):
     def __init__(self, direction: int) -&gt; None:
@@ -600,7 +620,7 @@ inheritance.</p></div>
         _security_handler: Optional[&#34;StandardSecurityHandler&#34;] = None,
         _obj_id: Optional[int] = None,
     ) -&gt; str:
-        return f&#34;&lt;&lt;/Type /Trans /S /Uncover /Di /{self.direction}&gt;&gt;&#34;</code></pre>
+        return f&#34;&lt;&lt;/Type /Trans /S /Uncover /Di {self.direction}&gt;&gt;&#34;</code></pre>
 </details>
 <div class="desc"><p>Helper class that provides a standard way to create an ABC using
 inheritance.</p></div>
@@ -618,14 +638,14 @@ inheritance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/839867ddf1225aa23f2441b10f04f0bfd5c8c00f/fpdf/transitions.py#L163-L168" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1c8ef8667a5fb15e7e63c4b3e2f8b76f7c4119b7/fpdf/transitions.py#L172-L177" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def serialize(
     self,
     _security_handler: Optional[&#34;StandardSecurityHandler&#34;] = None,
     _obj_id: Optional[int] = None,
 ) -&gt; str:
-    return f&#34;&lt;&lt;/Type /Trans /S /Uncover /Di /{self.direction}&gt;&gt;&#34;</code></pre>
+    return f&#34;&lt;&lt;/Type /Trans /S /Uncover /Di {self.direction}&gt;&gt;&#34;</code></pre>
 </details>
 <div class="desc"></div>
 </dd>
@@ -639,7 +659,7 @@ inheritance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/839867ddf1225aa23f2441b10f04f0bfd5c8c00f/fpdf/transitions.py#L87-L96" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1c8ef8667a5fb15e7e63c4b3e2f8b76f7c4119b7/fpdf/transitions.py#L88-L97" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class WipeTransition(Transition):
     def __init__(self, direction: int) -&gt; None:
@@ -650,7 +670,7 @@ inheritance.</p></div>
         _security_handler: Optional[&#34;StandardSecurityHandler&#34;] = None,
         _obj_id: Optional[int] = None,
     ) -&gt; str:
-        return f&#34;&lt;&lt;/Type /Trans /S /Wipe /Di /{self.direction}&gt;&gt;&#34;</code></pre>
+        return f&#34;&lt;&lt;/Type /Trans /S /Wipe /Di {self.direction}&gt;&gt;&#34;</code></pre>
 </details>
 <div class="desc"><p>Helper class that provides a standard way to create an ABC using
 inheritance.</p></div>
@@ -668,14 +688,14 @@ inheritance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/839867ddf1225aa23f2441b10f04f0bfd5c8c00f/fpdf/transitions.py#L91-L96" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1c8ef8667a5fb15e7e63c4b3e2f8b76f7c4119b7/fpdf/transitions.py#L92-L97" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def serialize(
     self,
     _security_handler: Optional[&#34;StandardSecurityHandler&#34;] = None,
     _obj_id: Optional[int] = None,
 ) -&gt; str:
-    return f&#34;&lt;&lt;/Type /Trans /S /Wipe /Di /{self.direction}&gt;&gt;&#34;</code></pre>
+    return f&#34;&lt;&lt;/Type /Trans /S /Wipe /Di {self.direction}&gt;&gt;&#34;</code></pre>
 </details>
 <div class="desc"></div>
 </dd>
