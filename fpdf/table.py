@@ -303,9 +303,13 @@ class Table:
                     rows_info[i].pagebreak_height
                     for i in range(self._num_heading_rows + 1)
                 )
+                + self._num_heading_rows * self._gutter_height
             )
         for i in range(len(self.rows)):
             pagebreak_height = rows_info[i].pagebreak_height
+            if i > 0:
+                # the gutter is added above the row below, so it must fit too:
+                pagebreak_height += self._gutter_height
             # pylint: disable=protected-access
             page_break = self._fpdf._perform_page_break_if_need_be(  # pyright: ignore[reportPrivateUsage]
                 pagebreak_height
