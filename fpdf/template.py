@@ -265,7 +265,7 @@ class FlexTemplate:
                     vs = val.strip()
                     if not vs:
                         if cfg[2]:  # mandatory
-                            if cfg[0] == "x2" and row[1] in ["BC", "C39"]:
+                            if cfg[0] == "x2" and row[1].strip() in ["BC", "C39"]:
                                 # two types don't need x2, but offset rendering does
                                 pass
                             else:

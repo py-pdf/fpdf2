@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from fpdf import FPDF, FPDFException, HTML2FPDF, TextStyle
+from fpdf.actions import URIAction
 from fpdf.table import Table
 from test.conftest import assert_pdf_equal
 from test.table.test_table import MULTILINE_TABLE_DATA
@@ -23,6 +24,22 @@ def test_html_table_simple(tmp_path):
         <td>4</td><td>5</td><td>6</td>
     </tr></tbody></table>""")
     assert_pdf_equal(pdf, HERE / "html_table_simple.pdf", tmp_path)
+
+
+def test_html_table_link_does_not_leak_to_adjacent_cells():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(
+        '<table><tr><td><a href="https://example.com">Example</a></td>'
+        "<td>Plain</td></tr></table>"
+    )
+
+    annotations = pdf.pages[1].annots
+    assert annotations is not None
+    assert len(annotations) == 1
+    action = annotations[0].a
+    assert isinstance(action, URIAction)
+    assert action.uri == "https://example.com"
 
 
 def test_html_table_line_separators(tmp_path):
