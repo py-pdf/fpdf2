@@ -752,3 +752,90 @@ def test_html_table_widths_do_not_shrink_with_cellspacing(monkeypatch):
     )
     assert widths[0] * pdf.k == pytest.approx(200)
     assert sum(widths.values()) + 30 == pytest.approx(pdf.epw)
+
+
+def test_html_table_thead_with_two_rows_and_rowspan(tmp_path):
+    "Like browsers, every row of a <thead> is a heading row, repeated on each page."
+    rows = "".join(
+        f"<tr><td>Region {i}</td><td>{i}</td><td>{2 * i}</td></tr>" for i in range(60)
+    )
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(f"""<table border="1">
+  <thead>
+    <tr><th rowspan="2">Region</th><th colspan="2">2026</th></tr>
+    <tr><th>Q1</th><th>Q2</th></tr>
+  </thead>
+  <tbody>{rows}</tbody>
+</table>""")
+    assert pdf.pages_count == 2
+    assert_pdf_equal(pdf, HERE / "html_table_thead_with_two_rows.pdf", tmp_path)
+
+
+def test_html_table_thead_with_one_row_is_unchanged(tmp_path):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(
+        "<table><thead><tr><th>a</th><th>b</th></tr></thead>"
+        "<tbody><tr><td>1</td><td>2</td></tr></tbody></table>"
+    )
+    expected = FPDF()
+    expected.add_page()
+    expected.write_html(
+        "<table><tr><th>a</th><th>b</th></tr><tr><td>1</td><td>2</td></tr></table>"
+    )
+    assert_pdf_equal(pdf, expected, tmp_path)
+
+
+def test_html_table_thead_starting_with_a_td_keeps_its_heading_rows(tmp_path):
+    "An explicit <thead> sets the heading rows, even if its first cell is a <td>."
+    rows = "".join(f"<tr><td>Region {i}</td><td>{i}</td></tr>" for i in range(60))
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(f"""<table border="1">
+  <thead>
+    <tr><td>Sales</td><th>2026</th></tr>
+    <tr><th>Region</th><th>Q1</th></tr>
+  </thead>
+  <tbody>{rows}</tbody>
+</table>""")
+    assert pdf.pages_count == 2
+    assert_pdf_equal(pdf, HERE / "html_table_thead_starting_with_a_td.pdf", tmp_path)
+
+
+def test_html_table_thead_with_cellspacing_on_several_pages(tmp_path):
+    "Repeated heading rows keep the same cellspacing between them as on the 1st page."
+    rows = "".join(
+        f"<tr><td>Region {i}</td><td>{i}</td><td>{2 * i}</td></tr>" for i in range(25)
+    )
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(f"""<table border="1" cellspacing="12">
+  <thead>
+    <tr><th rowspan="2">Region</th><th colspan="2">2026</th></tr>
+    <tr><th>Q1</th><th>Q2</th></tr>
+  </thead>
+  <tbody>{rows}</tbody>
+</table>""")
+    assert pdf.pages_count == 2
+    assert_pdf_equal(
+        pdf, HERE / "html_table_thead_with_cellspacing_on_several_pages.pdf", tmp_path
+    )
+
+
+@pytest.mark.parametrize("next_section", ["tbody", "tfoot"])
+def test_html_table_thead_without_end_tag(next_section, tmp_path):
+    "</thead> can be omitted before <tbody> or <tfoot>: only the <thead> rows repeat."
+    rows = "".join(f"<tr><td>Region {i}</td><td>{i}</td></tr>" for i in range(60))
+    html = (
+        "<table><thead><tr><th>Region</th><th>Value</th></tr>{}"
+        f"<{next_section}>{rows}</{next_section}></table>"
+    )
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(html.format(""))
+    assert pdf.pages_count == 2
+    expected = FPDF()
+    expected.add_page()
+    expected.write_html(html.format("</thead>"))
+    assert_pdf_equal(pdf, expected, tmp_path)
