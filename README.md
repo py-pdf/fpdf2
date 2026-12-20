@@ -406,6 +406,7 @@ This library could only exist thanks to the dedication of many volunteers around
     <tr>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/Asimmirzac"><img src="https://avatars.githubusercontent.com/u/113895866?v=4&size=100" width="100px" height="100px" alt="Asım Mirza Çiftler"/><br /><sub><b>Asım Mirza Çiftler</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=Asimmirzac" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/arunsahabytes"><img src="https://avatars.githubusercontent.com/u/96629404?v=4&size=100" width="100px" height="100px" alt="Arun Saha"/><br /><sub><b>Arun Saha</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=arunsahabytes" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/Krushil-Dhankecha"><img src="https://avatars.githubusercontent.com/u/158475962?v=4&size=100" width="100px" height="100px" alt="Krushil Dhankecha"/><br /><sub><b>Krushil Dhankecha</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=Krushil-Dhankecha" title="Code">💻</a></td>
     </tr>
   </tbody>
 </table>
