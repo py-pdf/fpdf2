@@ -255,9 +255,9 @@ The following values are supported:
     * `LMARGIN`: Left page margin.
     * `RMARGIN`: Right page margin.
 * **`new_y`**: Vertical cursor position:
-    * `TOP`: Top of the first line (default).
+    * `TOP`: Top of the first line (default for single-line text).
     * `LAST`: Top of the last line.
-    * `NEXT`: Beginning of the next line after the rendered text.
+    * `NEXT`: Beginning of the next line after the rendered text (default when `multiline=True`).
     * `TMARGIN`: Top page margin.
     * `BMARGIN`: Bottom page margin.
 
