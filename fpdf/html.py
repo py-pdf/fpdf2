@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Any, Callable, Optional, Sequence
 from .deprecation import get_stack_level
 from .drawing_primitives import (
     ColorInput,
+    DeviceCMYK,
     DeviceGray,
     DeviceRGB,
     color_from_hex_string,
@@ -518,7 +519,7 @@ class HTML2FPDF(HTMLParser):
         self.font_family: str = pdf.font_family or font_family
         self.font_size_pt: float = pdf.font_size_pt
         self.font_emphasis = TextEmphasis.NONE
-        self.font_color = pdf.text_color
+        self.font_color: Optional[DeviceRGB | DeviceGray | DeviceCMYK] = pdf.text_color
         # For historical / backward-compatibility reasons,
         # write_html() sets an active font (Times by default):
         self.pdf.set_font(
