@@ -621,7 +621,11 @@ def svg_paint(colorstr: Optional[str]) -> Any:
     return optional(colorstr, svgcolor)
 
 
-_URL_PAINT_RE = re.compile(r"\s*url\(\s*[^)]*\)\s*(?P<fallback>\S.*)?$", re.DOTALL)
+# the reference can be quoted, and then it can hold a ")", as in url('a(1).svg#x')
+_URL_PAINT_RE = re.compile(
+    r"""\s*url\(\s*(?:"[^"]*"|'[^']*'|[^)]*)\s*\)\s*(?P<fallback>\S.*)?$""",
+    re.DOTALL,
+)
 
 
 def _url_paint_fallback(value: str) -> Optional[str]:
@@ -3548,6 +3552,20 @@ class SVGObject:
                 without_ns(child.tag),
             )
 
+    def _is_missing_url_with_current_color(self, value: Any) -> bool:
+        """Whether a paint is a url() of no paint server, with currentColor as fallback."""
+        if not isinstance(value, str):
+            return False
+        fallback = _url_paint_fallback(value)
+        if not fallback or not _is_current_color(fallback):
+            return False
+        paint_id = self._extract_gradient_id(value)
+        return (
+            paint_id is None
+            or paint_id not in self._gradient_elements
+            and paint_id not in self._pattern_elements
+        )
+
     def _merge_inherited_paints(
         self,
         element: "Element",
@@ -3568,8 +3586,10 @@ class SVGObject:
                 and self._extract_gradient_id(inherited_value) in self._pattern_elements
             ):
                 merged_style[attr] = inherited_value
-            elif _is_current_color(local_value) or (
-                local_value == "inherit" and _is_current_color(inherited_value)
+            elif (
+                _is_current_color(local_value)
+                or (local_value == "inherit" and _is_current_color(inherited_value))
+                or self._is_missing_url_with_current_color(local_value)
             ):
                 merged_style[attr] = "currentColor"
             elif local_value is not None and (

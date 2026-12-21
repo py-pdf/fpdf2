@@ -1168,6 +1168,44 @@ class TestSVGObject:
                 ["0 1 0 rg"],
                 [],
             ),
+            # a quoted reference can hold a closing parenthesis
+            (
+                '<rect width="5" height="5" fill="url(\'other(1).svg#nope\') blue"/>',
+                ["0 0 1 rg"],
+                [],
+            ),
+            (
+                '<rect width="5" height="5" fill=\'url("a)b.svg#nope") blue\'/>',
+                ["0 0 1 rg"],
+                [],
+            ),
+            # currentColor is the color of the shape that inherits the paint
+            (
+                (
+                    '<g color="red" fill="url(#nope) currentColor">'
+                    '<rect color="lime" width="5" height="5"/></g>'
+                ),
+                ["0 1 0 rg"],
+                [],
+            ),
+            (
+                (
+                    '<g color="red" stroke="url(#nope) currentColor">'
+                    '<rect color="lime" width="5" height="5" fill="none"/></g>'
+                ),
+                ["0 1 0 RG"],
+                [],
+            ),
+            (
+                (
+                    '<defs><linearGradient id="g"><stop offset="0" stop-color="red"/>'
+                    '<stop offset="1" stop-color="blue"/></linearGradient></defs>'
+                    '<g color="red" fill="url(#g) currentColor">'
+                    '<rect color="lime" width="5" height="5"/></g>'
+                ),
+                [],
+                ["0 1 0 rg"],
+            ),
             # no fallback, or a fallback of none: nothing is painted
             ('<rect width="5" height="5" fill="url(#nope)"/>', [], ["0 0 1 rg"]),
             ('<rect width="5" height="5" fill="url(#nope) none"/>', [], [" rg"]),
