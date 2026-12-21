@@ -403,6 +403,12 @@ This library could only exist thanks to the dedication of many volunteers around
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/assinscreedFC"><img src="https://avatars.githubusercontent.com/u/119749586?v=4&size=100" width="100px" height="100px" alt="ANIS"/><br /><sub><b>ANIS</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=assinscreedFC" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://who-is-rion.selfdeveloper01.com"><img src="https://avatars.githubusercontent.com/u/111563519?v=4&size=100" width="100px" height="100px" alt="Rion Hwang"/><br /><sub><b>Rion Hwang</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=RionHwang0" title="Code">💻</a></td>
     </tr>
+    <tr>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/Asimmirzac"><img src="https://avatars.githubusercontent.com/u/113895866?v=4&size=100" width="100px" height="100px" alt="Asım Mirza Çiftler"/><br /><sub><b>Asım Mirza Çiftler</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=Asimmirzac" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/arunsahabytes"><img src="https://avatars.githubusercontent.com/u/96629404?v=4&size=100" width="100px" height="100px" alt="Arun Saha"/><br /><sub><b>Arun Saha</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=arunsahabytes" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/Krushil-Dhankecha"><img src="https://avatars.githubusercontent.com/u/158475962?v=4&size=100" width="100px" height="100px" alt="Krushil Dhankecha"/><br /><sub><b>Krushil Dhankecha</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=Krushil-Dhankecha" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://portfolio.yoonolee0419.workers.dev"><img src="https://avatars.githubusercontent.com/u/154118375?v=4&size=100" width="100px" height="100px" alt="이유노"/><br /><sub><b>이유노</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=Leeyuno0419" title="Code">💻</a></td>
+    </tr>
   </tbody>
 </table>
 
