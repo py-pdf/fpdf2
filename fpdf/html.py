@@ -837,7 +837,7 @@ class HTML2FPDF(HTMLParser):
                 # chunks of text, such as a line break: only the whole text is trimmed
                 assert self.table_row is not None
                 self.td_th["raw_text"] += raw_data
-                index = self.td_th["cell_index"]
+                index: int = self.td_th["cell_index"]
                 cell = self.table_row.cells[index]
                 assert isinstance(cell, Cell)
                 self.table_row.cells[index] = replace(
