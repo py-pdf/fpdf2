@@ -409,6 +409,7 @@ This library could only exist thanks to the dedication of many volunteers around
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/Krushil-Dhankecha"><img src="https://avatars.githubusercontent.com/u/158475962?v=4&size=100" width="100px" height="100px" alt="Krushil Dhankecha"/><br /><sub><b>Krushil Dhankecha</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=Krushil-Dhankecha" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://portfolio.yoonolee0419.workers.dev"><img src="https://avatars.githubusercontent.com/u/154118375?v=4&size=100" width="100px" height="100px" alt="이유노"/><br /><sub><b>이유노</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=Leeyuno0419" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/marco8154"><img src="https://avatars.githubusercontent.com/u/234393000?v=4&size=100" width="100px" height="100px" alt="m815"/><br /><sub><b>m815</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=marco8154" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/jmozmoz"><img src="https://avatars.githubusercontent.com/u/828669?v=4&size=100" width="100px" height="100px" alt="Joachim"/><br /><sub><b>Joachim</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=jmozmoz" title="Code">💻</a></td>
     </tr>
   </tbody>
 </table>
