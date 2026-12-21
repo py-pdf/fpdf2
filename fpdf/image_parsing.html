@@ -51,7 +51,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/1745524b92a7b30c766c473ef05793454274882e/fpdf/image_parsing.py#L895-L922" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c556a99ec4a7d55021834c255542ce7da4e7a0c5/fpdf/image_parsing.py#L901-L928" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def ccitt_payload_location_from_pil(img: &#34;PILImage&#34;) -&gt; tuple[int, int]:
     &#34;&#34;&#34;
@@ -91,7 +91,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/1745524b92a7b30c766c473ef05793454274882e/fpdf/image_parsing.py#L1085-L1095" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c556a99ec4a7d55021834c255542ce7da4e7a0c5/fpdf/image_parsing.py#L1091-L1101" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def clear_table() -&gt; tuple[dict[bytes, int], int, int, int]:
     &#34;&#34;&#34;
@@ -114,7 +114,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/1745524b92a7b30c766c473ef05793454274882e/fpdf/image_parsing.py#L620-L867" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c556a99ec4a7d55021834c255542ce7da4e7a0c5/fpdf/image_parsing.py#L620-L873" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_img_info(
     filename: str | BinaryIO | Path,
@@ -302,10 +302,16 @@ el.replaceWith(d);
     elif img.mode == &#34;P&#34;:
         dpn, bpc, colspace = 1, 8, &#34;Indexed&#34;
         info[&#34;data&#34;] = _to_data(img, image_filter)
-        info[&#34;pal&#34;] = img.palette.palette if img.palette is not None else None
+        info[&#34;pal&#34;] = _rgb_palette(img)
 
-        # check if the P image has transparency
-        if img.info.get(&#34;transparency&#34;, None) is not None and image_filter not in (
+        # check if the P image has transparency, from a tRNS chunk or from the
+        # alpha of an RGBA palette, as Image.quantize() gives to an RGBA image
+        has_transparency = img.info.get(&#34;transparency&#34;, None) is not None or (
+            img.palette is not None
+            and img.palette.mode == &#34;RGBA&#34;
+            and _has_alpha(img.convert(&#34;RGBA&#34;))
+        )
+        if has_transparency and image_filter not in (
             &#34;DCTDecode&#34;,
             &#34;JPXDecode&#34;,
         ):
@@ -315,7 +321,7 @@ el.replaceWith(d);
             )
     elif img.mode == &#34;PA&#34;:
         dpn, bpc, colspace = 1, 8, &#34;Indexed&#34;
-        info[&#34;pal&#34;] = img.palette.palette if img.palette is not None else None
+        info[&#34;pal&#34;] = _rgb_palette(img)
         alpha_channel = slice(1, None, 2)
         info[&#34;data&#34;] = _to_data(img, image_filter, remove_slice=alpha_channel)
         if _has_alpha(img) and image_filter not in (
@@ -383,7 +389,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/1745524b92a7b30c766c473ef05793454274882e/fpdf/image_parsing.py#L569-L593" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c556a99ec4a7d55021834c255542ce7da4e7a0c5/fpdf/image_parsing.py#L569-L593" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_svg_info(
     filename: str,
@@ -420,7 +426,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/1745524b92a7b30c766c473ef05793454274882e/fpdf/image_parsing.py#L550-L566" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c556a99ec4a7d55021834c255542ce7da4e7a0c5/fpdf/image_parsing.py#L550-L566" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@no_type_check
 def is_iccp_valid(iccp: bytes, filename: str | Path) -&gt; bool:
@@ -449,7 +455,7 @@ def is_iccp_valid(iccp: bytes, filename: str | Path) -&gt; bool:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/1745524b92a7b30c766c473ef05793454274882e/fpdf/image_parsing.py#L495-L530" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c556a99ec4a7d55021834c255542ce7da4e7a0c5/fpdf/image_parsing.py#L495-L530" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def load_image(
     filename: str | Path | BinaryIO,
@@ -499,7 +505,7 @@ It always return a BytesIO buffer.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/1745524b92a7b30c766c473ef05793454274882e/fpdf/image_parsing.py#L1042-L1082" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c556a99ec4a7d55021834c255542ce7da4e7a0c5/fpdf/image_parsing.py#L1048-L1088" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def pack_codes_into_bytes(codes: Iterable[int]) -&gt; bytes:
     &#34;&#34;&#34;
@@ -553,7 +559,7 @@ The bit-width starts at 9 bits and expands as needed.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/1745524b92a7b30c766c473ef05793454274882e/fpdf/image_parsing.py#L361-L479" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c556a99ec4a7d55021834c255542ce7da4e7a0c5/fpdf/image_parsing.py#L361-L479" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def preload_image(
     image_cache: ImageCache,
@@ -701,7 +707,7 @@ and an instance of a subclass of <code>ImageInfo</code>.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/1745524b92a7b30c766c473ef05793454274882e/fpdf/image_parsing.py#L925-L975" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c556a99ec4a7d55021834c255542ce7da4e7a0c5/fpdf/image_parsing.py#L931-L981" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def transcode_monochrome(img: &#34;PILImage&#34;) -&gt; bytes:
     &#34;&#34;&#34;
@@ -770,7 +776,7 @@ and an instance of a subclass of <code>ImageInfo</code>.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/1745524b92a7b30c766c473ef05793454274882e/fpdf/image_parsing.py#L84-L89" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c556a99ec4a7d55021834c255542ce7da4e7a0c5/fpdf/image_parsing.py#L84-L89" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass
 class ImageSettings:
@@ -800,7 +806,7 @@ class ImageSettings:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/1745524b92a7b30c766c473ef05793454274882e/fpdf/image_parsing.py#L870-L892" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c556a99ec4a7d55021834c255542ce7da4e7a0c5/fpdf/image_parsing.py#L876-L898" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class temp_attr:
     &#34;&#34;&#34;
