@@ -769,8 +769,8 @@ def _cell_texts(monkeypatch, html):
     pdf = FPDF()
     pdf.add_page()
     pdf.write_html(f"<table><tr>{html}</tr></table>")
-    (only_row,) = rows
-    return [cell.text for cell in only_row.cells if hasattr(cell, "text")]
+    assert len(rows) == 1
+    return [cell.text for cell in rows[0].cells if hasattr(cell, "text")]
 
 
 @pytest.mark.parametrize(
@@ -791,11 +791,12 @@ def test_html_table_cell_with_br(monkeypatch, html, texts):
     assert _cell_texts(monkeypatch, html)[: len(texts)] == texts
 
 
-def test_html_table_cell_with_br_renders(tmp_path):
+def test_html_table_cell_with_br_renders():
     pdf = FPDF()
     pdf.add_page()
     pdf.write_html("<table><tr><td>a<br>b</td></tr></table>")
-    text = PdfReader(BytesIO(pdf.output())).pages[0].extract_text()
+    page = PdfReader(BytesIO(pdf.output())).pages[0]
+    text = page.extract_text()  # pylint: disable=no-member
     assert ["a", "b"] == text.split()
 
 
@@ -821,8 +822,7 @@ def test_html_table_cell_with_br_and_another_style(html, tag):
     "html, tag",
     [
         (
-            '<td><a href="https://example.com/first">First</a><br>'
-            '<a href="https://example.com/second">Second</a></td>',
+            '<td><a href="/first">First</a><br><a href="/second">Second</a></td>',
             "a",
         ),
         (
@@ -830,8 +830,7 @@ def test_html_table_cell_with_br_and_another_style(html, tag):
             "font",
         ),
         (
-            '<td><font color="#ff0000">First</font><br>'
-            '<font color="#0000ff">Second</font></td>',
+            '<td><font color="red">First</font><br><font color="blue">Second</font></td>',
             "font",
         ),
     ],
@@ -854,8 +853,7 @@ def test_html_table_cell_with_br_and_another_link_or_font(html, tag):
     "html, texts",
     [
         (
-            '<td><a href="https://example.com/">First</a><br>'
-            '<a href="https://example.com/">Second</a></td>',
+            '<td><a href="/first">First</a><br><a href="/first">Second</a></td>',
             ["First\nSecond"],
         ),
         (
