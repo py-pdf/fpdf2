@@ -56,7 +56,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/c556a99ec4a7d55021834c255542ce7da4e7a0c5/fpdf/template.py#L35-L736" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/69be98b69e34e1a823aa898cebf5e6b8404b4994/fpdf/template.py#L35-L896" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class FlexTemplate:
     &#34;&#34;&#34;
@@ -109,6 +109,10 @@ el.replaceWith(d);
             &#34;type&#34;: (str, type(None)),
             &#34;x1&#34;: (int, float),
             &#34;y1&#34;: (int, float),
+            &#34;w&#34;: (int, float),
+            &#34;h&#34;: (int, float),
+            &#34;new_x&#34;: (str, type(None)),
+            &#34;new_y&#34;: (str, type(None)),
             &#34;x2&#34;: (int, float),
             &#34;y2&#34;: (int, float),
             &#34;font&#34;: (str, type(None)),
@@ -134,28 +138,45 @@ el.replaceWith(d);
             # priority is optional, but we need a default for sorting.
             if not &#34;priority&#34; in e:
                 e[&#34;priority&#34;] = 0
-            for k in (&#34;name&#34;, &#34;type&#34;, &#34;x1&#34;, &#34;y1&#34;, &#34;y2&#34;):
+            for k in (&#34;name&#34;, &#34;type&#34;):
                 if k not in e:
-                    if e[&#34;type&#34;] == &#34;C39&#34;:
-                        # lots of legacy special casing.
-                        # We need to do that here, so that rotation and scaling
-                        # still work.
-                        if k == &#34;x1&#34; and &#34;x&#34; in e:
-                            e[&#34;x1&#34;] = e[&#34;x&#34;]
-                            continue
-                        if k == &#34;y1&#34; and &#34;y&#34; in e:
-                            e[&#34;y1&#34;] = e[&#34;y&#34;]
-                            continue
-                        if k == &#34;y2&#34; and &#34;h&#34; in e:
-                            e[&#34;y2&#34;] = e[&#34;y1&#34;] + e[&#34;h&#34;]
-                            continue
                     raise KeyError(f&#34;Mandatory key &#39;{k}&#39; missing in input data&#34;)
-            # x2 is optional for barcode types, but needed for offset rendering
+            # Text elements may use cursor-relative positioning and cell dimensions
+            # (w/h) instead of the legacy bounding box (x1/y1/x2/y2).
+            cursor_text = e[&#34;type&#34;].upper() == &#34;T&#34; and (
+                &#34;new_x&#34; in e
+                or &#34;new_y&#34; in e
+                or &#34;x1&#34; not in e
+                or &#34;y1&#34; not in e
+                or &#34;w&#34; in e
+                or &#34;h&#34; in e
+            )
+            # Text elements may specify dimensions using w/h instead of x2/y2.
+            if e[&#34;type&#34;].upper() == &#34;T&#34;:
+                if &#34;x2&#34; not in e and &#34;w&#34; in e:
+                    e[&#34;x2&#34;] = e.get(&#34;x1&#34;, 0) + e[&#34;w&#34;]
+
+                if &#34;y2&#34; not in e and &#34;h&#34; in e and &#34;y1&#34; in e:
+                    e[&#34;y2&#34;] = e[&#34;y1&#34;] + e[&#34;h&#34;]
+
+            if e[&#34;type&#34;] == &#34;C39&#34;:
+                # Preserve legacy aliases, including support for rotation/scaling.
+                if &#34;x1&#34; not in e and &#34;x&#34; in e:
+                    e[&#34;x1&#34;] = e[&#34;x&#34;]
+                if &#34;y1&#34; not in e and &#34;y&#34; in e:
+                    e[&#34;y1&#34;] = e[&#34;y&#34;]
+                if &#34;y2&#34; not in e and &#34;h&#34; in e and &#34;y1&#34; in e:
+                    e[&#34;y2&#34;] = e[&#34;y1&#34;] + e[&#34;h&#34;]
+            # x2 is optional for barcode types and cursor-positioned text.
             if &#34;x2&#34; not in e:
                 if e[&#34;type&#34;] in [&#34;BC&#34;, &#34;C39&#34;]:
                     e[&#34;x2&#34;] = 0
-                else:
-                    raise KeyError(&#34;Mandatory key &#39;x2&#39; missing in input data&#34;)
+            for k in (&#34;x1&#34;, &#34;y1&#34;, &#34;x2&#34;, &#34;y2&#34;):
+                if k not in e and not cursor_text:
+                    raise KeyError(f&#34;Mandatory key &#39;{k}&#39; missing in input data&#34;)
+            # Cursor-positioned text without h/y2 (resp. w/x2) is deliberately
+            # left without y2 (resp. x2): its size then defaults to the font&#39;s
+            # line height (resp. to the text width or up to the right margin).
             if not &#34;size&#34; in e and e[&#34;type&#34;] == &#34;C39&#34;:
                 if &#34;w&#34; in e:
                     e[&#34;size&#34;] = e[&#34;w&#34;]
@@ -260,10 +281,10 @@ el.replaceWith(d);
             # key, converter, mandatory
             (&#34;name&#34;, str, True),
             (&#34;type&#34;, str, True),
-            (&#34;x1&#34;, _varsep_float, True),
-            (&#34;y1&#34;, _varsep_float, True),
-            (&#34;x2&#34;, _varsep_float, True),
-            (&#34;y2&#34;, _varsep_float, True),
+            (&#34;x1&#34;, _varsep_float, False),
+            (&#34;y1&#34;, _varsep_float, False),
+            (&#34;x2&#34;, _varsep_float, False),
+            (&#34;y2&#34;, _varsep_float, False),
             (&#34;font&#34;, str, False),
             (&#34;size&#34;, _varsep_float, False),
             (&#34;bold&#34;, int, False),
@@ -278,8 +299,13 @@ el.replaceWith(d);
             (&#34;rotate&#34;, _varsep_float, False),
             (&#34;wrapmode&#34;, str, False),
             (&#34;keep_aspect_ratio&#34;, int, False),
+            (&#34;w&#34;, _varsep_float, False),
+            (&#34;h&#34;, _varsep_float, False),
+            (&#34;new_x&#34;, str, False),
+            (&#34;new_y&#34;, str, False),
         )
-        self.elements = []
+
+        elements: List[dict[str, Any]] = []
         if encoding is None:
             encoding = locale.getpreferredencoding()
         with open(infile, encoding=encoding) as f:
@@ -304,8 +330,8 @@ el.replaceWith(d);
                         # otherwise, let the type handlers use their own defaults
                     else:
                         kargs[cfg[0]] = cfg[1](vs)  # type: ignore[operator]
-                self.elements.append(kargs)
-        self.keys = [val[&#34;name&#34;].lower() for val in self.elements]
+                elements.append(kargs)
+        self.load_elements(elements)
 
     def __setitem__(self, name: str, value: Any) -&gt; None:
         assert isinstance(
@@ -372,9 +398,34 @@ el.replaceWith(d);
         if element.get(&#34;underline&#34;):
             style += &#34;U&#34;
         self.splitting_pdf.set_font(element[&#34;font&#34;], style, element[&#34;size&#34;])
+        # Without w (resp. h), a cursor-relative element&#39;s size depends on the
+        # cursor position at render time, so it cannot be determined here.
+        if &#34;w&#34; in element:
+            w_cell = element[&#34;w&#34;]
+        elif &#34;x1&#34; in element and &#34;x2&#34; in element:
+            w_cell = element[&#34;x2&#34;] - element[&#34;x1&#34;]
+        else:
+            raise ValueError(
+                f&#34;Cannot split text for element &#39;{element[&#39;name&#39;]}&#39;: its width&#34;
+                &#34; depends on the cursor position. Please specify &#39;w&#39; or both&#34;
+                &#34; &#39;x1&#39; and &#39;x2&#39;.&#34;
+            )
+        h_cell: Optional[float]
+        if &#34;h&#34; in element:
+            h_cell = element[&#34;h&#34;]
+        elif &#34;y1&#34; in element and &#34;y2&#34; in element:
+            h_cell = element[&#34;y2&#34;] - element[&#34;y1&#34;]
+        elif &#34;y2&#34; not in element:
+            h_cell = None  # default line height, like when rendering
+        else:
+            raise ValueError(
+                f&#34;Cannot split text for element &#39;{element[&#39;name&#39;]}&#39;: its height&#34;
+                &#34; depends on the cursor position. Please specify &#39;h&#39; or both&#34;
+                &#34; &#39;y1&#39; and &#39;y2&#39;.&#34;
+            )
         return self.splitting_pdf.multi_cell(  # type: ignore[return-value]
-            w=element[&#34;x2&#34;] - element[&#34;x1&#34;],
-            h=element[&#34;y2&#34;] - element[&#34;y1&#34;],
+            w=w_cell,
+            h=h_cell,
             text=str(text),
             align=element.get(&#34;align&#34;, &#34;&#34;),
             dry_run=True,
@@ -385,10 +436,12 @@ el.replaceWith(d);
     def _text(
         self,
         *_: Any,
-        x1: float = 0,
-        y1: float = 0,
-        x2: float = 0,
-        y2: float = 0,
+        x1: Optional[float] = None,
+        y1: Optional[float] = None,
+        x2: Optional[float] = None,
+        y2: Optional[float] = None,
+        w: Optional[float] = None,
+        h: Optional[float] = None,
         text: str = &#34;&#34;,
         font: str = &#34;helvetica&#34;,
         size: float = 10,
@@ -401,9 +454,11 @@ el.replaceWith(d);
         background: Optional[int] = None,
         multiline: Optional[bool] = None,
         wrapmode: str = &#34;WORD&#34;,
+        new_x: Optional[str] = None,
+        new_y: Optional[str] = None,
         **__: Any,
     ) -&gt; None:
-        if not text:
+        if not text and new_x is None and new_y is None:
             return
         pdf = self.pdf
         if pdf.text_color != _rgb_as_str(foreground):  # type: ignore[comparison-overlap]
@@ -428,23 +483,62 @@ el.replaceWith(d);
         if underline:
             style += &#34;U&#34;
         pdf.set_font(font, style, size * scale)
-        pdf.set_xy(x1, y1)
-        width, height = x2 - x1, y2 - y1
+        # Omitted coordinates deliberately mean &#34;leave the current cursor
+        # coordinate unchanged&#34;, not coordinate zero.
+        if x1 is not None or y1 is not None:
+            pdf.set_xy(
+                pdf.get_x() if x1 is None else x1,
+                pdf.get_y() if y1 is None else y1,
+            )
+        # Without any width (w/x2) or height (h/y2) information, fall back to
+        # the defaults of cell()/multi_cell(): text width (single line) or up
+        # to the right margin (multi_cell), and the font&#39;s line height.
+        width: Optional[float] = None
+        if w is not None:
+            width = w
+        elif x2 is not None:
+            width = x2 - (x1 if x1 is not None else pdf.get_x())
+        height: Optional[float] = None
+        if h is not None:
+            height = h
+        elif y2 is not None:
+            height = y2 - (y1 if y1 is not None else pdf.get_y())
+        mc_width = 0 if width is None else width  # multi_cell() needs a number
+
+        # set default values, because cell() does not know how to
+        # treat None as value for new_x, new_y
+        new_xx = XPos.RIGHT if new_x is None else new_x
+        if multiline:
+            new_yy = YPos.NEXT if new_y is None else new_y
+        else:
+            new_yy = YPos.TOP if new_y is None else new_y
+
         if multiline is None:  # write without wrapping/trimming (default)
-            pdf.cell(w=width, h=height, text=text, border=0, align=align, fill=fill)
-        elif multiline:  # automatic word - warp
-            pdf.multi_cell(
+            pdf.cell(
                 w=width,
                 h=height,
                 text=text,
                 border=0,
                 align=align,
                 fill=fill,
+                new_x=new_xx,
+                new_y=new_yy,
+            )
+        elif multiline:  # automatic word - warp
+            pdf.multi_cell(
+                w=mc_width,
+                h=height,
+                text=text,
+                border=0,
+                align=align,
+                fill=fill,
                 wrapmode=WrapMode.coerce(wrapmode),
+                new_x=new_xx,
+                new_y=new_yy,
             )
         else:  # trim to fit exactly the space defined
             text = pdf.multi_cell(  # type: ignore[index,assignment]
-                w=width,
+                w=mc_width,
                 h=height,
                 text=text,
                 align=align,
@@ -452,7 +546,16 @@ el.replaceWith(d);
                 dry_run=True,
                 output=&#34;LINES&#34;,
             )[0]
-            pdf.cell(w=width, h=height, text=text, border=0, align=align, fill=fill)
+            pdf.cell(
+                w=mc_width,
+                h=height,
+                text=text,
+                border=0,
+                align=align,
+                fill=fill,
+                new_x=new_xx,
+                new_y=new_yy,
+            )
 
     def _line(
         self,
@@ -729,36 +832,93 @@ el.replaceWith(d);
             scale (float): Scale the inserted template by this factor.
         &#34;&#34;&#34;
         sorted_elements = sorted(self.elements, key=lambda x: x[&#34;priority&#34;])
+
+        # make sure scaling is considered if the first element in the template
+        # has no x1 and/or y1 coordinate
+        scaled_cursor_x = self.pdf.get_x() * scale
+        scaled_cursor_y = self.pdf.get_y() * scale
+        if offsetx:
+            scaled_cursor_x += offsetx
+        if offsety:
+            scaled_cursor_y += offsety
+        first_text = True
         with self.pdf.local_context():
             for element in sorted_elements:
                 ele = element.copy()  # don&#39;t want to modify the callers original
                 ele[&#34;text&#34;] = self.texts.get(ele[&#34;name&#34;].lower(), ele.get(&#34;text&#34;, &#34;&#34;))
+                # Apply scale/offset to the starting cursor once, for the first
+                # text element that is actually rendered. Skipped (empty) text
+                # elements must leave the cursor untouched, and elements with
+                # absolute x1/y1 position themselves.
+                if (
+                    first_text
+                    and ele[&#34;type&#34;].upper() == &#34;T&#34;
+                    and (
+                        ele[&#34;text&#34;]
+                        or ele.get(&#34;new_x&#34;) is not None
+                        or ele.get(&#34;new_y&#34;) is not None
+                    )
+                ):
+                    if &#34;x1&#34; not in ele or &#34;y1&#34; not in ele:
+                        self.pdf.set_xy(scaled_cursor_x, scaled_cursor_y)
+                    first_text = False
                 if scale != 1.0:
-                    ele[&#34;x1&#34;] = ele[&#34;x1&#34;] * scale
-                    ele[&#34;y1&#34;] = ele[&#34;y1&#34;] * scale
-                    ele[&#34;x2&#34;] = ele[&#34;x1&#34;] + ((ele[&#34;x2&#34;] - element[&#34;x1&#34;]) * scale)
-                    ele[&#34;y2&#34;] = ele[&#34;y1&#34;] + ((ele[&#34;y2&#34;] - element[&#34;y1&#34;]) * scale)
-                if offsetx:
-                    ele[&#34;x1&#34;] = ele[&#34;x1&#34;] + offsetx
-                    ele[&#34;x2&#34;] = ele[&#34;x2&#34;] + offsetx
-                if offsety:
-                    ele[&#34;y1&#34;] = ele[&#34;y1&#34;] + offsety
-                    ele[&#34;y2&#34;] = ele[&#34;y2&#34;] + offsety
+                    if &#34;w&#34; in ele:
+                        ele[&#34;w&#34;] *= scale
+                    if &#34;h&#34; in ele:
+                        ele[&#34;h&#34;] *= scale
+                    if &#34;x1&#34; in ele:
+                        ele[&#34;x1&#34;] *= scale
+                    if &#34;y1&#34; in ele:
+                        ele[&#34;y1&#34;] *= scale
+                    if &#34;x2&#34; in ele:
+                        ele[&#34;x2&#34;] *= scale
+                    if &#34;y2&#34; in ele:
+                        ele[&#34;y2&#34;] *= scale
+                if offsetx and &#34;x1&#34; in ele:
+                    ele[&#34;x1&#34;] += offsetx
+                if offsetx and &#34;x2&#34; in ele:
+                    ele[&#34;x2&#34;] += offsetx
+                if offsety and &#34;y1&#34; in ele:
+                    ele[&#34;y1&#34;] += offsety
+                if offsety and &#34;y2&#34; in ele:
+                    ele[&#34;y2&#34;] += offsety
                 ele[&#34;scale&#34;] = scale
                 handler_name = ele[&#34;type&#34;].upper()
                 if rotate:  # don&#39;t rotate by 0.0 degrees
                     with self.pdf.rotation(rotate, offsetx, offsety):
+                        rot_pos_x = ele[&#34;x1&#34;] if &#34;x1&#34; in ele else self.pdf.get_x()
+                        rot_pos_y = ele[&#34;y1&#34;] if &#34;y1&#34; in ele else self.pdf.get_y()
                         if &#34;rotate&#34; in ele and ele[&#34;rotate&#34;]:
-                            with self.pdf.rotation(ele[&#34;rotate&#34;], ele[&#34;x1&#34;], ele[&#34;y1&#34;]):
+                            with self.pdf.rotation(ele[&#34;rotate&#34;], rot_pos_x, rot_pos_y):
                                 self.handlers[handler_name](**ele)
                         else:
                             self.handlers[handler_name](**ele)
                 else:
                     if &#34;rotate&#34; in ele and ele[&#34;rotate&#34;]:
-                        with self.pdf.rotation(ele[&#34;rotate&#34;], ele[&#34;x1&#34;], ele[&#34;y1&#34;]):
+                        rot_pos_x = ele[&#34;x1&#34;] if &#34;x1&#34; in ele else self.pdf.get_x()
+                        rot_pos_y = ele[&#34;y1&#34;] if &#34;y1&#34; in ele else self.pdf.get_y()
+                        with self.pdf.rotation(ele[&#34;rotate&#34;], rot_pos_x, rot_pos_y):
                             self.handlers[handler_name](**ele)
                     else:
                         self.handlers[handler_name](**ele)
+                # need to move cursor if absolute new positions are requested
+                # and offsets are applied
+                # (coerce, as FPDF.cell() accepts these values case-insensitively)
+                if ele.get(&#34;new_x&#34;) is not None and XPos.coerce(ele[&#34;new_x&#34;]) in (
+                    XPos.LMARGIN,
+                    XPos.RMARGIN,
+                ):
+                    self.pdf.set_x(self.pdf.get_x() + offsetx)
+
+                if ele.get(&#34;new_y&#34;) is not None and YPos.coerce(ele[&#34;new_y&#34;]) in (
+                    YPos.TMARGIN,
+                    YPos.BMARGIN,
+                ):
+                    current_x = self.pdf.get_x()
+                    self.pdf.set_y(self.pdf.get_y() + offsety)
+                    self.pdf.set_x(current_x)  # set_y is overwriting x!
+
         self.texts = {}  # reset modified entries for the next page</code></pre>
 </details>
 <div class="desc"><p>A flexible templating class.</p>
@@ -788,7 +948,7 @@ or parse_csv() before doing anything else.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/c556a99ec4a7d55021834c255542ce7da4e7a0c5/fpdf/template.py#L73-L157" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/69be98b69e34e1a823aa898cebf5e6b8404b4994/fpdf/template.py#L73-L178" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def load_elements(self, elements: Sequence[dict[str, Any]]) -&gt; None:
     &#34;&#34;&#34;
@@ -803,6 +963,10 @@ or parse_csv() before doing anything else.</dd>
         &#34;type&#34;: (str, type(None)),
         &#34;x1&#34;: (int, float),
         &#34;y1&#34;: (int, float),
+        &#34;w&#34;: (int, float),
+        &#34;h&#34;: (int, float),
+        &#34;new_x&#34;: (str, type(None)),
+        &#34;new_y&#34;: (str, type(None)),
         &#34;x2&#34;: (int, float),
         &#34;y2&#34;: (int, float),
         &#34;font&#34;: (str, type(None)),
@@ -828,28 +992,45 @@ or parse_csv() before doing anything else.</dd>
         # priority is optional, but we need a default for sorting.
         if not &#34;priority&#34; in e:
             e[&#34;priority&#34;] = 0
-        for k in (&#34;name&#34;, &#34;type&#34;, &#34;x1&#34;, &#34;y1&#34;, &#34;y2&#34;):
+        for k in (&#34;name&#34;, &#34;type&#34;):
             if k not in e:
-                if e[&#34;type&#34;] == &#34;C39&#34;:
-                    # lots of legacy special casing.
-                    # We need to do that here, so that rotation and scaling
-                    # still work.
-                    if k == &#34;x1&#34; and &#34;x&#34; in e:
-                        e[&#34;x1&#34;] = e[&#34;x&#34;]
-                        continue
-                    if k == &#34;y1&#34; and &#34;y&#34; in e:
-                        e[&#34;y1&#34;] = e[&#34;y&#34;]
-                        continue
-                    if k == &#34;y2&#34; and &#34;h&#34; in e:
-                        e[&#34;y2&#34;] = e[&#34;y1&#34;] + e[&#34;h&#34;]
-                        continue
                 raise KeyError(f&#34;Mandatory key &#39;{k}&#39; missing in input data&#34;)
-        # x2 is optional for barcode types, but needed for offset rendering
+        # Text elements may use cursor-relative positioning and cell dimensions
+        # (w/h) instead of the legacy bounding box (x1/y1/x2/y2).
+        cursor_text = e[&#34;type&#34;].upper() == &#34;T&#34; and (
+            &#34;new_x&#34; in e
+            or &#34;new_y&#34; in e
+            or &#34;x1&#34; not in e
+            or &#34;y1&#34; not in e
+            or &#34;w&#34; in e
+            or &#34;h&#34; in e
+        )
+        # Text elements may specify dimensions using w/h instead of x2/y2.
+        if e[&#34;type&#34;].upper() == &#34;T&#34;:
+            if &#34;x2&#34; not in e and &#34;w&#34; in e:
+                e[&#34;x2&#34;] = e.get(&#34;x1&#34;, 0) + e[&#34;w&#34;]
+
+            if &#34;y2&#34; not in e and &#34;h&#34; in e and &#34;y1&#34; in e:
+                e[&#34;y2&#34;] = e[&#34;y1&#34;] + e[&#34;h&#34;]
+
+        if e[&#34;type&#34;] == &#34;C39&#34;:
+            # Preserve legacy aliases, including support for rotation/scaling.
+            if &#34;x1&#34; not in e and &#34;x&#34; in e:
+                e[&#34;x1&#34;] = e[&#34;x&#34;]
+            if &#34;y1&#34; not in e and &#34;y&#34; in e:
+                e[&#34;y1&#34;] = e[&#34;y&#34;]
+            if &#34;y2&#34; not in e and &#34;h&#34; in e and &#34;y1&#34; in e:
+                e[&#34;y2&#34;] = e[&#34;y1&#34;] + e[&#34;h&#34;]
+        # x2 is optional for barcode types and cursor-positioned text.
         if &#34;x2&#34; not in e:
             if e[&#34;type&#34;] in [&#34;BC&#34;, &#34;C39&#34;]:
                 e[&#34;x2&#34;] = 0
-            else:
-                raise KeyError(&#34;Mandatory key &#39;x2&#39; missing in input data&#34;)
+        for k in (&#34;x1&#34;, &#34;y1&#34;, &#34;x2&#34;, &#34;y2&#34;):
+            if k not in e and not cursor_text:
+                raise KeyError(f&#34;Mandatory key &#39;{k}&#39; missing in input data&#34;)
+        # Cursor-positioned text without h/y2 (resp. w/x2) is deliberately
+        # left without y2 (resp. x2): its size then defaults to the font&#39;s
+        # line height (resp. to the text width or up to the right margin).
         if not &#34;size&#34; in e and e[&#34;type&#34;] == &#34;C39&#34;:
             if &#34;w&#34; in e:
                 e[&#34;size&#34;] = e[&#34;w&#34;]
@@ -891,7 +1072,7 @@ or parse_csv() before doing anything else.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/c556a99ec4a7d55021834c255542ce7da4e7a0c5/fpdf/template.py#L208-L282" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/69be98b69e34e1a823aa898cebf5e6b8404b4994/fpdf/template.py#L229-L308" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def parse_csv(
     self,
@@ -922,10 +1103,10 @@ or parse_csv() before doing anything else.</dd>
         # key, converter, mandatory
         (&#34;name&#34;, str, True),
         (&#34;type&#34;, str, True),
-        (&#34;x1&#34;, _varsep_float, True),
-        (&#34;y1&#34;, _varsep_float, True),
-        (&#34;x2&#34;, _varsep_float, True),
-        (&#34;y2&#34;, _varsep_float, True),
+        (&#34;x1&#34;, _varsep_float, False),
+        (&#34;y1&#34;, _varsep_float, False),
+        (&#34;x2&#34;, _varsep_float, False),
+        (&#34;y2&#34;, _varsep_float, False),
         (&#34;font&#34;, str, False),
         (&#34;size&#34;, _varsep_float, False),
         (&#34;bold&#34;, int, False),
@@ -940,8 +1121,13 @@ or parse_csv() before doing anything else.</dd>
         (&#34;rotate&#34;, _varsep_float, False),
         (&#34;wrapmode&#34;, str, False),
         (&#34;keep_aspect_ratio&#34;, int, False),
+        (&#34;w&#34;, _varsep_float, False),
+        (&#34;h&#34;, _varsep_float, False),
+        (&#34;new_x&#34;, str, False),
+        (&#34;new_y&#34;, str, False),
     )
-    self.elements = []
+
+    elements: List[dict[str, Any]] = []
     if encoding is None:
         encoding = locale.getpreferredencoding()
     with open(infile, encoding=encoding) as f:
@@ -966,8 +1152,8 @@ or parse_csv() before doing anything else.</dd>
                     # otherwise, let the type handlers use their own defaults
                 else:
                     kargs[cfg[0]] = cfg[1](vs)  # type: ignore[operator]
-            self.elements.append(kargs)
-    self.keys = [val[&#34;name&#34;].lower() for val in self.elements]</code></pre>
+            elements.append(kargs)
+    self.load_elements(elements)</code></pre>
 </details>
 <div class="desc"><p>Load the template definition from a CSV file.</p>
 <dl>
@@ -993,7 +1179,7 @@ Default is the system default encoding.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/c556a99ec4a7d55021834c255542ce7da4e7a0c5/fpdf/template.py#L177-L206" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/69be98b69e34e1a823aa898cebf5e6b8404b4994/fpdf/template.py#L198-L227" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def parse_json(self, infile: os.PathLike[str], encoding: str = &#34;utf-8&#34;) -&gt; None:
     &#34;&#34;&#34;
@@ -1045,7 +1231,7 @@ equivalent to what would get supplied to load_elements(),</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/c556a99ec4a7d55021834c255542ce7da4e7a0c5/fpdf/template.py#L690-L736" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/69be98b69e34e1a823aa898cebf5e6b8404b4994/fpdf/template.py#L793-L896" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render(
     self,
@@ -1063,36 +1249,93 @@ equivalent to what would get supplied to load_elements(),</p>
         scale (float): Scale the inserted template by this factor.
     &#34;&#34;&#34;
     sorted_elements = sorted(self.elements, key=lambda x: x[&#34;priority&#34;])
+
+    # make sure scaling is considered if the first element in the template
+    # has no x1 and/or y1 coordinate
+    scaled_cursor_x = self.pdf.get_x() * scale
+    scaled_cursor_y = self.pdf.get_y() * scale
+    if offsetx:
+        scaled_cursor_x += offsetx
+    if offsety:
+        scaled_cursor_y += offsety
+    first_text = True
     with self.pdf.local_context():
         for element in sorted_elements:
             ele = element.copy()  # don&#39;t want to modify the callers original
             ele[&#34;text&#34;] = self.texts.get(ele[&#34;name&#34;].lower(), ele.get(&#34;text&#34;, &#34;&#34;))
+            # Apply scale/offset to the starting cursor once, for the first
+            # text element that is actually rendered. Skipped (empty) text
+            # elements must leave the cursor untouched, and elements with
+            # absolute x1/y1 position themselves.
+            if (
+                first_text
+                and ele[&#34;type&#34;].upper() == &#34;T&#34;
+                and (
+                    ele[&#34;text&#34;]
+                    or ele.get(&#34;new_x&#34;) is not None
+                    or ele.get(&#34;new_y&#34;) is not None
+                )
+            ):
+                if &#34;x1&#34; not in ele or &#34;y1&#34; not in ele:
+                    self.pdf.set_xy(scaled_cursor_x, scaled_cursor_y)
+                first_text = False
             if scale != 1.0:
-                ele[&#34;x1&#34;] = ele[&#34;x1&#34;] * scale
-                ele[&#34;y1&#34;] = ele[&#34;y1&#34;] * scale
-                ele[&#34;x2&#34;] = ele[&#34;x1&#34;] + ((ele[&#34;x2&#34;] - element[&#34;x1&#34;]) * scale)
-                ele[&#34;y2&#34;] = ele[&#34;y1&#34;] + ((ele[&#34;y2&#34;] - element[&#34;y1&#34;]) * scale)
-            if offsetx:
-                ele[&#34;x1&#34;] = ele[&#34;x1&#34;] + offsetx
-                ele[&#34;x2&#34;] = ele[&#34;x2&#34;] + offsetx
-            if offsety:
-                ele[&#34;y1&#34;] = ele[&#34;y1&#34;] + offsety
-                ele[&#34;y2&#34;] = ele[&#34;y2&#34;] + offsety
+                if &#34;w&#34; in ele:
+                    ele[&#34;w&#34;] *= scale
+                if &#34;h&#34; in ele:
+                    ele[&#34;h&#34;] *= scale
+                if &#34;x1&#34; in ele:
+                    ele[&#34;x1&#34;] *= scale
+                if &#34;y1&#34; in ele:
+                    ele[&#34;y1&#34;] *= scale
+                if &#34;x2&#34; in ele:
+                    ele[&#34;x2&#34;] *= scale
+                if &#34;y2&#34; in ele:
+                    ele[&#34;y2&#34;] *= scale
+            if offsetx and &#34;x1&#34; in ele:
+                ele[&#34;x1&#34;] += offsetx
+            if offsetx and &#34;x2&#34; in ele:
+                ele[&#34;x2&#34;] += offsetx
+            if offsety and &#34;y1&#34; in ele:
+                ele[&#34;y1&#34;] += offsety
+            if offsety and &#34;y2&#34; in ele:
+                ele[&#34;y2&#34;] += offsety
             ele[&#34;scale&#34;] = scale
             handler_name = ele[&#34;type&#34;].upper()
             if rotate:  # don&#39;t rotate by 0.0 degrees
                 with self.pdf.rotation(rotate, offsetx, offsety):
+                    rot_pos_x = ele[&#34;x1&#34;] if &#34;x1&#34; in ele else self.pdf.get_x()
+                    rot_pos_y = ele[&#34;y1&#34;] if &#34;y1&#34; in ele else self.pdf.get_y()
                     if &#34;rotate&#34; in ele and ele[&#34;rotate&#34;]:
-                        with self.pdf.rotation(ele[&#34;rotate&#34;], ele[&#34;x1&#34;], ele[&#34;y1&#34;]):
+                        with self.pdf.rotation(ele[&#34;rotate&#34;], rot_pos_x, rot_pos_y):
                             self.handlers[handler_name](**ele)
                     else:
                         self.handlers[handler_name](**ele)
             else:
                 if &#34;rotate&#34; in ele and ele[&#34;rotate&#34;]:
-                    with self.pdf.rotation(ele[&#34;rotate&#34;], ele[&#34;x1&#34;], ele[&#34;y1&#34;]):
+                    rot_pos_x = ele[&#34;x1&#34;] if &#34;x1&#34; in ele else self.pdf.get_x()
+                    rot_pos_y = ele[&#34;y1&#34;] if &#34;y1&#34; in ele else self.pdf.get_y()
+                    with self.pdf.rotation(ele[&#34;rotate&#34;], rot_pos_x, rot_pos_y):
                         self.handlers[handler_name](**ele)
                 else:
                     self.handlers[handler_name](**ele)
+            # need to move cursor if absolute new positions are requested
+            # and offsets are applied
+            # (coerce, as FPDF.cell() accepts these values case-insensitively)
+            if ele.get(&#34;new_x&#34;) is not None and XPos.coerce(ele[&#34;new_x&#34;]) in (
+                XPos.LMARGIN,
+                XPos.RMARGIN,
+            ):
+                self.pdf.set_x(self.pdf.get_x() + offsetx)
+
+            if ele.get(&#34;new_y&#34;) is not None and YPos.coerce(ele[&#34;new_y&#34;]) in (
+                YPos.TMARGIN,
+                YPos.BMARGIN,
+            ):
+                current_x = self.pdf.get_x()
+                self.pdf.set_y(self.pdf.get_y() + offsety)
+                self.pdf.set_x(current_x)  # set_y is overwriting x!
+
     self.texts = {}  # reset modified entries for the next page</code></pre>
 </details>
 <div class="desc"><p>Add the contents of the template to the PDF document.</p>
@@ -1113,7 +1356,7 @@ equivalent to what would get supplied to load_elements(),</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/c556a99ec4a7d55021834c255542ce7da4e7a0c5/fpdf/template.py#L284-L291" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/69be98b69e34e1a823aa898cebf5e6b8404b4994/fpdf/template.py#L310-L317" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def __setitem__(self, name: str, value: Any) -&gt; None:
     assert isinstance(
@@ -1133,7 +1376,7 @@ equivalent to what would get supplied to load_elements(),</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/c556a99ec4a7d55021834c255542ce7da4e7a0c5/fpdf/template.py#L317-L357" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/69be98b69e34e1a823aa898cebf5e6b8404b4994/fpdf/template.py#L343-L408" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def split_multicell(self, text: str, element_name: str) -&gt; list[str]:
     &#34;&#34;&#34;
@@ -1167,9 +1410,34 @@ equivalent to what would get supplied to load_elements(),</p>
     if element.get(&#34;underline&#34;):
         style += &#34;U&#34;
     self.splitting_pdf.set_font(element[&#34;font&#34;], style, element[&#34;size&#34;])
+    # Without w (resp. h), a cursor-relative element&#39;s size depends on the
+    # cursor position at render time, so it cannot be determined here.
+    if &#34;w&#34; in element:
+        w_cell = element[&#34;w&#34;]
+    elif &#34;x1&#34; in element and &#34;x2&#34; in element:
+        w_cell = element[&#34;x2&#34;] - element[&#34;x1&#34;]
+    else:
+        raise ValueError(
+            f&#34;Cannot split text for element &#39;{element[&#39;name&#39;]}&#39;: its width&#34;
+            &#34; depends on the cursor position. Please specify &#39;w&#39; or both&#34;
+            &#34; &#39;x1&#39; and &#39;x2&#39;.&#34;
+        )
+    h_cell: Optional[float]
+    if &#34;h&#34; in element:
+        h_cell = element[&#34;h&#34;]
+    elif &#34;y1&#34; in element and &#34;y2&#34; in element:
+        h_cell = element[&#34;y2&#34;] - element[&#34;y1&#34;]
+    elif &#34;y2&#34; not in element:
+        h_cell = None  # default line height, like when rendering
+    else:
+        raise ValueError(
+            f&#34;Cannot split text for element &#39;{element[&#39;name&#39;]}&#39;: its height&#34;
+            &#34; depends on the cursor position. Please specify &#39;h&#39; or both&#34;
+            &#34; &#39;y1&#39; and &#39;y2&#39;.&#34;
+        )
     return self.splitting_pdf.multi_cell(  # type: ignore[return-value]
-        w=element[&#34;x2&#34;] - element[&#34;x1&#34;],
-        h=element[&#34;y2&#34;] - element[&#34;y1&#34;],
+        w=w_cell,
+        h=h_cell,
         text=str(text),
         align=element.get(&#34;align&#34;, &#34;&#34;),
         dry_run=True,
@@ -1202,7 +1470,7 @@ when rendered in the element font style and size.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/c556a99ec4a7d55021834c255542ce7da4e7a0c5/fpdf/template.py#L739-L832" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/69be98b69e34e1a823aa898cebf5e6b8404b4994/fpdf/template.py#L899-L992" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Template(FlexTemplate):
     &#34;&#34;&#34;
@@ -1341,7 +1609,7 @@ One of "mm", "cm", "in", "pt", or a number for points per unit.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/c556a99ec4a7d55021834c255542ce7da4e7a0c5/fpdf/template.py#L806-L810" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/69be98b69e34e1a823aa898cebf5e6b8404b4994/fpdf/template.py#L966-L970" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def add_page(self) -&gt; None:
     &#34;&#34;&#34;Finish the current page, and proceed to the next one.&#34;&#34;&#34;
@@ -1390,7 +1658,7 @@ equivalent to what …</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/c556a99ec4a7d55021834c255542ce7da4e7a0c5/fpdf/template.py#L813-L832" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/69be98b69e34e1a823aa898cebf5e6b8404b4994/fpdf/template.py#L973-L992" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render(self, outfile: Optional[str] = None, dest: Optional[str] = None) -&gt; None:  # type: ignore[override]
     &#34;&#34;&#34;
