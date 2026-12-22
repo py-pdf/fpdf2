@@ -7,7 +7,7 @@ from pypdf import PdfReader
 from fpdf import FPDF, FPDFException, HTML2FPDF, TextStyle
 from fpdf.actions import URIAction
 from fpdf.table import Table
-from test.conftest import assert_pdf_equal
+from test.conftest import EPOCH, assert_pdf_equal
 from test.table.test_table import MULTILINE_TABLE_DATA
 
 HERE = Path(__file__).resolve().parent
@@ -865,6 +865,32 @@ def test_html_table_cell_with_br_and_another_link_or_font(html, tag):
 def test_html_table_cell_with_br_and_the_same_link_or_font(monkeypatch, html, texts):
     "Text after a <br> with the same link and style goes on in the same cell."
     assert _cell_texts(monkeypatch, html)[: len(texts)] == texts
+
+
+@pytest.mark.parametrize(
+    "html_without_cell_end_tags",
+    (
+        "<table><tr><th>A<th>B</tr><tr><td><td>d</tr></table><p>after</p>",
+        "<table><tr><th>A<th>B<tr><td><td>d</table><p>after</p>",
+        "<table><tr><th>A</th><th>B</tr><tr><td></td><td>d</table><p>after</p>",
+    ),
+)
+def test_html_table_without_cell_end_tags(html_without_cell_end_tags, caplog):
+    # like in browsers, the end tag of a <td> or <th> is optional: a cell ends at the
+    # start of the next cell or row, or at the end of its row or table. An empty cell
+    # without its end tag was dropped, and text after the table failed with IndexError.
+    def render(html_text):
+        pdf = FPDF()
+        pdf.set_creation_date(EPOCH)
+        pdf.add_page()
+        pdf.write_html(html_text)
+        return bytes(pdf.output())
+
+    assert render(html_without_cell_end_tags) == render(
+        "<table><tr><th>A</th><th>B</th></tr><tr><td></td><td>d</td></tr></table>"
+        "<p>after</p>"
+    )
+    assert "end tag" not in caplog.text
 
 
 def test_html_table_thead_with_two_rows_and_rowspan(tmp_path):
