@@ -20,6 +20,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 ### Added
 * Chinese translation of the [Tuto 7 - Creating PDF/A Documents](https://py-pdf.github.io/fpdf2/Tutorial-zh.html#-pdfa) tutorial section - _cf._ [issue #267](https://github.com/py-pdf/fpdf2/issues/267) - _cf._ [PR #2138](https://github.com/py-pdf/fpdf2/pull/2138) - thanks to @zheng-guannan577*
 * `FPDF.write_html()` makes the `id` of an element, and the `name` of an `<a>`, a named destination, so that `<a href="#...">` links within the document work, like in browsers, instead of raising `FPDFException: Named destination ... was referenced but never set` - thanks to @RavSinghChandan
+* Support cursor-relative positioning of text elements in FlexTemplate. Text elements can now use the current PDF cursor position instead of fixed coordinates. Added `w` and `h` properties to define template element dimensions, and `new_x` and `new_y` properties to control the cursor position after rendering. This simplifies layouts with dynamically sized and multi-line text.
 ### Fixed
 * page transitions are now written as the PDF specification defines them: `BoxTransition`, `FlyTransition` and `FadeTransition` were written as other styles, the dimension of `SplitTransition` and `BlindsTransition` was in an unknown `/DM` entry instead of `/Dm`, and directions were names instead of numbers, so PDF viewers showed another effect or ignored these entries
 * SVG: the units of a length or an angle are now read without regard to case, as in CSS: `width="10PX"`, `height="2EM"` or `rotate(45DEG)` failed with `ValueError: 10PX contains unrecognized unit PX`, and the `Q` unit only worked in upper case. An angle that is not a number, such as `rotate(a)`, now fails with `ValueError: Unable to parse 'a' as an angle` instead of `UnboundLocalError` - thanks to @RavSinghChandan
@@ -150,6 +151,8 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * Count newly rendered SVG pattern tiles toward the SVG complexity limit.
 * `FPDF.add_link()` and `FPDF.set_link()` now require a finite numeric `zoom` or the default `"null"` value, preventing invalid zoom strings from altering the generated PDF structure.
 * Reject Windows UNC and device paths when loading images, including images referenced from HTML and SVG, to prevent a resource access policy bypass.
+* `FPDF.write_html()` now ends a `<td>` or `<th>` without its end tag, which is optional in HTML, at the start of the next cell or row, or at the end of its row or table, as browsers do: such an empty cell was dropped, shifting the next cells of its row, and text after the table failed with `IndexError: list index out of range`, or with `NotImplementedError: Unsupported nested HTML tags inside <td> element`
+* `FPDF.image()` now draws a palette image whose palette is in RGBA, such as the one that `Image.quantize()` gives to an RGBA image, in its colors, keeping the alpha of its palette as transparency, instead of shifting its colors as if the palette were in RGB, and no longer fails with `TypeError: a bytes-like object is required, not 'tuple'` for a TIFF image in mode `PA`
 
 ## [2.9.0] - 2026-10-29
 ### Added
