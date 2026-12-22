@@ -3634,7 +3634,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         annotation = AnnotationDict(
             type,
             contents=text,
-            x=y_min,
+            x=x_min,
             y=y_max,
             width=x_max - x_min,
             height=y_max - y_min,
@@ -4948,6 +4948,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             text_script = get_unicode_script(text[0])
             if text_script not in (
                 UnicodeScript.COMMON,
+                UnicodeScript.INHERITED,
                 UnicodeScript.UNKNOWN,
                 current_text_script,
             ):
