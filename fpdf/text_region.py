@@ -320,25 +320,20 @@ class ImageParagraph:
                 "ImageParagraph.build_line() must be called before render()."
             )
         is_svg = isinstance(self.info, VectorImageInfo)
-        native_h = h = float(0)
-        if self.height:
-            h = self.height
-        else:
-            native_h = cast(float, self.info["h"]) / self.region.pdf.k
+        native_w = cast(float, self.info["w"]) / self.region.pdf.k
+        native_h = cast(float, self.info["h"]) / self.region.pdf.k
+        h = self.height
         if self.width:
             w = self.width
+        elif self.fill_width:
+            w = col_width
         else:
-            native_w: float = cast(float, self.info["w"]) / self.region.pdf.k
-            if native_w > col_width or self.fill_width:
+            w = h * native_w / native_h if h else native_w
+            if w > col_width:  # too wide => reducing it proportionally
                 w = col_width
-            else:
-                w = native_w
-        if not self.height:
-            h = (
-                w
-                * native_h
-                / native_w  # pyright: ignore[reportPossiblyUnboundVariable]
-            )
+                h = None
+        if not h:
+            h = w * native_h / native_w
         if h > max_height:
             return None
         x = col_left
