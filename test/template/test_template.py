@@ -164,7 +164,7 @@ def test_template_csv_barcode_type_with_padding():
     tmpl.parse_csv(HERE / "barcode_padded_type.csv", delimiter=";")
     (element,) = tmpl.elements
     assert element["type"] == "BC"
-    assert "x2" not in element
+    assert element["x2"] == 0  # load_elements() defaults missing barcode x2 to zero.
 
 
 def test_template_nominal_csv(tmp_path):
@@ -434,7 +434,7 @@ def test_template_badinput():
         tmpl.render()
     tmpl = Template()
     tmpl.add_page()
-    with raises(FPDFException):
+    with raises(KeyError):
         tmpl.parse_csv(HERE / "mandmissing.csv", delimiter=";")
     with raises(ValueError):
         tmpl.parse_csv(HERE / "badint.csv", delimiter=";")

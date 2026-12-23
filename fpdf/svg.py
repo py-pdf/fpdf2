@@ -96,6 +96,21 @@ TRANSFORM_GETTER = re.compile(
     r"(matrix|rotate|scale|scaleX|scaleY|skew|skewX|skewY|translate|translateX|translateY)\(([^()]*)\)"
 )
 
+# Two numbers of a transform need nothing between them before a sign or a second
+# decimal point, as in "translate(10-5)" or "scale(.5.6.7)". A number is matched
+# whole, with its exponent and unit. A sign that follows it is taken to separate the
+# two; a decimal point is only looked at, because it starts the next number.
+_ADJACENT_NUMBERS_RE = re.compile(
+    r"([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?(?:[a-z]+|%)?)(?:([+-])|(?=(\.)))?",
+    re.IGNORECASE,
+)
+
+
+def _separate_numbers(match: re.Match[str]) -> str:
+    number, sign, point = match.groups()
+    return f"{number} {sign or ''}" if sign or point else number
+
+
 # One coordinate of a points attribute, with the whitespace and comma that may follow it
 COORDINATE_RE = re.compile(r"\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*,?")
 CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
@@ -425,6 +440,8 @@ class SymbolInfo(NamedTuple):
     viewbox: tuple[float, float, float, float]
     width: Optional[float]
     height: Optional[float]
+    preserve_aspect_ratio: str = "xMidYMid meet"
+    overflow: str = "hidden"
 
 
 @force_nodocument
@@ -453,13 +470,11 @@ def parse_viewbox(viewbox: str) -> tuple[float, float, float, float]:
 def resolve_angle(angle_str: str, default_unit: str = "deg") -> float:
     """Convert an angle value to our canonical angle unit, radians"""
     m = unit_splitter.match(angle_str)
-    value: str | float
-    if m is not None:
-        value, unit = m.groups()
-    else:
-        value = angle_str
-    if not unit:  # pyright: ignore[reportPossiblyUnboundVariable]
-        unit = default_unit
+    if m is None:
+        raise ValueError(f"Unable to parse '{angle_str}' as an angle")
+    value, unit = m.groups()
+    # units are ASCII case-insensitive in CSS: 45DEG is 45deg
+    unit = (unit or default_unit).lower()
 
     try:
         return float(value) * angle_units[unit]
@@ -975,11 +990,14 @@ def apply_styles(
     computed_style: Optional[dict[str, Any]] = None,
     allow_fill_and_stroke: bool = True,
     current_color: Optional[str] = None,
+    font_size: Optional[float] = None,
 ) -> None:
     """
     Apply the known styles from `svg_element` to the pdf path/group `stylable`.
     A fill or stroke of currentColor takes `current_color`, the color property, when
     the SVG sets one; otherwise it is inherited, as from the color set on the FPDF.
+    A stroke-width in em or ex is relative to `font_size` in pt; it is not applied
+    without one.
     """
     if computed_style is not None:
         style = computed_style
@@ -1013,6 +1031,12 @@ def apply_styles(
                 and attr_value.lower() == "currentcolor"
             ):
                 attr_value = current_color
+            if attr_name == "stroke-width" and isinstance(attr_value, str):
+                width_unit = unit_splitter.fullmatch(attr_value.strip())
+                if width_unit and width_unit.group("unit") in ("em", "ex"):
+                    if font_size is None:
+                        continue
+                    attr_value = f"{_em_length(font_size)(attr_value.strip())}pt"
             if attr_value is not None:
                 setattr(stylable.style, *converter(attr_value))
 
@@ -1392,8 +1416,8 @@ def _resolve_relative_font_size(
     match = unit_splitter.fullmatch(value.strip())
     if keyword in _RELATIVE_FONT_SIZE_KEYWORDS:
         factor, number = _RELATIVE_FONT_SIZE_KEYWORDS[keyword], 1.0
-    elif match is not None and match.group("unit") in ("em", "ex", "%"):
-        factor = {"em": 1.0, "ex": 0.5, "%": 0.01}[match.group("unit")]
+    elif match is not None and match.group("unit").lower() in ("em", "ex", "%"):
+        factor = {"em": 1.0, "ex": 0.5, "%": 0.01}[match.group("unit").lower()]
         number = float(match.group("value"))
     else:
         return
@@ -1421,12 +1445,43 @@ def _resolve_relative_letter_spacing(
             style_map["letter-spacing"] = parent_value
         return
     match = unit_splitter.fullmatch(value.strip())
-    if match is None or match.group("unit") not in ("em", "ex"):
+    if match is None or match.group("unit").lower() not in ("em", "ex"):
         return
-    factor = 0.5 if match.group("unit") == "ex" else 1.0
+    factor = 0.5 if match.group("unit").lower() == "ex" else 1.0
     font_size = style_map.get("font-size")
     size = resolve_length(font_size) if font_size else resolve_length("16px")
     style_map["letter-spacing"] = f"{float(match.group('value')) * factor * size}pt"
+
+
+def _keep_own_stroke_width(
+    element: "Element", local_style: dict[str, Any], style_map: dict[str, Any]
+) -> None:
+    """The stroke-width attribute of an element wins over an inherited width."""
+    value = _normalize_css_value(element.attrib.get("stroke-width"))
+    if (
+        value is not None
+        # only an inherited width can hide the attribute
+        and "stroke-width" in style_map
+        and "stroke-width" not in local_style
+        and value.strip().lower() != "inherit"
+    ):
+        style_map["stroke-width"] = value
+
+
+def _resolve_relative_stroke_width(style_map: dict[str, Any]) -> None:
+    """
+    Make a stroke-width in em or ex absolute, against the font size of the element
+    that sets it, so that descendants inherit the computed width, as in CSS.
+    Call it after _resolve_relative_font_size().
+    """
+    value = style_map.get("stroke-width")
+    if not isinstance(value, str):
+        return
+    match = unit_splitter.fullmatch(value.strip())
+    if match is None or match.group("unit") not in ("em", "ex"):
+        return
+    font_size = _font_size_pt(style_map.get("font-size"))
+    style_map["stroke-width"] = f"{_em_length(font_size)(value.strip())}pt"
 
 
 def _letter_spacing(style: dict[str, Any]) -> float:
@@ -1457,7 +1512,7 @@ def _resolve_root_length(length_str: str, root_tag: "Element") -> float:
 
 def _is_em_length(value: str) -> bool:
     match = unit_splitter.fullmatch(value.strip())
-    return match is not None and match.group("unit") in ("em", "ex")
+    return match is not None and match.group("unit").lower() in ("em", "ex")
 
 
 def _font_size_pt(font_size: Optional[str]) -> float:
@@ -1475,7 +1530,7 @@ def _em_length(font_size_pt: Optional[float] = None) -> Callable[[str], float]:
 
     def resolve(length_str: str) -> float:
         match = unit_splitter.fullmatch(length_str)
-        unit = match.group("unit") if match else None
+        unit = match.group("unit").lower() if match else None
         if match is None or unit not in ("em", "ex"):
             return resolve_length(length_str)
         return float(match.group("value")) * font_size_pt * (0.5 if unit == "ex" else 1)
@@ -1792,12 +1847,14 @@ class ShapeBuilder:
     """A namespace within which methods for converting basic shapes can be looked up."""
 
     @staticmethod
-    def new_path(tag: "Element", clipping_path: bool = False) -> PaintedPath:
+    def new_path(
+        tag: "Element", clipping_path: bool = False, font_size: Optional[float] = None
+    ) -> PaintedPath:
         """Create a new path with the appropriate styles."""
         path = PaintedPath()
         if clipping_path:
             path = ClippingPath()
-        apply_styles(path, tag)
+        apply_styles(path, tag, font_size=font_size)
         return path
 
     @classmethod
@@ -1854,7 +1911,7 @@ class ShapeBuilder:
         if ry > (height / 2):
             ry = height / 2
 
-        path = cls.new_path(tag, clipping_path)
+        path = cls.new_path(tag, clipping_path, font_size)
         path.rectangle(x, y, width, height, rx, ry)
         return path
 
@@ -1871,7 +1928,7 @@ class ShapeBuilder:
         cy = length(tag.attrib.get("cy", "0"))
         r = length(tag.attrib.get("r", "0"))
 
-        path = cls.new_path(tag, clipping_path)
+        path = cls.new_path(tag, clipping_path, font_size)
         if r == 0:
             # 0, the initial value, disables rendering, as for an <ellipse>
             return path
@@ -1893,7 +1950,7 @@ class ShapeBuilder:
         rx_str = tag.attrib.get("rx") or "auto"
         ry_str = tag.attrib.get("ry") or "auto"
 
-        path = cls.new_path(tag, clipping_path)
+        path = cls.new_path(tag, clipping_path, font_size)
 
         if (rx_str == ry_str == "auto") or (rx_str == "0") or (ry_str == "0"):
             return path
@@ -1926,7 +1983,7 @@ class ShapeBuilder:
         x2 = length(tag.attrib.get("x2", "0"))
         y2 = length(tag.attrib.get("y2", "0"))
 
-        path = cls.new_path(tag, clipping_path)
+        path = cls.new_path(tag, clipping_path, font_size)
         path.move_to(x1, y1)
         path.line_to(x2, y2)
         return path
@@ -1988,7 +2045,7 @@ def convert_transforms(tfstr: str) -> Transform:
     # pylint: disable=redefined-loop-name
     transform = Transform.identity()
     for tf_type, args in parsed:
-        args = args.strip()
+        args = _ADJACENT_NUMBERS_RE.sub(_separate_numbers, args.strip())
         if tf_type == "matrix":
             a, b, c, d, e, f = tuple(float(n) for n in NUMBER_SPLIT.split(args))
             transform = Transform(a, b, c, d, e, f) @ transform
@@ -2994,6 +3051,7 @@ class SVGObject:
                         inherited[attr] = value
                 _resolve_relative_font_size(inherited, parent_style)
                 _resolve_relative_letter_spacing(inherited, parent_style)
+                _resolve_relative_stroke_width(inherited)
                 _resolve_inherited_color(inherited, parent_style)
             empty = copy(element)
             empty.attrib = {}
@@ -3405,6 +3463,17 @@ class SVGObject:
                     viewbox=(vx, vy, vw, vh),
                     width=resolve_optional_length(symbol.attrib.get("width")),
                     height=resolve_optional_length(symbol.attrib.get("height")),
+                    preserve_aspect_ratio=symbol.attrib.get(
+                        "preserveAspectRatio", "xMidYMid meet"
+                    ),
+                    overflow=(
+                        _get_attr_or_style(
+                            symbol, "overflow", self._style_map_for(symbol)
+                        )
+                        or "hidden"
+                    )
+                    .strip()
+                    .lower(),
                 )
         return group
 
@@ -3420,6 +3489,7 @@ class SVGObject:
             xref,
             _with_inherited_current_color(style_map, xref, inherited_style),
             current_color=_current_color(style_map, inherited_style),
+            font_size=self._shape_font_size(style_map, inherited_style),
         )
 
         for candidate in xmlns_lookup("xlink", "href", "id"):
@@ -3490,8 +3560,6 @@ class SVGObject:
                     ]
         if pattern_paints and isinstance(referenced, (GraphicsContext, PaintedPath)):
             self._bind_reference_patterns(referenced, pattern_paints)
-        pdf_group.add_item(referenced, False)
-
         placement_transform = None
         if "x" in xref.attrib or "y" in xref.attrib:
             # Quoting the SVG spec - 5.6.2. Layout of re-used graphics:
@@ -3513,11 +3581,50 @@ class SVGObject:
                 or symbol_info.height
                 or vh
             )
-            symbol_transform = Transform.scaling(x=width, y=height)
+            # The viewBox of the symbol, a unit square in the group, is fitted in
+            # the width and height of the <use> with the preserveAspectRatio of the
+            # symbol: not stretched, and aligned, by default
+            scale_x, scale_y, offset_x, offset_y = width, height, 0.0, 0.0
+            preserve = symbol_info.preserve_aspect_ratio.split()
+            if preserve and preserve[0] == "defer":
+                preserve = preserve[1:]
+            alignment = preserve[0] if preserve else "xMidYMid"
+            if alignment != "none" and vw > 0 and vh > 0:
+                ratio = (
+                    max(width / vw, height / vh)
+                    if "slice" in preserve
+                    else min(width / vw, height / vh)
+                )
+                scale_x, scale_y = vw * ratio, vh * ratio
+                offset_x = (width - scale_x) * (
+                    0 if "xMin" in alignment else 1 if "xMax" in alignment else 0.5
+                )
+                offset_y = (height - scale_y) * (
+                    0 if "YMin" in alignment else 1 if "YMax" in alignment else 0.5
+                )
+            if symbol_info.overflow not in ("visible", "auto") and scale_x and scale_y:
+                # The symbol is clipped to its viewport, the width and height of the
+                # <use>, unless its overflow says otherwise: in the unit square of
+                # the group, the viewport is not the whole square
+                viewport = ClippingPath()
+                viewport.rectangle(
+                    -offset_x / scale_x,
+                    -offset_y / scale_y,
+                    width / scale_x,
+                    height / scale_y,
+                )
+                clipped = GraphicsContext()
+                clipped.clipping_path = viewport
+                clipped.add_item(referenced, False)
+                referenced = clipped
+            symbol_transform = Transform.scaling(
+                x=scale_x, y=scale_y
+            ) @ Transform.translation(x=offset_x, y=offset_y)
             if placement_transform is None:
                 placement_transform = symbol_transform
             else:
                 placement_transform = symbol_transform @ placement_transform
+        pdf_group.add_item(referenced, False)
         if placement_transform:
             if pdf_group.transform:
                 pdf_group.transform = placement_transform @ pdf_group.transform
@@ -3621,6 +3728,13 @@ class SVGObject:
                     ):
                         found = True
                         break
+                    # of a shape, or of a group that passes it to its shapes
+                    if _is_em_length(
+                        self._style_map_for(descendant).get("stroke-width")
+                        or descendant.attrib.get("stroke-width", "")
+                    ):
+                        found = True
+                        break
                     if descendant.tag in xmlns_lookup("svg", "use"):
                         ref = next(
                             (
@@ -3712,8 +3826,10 @@ class SVGObject:
             if key != "transform"
         }
         merged_style.update(local_style)
+        _keep_own_stroke_width(group, local_style, merged_style)
         _resolve_relative_font_size(merged_style, inherited_style)
         _resolve_relative_letter_spacing(merged_style, inherited_style)
+        _resolve_relative_stroke_width(merged_style)
         _resolve_inherited_color(merged_style, inherited_style)
         if pdf_group is None:
             pdf_group = GraphicsContext()
@@ -3724,6 +3840,7 @@ class SVGObject:
             group,
             merged_style,
             current_color=_current_color(merged_style, None),
+            font_size=_font_size_pt(merged_style.get("font-size")),
         )
 
         # handle defs before anything else
@@ -3848,8 +3965,10 @@ class SVGObject:
             if key != "transform"
         }
         merged_style.update(local_style)
+        _keep_own_stroke_width(switch, local_style, merged_style)
         _resolve_relative_font_size(merged_style, inherited_style)
         _resolve_relative_letter_spacing(merged_style, inherited_style)
+        _resolve_relative_stroke_width(merged_style)
         _resolve_inherited_color(merged_style, inherited_style)
         self._merge_inherited_paints(switch, local_style, inherited_style, merged_style)
         pdf_group = GraphicsContext()
@@ -3859,6 +3978,7 @@ class SVGObject:
             switch,
             merged_style,
             current_color=_current_color(merged_style, None),
+            font_size=_font_size_pt(merged_style.get("font-size")),
         )
 
         for child in switch:
@@ -3886,6 +4006,7 @@ class SVGObject:
             path,
             _with_inherited_current_color(style_map, path, inherited_style),
             current_color=_current_color(style_map, inherited_style),
+            font_size=self._shape_font_size(style_map, inherited_style),
         )
         self._apply_gradient_paint(pdf_path, path, style_map)
         self.apply_clipping_path(pdf_path, path, style_map)
@@ -3931,10 +4052,10 @@ class SVGObject:
         self._record_resolved_elements(1)
         style_map = self._style_map_for(shape)
         shape_builder = getattr(ShapeBuilder, shape_tags[shape.tag])
+        font_size = self._shape_font_size(style_map, inherited_style)
         if shape_tags[shape.tag] in ("polyline", "polygon"):
             shape_path = shape_builder(shape)
         else:
-            font_size = self._shape_font_size(style_map, inherited_style)
             shape_path = shape_builder(shape, font_size=font_size)
         assert isinstance(shape_path, PaintedPath)
         apply_styles(
@@ -3942,6 +4063,7 @@ class SVGObject:
             shape,
             _with_inherited_current_color(style_map, shape, inherited_style),
             current_color=_current_color(style_map, inherited_style),
+            font_size=font_size,
         )
         self._apply_gradient_paint(shape_path, shape, style_map)
         self.apply_clipping_path(shape_path, shape, style_map)
@@ -4157,6 +4279,7 @@ class SVGObject:
         effective_style.update(local_style)
         _resolve_relative_font_size(effective_style, inherited_style)
         _resolve_relative_letter_spacing(effective_style, inherited_style)
+        _resolve_relative_stroke_width(effective_style)
         _resolve_inherited_color(effective_style, inherited_style)
         for attr in ("fill", "stroke"):
             value = _get_attr_or_style(text_tag, attr, local_style)
@@ -4176,6 +4299,7 @@ class SVGObject:
             text_tag,
             _with_inherited_current_color(local_style, text_tag, inherited_style),
             current_color=_current_color(effective_style, None),
+            font_size=_font_size_pt(effective_style.get("font-size")),
         )
         self._apply_gradient_paint(path, text_tag, effective_style)
         self.apply_clipping_path(path, text_tag, effective_style)
@@ -4211,6 +4335,7 @@ class SVGObject:
                 tag,
                 _with_inherited_current_color(style_map_for_tag, tag, effective_style),
                 current_color=_current_color(style_map_for_tag, effective_style),
+                font_size=self._shape_font_size(style_map_for_tag, effective_style),
             )
             self._apply_gradient_paint(context, tag, style_map_for_tag)
             context.style.auto_close = GraphicsStyle.INHERIT
@@ -4303,6 +4428,7 @@ class SVGObject:
                 child_effective_style.update(child_local_style)
                 _resolve_relative_font_size(child_effective_style, effective_style)
                 _resolve_relative_letter_spacing(child_effective_style, effective_style)
+                _resolve_relative_stroke_width(child_effective_style)
                 fam, emph, size, _anchor = _parse_font_attrs(
                     child, child_effective_style
                 )
