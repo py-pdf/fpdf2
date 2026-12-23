@@ -1320,6 +1320,15 @@ def test_html_ol_letters_past_z(ol_type, index, expected):
     assert ol_prefix(ol_type, index) == expected
 
 
+@pytest.mark.parametrize("ol_type", ["i", "I"])
+def test_html_ol_roman_range(ol_type):
+    assert ol_prefix(ol_type, -1) == -1
+    assert ol_prefix(ol_type, 0) == 0
+    assert ol_prefix(ol_type, 1) == ol_type
+    assert ol_prefix(ol_type, 3999) == ("mmmcmxcix" if ol_type == "i" else "MMMCMXCIX")
+    assert ol_prefix(ol_type, 4000) == 4000
+
+
 @pytest.mark.parametrize(
     "n, expected",
     [(0, "A"), (25, "Z"), (26, "AA"), (701, "ZZ"), (702, "AAA"), (18278, "AAAA")],
