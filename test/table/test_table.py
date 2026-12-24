@@ -1233,3 +1233,22 @@ def test_table_min_row_height(tmp_path):
         table.row(("A", "B"))
         table.row(("C", "D"), min_height=50)
     assert_pdf_equal(pdf, HERE / "table_min_row_height.pdf", tmp_path)
+
+
+def test_table_with_repeated_headings_and_row_too_high_for_them(tmp_path):
+    "A row too high to fit below the repeated headings is rendered whole, alone."
+    pdf = FPDF(format=(100, 120))
+    pdf.set_font("Times", size=12)
+    pdf.add_page()
+    with pdf.table(num_heading_rows=2, line_height=10, gutter_height=10) as table:
+        table.row(("Heading 1", "Heading 2"))
+        table.row(("Heading 3", "Heading 4"))
+        table.row(("A", "B"))
+        table.row(("C", "D"))
+        table.row(("1\n2\n3\n4\n5\n6", "E"))
+    assert pdf.pages_count == 2
+    assert_pdf_equal(
+        pdf,
+        HERE / "table_with_repeated_headings_and_row_too_high_for_them.pdf",
+        tmp_path,
+    )
