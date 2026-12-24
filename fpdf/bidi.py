@@ -266,28 +266,22 @@ class IsolatingRun:
                 bidi_char.set_class(self.characters[i - 1].bidi_class)
 
         # W5. A sequence of European terminators adjacent to European numbers changes to all European numbers.
-        # W6. All remaining separators and terminators (after the application of W4 and W5) change to Other Neutral.
-        def prev_is_en(i: int) -> bool:
-            if i == 0:
-                return False
-            if self.characters[i - 1].bidi_class == "ET":
-                return prev_is_en(i - 1)
-            return self.characters[i - 1].bidi_class == "EN"
+        # Propagate EN from the right, then from the left, across each ET run.
+        next_is_en = False
+        for bidi_char in reversed(self.characters):
+            if bidi_char.bidi_class == "ET" and next_is_en:
+                bidi_char.set_class("EN")
+            next_is_en = bidi_char.bidi_class == "EN"
 
-        def next_is_en(i: int) -> bool:
-            if i == len(self.characters) - 1:
-                return False
-            if self.characters[i + 1].bidi_class == "ET":
-                return next_is_en(i + 1)
-            return self.characters[i + 1].bidi_class == "EN"
-
-        for i, bidi_char in enumerate(self.characters):
-            if bidi_char.bidi_class == "ET":
-                if prev_is_en(i) or next_is_en(i):
-                    bidi_char.set_class("EN")
-
-            if bidi_char.bidi_class in ("ET", "ES", "CS"):
+        # W6. Remaining separators and terminators change to Other Neutral.
+        prev_is_en = False
+        for bidi_char in self.characters:
+            if bidi_char.bidi_class == "ET" and prev_is_en:
+                bidi_char.set_class("EN")
+            elif bidi_char.bidi_class in ("ET", "ES", "CS"):
                 bidi_char.set_class("ON")
+            prev_is_en = bidi_char.bidi_class == "EN"
+
         # W7. Search backward from each instance of a European number until the first strong type (R, L, or sos) is found.
         #     If an L is found, then change the type of the European number to L.
         last_strong_type = self.previous_direction

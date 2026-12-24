@@ -500,6 +500,23 @@ def test_bidi_sentinel_exhaustion_without_alias_in_text(alias):
     assert paragraph.get_reordered_string() == text
 
 
+@pytest.mark.parametrize(
+    "number", ["$" * 3000 + "1", "1" + "$" * 3000], ids=["before", "after"]
+)
+def test_bidi_long_terminators_adjacent_to_number(number):
+    # In an RTL paragraph, only terminators resolved as EN join the LTR number.
+    paragraph = BidiParagraph(text="א" + number)
+    assert paragraph.get_bidi_fragments() == (
+        ("א", TextDirection.RTL),
+        (number, TextDirection.LTR),
+    )
+
+
+def test_bidi_long_terminators_without_number():
+    text = "א" + "$" * 3000 + "א"
+    assert BidiParagraph(text=text).get_bidi_fragments() == ((text, TextDirection.RTL),)
+
+
 def test_bidi_long_neutral_run():
     # A long run of neutral characters used to overflow the stack in
     # resolve_neutral_types() (issue #2322).
