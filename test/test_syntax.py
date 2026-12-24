@@ -107,6 +107,19 @@ def test_pdf_array_serializable_strings(elements, expected):
     assert PDFArray(elements).serialize() == expected
 
 
+def test_pdf_string_without_hex_encoding_is_utf16be_and_escaped():
+    PDFString.USE_HEX_ENCODING = False
+    try:
+        serialized = PDFString("héllo (x) \\").serialize()
+    finally:
+        PDFString.USE_HEX_ENCODING = True
+    assert serialized.encode("latin-1").startswith(b"(\xfe\xff")
+    parsed = read_object(BytesIO(serialized.encode("latin-1")), None)
+    assert parsed.get_original_bytes() == b"\xfe\xff" + "héllo (x) \\".encode(
+        "utf-16-be"
+    )
+
+
 def test_pdf_array_serializable_strings_encryption():
     security_handler = Mock()
     security_handler.encrypt_string.return_value = "(ciphertext)"
