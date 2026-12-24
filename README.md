@@ -412,6 +412,9 @@ This library could only exist thanks to the dedication of many volunteers around
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/Chorispora"><img src="https://avatars.githubusercontent.com/u/183591687?v=4&size=100" width="100px" height="100px" alt="Chorispora"/><br /><sub><b>Chorispora</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=Chorispora" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/alialrikabi313"><img src="https://avatars.githubusercontent.com/u/180556501?v=4&size=100" width="100px" height="100px" alt="Ali Hashim Al-Rikabi"/><br /><sub><b>Ali Hashim Al-Rikabi</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=alialrikabi313" title="Code">💻</a></td>
     </tr>
+    <tr>
+      <td align="center" valign="top" width="14.28%"><a href="https://mertkayacs.com"><img src="https://avatars.githubusercontent.com/u/47145541?v=4&size=100" width="100px" height="100px" alt="Mert Kaya"/><br /><sub><b>Mert Kaya</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=mertkayacs" title="Documentation">📖</a></td>
+    </tr>
   </tbody>
 </table>
 
