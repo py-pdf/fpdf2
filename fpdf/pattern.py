@@ -198,8 +198,23 @@ def normalize_stops(
 def merge_near_duplicates(
     pairs: Sequence[tuple[float, Color | str]],
 ) -> Sequence[tuple[float, Color | str]]:
-    out: list[tuple[float, Color | str]] = []
+    # Stops at the same position draw a hard edge from the first color to the last one.
+    # The colors in between have no width, so they are dropped: nudging each of them
+    # would put some on the same position again, and the last of those would win.
+    grouped: list[tuple[float, Color | str]] = []
+    group_size = 0
     for u, col in pairs:
+        if grouped and FloatTolerance.equal(grouped[-1][0], u):
+            if group_size > 1:
+                grouped.pop()
+            grouped.append((u, col))
+            group_size += 1
+        else:
+            grouped.append((u, col))
+            group_size = 1
+
+    out: list[tuple[float, Color | str]] = []
+    for u, col in grouped:
         if out and FloatTolerance.equal(out[-1][0], u):
             prev_u, prev_col = out[-1]
             if prev_col == col:
