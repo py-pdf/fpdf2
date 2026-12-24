@@ -2264,10 +2264,16 @@ class SVGObject:
         image_cache: Optional[ImageCache] = None,
         resource_access_policy: ResourceAccessPolicy = ResourceAccessPolicy.DEFAULT,
         svg_limits: Optional[SVGLimits] = None,
+        _viewport: Optional[tuple[float, float]] = None,
     ) -> None:
         self.image_cache = image_cache  # Needed to render images
         self.resource_access_policy = resource_access_policy
         self.svg_limits = svg_limits or SVGLimits()
+        # The size of the viewport of an SVG whose width or height is a percentage: it
+        # is known when the SVG is drawn, which builds it again if it needs the size
+        self._svg_text = svg_text
+        self._viewport_hint = _viewport
+        self._needs_viewport = False
         self._resolved_element_count = 0
         self.cross_references: dict[str, Any] = {}
         self._cross_reference_costs: dict[str, int] = {}
@@ -2639,16 +2645,43 @@ class SVGObject:
                 style_map.pop(key, None)
 
     @force_nodocument
+    def _gradient_viewport(self, units: GradientUnits) -> tuple[float, float]:
+        """
+        The size that 100% is in the coordinates of a gradient: 1 for the bounding
+        box of the shape, the size of the viewport for the user space.
+        """
+        if units == GradientUnits.OBJECT_BOUNDING_BOX:
+            return 1.0, 1.0
+        if self.viewbox:
+            return self.viewbox[2], self.viewbox[3]
+        width, height = float(self.width or 300), float(self.height or 150)
+        if isinstance(self.width, Percent) or isinstance(self.height, Percent):
+            # a percentage of the viewport, which is only known when the SVG is drawn
+            self._needs_viewport = True
+            if self._viewport_hint is not None:
+                if isinstance(self.width, Percent):
+                    width = self._viewport_hint[0]
+                if isinstance(self.height, Percent):
+                    height = self._viewport_hint[1]
+        return width, height
+
+    @force_nodocument
     @staticmethod
-    def _convert_gradient_coordinate(value: str, default: str = "0") -> float:
-        """Convert SVG gradient coordinate (percentage or number) to float."""
+    def _convert_gradient_coordinate(
+        value: str, default: str = "0", percent_of: float = 1.0
+    ) -> float:
+        """
+        Convert SVG gradient coordinate (percentage or number) to float.
+        A percentage is a fraction of percent_of: 1 for an objectBoundingBox
+        gradient, the size of the viewport for a userSpaceOnUse one.
+        """
         if value is None or value == "":
             value = default
 
         value = value.strip()
 
         if value.endswith("%"):
-            coordinate = float(value[:-1]) / 100.0
+            coordinate = float(value[:-1]) / 100.0 * percent_of
         else:
             try:
                 coordinate = float(value)
@@ -2823,16 +2856,17 @@ class SVGObject:
         x2 = attrs.get("x2", "100%")
         y2 = attrs.get("y2", "0%")
 
-        x1_val = self._convert_gradient_coordinate(x1, "0")
-        y1_val = self._convert_gradient_coordinate(y1, "0")
-        x2_val = self._convert_gradient_coordinate(x2, "1")
-        y2_val = self._convert_gradient_coordinate(y2, "0")
-
         units_str = attrs.get("gradientUnits", "objectBoundingBox")
         if units_str == "userSpaceOnUse":
             units = GradientUnits.USER_SPACE_ON_USE
         else:
             units = GradientUnits.OBJECT_BOUNDING_BOX
+        width, height = self._gradient_viewport(units)
+
+        x1_val = self._convert_gradient_coordinate(x1, "0", width)
+        y1_val = self._convert_gradient_coordinate(y1, "0", height)
+        x2_val = self._convert_gradient_coordinate(x2, "1", width)
+        y2_val = self._convert_gradient_coordinate(y2, "0", height)
 
         spread_str = attrs.get("spreadMethod", "pad")
         try:
@@ -2898,25 +2932,28 @@ class SVGObject:
         fy = attrs.get("fy", cy)
         fr = attrs.get("fr", "0%")
 
-        cx_val = self._convert_gradient_coordinate(cx, "0.5")
-        cy_val = self._convert_gradient_coordinate(cy, "0.5")
-        r_val = self._convert_gradient_coordinate(r, "0.5")
-        fx_val = self._convert_gradient_coordinate(fx, str(cx_val))
-        fy_val = self._convert_gradient_coordinate(fy, str(cy_val))
-        fr_val = self._convert_gradient_coordinate(fr, "0")
-
-        if r_val <= 0:
-            LOGGER.warning(
-                "Radial gradient '%s' has invalid radius %s, skipping", grad_id, r_val
-            )
-            return
-
         units_str = attrs.get("gradientUnits", "objectBoundingBox")
         units = (
             GradientUnits.USER_SPACE_ON_USE
             if units_str == "userSpaceOnUse"
             else GradientUnits.OBJECT_BOUNDING_BOX
         )
+        width, height = self._gradient_viewport(units)
+        # the percentage of a length that is neither horizontal nor vertical
+        diagonal = math.sqrt((width * width + height * height) / 2)
+
+        cx_val = self._convert_gradient_coordinate(cx, "0.5", width)
+        cy_val = self._convert_gradient_coordinate(cy, "0.5", height)
+        r_val = self._convert_gradient_coordinate(r, "0.5", diagonal)
+        fx_val = self._convert_gradient_coordinate(fx, str(cx_val), width)
+        fy_val = self._convert_gradient_coordinate(fy, str(cy_val), height)
+        fr_val = self._convert_gradient_coordinate(fr, "0", diagonal)
+
+        if r_val <= 0:
+            LOGGER.warning(
+                "Radial gradient '%s' has invalid radius %s, skipping", grad_id, r_val
+            )
+            return
 
         spread_str = attrs.get("spreadMethod", "pad")
         try:
@@ -3339,6 +3376,21 @@ class SVGObject:
         if scale != 1:
             # the transforms above are in user units, the unit of the document is last
             transform = transform @ Transform.scaling(1 / scale)
+
+        if (
+            self._needs_viewport
+            and not self.viewbox
+            and self._viewport_hint != (vp_width, vp_height)
+        ):
+            # the gradients that take a percentage of the viewport were converted
+            # before its size was known, so they are converted again with it
+            self.__init__(  # type: ignore[misc]
+                self._svg_text,
+                self.image_cache,
+                self.resource_access_policy,
+                self.svg_limits,
+                _viewport=(vp_width, vp_height),
+            )
 
         self.pattern_viewport = (
             (self.viewbox[2], self.viewbox[3])

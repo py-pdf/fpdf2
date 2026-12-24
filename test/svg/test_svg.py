@@ -3159,6 +3159,80 @@ def test_svg_css_var_gradient_stops(stop, color):
 
 
 @pytest.mark.parametrize(
+    "gradient, units, coords",
+    [
+        (
+            '<linearGradient id="g" gradientUnits="{}" x1="20%" x2="80%">',
+            "userSpaceOnUse",
+            (40, 0, 160, 0),
+        ),
+        (
+            '<linearGradient id="g" gradientUnits="{}" y1="10%" y2="50%">',
+            "userSpaceOnUse",
+            (0, 10, 200, 50),
+        ),
+        # the default coordinates are percentages as well
+        (
+            '<linearGradient id="g" gradientUnits="{}">',
+            "userSpaceOnUse",
+            (0, 0, 200, 0),
+        ),
+        (
+            '<radialGradient id="g" gradientUnits="{}">',
+            "userSpaceOnUse",
+            (100, 50, 0, 100, 50, 79.05694150420949),
+        ),
+        (
+            '<radialGradient id="g" gradientUnits="{}" cx="25%" cy="75%" r="10%" fx="30%">',
+            "userSpaceOnUse",
+            (60, 75, 0, 50, 75, 15.811388300841896),
+        ),
+        # in the bounding box of a shape, a percentage is a fraction of 1
+        (
+            '<linearGradient id="g" gradientUnits="{}" x1="20%" x2="80%">',
+            "objectBoundingBox",
+            (0.2, 0, 0.8, 0),
+        ),
+    ],
+)
+def test_svg_gradient_percentages_in_user_space(gradient, units, coords):
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" '
+        'viewBox="0 0 200 100"><defs>'
+        + gradient.format(units)
+        + '<stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/>'
+        + ("</linearGradient>" if "linear" in gradient else "</radialGradient>")
+        + '</defs><rect width="5" height="5" fill="url(#g)"/></svg>'
+    )
+    assert svg.gradient_definitions["#g"].gradient.coords == pytest.approx(coords)
+
+
+@pytest.mark.parametrize(
+    "size, viewports, coords",
+    [
+        ('width="100%" height="100%"', [(400, 200)], (0, 0, 400, 0)),
+        ('width="50%" height="100%"', [(400, 200)], (0, 0, 200, 0)),
+        # the size of the viewport that the SVG is drawn to is the one that counts
+        ('width="100%" height="100%"', [(400, 200), (600, 300)], (0, 0, 600, 0)),
+        # an absolute size does not depend on the viewport
+        ('width="100" height="100"', [(400, 200)], (0, 0, 100, 0)),
+    ],
+)
+def test_svg_percentage_in_user_space_of_a_percentage_sized_svg(
+    size, viewports, coords
+):
+    svg = fpdf.svg.SVGObject(
+        f'<svg xmlns="http://www.w3.org/2000/svg" {size}><defs>'
+        '<linearGradient id="g" gradientUnits="userSpaceOnUse">'
+        '<stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/>'
+        '</linearGradient></defs><rect width="5" height="5" fill="url(#g)"/></svg>'
+    )
+    for width, height in viewports:
+        svg.transform_to_rect_viewport(1, width, height)
+    assert svg.gradient_definitions["#g"].gradient.coords == pytest.approx(coords)
+
+
+@pytest.mark.parametrize(
     "color, expected",
     [
         ("rgb(300,0,0)", (1, 0, 0)),
