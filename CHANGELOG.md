@@ -158,6 +158,8 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * Reject Windows UNC and device paths when loading images, including images referenced from HTML and SVG, to prevent a resource access policy bypass.
 * `FPDF.write_html()` now ends a `<td>` or `<th>` without its end tag, which is optional in HTML, at the start of the next cell or row, or at the end of its row or table, as browsers do: such an empty cell was dropped, shifting the next cells of its row, and text after the table failed with `IndexError: list index out of range`, or with `NotImplementedError: Unsupported nested HTML tags inside <td> element`
 * `FPDF.image()` now draws a palette image whose palette is in RGBA, such as the one that `Image.quantize()` gives to an RGBA image, in its colors, keeping the alpha of its palette as transparency, instead of shifting its colors as if the palette were in RGB, and no longer fails with `TypeError: a bytes-like object is required, not 'tuple'` for a TIFF image in mode `PA`
+### Changed
+* `FPDF.multi_cell()`, `FPDF.write()`, `FPDF.write_html()` and text regions lay out text faster (about twice as fast for plain paragraphs): line breaking no longer measures the whole current line again for every character it adds, unless text shaping is enabled - thanks to @felipe1fan
 
 ## [2.9.0] - 2026-10-29
 ### Added
