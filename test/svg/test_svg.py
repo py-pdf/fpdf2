@@ -3159,6 +3159,67 @@ def test_svg_css_var_gradient_stops(stop, color):
 
 
 @pytest.mark.parametrize(
+    "gradient",
+    [
+        '<radialGradient id="g" r="0">{stops}</radialGradient>',
+        '<radialGradient id="g" r="0%" spreadMethod="repeat">{stops}</radialGradient>',
+        '<linearGradient id="g" x1="0.5" x2="0.5">{stops}</linearGradient>',
+        (
+            '<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="5" y1="2" '
+            'x2="5" y2="2" spreadMethod="reflect">{stops}</linearGradient>'
+        ),
+    ],
+)
+def test_svg_degenerate_gradient_is_the_color_of_the_last_stop(gradient):
+    stops = '<stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/>'
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs>'
+        f'{gradient.format(stops=stops)}</defs><rect width="5" height="5" fill="url(#g)"/></svg>'
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    assert "/C0 [0 0 1]" in output
+    assert "/C0 [1 0 0]" not in output
+
+
+@pytest.mark.parametrize(
+    "attributes, coords",
+    [
+        ('fx="0.1" fy="0.9" fr="0.3"', "0.5 0.5 0 0.5 0.5 1"),
+        ('cx="0.4" cy="0.6" fx="0.1" fy="0.9" fr="0.3"', "0.4 0.6 0 0.4 0.6 1"),
+    ],
+)
+def test_svg_degenerate_radial_gradient_has_no_focal_circle(attributes, coords):
+    # The replacement gradient is a single circle at the center, whatever the focal
+    # point and radius were: a focal circle could leave part of the shape unpainted
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs>'
+        f'<radialGradient id="g" r="0" {attributes}>'
+        '<stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/>'
+        '</radialGradient></defs><rect width="5" height="5" fill="url(#g)"/></svg>'
+    ).draw_to_page(pdf)
+    assert f"/Coords [{coords}]" in bytes(pdf.output()).decode("latin-1")
+
+
+def test_svg_radial_gradient_with_a_negative_radius_is_skipped():
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs>'
+        '<radialGradient id="g" r="-1"><stop offset="0" stop-color="red"/>'
+        '<stop offset="1" stop-color="blue"/></radialGradient></defs>'
+        '<rect width="5" height="5" fill="url(#g)"/></svg>'
+    ).draw_to_page(pdf)
+    assert "/ShadingType" not in bytes(pdf.output()).decode("latin-1")
+
+
+@pytest.mark.parametrize(
     "color, expected",
     [
         ("rgb(300,0,0)", (1, 0, 0)),
