@@ -2888,7 +2888,45 @@ def test_svg_css_var_gradient_stops(stop, color):
             ),
             {"red"},
         ),
-        ('<text y="5" fill="red" visibility="hidden">Hi</text>', set()),
+        # the content of a <use> has the visibility that it declares, else the one of
+        # the <use>
+        (
+            (
+                '<defs><rect id="r" width="5" height="5" fill="red" visibility="visible"/>'
+                '</defs><use href="#r" visibility="hidden"/>'
+            ),
+            {"red"},
+        ),
+        (
+            (
+                '<defs><rect id="r" width="5" height="5" fill="red" visibility="hidden"/>'
+                '</defs><use href="#r"/>'
+            ),
+            set(),
+        ),
+        (
+            (
+                '<defs><rect id="r" width="5" height="5" fill="red" visibility="hidden"/>'
+                '</defs><use href="#r" visibility="visible"/>'
+            ),
+            set(),
+        ),
+        (
+            (
+                '<defs><g id="g"><rect width="5" height="5" fill="red"/>'
+                '<rect width="5" height="5" fill="blue" visibility="visible"/></g></defs>'
+                '<use href="#g" visibility="hidden"/>'
+            ),
+            {"blue"},
+        ),
+        (
+            (
+                '<defs><rect id="r" width="5" height="5" fill="red"/></defs>'
+                '<g visibility="hidden"><use href="#r"/>'
+                '<use href="#r" visibility="visible" x="5"/></g>'
+            ),
+            {"red"},
+        ),
     ],
 )
 def test_svg_visibility(body, drawn):
@@ -2904,6 +2942,44 @@ def test_svg_visibility(body, drawn):
         for name, operator in (("red", "1 0 0 rg"), ("blue", "0 0 1 rg"))
         if operator in output
     } == drawn
+
+
+@pytest.mark.parametrize(
+    "text, modes",
+    [
+        # 3 is the invisible text rendering mode, 0 paints the fill
+        ('<text y="5" visibility="hidden">Hi</text>', ["3"]),
+        ('<text y="5">Hi</text>', ["0"]),
+        (
+            '<text y="5" visibility="hidden">a<tspan visibility="visible">b</tspan>c</text>',
+            ["3", "0", "3"],
+        ),
+        (
+            '<text y="5">a<tspan visibility="hidden">b</tspan>c</text>',
+            ["0", "3", "0"],
+        ),
+        (
+            '<text y="5" visibility="hidden">a<tspan>b</tspan></text>',
+            ["3", "3"],
+        ),
+        (
+            (
+                '<defs><text id="t" y="5">a<tspan visibility="hidden">b</tspan>'
+                '<tspan visibility="visible">c</tspan></text></defs>'
+                '<use href="#t" visibility="hidden"/>'
+            ),
+            ["3", "3", "0"],
+        ),
+    ],
+)
+def test_svg_text_visibility_of_each_text_run(text, modes):
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">{text}</svg>'
+    ).draw_to_page(pdf)
+    assert re.findall(r"(\d) Tr", bytes(pdf.output()).decode("latin-1")) == modes
 
 
 def test_svg_css_var_invalid_gradient_stop_opacity():

@@ -1269,6 +1269,10 @@ def apply_svg_transform_to_user_space_gradients(
                             transform_paint(paint)
 
 
+def _is_hidden_visibility(visibility: Any) -> bool:
+    return str(visibility).strip().lower() in ("hidden", "collapse")
+
+
 def _preserve_ws(style_map: dict[str, Any], tag: "Element") -> bool:
     # CSS ‘white-space’ wins; otherwise XML’s xml:space
     ws = (style_map.get("white-space") or "").strip()
@@ -2447,15 +2451,25 @@ class SVGObject:
                                 existing[key] = value
 
     def _is_hidden(self, tag: "Element", inherited_style: dict[str, Any]) -> bool:
-        """Whether a shape, a text, an image or a <use> is not drawn, by its visibility."""
-        if tag.tag not in (
-            xmlns_lookup("svg", "path", "image", "text", "use") | shape_tags
-        ):
+        """
+        Whether a shape or an image is not drawn, by its visibility. A <text> and a
+        <use> are not drawn as a whole: their text runs and the content they reference
+        have each their own visibility.
+        """
+        if tag.tag not in (xmlns_lookup("svg", "path", "image") | shape_tags):
             return False
         visibility = self._style_map_for(tag).get(
             "visibility", inherited_style.get("visibility")
         )
-        return str(visibility).strip().lower() in ("hidden", "collapse")
+        return _is_hidden_visibility(visibility)
+
+    def _hide_reference_if_hidden(self, tag: "Element") -> None:
+        """
+        A <use> of an element with a visibility of its own that hides it draws nothing,
+        whatever the visibility of the <use>.
+        """
+        if tag.attrib.get("id") and self._is_hidden(tag, {}):
+            self.update_xref(tag.attrib["id"], GraphicsContext())
 
     def _is_display_none(self, tag: "Element") -> bool:
         display = _get_attr_or_style(tag, "display", self._style_map_for(tag))
@@ -3367,10 +3381,13 @@ class SVGObject:
                 self.build_group(child, None, self._ancestors_font_style(child))
             elif child.tag in xmlns_lookup("svg", "path"):
                 self.build_path(child)
+                self._hide_reference_if_hidden(child)
             elif child.tag in xmlns_lookup("svg", "image"):
                 self.build_image(child)
+                self._hide_reference_if_hidden(child)
             elif child.tag in shape_tags:
                 self.build_shape(child, self._ancestors_font_style(child))
+                self._hide_reference_if_hidden(child)
             elif child.tag in xmlns_lookup("svg", "use"):
                 self.build_xref(child)
             elif child.tag in xmlns_lookup("svg", "linearGradient"):
@@ -3461,8 +3478,13 @@ class SVGObject:
         self._record_resolved_elements(1 + referenced_cost)
         element = self._elements_by_id.get(ref)
         uses_context_paint = element is not None and self._uses_context_paint(element)
+        # the referenced content inherits the visibility of the <use>, and draws
+        # whatever it declares itself
+        use_hidden = _is_hidden_visibility(
+            style_map.get("visibility", (inherited_style or {}).get("visibility"))
+        )
         if element is not None and (
-            uses_context_paint or self._has_em_lengths(element)
+            uses_context_paint or use_hidden or self._has_em_lengths(element)
         ):
             # the em and ex of the referenced shapes are relative to the font size
             # that the <use> gives them, as its copy inherits from it
@@ -3471,6 +3493,8 @@ class SVGObject:
             font_style = {}
             if "font-size" in use_style:
                 font_style["font-size"] = use_style["font-size"]
+            if use_hidden:
+                font_style["visibility"] = "hidden"
             if uses_context_paint and "color" in use_style:
                 # for a currentColor of a <use> drawn by this one
                 font_style["color"] = use_style["color"]
@@ -3480,6 +3504,8 @@ class SVGObject:
                 else None
             )
             referenced = self._rebuild_for_use(ref, element, font_style, context)
+            if self._is_hidden(element, font_style):
+                referenced = GraphicsContext()
         else:
             referenced = deepcopy(referenced)
         pattern_paints: dict[str, Optional[SVGPatternPaint | GradientPaint]] = {}
@@ -3759,14 +3785,16 @@ class SVGObject:
         inherited_style: dict[str, Any],
     ) -> None:
         """Convert one graphics child while preserving its parent's style."""
+        hidden_by_itself = False
         if self._is_display_none(child):
             # The element and its children are not drawn, as for a hidden Inkscape
             # layer. It is still built, so that ids inside it can be referenced.
             pdf_group = GraphicsContext()
         elif self._is_hidden(child, inherited_style):
-            # A shape, text, image or <use> with visibility hidden is not drawn, while a
-            # child of a hidden group may be visible
+            # A shape or image with visibility hidden is not drawn, while a child of a
+            # hidden group may be visible
             pdf_group = GraphicsContext()
+            hidden_by_itself = self._is_hidden(child, {})
         if child.tag in xmlns_lookup("svg", "defs"):
             self.handle_defs(child)
         elif child.tag in xmlns_lookup(
@@ -3814,6 +3842,8 @@ class SVGObject:
                 "Ignoring unsupported SVG tag: <%s> (contributions are welcome to add support for it)",
                 without_ns(child.tag),
             )
+        if hidden_by_itself:
+            self._hide_reference_if_hidden(child)
 
     def _merge_inherited_paints(
         self,
@@ -4250,6 +4280,7 @@ class SVGObject:
             style_tag: Optional["Element"] = None,
             style_map_for_tag: Optional[dict[str, Any]] = None,
             letter_spacing: float = 0.0,
+            hidden: bool = False,
         ) -> None:
             nonlocal pending_dx, pending_dy
             raw = raw_text or ""
@@ -4282,6 +4313,11 @@ class SVGObject:
             pending_dx = 0.0
             pending_dy = 0.0
             run_style = _style_for_run(style_tag, style_map_for_tag)
+            if hidden:
+                # a hidden run still takes its room, but is not painted
+                if run_style is None:
+                    run_style = GraphicsStyle()
+                run_style.paint_rule = PathPaintRule.DONT_PAINT
 
             text_runs.append(
                 TextRun(
@@ -4299,6 +4335,8 @@ class SVGObject:
             )
 
         base_spacing = _letter_spacing(effective_style)
+        # each run has the visibility of the text or <tspan> it is in
+        base_hidden = _is_hidden_visibility(effective_style.get("visibility"))
         # Leading text (before child <tspan>)
         _add_run(
             text_tag.text or "",
@@ -4309,6 +4347,7 @@ class SVGObject:
             style_tag=None,
             style_map_for_tag=None,
             letter_spacing=base_spacing,
+            hidden=base_hidden,
         )
 
         for child in text_tag:
@@ -4358,6 +4397,9 @@ class SVGObject:
                         style_tag=child,
                         style_map_for_tag=child_local_style,
                         letter_spacing=_letter_spacing(child_effective_style),
+                        hidden=_is_hidden_visibility(
+                            child_effective_style.get("visibility")
+                        ),
                     )
 
                 # Text between tspans inherits parent style
@@ -4370,6 +4412,7 @@ class SVGObject:
                     style_tag=None,
                     style_map_for_tag=None,
                     letter_spacing=base_spacing,
+                    hidden=base_hidden,
                 )
             else:
                 # other child tags are ignored (already logged elsewhere)
