@@ -56,7 +56,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/7e190fd75e8e5d75f044b0d7f88d5533d99fb87c/fpdf/template.py#L35-L896" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/f2e7c630cf2ec4e60d20b5a50d03c40a103d1f4b/fpdf/template.py#L35-L899" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class FlexTemplate:
     &#34;&#34;&#34;
@@ -159,7 +159,7 @@ el.replaceWith(d);
                 if &#34;y2&#34; not in e and &#34;h&#34; in e and &#34;y1&#34; in e:
                     e[&#34;y2&#34;] = e[&#34;y1&#34;] + e[&#34;h&#34;]
 
-            if e[&#34;type&#34;] == &#34;C39&#34;:
+            if e[&#34;type&#34;].upper() == &#34;C39&#34;:
                 # Preserve legacy aliases, including support for rotation/scaling.
                 if &#34;x1&#34; not in e and &#34;x&#34; in e:
                     e[&#34;x1&#34;] = e[&#34;x&#34;]
@@ -169,7 +169,7 @@ el.replaceWith(d);
                     e[&#34;y2&#34;] = e[&#34;y1&#34;] + e[&#34;h&#34;]
             # x2 is optional for barcode types and cursor-positioned text.
             if &#34;x2&#34; not in e:
-                if e[&#34;type&#34;] in [&#34;BC&#34;, &#34;C39&#34;]:
+                if e[&#34;type&#34;].upper() in [&#34;BC&#34;, &#34;C39&#34;]:
                     e[&#34;x2&#34;] = 0
             for k in (&#34;x1&#34;, &#34;y1&#34;, &#34;x2&#34;, &#34;y2&#34;):
                 if k not in e and not cursor_text:
@@ -177,7 +177,7 @@ el.replaceWith(d);
             # Cursor-positioned text without h/y2 (resp. w/x2) is deliberately
             # left without y2 (resp. x2): its size then defaults to the font&#39;s
             # line height (resp. to the text width or up to the right margin).
-            if not &#34;size&#34; in e and e[&#34;type&#34;] == &#34;C39&#34;:
+            if not &#34;size&#34; in e and e[&#34;type&#34;].upper() == &#34;C39&#34;:
                 if &#34;w&#34; in e:
                     e[&#34;size&#34;] = e[&#34;w&#34;]
             if &#34;dash_pattern&#34; in e:
@@ -317,7 +317,10 @@ el.replaceWith(d);
                     vs = val.strip()
                     if not vs:
                         if cfg[2]:  # mandatory
-                            if cfg[0] == &#34;x2&#34; and row[1].strip() in [&#34;BC&#34;, &#34;C39&#34;]:
+                            if cfg[0] == &#34;x2&#34; and row[1].strip().upper() in [
+                                &#34;BC&#34;,
+                                &#34;C39&#34;,
+                            ]:
                                 # two types don&#39;t need x2, but offset rendering does
                                 pass
                             else:
@@ -948,7 +951,7 @@ or parse_csv() before doing anything else.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/7e190fd75e8e5d75f044b0d7f88d5533d99fb87c/fpdf/template.py#L73-L178" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/f2e7c630cf2ec4e60d20b5a50d03c40a103d1f4b/fpdf/template.py#L73-L178" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def load_elements(self, elements: Sequence[dict[str, Any]]) -&gt; None:
     &#34;&#34;&#34;
@@ -1013,7 +1016,7 @@ or parse_csv() before doing anything else.</dd>
             if &#34;y2&#34; not in e and &#34;h&#34; in e and &#34;y1&#34; in e:
                 e[&#34;y2&#34;] = e[&#34;y1&#34;] + e[&#34;h&#34;]
 
-        if e[&#34;type&#34;] == &#34;C39&#34;:
+        if e[&#34;type&#34;].upper() == &#34;C39&#34;:
             # Preserve legacy aliases, including support for rotation/scaling.
             if &#34;x1&#34; not in e and &#34;x&#34; in e:
                 e[&#34;x1&#34;] = e[&#34;x&#34;]
@@ -1023,7 +1026,7 @@ or parse_csv() before doing anything else.</dd>
                 e[&#34;y2&#34;] = e[&#34;y1&#34;] + e[&#34;h&#34;]
         # x2 is optional for barcode types and cursor-positioned text.
         if &#34;x2&#34; not in e:
-            if e[&#34;type&#34;] in [&#34;BC&#34;, &#34;C39&#34;]:
+            if e[&#34;type&#34;].upper() in [&#34;BC&#34;, &#34;C39&#34;]:
                 e[&#34;x2&#34;] = 0
         for k in (&#34;x1&#34;, &#34;y1&#34;, &#34;x2&#34;, &#34;y2&#34;):
             if k not in e and not cursor_text:
@@ -1031,7 +1034,7 @@ or parse_csv() before doing anything else.</dd>
         # Cursor-positioned text without h/y2 (resp. w/x2) is deliberately
         # left without y2 (resp. x2): its size then defaults to the font&#39;s
         # line height (resp. to the text width or up to the right margin).
-        if not &#34;size&#34; in e and e[&#34;type&#34;] == &#34;C39&#34;:
+        if not &#34;size&#34; in e and e[&#34;type&#34;].upper() == &#34;C39&#34;:
             if &#34;w&#34; in e:
                 e[&#34;size&#34;] = e[&#34;w&#34;]
         if &#34;dash_pattern&#34; in e:
@@ -1072,7 +1075,7 @@ or parse_csv() before doing anything else.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/7e190fd75e8e5d75f044b0d7f88d5533d99fb87c/fpdf/template.py#L229-L308" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/f2e7c630cf2ec4e60d20b5a50d03c40a103d1f4b/fpdf/template.py#L229-L311" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def parse_csv(
     self,
@@ -1139,7 +1142,10 @@ or parse_csv() before doing anything else.</dd>
                 vs = val.strip()
                 if not vs:
                     if cfg[2]:  # mandatory
-                        if cfg[0] == &#34;x2&#34; and row[1].strip() in [&#34;BC&#34;, &#34;C39&#34;]:
+                        if cfg[0] == &#34;x2&#34; and row[1].strip().upper() in [
+                            &#34;BC&#34;,
+                            &#34;C39&#34;,
+                        ]:
                             # two types don&#39;t need x2, but offset rendering does
                             pass
                         else:
@@ -1179,7 +1185,7 @@ Default is the system default encoding.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/7e190fd75e8e5d75f044b0d7f88d5533d99fb87c/fpdf/template.py#L198-L227" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/f2e7c630cf2ec4e60d20b5a50d03c40a103d1f4b/fpdf/template.py#L198-L227" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def parse_json(self, infile: os.PathLike[str], encoding: str = &#34;utf-8&#34;) -&gt; None:
     &#34;&#34;&#34;
@@ -1231,7 +1237,7 @@ equivalent to what would get supplied to load_elements(),</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/7e190fd75e8e5d75f044b0d7f88d5533d99fb87c/fpdf/template.py#L793-L896" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/f2e7c630cf2ec4e60d20b5a50d03c40a103d1f4b/fpdf/template.py#L796-L899" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render(
     self,
@@ -1356,7 +1362,7 @@ equivalent to what would get supplied to load_elements(),</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/7e190fd75e8e5d75f044b0d7f88d5533d99fb87c/fpdf/template.py#L310-L317" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/f2e7c630cf2ec4e60d20b5a50d03c40a103d1f4b/fpdf/template.py#L313-L320" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def __setitem__(self, name: str, value: Any) -&gt; None:
     assert isinstance(
@@ -1376,7 +1382,7 @@ equivalent to what would get supplied to load_elements(),</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/7e190fd75e8e5d75f044b0d7f88d5533d99fb87c/fpdf/template.py#L343-L408" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/f2e7c630cf2ec4e60d20b5a50d03c40a103d1f4b/fpdf/template.py#L346-L411" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def split_multicell(self, text: str, element_name: str) -&gt; list[str]:
     &#34;&#34;&#34;
@@ -1470,7 +1476,7 @@ when rendered in the element font style and size.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/7e190fd75e8e5d75f044b0d7f88d5533d99fb87c/fpdf/template.py#L899-L992" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/f2e7c630cf2ec4e60d20b5a50d03c40a103d1f4b/fpdf/template.py#L902-L995" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Template(FlexTemplate):
     &#34;&#34;&#34;
@@ -1609,7 +1615,7 @@ One of "mm", "cm", "in", "pt", or a number for points per unit.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/7e190fd75e8e5d75f044b0d7f88d5533d99fb87c/fpdf/template.py#L966-L970" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/f2e7c630cf2ec4e60d20b5a50d03c40a103d1f4b/fpdf/template.py#L969-L973" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def add_page(self) -&gt; None:
     &#34;&#34;&#34;Finish the current page, and proceed to the next one.&#34;&#34;&#34;
@@ -1658,7 +1664,7 @@ equivalent to what …</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/7e190fd75e8e5d75f044b0d7f88d5533d99fb87c/fpdf/template.py#L973-L992" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/f2e7c630cf2ec4e60d20b5a50d03c40a103d1f4b/fpdf/template.py#L976-L995" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render(self, outfile: Optional[str] = None, dest: Optional[str] = None) -&gt; None:  # type: ignore[override]
     &#34;&#34;&#34;
