@@ -2895,6 +2895,31 @@ def test_svg_gradient_percentages_in_user_space(gradient, units, coords):
     assert svg.gradient_definitions["#g"].gradient.coords == pytest.approx(coords)
 
 
+@pytest.mark.parametrize(
+    "size, viewports, coords",
+    [
+        ('width="100%" height="100%"', [(400, 200)], (0, 0, 400, 0)),
+        ('width="50%" height="100%"', [(400, 200)], (0, 0, 200, 0)),
+        # the size of the viewport that the SVG is drawn to is the one that counts
+        ('width="100%" height="100%"', [(400, 200), (600, 300)], (0, 0, 600, 0)),
+        # an absolute size does not depend on the viewport
+        ('width="100" height="100"', [(400, 200)], (0, 0, 100, 0)),
+    ],
+)
+def test_svg_percentage_in_user_space_of_a_percentage_sized_svg(
+    size, viewports, coords
+):
+    svg = fpdf.svg.SVGObject(
+        f'<svg xmlns="http://www.w3.org/2000/svg" {size}><defs>'
+        '<linearGradient id="g" gradientUnits="userSpaceOnUse">'
+        '<stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/>'
+        '</linearGradient></defs><rect width="5" height="5" fill="url(#g)"/></svg>'
+    )
+    for width, height in viewports:
+        svg.transform_to_rect_viewport(1, width, height)
+    assert svg.gradient_definitions["#g"].gradient.coords == pytest.approx(coords)
+
+
 def test_svg_css_var_invalid_gradient_stop_opacity():
     svg = fpdf.svg.SVGObject(
         '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" '
