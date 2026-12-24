@@ -2872,6 +2872,28 @@ def test_svg_degenerate_gradient_is_the_color_of_the_last_stop(gradient):
     assert "/C0 [1 0 0]" not in output
 
 
+@pytest.mark.parametrize(
+    "attributes, coords",
+    [
+        ('fx="0.1" fy="0.9" fr="0.3"', "0.5 0.5 0 0.5 0.5 1"),
+        ('cx="0.4" cy="0.6" fx="0.1" fy="0.9" fr="0.3"', "0.4 0.6 0 0.4 0.6 1"),
+    ],
+)
+def test_svg_degenerate_radial_gradient_has_no_focal_circle(attributes, coords):
+    # The replacement gradient is a single circle at the center, whatever the focal
+    # point and radius were: a focal circle could leave part of the shape unpainted
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs>'
+        f'<radialGradient id="g" r="0" {attributes}>'
+        '<stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/>'
+        '</radialGradient></defs><rect width="5" height="5" fill="url(#g)"/></svg>'
+    ).draw_to_page(pdf)
+    assert f"/Coords [{coords}]" in bytes(pdf.output()).decode("latin-1")
+
+
 def test_svg_radial_gradient_with_a_negative_radius_is_skipped():
     pdf = fpdf.FPDF()
     pdf.compress = False

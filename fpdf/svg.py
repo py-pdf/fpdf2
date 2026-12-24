@@ -2887,6 +2887,8 @@ class SVGObject:
             # the area is painted with the color of the last stop
             stops = stops[-1:]
             r_val = 1.0
+            # the focal circle goes too, or the replacement may not cover the shape
+            fx_val, fy_val, fr_val = cx_val, cy_val, 0.0
 
         gradient = shape_radial_gradient(
             cx=cx_val,
