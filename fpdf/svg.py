@@ -2668,10 +2668,12 @@ class SVGObject:
     def _parse_gradient_stops(
         gradient_element: "Element",
         style_map_for: Optional[Callable[["Element"], dict[str, Any]]] = None,
+        color_for: Optional[Callable[["Element"], Optional[str]]] = None,
     ) -> list[tuple[float, DeviceRGB | DeviceGray]]:
         """
         Parse <stop> children of a gradient element. With style_map_for, the styles
         of a stop come from the stylesheets and its style, with each var() replaced.
+        With color_for, a stop-color of currentColor is the color of the stop.
         """
         stops: list[tuple[float, DeviceRGB | DeviceGray]] = []
         opacity_converter = clamp_float(0.0, 1.0)
@@ -2716,6 +2718,8 @@ class SVGObject:
 
             if stop_color is None:
                 stop_color = stop_element.attrib.get("stop-color", "black")
+            if _is_current_color(stop_color):
+                stop_color = (color_for(stop_element) if color_for else None) or "black"
 
             try:
                 color_obj = svgcolor(_light_color(stop_color))
@@ -2736,6 +2740,22 @@ class SVGObject:
                 continue
 
         return stops
+
+    @force_nodocument
+    def _inherited_color(self, element: "Element") -> Optional[str]:
+        """The color property of an element, or of its nearest ancestor that sets one."""
+        node: Optional["Element"] = element
+        while node is not None:
+            # the declaration that wins, as an inline one wins over an attribute; the
+            # parent is asked only when that declaration is inherit or currentColor
+            color = _get_attr_or_style(node, "color", self._style_map_for(node))
+            if color is not None and color.strip().lower() not in (
+                "currentcolor",
+                "inherit",
+            ):
+                return color
+            node = self._pattern_parents.get(node)
+        return None
 
     @force_nodocument
     @staticmethod
@@ -2850,7 +2870,9 @@ class SVGObject:
                 LOGGER.warning("Could not parse gradientTransform: %s", e)
 
         stops = (
-            self._parse_gradient_stops(stops_element, self._style_map_for)
+            self._parse_gradient_stops(
+                stops_element, self._style_map_for, self._inherited_color
+            )
             if stops_element is not None
             else []
         )
@@ -2933,7 +2955,9 @@ class SVGObject:
                 LOGGER.warning("Could not parse gradientTransform: %s", e)
 
         stops = (
-            self._parse_gradient_stops(stops_element, self._style_map_for)
+            self._parse_gradient_stops(
+                stops_element, self._style_map_for, self._inherited_color
+            )
             if stops_element is not None
             else []
         )
