@@ -2,6 +2,7 @@
 from io import BytesIO
 from pathlib import Path
 import re
+import time
 import zlib
 
 import fpdf
@@ -2852,6 +2853,7 @@ def test_svg_css_var_gradient_stops(stop, color):
         ("0.25", 0.25),
         (".5", 0.5),
         ("+5e-1", 0.5),
+        ("1.", 1.0),
         ("50%", 0.5),
         ("150%", 1.0),
         ("-1", 0.0),
@@ -2872,6 +2874,19 @@ def test_svg_gradient_stop_offset_syntax(offset, expected):
     )
     stops = fpdf.svg.SVGObject._parse_gradient_stops(gradient)
     assert [offset for offset, _ in stops] == [expected]
+
+
+def test_svg_gradient_stop_offset_of_many_digits_is_read_in_linear_time():
+    # a malformed offset used to take a time quadratic in its length: 20000 digits
+    # took about 16 seconds
+    gradient = parse_xml_str(
+        f'<linearGradient><stop offset="{"1" * 20000}x" stop-color="red"/>'
+        "</linearGradient>"
+    )
+    started = time.perf_counter()
+    stops = fpdf.svg.SVGObject._parse_gradient_stops(gradient)
+    assert time.perf_counter() - started < 2
+    assert [offset for offset, _ in stops] == [0.0]
 
 
 def test_svg_css_var_invalid_gradient_stop_opacity():

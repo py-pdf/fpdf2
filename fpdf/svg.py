@@ -2083,7 +2083,7 @@ def _reads_as_path(svg_path: str) -> bool:
 
 
 _STOP_OFFSET_RE = re.compile(
-    r"([-+]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][-+]?[0-9]+)?)(%)?"
+    r"([-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?)(%)?"
 )
 
 # The numbers and arc flags of path data, read as fontTools reads them
