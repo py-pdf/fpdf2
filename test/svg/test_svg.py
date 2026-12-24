@@ -2882,6 +2882,22 @@ def test_svg_gradient_stop_offsets(offsets, bounds):
         assert bounds in output
 
 
+@pytest.mark.parametrize("offset", [0, 0.5, 1])
+def test_svg_gradient_stops_at_the_same_offset_keep_the_first_and_last_colors(offset):
+    # three stops at one offset make a hard edge from red to blue: the lime has no width
+    stops = "".join(
+        f'<stop offset="{offset}" stop-color="{color}"/>'
+        for color in ("red", "lime", "blue")
+    )
+    gradient = parse_xml_str(f"<linearGradient>{stops}</linearGradient>")
+    parsed = fpdf.svg.SVGObject._parse_gradient_stops(gradient)
+    assert [(color.r, color.g, color.b) for _, color in parsed] == [
+        (1, 0, 0),
+        (0, 0, 1),
+    ]
+    assert all(abs(position - offset) < 1e-5 for position, _ in parsed)
+
+
 def test_svg_css_var_invalid_gradient_stop_opacity():
     svg = fpdf.svg.SVGObject(
         '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" '
