@@ -167,6 +167,33 @@ def test_template_csv_barcode_type_with_padding():
     assert element["x2"] == 0  # load_elements() defaults missing barcode x2 to zero.
 
 
+def test_template_getitem_case_insensitive():
+    """Element names are case-insensitive for "in" and for setting a value,
+    so reading a value must be too."""
+    elements = [
+        {
+            "name": "Title",
+            "type": "T",
+            "x1": 20,
+            "y1": 20,
+            "x2": 100,
+            "y2": 30,
+            "font": "helvetica",
+            "size": 12,
+            "text": "default title",
+        }
+    ]
+    tmpl = Template(elements=elements)
+    assert "Title" in tmpl and "TITLE" in tmpl
+    assert tmpl["Title"] == "default title"
+    assert tmpl["TITLE"] == "default title"
+    tmpl["Title"] = "new title"
+    assert tmpl["Title"] == "new title"
+    assert tmpl["title"] == "new title"
+    with raises(KeyError):
+        tmpl["missing"]  # pylint: disable=pointless-statement
+
+
 def test_template_csv_barcode_type_in_lower_case():
     """A barcode row needs no x2, whatever case its type is written in.
 
