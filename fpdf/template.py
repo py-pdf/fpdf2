@@ -133,7 +133,7 @@ class FlexTemplate:
                 if "y2" not in e and "h" in e and "y1" in e:
                     e["y2"] = e["y1"] + e["h"]
 
-            if e["type"] == "C39":
+            if e["type"].upper() == "C39":
                 # Preserve legacy aliases, including support for rotation/scaling.
                 if "x1" not in e and "x" in e:
                     e["x1"] = e["x"]
@@ -143,7 +143,7 @@ class FlexTemplate:
                     e["y2"] = e["y1"] + e["h"]
             # x2 is optional for barcode types and cursor-positioned text.
             if "x2" not in e:
-                if e["type"] in ["BC", "C39"]:
+                if e["type"].upper() in ["BC", "C39"]:
                     e["x2"] = 0
             for k in ("x1", "y1", "x2", "y2"):
                 if k not in e and not cursor_text:
@@ -151,7 +151,7 @@ class FlexTemplate:
             # Cursor-positioned text without h/y2 (resp. w/x2) is deliberately
             # left without y2 (resp. x2): its size then defaults to the font's
             # line height (resp. to the text width or up to the right margin).
-            if not "size" in e and e["type"] == "C39":
+            if not "size" in e and e["type"].upper() == "C39":
                 if "w" in e:
                     e["size"] = e["w"]
             if "dash_pattern" in e:
@@ -291,7 +291,10 @@ class FlexTemplate:
                     vs = val.strip()
                     if not vs:
                         if cfg[2]:  # mandatory
-                            if cfg[0] == "x2" and row[1].strip() in ["BC", "C39"]:
+                            if cfg[0] == "x2" and row[1].strip().upper() in [
+                                "BC",
+                                "C39",
+                            ]:
                                 # two types don't need x2, but offset rendering does
                                 pass
                             else:
