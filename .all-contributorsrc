@@ -2118,6 +2118,15 @@
       "contributions": [
         "code"
       ]
+    },
+    {
+      "login": "mertkayacs",
+      "name": "Mert Kaya",
+      "avatar_url": "https://avatars.githubusercontent.com/u/47145541?v=4",
+      "profile": "https://mertkayacs.com",
+      "contributions": [
+        "doc"
+      ]
     }
   ],
   "contributorsPerLine": 7,
