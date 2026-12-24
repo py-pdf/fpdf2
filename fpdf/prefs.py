@@ -5,7 +5,7 @@ Usage documentation at: <https://py-pdf.github.io/fpdf2/PageFormatAndOrientation
 from typing import TYPE_CHECKING, Optional
 
 from .enums import Duplex, PageBoundaries, PageMode, TextDirection
-from .syntax import Name, build_obj_dict, create_dictionary_string
+from .syntax import Name, PDFArray, build_obj_dict, create_dictionary_string
 
 if TYPE_CHECKING:
     from .encryption import StandardSecurityHandler
@@ -267,8 +267,13 @@ class ViewerPreferences:
         _security_handler: Optional["StandardSecurityHandler"] = None,
         _obj_id: Optional[int] = None,
     ) -> str:
+        key_values = {key: getattr(self, key) for key in dir(self)}
+        if key_values["print_page_range"] is not None:
+            # A plain list reaches the output through str(), which separates its
+            # numbers with commas. A PDF array separates them with spaces.
+            key_values["print_page_range"] = PDFArray(key_values["print_page_range"])
         obj_dict = build_obj_dict(
-            {key: getattr(self, key) for key in dir(self)},
+            key_values,
             _security_handler=_security_handler,
             _obj_id=_obj_id,
         )
