@@ -978,6 +978,22 @@ class MultiLineBreak:
                     self.character_index += 1
                     return current_line.manual_break(self.align)
                 if self.wrapmode == WrapMode.CHAR:
+                    if not current_line.fragments:
+                        # Same safeguard as below: an empty line is allowed once
+                        # (write() starts with the room left on the current line),
+                        # a second one at the same character would loop forever.
+                        if idx_last_forced_break == (
+                            self.fragment_index,
+                            self.character_index,
+                        ):
+                            raise FPDFException(
+                                "Not enough horizontal space to render a single character"
+                            )
+                        self.idx_last_forced_break = (
+                            self.fragment_index,
+                            self.character_index,
+                        )
+                        return current_line.manual_break(self.align)
                     # If the line ends with one or more spaces, then we want to get
                     # rid of them so it can be justified correctly.
                     current_line.trim_trailing_spaces()
