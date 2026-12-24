@@ -85,6 +85,54 @@ class TestUnits:
         with pytest.raises(ValueError):
             fpdf.svg.resolve_angle("1 fake")
 
+    @pytest.mark.parametrize("angle", ["a", "", "deg"])
+    def test_resolve_angle_without_a_number(self, angle):
+        with pytest.raises(ValueError, match="as an angle"):
+            fpdf.svg.resolve_angle(angle)
+
+    @pytest.mark.parametrize(
+        "unit, lowercase",
+        [("DEG", "deg"), ("Rad", "rad"), ("TURN", "turn"), ("Grad", "grad")],
+    )
+    def test_resolve_angle_units_are_case_insensitive(self, unit, lowercase):
+        assert fpdf.svg.resolve_angle(f"45{unit}") == fpdf.svg.resolve_angle(
+            f"45{lowercase}"
+        )
+
+    @pytest.mark.parametrize(
+        "unit", ["PX", "Pt", "IN", "CM", "MM", "PC", "Q", "q", "Px"]
+    )
+    def test_resolve_length_units_are_case_insensitive(self, unit):
+        assert fpdf.svg.resolve_length(f"10{unit}") == fpdf.svg.resolve_length(
+            f"10{unit.lower()}"
+        )
+
+    @pytest.mark.parametrize("unit", ["Q", "q", "PX", "Mm"])
+    def test_resolve_length_default_unit_in_any_case(self, unit):
+        assert fpdf.svg.resolve_length(
+            "10", default_unit=unit
+        ) == fpdf.svg.resolve_length(f"10{unit.lower()}")
+
+    def test_resolve_angle_default_unit_in_any_case(self):
+        assert fpdf.svg.resolve_angle(
+            "45", default_unit="DEG"
+        ) == fpdf.svg.resolve_angle("45deg")
+
+    def test_svg_lengths_in_uppercase_units(self):
+        # the units of CSS are case-insensitive, also those relative to the font size
+        def draw(width, height):
+            svg = fpdf.svg.SVGObject(
+                '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">'
+                f'<g font-size="10px"><rect width="{width}" height="{height}"/></g>'
+                "</svg>"
+            )
+            rect = svg.base_group.path_items[0].path_items[0]
+            return rect.bounding_box(fpdf.drawing.Point(0, 0))[0]
+
+        assert draw("10PX", "2EM") == draw("10px", "2em")
+        assert draw("10PX", "3EX") == draw("10px", "3ex")
+        assert draw("1IN", "2.54CM") == draw("1in", "2.54cm")
+
     @pytest.mark.parametrize(
         "name", [pytest.param(name, id=name) for name in fpdf.svg.angle_units]
     )
@@ -2374,7 +2422,8 @@ class TestSVGObject:
         svg = fpdf.svg.SVGObject(svg_data)
         symbol_use = svg.base_group.path_items[0]
         assert tuple(symbol_use.transform) == pytest.approx((10, 0, 0, 10, 5, 5))
-        assert tuple(symbol_use.path_items[0].transform) == pytest.approx(
+        clipped = symbol_use.path_items[0]
+        assert tuple(clipped.path_items[0].transform) == pytest.approx(
             (0.5, 0, 0, 0.5, 0, 0)
         )
 
@@ -2389,7 +2438,81 @@ class TestSVGObject:
         )
         svg = fpdf.svg.SVGObject(svg_data)
         symbol_use = svg.base_group.path_items[0]
-        assert tuple(symbol_use.transform) == pytest.approx((40, 0, 0, 20, 5, 5))
+        # the viewBox is fitted in the width and height, centered, as in browsers
+        assert tuple(symbol_use.transform) == pytest.approx((20, 0, 0, 20, 15, 5))
+
+    @pytest.mark.parametrize(
+        "aspect_ratio, size, transform",
+        [
+            # the viewBox 2 x 2 of the symbol, in the width and height of the <use>
+            ("xMidYMid meet", (40, 20), (20, 0, 0, 20, 15, 5)),
+            ("xMinYMid meet", (40, 20), (20, 0, 0, 20, 5, 5)),
+            ("xMaxYMid meet", (40, 20), (20, 0, 0, 20, 25, 5)),
+            ("xMidYMin meet", (20, 40), (20, 0, 0, 20, 5, 5)),
+            ("xMidYMid meet", (20, 40), (20, 0, 0, 20, 5, 15)),
+            ("xMidYMax meet", (20, 40), (20, 0, 0, 20, 5, 25)),
+            ("none", (40, 20), (40, 0, 0, 20, 5, 5)),
+            ("defer none", (40, 20), (40, 0, 0, 20, 5, 5)),
+            # slice fills the width and height
+            ("xMidYMid slice", (40, 20), (40, 0, 0, 40, 5, -5)),
+            ("xMinYMin slice", (40, 20), (40, 0, 0, 40, 5, 5)),
+        ],
+    )
+    def test_svg_symbol_preserve_aspect_ratio(self, aspect_ratio, size, transform):
+        svg_data = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">'
+            f'<symbol id="myDot" viewBox="0 0 2 2" preserveAspectRatio="{aspect_ratio}">'
+            '<circle cx="1" cy="1" r="1" />'
+            "</symbol>"
+            f'<use href="#myDot" x="5" y="5" width="{size[0]}" height="{size[1]}" />'
+            "</svg>"
+        )
+        svg = fpdf.svg.SVGObject(svg_data)
+        symbol_use = svg.base_group.path_items[0]
+        assert tuple(symbol_use.transform) == pytest.approx(transform)
+
+    @pytest.mark.parametrize(
+        "aspect_ratio, size, viewport",
+        [
+            # the part of the unit square of the viewBox that is in the width and
+            # height of the <use>, which a slice overflows
+            ("xMidYMid slice", (40, 20), (0, 0.25, 1, 0.5)),
+            ("xMinYMin slice", (40, 20), (0, 0, 1, 0.5)),
+            ("xMaxYMax slice", (40, 20), (0, 0.5, 1, 0.5)),
+            ("xMidYMid slice", (20, 40), (0.25, 0, 0.5, 1)),
+            ("defer xMidYMid slice", (20, 40), (0.25, 0, 0.5, 1)),
+        ],
+    )
+    def test_svg_symbol_slice_is_clipped_to_the_viewport(
+        self, aspect_ratio, size, viewport
+    ):
+        svg_data = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">'
+            f'<symbol id="myDot" viewBox="0 0 2 2" preserveAspectRatio="{aspect_ratio}">'
+            '<circle cx="1" cy="1" r="1" />'
+            "</symbol>"
+            f'<use href="#myDot" x="5" y="5" width="{size[0]}" height="{size[1]}" />'
+            "</svg>"
+        )
+        svg = fpdf.svg.SVGObject(svg_data)
+        clipped = svg.base_group.path_items[0].path_items[0]
+        box, _ = clipped.clipping_path.bounding_box(fpdf.drawing.Point(0, 0))
+        assert (box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0) == pytest.approx(
+            viewport
+        )
+
+    @pytest.mark.parametrize("aspect_ratio", ["xMidYMid meet", "none"])
+    def test_svg_symbol_with_visible_overflow_is_not_clipped(self, aspect_ratio):
+        svg_data = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">'
+            f'<symbol id="myDot" viewBox="0 0 2 2" preserveAspectRatio="{aspect_ratio}" overflow="visible">'
+            '<circle cx="1" cy="1" r="1" />'
+            "</symbol>"
+            '<use href="#myDot" width="40" height="20" />'
+            "</svg>"
+        )
+        svg = fpdf.svg.SVGObject(svg_data)
+        assert svg.base_group.path_items[0].path_items[0].clipping_path is None
 
     @pytest.mark.parametrize("viewbox", ["0 0 nan 2", "0 0 2 inf"])
     def test_svg_symbol_not_finite_viewbox(self, viewbox):
@@ -2413,7 +2536,8 @@ class TestSVGObject:
         svg = fpdf.svg.SVGObject(svg_data)
         symbol_use = svg.base_group.path_items[0]
         assert tuple(symbol_use.transform) == pytest.approx((10, 0, 0, 10, 5, 5))
-        assert tuple(symbol_use.path_items[0].transform) == pytest.approx(
+        clipped = symbol_use.path_items[0]
+        assert tuple(clipped.path_items[0].transform) == pytest.approx(
             (0.5, 0, 0, 0.5, -5, -5)
         )
 
@@ -2747,6 +2871,162 @@ def test_svg_percentage_size_in_the_units_of_the_document(unit):
 
 
 @pytest.mark.parametrize(
+    "element, width",
+    [
+        ('<rect {R} font-size="20" stroke="red" stroke-width="1.5em"/>', b"/LW 30"),
+        ('<rect {R} font-size="20" stroke="red" stroke-width="2ex"/>', b"/LW 20"),
+        (
+            '<rect {R} font-size="20" style="stroke:red;stroke-width:1.5em"/>',
+            b"/LW 30",
+        ),
+        (
+            (
+                "<style>.c{stroke:red;stroke-width:1.5em}</style>"
+                '<rect {R} font-size="20" class="c"/>'
+            ),
+            b"/LW 30",
+        ),
+        (
+            '<g font-size="10"><rect {R} stroke="red" stroke-width="2em"/></g>',
+            b"/LW 20",
+        ),
+        # the font size is 16px, which is 12pt in fpdf2, if no element sets one
+        ('<rect {R} stroke="red" stroke-width="1em"/>', b"/LW 12"),
+        (
+            '<path d="M10 10h80" font-size="20" stroke="red" stroke-width="1.5em"/>',
+            b"/LW 30",
+        ),
+        (
+            '<polyline points="10,10 90,90" font-size="20" stroke="red" stroke-width="1.5em"/>',
+            b"/LW 30",
+        ),
+        (
+            '<polygon points="10,10 90,10 50,90" font-size="20" stroke="red" stroke-width="1.5em"/>',
+            b"/LW 30",
+        ),
+        (
+            '<switch font-size="20"><rect {R} stroke="red" stroke-width="1.5em"/></switch>',
+            b"/LW 30",
+        ),
+        (
+            '<text x="10" y="50" font-size="20" stroke="red" stroke-width="0.1em">Hi</text>',
+            b"/LW 2",
+        ),
+        # computed where it is declared, then inherited: the nested font size is not used
+        (
+            (
+                '<g style="font-size:10;stroke:red;stroke-width:2em">'
+                '<g font-size="40"><rect {R}/></g></g>'
+            ),
+            b"/LW 20",
+        ),
+        (
+            (
+                "<style>.c{font-size:10;stroke:red;stroke-width:2em}</style>"
+                '<g class="c"><g font-size="40"><rect {R}/></g></g>'
+            ),
+            b"/LW 20",
+        ),
+        (
+            (
+                '<g style="font-size:10;stroke:red;stroke-width:2em">'
+                '<switch><g font-size="40"><rect {R}/></g></switch></g>'
+            ),
+            b"/LW 20",
+        ),
+        # relative to the font size of the <use>, for a path, and for a rectangle
+        (
+            (
+                '<defs><path id="u" d="M10 10h80" stroke="red" stroke-width="2em"/>'
+                '</defs><use href="#u" font-size="40"/>'
+            ),
+            b"/LW 80",
+        ),
+        (
+            (
+                '<defs><rect id="u" {R} style="stroke:red;stroke-width:2em"/></defs>'
+                '<use href="#u" font-size="40"/>'
+            ),
+            b"/LW 80",
+        ),
+        # inherited by the content of a pattern from the <defs> that declares it
+        (
+            (
+                '<defs stroke="red" stroke-width="2em" font-size="4">'
+                '<pattern id="p" width="10" height="10" patternUnits="userSpaceOnUse">'
+                '<rect width="5" height="5" fill="none"/></pattern></defs>'
+                '<rect x="10" y="10" width="20" height="20" fill="url(#p)"/>'
+            ),
+            b"/LW 8",
+        ),
+        # computed where it is declared, then inherited: not 2em of the child's 40
+        (
+            '<g font-size="10" stroke="red" stroke-width="2em"><rect {R} font-size="40"/></g>',
+            b"/LW 20",
+        ),
+        # relative to the font size of the <use>, for a group that it draws
+        (
+            (
+                '<defs><g id="u" stroke="red" stroke-width="1em"><rect {R}/></g></defs>'
+                '<use href="#u" font-size="40"/>'
+            ),
+            b"/LW 40",
+        ),
+        # the declaration of a nested group wins over the inherited width
+        (
+            (
+                '<g style="font-size:10;stroke:red;stroke-width:2em">'
+                '<g font-size="40" stroke-width="1em"><rect {R}/></g></g>'
+            ),
+            b"/LW 40",
+        ),
+        (
+            (
+                '<g style="font-size:10;stroke:red;stroke-width:2em">'
+                '<switch font-size="40" stroke-width="1em"><rect {R}/></switch></g>'
+            ),
+            b"/LW 40",
+        ),
+    ],
+    ids=(
+        "attribute em",
+        "attribute ex",
+        "style em",
+        "class em",
+        "font size of the group",
+        "default font size",
+        "path",
+        "polyline",
+        "polygon",
+        "switch",
+        "text",
+        "nested group",
+        "nested class",
+        "nested switch",
+        "use of a path",
+        "use of a rectangle",
+        "pattern",
+        "computed where declared",
+        "use of a group",
+        "nested group declaration",
+        "nested switch declaration",
+    ),
+)
+def test_svg_stroke_width_in_em_and_ex(element, width):
+    # An em or ex stroke-width used to fail with:
+    # ValueError: 1.5em uses unsupported relative length em
+    rect = 'x="10" y="10" width="80" height="80" fill="none"'
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" '
+        f'viewBox="0 0 100 100">{element.replace("{R}", rect)}</svg>'
+    )
+    pdf = fpdf.FPDF(unit="pt", format=(100, 100))
+    pdf.add_page()
+    pdf.image(BytesIO(svg.encode()), x=0, y=0, w=100, h=100)
+    assert width in bytes(pdf.output())
+
+
+@pytest.mark.parametrize(
     "keyword, font, size",
     [
         # inherit, and unset as the font is inherited, are the font of the parent
@@ -2802,6 +3082,38 @@ def test_svg_opacity_inherit(attributes):
     # the rect in the group keeps the opacity of the group, the other has none
     assert pdf_bytes.count(b"/ca 0.5") == 1
     assert pdf_bytes.count(b"/CA 0.5") == 1
+
+
+@pytest.mark.parametrize(
+    "preserve, overflow, clipped",
+    [
+        ("xMidYMid meet", "", True),
+        ("none", "", True),
+        ("xMidYMid slice", "", True),
+        ("xMidYMid slice", 'overflow="visible"', False),
+        ("xMidYMid meet", 'style="overflow: visible"', False),
+    ],
+)
+def test_svg_symbol_overflow(preserve, overflow, clipped):
+    # the artwork extends past the viewBox of the symbol
+    pdf = fpdf.FPDF(unit="pt", format=(100, 100))
+    pdf.compress = False
+    pdf.add_page()
+    pdf.image(
+        BytesIO(
+            (
+                '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">'
+                f'<symbol id="s" viewBox="0 0 10 10" preserveAspectRatio="{preserve}" '
+                f'{overflow}><rect x="-5" width="20" height="10"/></symbol>'
+                '<use href="#s" x="20" y="20" width="40" height="20"/></svg>'
+            ).encode()
+        ),
+        x=0,
+        y=0,
+        w=100,
+        h=100,
+    )
+    assert (b" W n" in bytes(pdf.output())) == clipped
 
 
 @pytest.mark.parametrize(
@@ -2905,6 +3217,24 @@ def test_svg_radial_gradient_with_a_negative_radius_is_skipped():
         '<rect width="5" height="5" fill="url(#g)"/></svg>'
     ).draw_to_page(pdf)
     assert "/ShadingType" not in bytes(pdf.output()).decode("latin-1")
+
+
+@pytest.mark.parametrize(
+    "color, expected",
+    [
+        ("rgb(300,0,0)", (1, 0, 0)),
+        ("rgb(-5,0,255)", (0, 0, 1)),
+        ("rgb(0,0,256)", (0, 0, 1)),
+        ("rgb(0%,120%,-10%)", (0, 1, 0)),
+        ("rgba(300,0,-4,0.5)", (1, 0, 0)),
+        ("rgb(255,0,0)", (1, 0, 0)),
+        ("rgb(100%,0%,0%)", (1, 0, 0)),
+    ],
+)
+def test_svg_comma_rgb_channels_out_of_range_are_clamped(color, expected):
+    # as in CSS, rather than failing with "1.17 not in range [0.0, 1.0]"
+    rgb = fpdf.svg.svgcolor(color)
+    assert (rgb.r, rgb.g, rgb.b) == pytest.approx(expected)
 
 
 def test_svg_css_var_invalid_gradient_stop_opacity():
