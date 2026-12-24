@@ -885,6 +885,37 @@ def svg_line_join(joinstr: str) -> str:
     return joinstr
 
 
+# the initial values of the properties of svg_attr_map, which the CSS-wide keyword
+# initial stands for
+_INITIAL_STYLE_VALUES = {
+    "fill": "black",
+    "fill-rule": "nonzero",
+    "fill-opacity": "1",
+    "stroke": "none",
+    "stroke-width": "1",
+    "stroke-dasharray": "none",
+    "stroke-dashoffset": "0",
+    "stroke-linecap": "butt",
+    "stroke-linejoin": "miter",
+    "stroke-miterlimit": "4",
+    "stroke-opacity": "1",
+}
+
+
+def _css_wide_keyword(name: str, value: str) -> str:
+    """
+    The value of a property that the CSS-wide keyword stands for: unset is inherit for
+    the properties of svg_attr_map, which are all inherited, and initial is the
+    initial value of the property. Another value is unchanged.
+    """
+    keyword = value.strip().lower()
+    if keyword == "unset":
+        return "inherit"
+    if keyword == "initial":
+        return _INITIAL_STYLE_VALUES.get(name, value)
+    return value
+
+
 # this is mostly SVG 1.1 stuff. SVG 2 changed some of this and the documentation is much
 # harder to assemble into something coherently understandable
 svg_attr_map: dict[str, Any] = {
@@ -964,6 +995,22 @@ def _resolve_inherited_color(
             style["color"] = parent_color
 
 
+def _own_paint(
+    svg_element: "Element", attr: str, style_map: dict[str, Any]
+) -> Optional[str]:
+    """A paint property set on an element, with unset and initial resolved."""
+    own = _get_attr_or_style(svg_element, attr, style_map)
+    return None if own is None else _css_wide_keyword(attr, own)
+
+
+def _own_paint_is_inherited(
+    svg_element: "Element", attr: str, style_map: dict[str, Any]
+) -> bool:
+    """Whether the fill or stroke of an element is not set, or inherit or unset."""
+    own = _own_paint(svg_element, attr, style_map)
+    return own is None or own.strip().lower() == "inherit"
+
+
 def _with_inherited_current_color(
     style_map: dict[str, Any],
     svg_element: "Element",
@@ -979,7 +1026,7 @@ def _with_inherited_current_color(
         attr: "currentColor"
         for attr in ("fill", "stroke")
         if _is_current_color(inherited_style.get(attr))
-        and _get_attr_or_style(svg_element, attr, style_map) in (None, "inherit")
+        and _own_paint_is_inherited(svg_element, attr, style_map)
     }
     return {**style_map, **inherited_paints} if inherited_paints else style_map
 
@@ -1024,6 +1071,8 @@ def apply_styles(
     if allow_fill_and_stroke:
         for attr_name, converter in svg_attr_map.items():
             attr_value = declared(attr_name)
+            if isinstance(attr_value, str):
+                attr_value = _css_wide_keyword(attr_name, attr_value)
             if (
                 current_color is not None
                 and attr_name in ("fill", "stroke")
@@ -1042,8 +1091,13 @@ def apply_styles(
 
     # handle this separately for now
     opacity_str = declared("opacity")
-    # "inherit" keeps the opacity of the parent, as when the property is not set
-    if opacity_str is not None and opacity_str.strip().lower() != "inherit":
+    # opacity is not inherited, but a child cannot undo the opacity of its parent: so
+    # inherit, unset and initial leave the opacities as when the property is not set
+    if opacity_str is not None and opacity_str.strip().lower() not in (
+        "inherit",
+        "unset",
+        "initial",
+    ):
         # out-of-range values are clamped, as for fill-opacity and stroke-opacity
         opacity = clamp_float(0.0, 1.0)(opacity_str)
         stylable.style.fill_opacity = opacity
@@ -3141,7 +3195,7 @@ class SVGObject:
         """Bind inherited pattern URLs at the actual painted shape, not its group."""
         local_style = self._style_map_for(element)
         for attr in ("fill", "stroke"):
-            local_value = _get_attr_or_style(element, attr, local_style)
+            local_value = _own_paint(element, attr, local_style)
             if local_value not in (None, "inherit"):
                 continue
             value = inherited.get(attr)
@@ -3543,7 +3597,7 @@ class SVGObject:
             referenced = deepcopy(referenced)
         pattern_paints: dict[str, Optional[SVGPatternPaint | GradientPaint]] = {}
         for attr in ("fill", "stroke"):
-            own_value = _get_attr_or_style(xref, attr, style_map)
+            own_value = _own_paint(xref, attr, style_map)
             value = own_value
             if value in (None, "inherit"):
                 value = (inherited_style or {}).get(attr)
@@ -3687,7 +3741,7 @@ class SVGObject:
         )
         context: dict[str, Optional[str]] = {}
         for attr in ("fill", "stroke", "fill-opacity", "stroke-opacity"):
-            value = _get_attr_or_style(xref, attr, style_map)
+            value = _own_paint(xref, attr, style_map)
             # else inherited, also as a presentation attribute of an ancestor
             node: Optional["Element"] = xref
             while _is_inherit(value) and node is not None:
@@ -3696,7 +3750,7 @@ class SVGObject:
                     break
                 node = self._pattern_parents.get(node)
                 if node is not None:
-                    value = _get_attr_or_style(node, attr, self._style_map_for(node))
+                    value = _own_paint(node, attr, self._style_map_for(node))
             if _is_inherit(value):
                 value = (inherited_style or {}).get(attr)
             if value is None or _is_inherit(value):
@@ -3930,7 +3984,7 @@ class SVGObject:
         color, as in CSS.
         """
         for attr in ("fill", "stroke"):
-            local_value = _get_attr_or_style(element, attr, local_style)
+            local_value = _own_paint(element, attr, local_style)
             inherited_value = (inherited_style or {}).get(attr)
             if (
                 local_value == "inherit"
@@ -4282,7 +4336,7 @@ class SVGObject:
         _resolve_relative_stroke_width(effective_style)
         _resolve_inherited_color(effective_style, inherited_style)
         for attr in ("fill", "stroke"):
-            value = _get_attr_or_style(text_tag, attr, local_style)
+            value = _own_paint(text_tag, attr, local_style)
             inherited_value = (inherited_style or {}).get(attr)
             if (
                 value == "inherit"

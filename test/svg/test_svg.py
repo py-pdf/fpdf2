@@ -5,7 +5,7 @@ import re
 import zlib
 
 import fpdf
-from ..conftest import assert_pdf_equal
+from ..conftest import EPOCH, assert_pdf_equal
 
 from xml.etree.ElementTree import fromstring as parse_xml_str
 import pytest
@@ -3085,6 +3085,104 @@ def test_svg_opacity_inherit(attributes):
 
 
 @pytest.mark.parametrize(
+    "prop, initial",
+    [
+        ("fill", "black"),
+        ("fill-rule", "nonzero"),
+        ("fill-opacity", "1"),
+        ("stroke", "none"),
+        ("stroke-width", "1"),
+        ("stroke-dasharray", "none"),
+        ("stroke-dashoffset", "0"),
+        ("stroke-linecap", "butt"),
+        ("stroke-linejoin", "miter"),
+        ("stroke-miterlimit", "4"),
+        ("stroke-opacity", "1"),
+    ],
+)
+@pytest.mark.parametrize("keyword", ["unset", "initial", "Unset", "INITIAL"])
+@pytest.mark.parametrize("declaration", ['{}="{}"', 'style="{}: {}"'])
+def test_svg_css_wide_keywords_unset_and_initial(prop, initial, keyword, declaration):
+    # as in CSS: unset is inherit, and initial is the initial value of the property
+
+    def style_of(value):
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg"><g fill="red" stroke="blue" '
+            'stroke-width="2" stroke-dasharray="3" stroke-linecap="round" '
+            'stroke-linejoin="bevel" stroke-miterlimit="8" fill-rule="evenodd" '
+            'fill-opacity="0.5" stroke-opacity="0.5" stroke-dashoffset="2">'
+            f"<rect width='5' height='5' {declaration.format(prop, value)}/></g></svg>"
+        )
+        return svg.base_group.path_items[0].path_items[0].style
+
+    attribute = fpdf.svg.svg_attr_map[prop](initial)[0]
+    expected = style_of("inherit" if keyword.lower() == "unset" else initial)
+    assert getattr(style_of(keyword), attribute) == getattr(expected, attribute)
+
+
+@pytest.mark.parametrize("keyword", ["unset", "initial"])
+@pytest.mark.parametrize("attributes", ['opacity="{}"', 'style="opacity: {}"'])
+@pytest.mark.parametrize(
+    "group",
+    ['opacity="0.5"', 'fill-opacity=".25" stroke-opacity=".75" stroke="blue"'],
+)
+def test_svg_opacity_unset_and_initial(keyword, attributes, group):
+    # the same PDF as without the property: the opacities of the group are kept
+    def render(rect_attributes):
+        pdf = fpdf.FPDF()
+        pdf.creation_date = EPOCH
+        pdf.add_page()
+        pdf.image(
+            BytesIO(
+                (
+                    '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+                    f'<g {group}><rect width="10" height="10" {rect_attributes}/></g>'
+                    "</svg>"
+                ).encode()
+            )
+        )
+        return bytes(pdf.output())
+
+    assert render(attributes.format(keyword)) == render("")
+
+
+@pytest.mark.parametrize("prop", ["fill", "stroke"])
+@pytest.mark.parametrize("declaration", ['{}="{}"', 'style="{}: {}"'])
+def test_svg_unset_paint_inherits_current_color_like_inherit(prop, declaration):
+    # unset is inherit for fill and stroke: a currentColor of the parent is the color
+    # of the element, not the color of the parent
+
+    def style_of(value):
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg">'
+            '<g color="red" fill="currentColor" stroke="currentColor">'
+            f'<rect width="5" height="5" color="blue" {declaration.format(prop, value)}/>'
+            "</g></svg>"
+        )
+        return svg.base_group.path_items[0].path_items[0].style
+
+    attribute = fpdf.svg.svg_attr_map[prop]("none")[0]
+    assert getattr(style_of("unset"), attribute) == getattr(
+        style_of("inherit"), attribute
+    )
+
+
+@pytest.mark.parametrize("keyword", ["unset", "initial"])
+@pytest.mark.parametrize("attributes", ['opacity="{}"', 'style="opacity: {}"'])
+def test_svg_opacity_unset_and_initial_keep_fill_and_stroke_opacity(
+    keyword, attributes
+):
+    # an opacity of 1 does not change the fill-opacity and the stroke-opacity
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg"><g opacity="0.5">'
+        '<rect width="5" height="5" fill-opacity=".25" stroke-opacity=".75" '
+        f"{attributes.format(keyword)}/></g></svg>"
+    )
+    style = svg.base_group.path_items[0].path_items[0].style
+    assert (style.fill_opacity, style.stroke_opacity) == (0.25, 0.75)
+
+
+@pytest.mark.parametrize(
     "preserve, overflow, clipped",
     [
         ("xMidYMid meet", "", True),
@@ -3185,3 +3283,54 @@ def test_svg_css_var_invalid_gradient_stop_opacity():
     )
     style = svg._style_map_for(svg._elements_by_id["#g"][0])
     assert style["stop-opacity"] == "1"
+
+
+_PATTERN = (
+    '<defs><pattern id="p" width="2" height="2" patternUnits="userSpaceOnUse">'
+    '<rect width="1" height="1" fill="red"/></pattern>'
+    '<rect id="r" width="5" height="5"/>'
+    '<rect id="c" width="5" height="5" fill="context-fill"/></defs>'
+)
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        '<g fill="url(#p)"><rect width="5" height="5" fill="{}"/></g>',
+        '<g fill="url(#p)"><g fill="{}"><rect width="5" height="5"/></g></g>',
+        '<g fill="url(#p)"><switch fill="{}"><rect width="5" height="5"/></switch></g>',
+        '<g fill="url(#p)"><use href="#r" fill="{}"/></g>',
+        '<g fill="url(#p)"><text y="5" fill="{}">a</text></g>',
+        '<g color="red" fill="currentColor"><g fill="{}">'
+        + '<rect width="5" height="5" color="blue"/></g></g>',
+        '<g color="red" fill="currentColor"><text y="5" color="blue" fill="{}">a</text>'
+        + "</g>",
+        '<g fill="blue"><use href="#c" fill="{}"/></g>',
+        '<g fill="blue"><g fill="{}"><use href="#c"/></g></g>',
+    ],
+    ids=[
+        "shape",
+        "group",
+        "switch",
+        "use",
+        "text",
+        "current-group",
+        "current-text",
+        "context-use",
+        "context-ancestor",
+    ],
+)
+def test_svg_unset_renders_like_inherit(content):
+    def render(value):
+        pdf = fpdf.FPDF()
+        pdf.creation_date = EPOCH
+        pdf.set_font("helvetica", size=8)
+        pdf.add_page()
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+            f"{_PATTERN}{content.format(value)}</svg>"
+        )
+        pdf.image(BytesIO(svg.encode()))
+        return bytes(pdf.output())
+
+    assert render("unset") == render("inherit")
