@@ -2686,8 +2686,13 @@ class SVGObject:
         """The color property of an element, or of its nearest ancestor that sets one."""
         node: Optional["Element"] = element
         while node is not None:
-            color = _current_color(self._style_map_for(node), node.attrib)
-            if color is not None:
+            # the declaration that wins, as an inline one wins over an attribute; the
+            # parent is asked only when that declaration is inherit or currentColor
+            color = _get_attr_or_style(node, "color", self._style_map_for(node))
+            if color is not None and color.strip().lower() not in (
+                "currentcolor",
+                "inherit",
+            ):
                 return color
             node = self._pattern_parents.get(node)
         return None

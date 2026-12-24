@@ -2858,6 +2858,11 @@ def test_svg_css_var_gradient_stops(stop, color):
         # currentColor as the color is that of the parent, and is black without any
         (' color="lime"', ' color="currentColor"', "", "0 1 0"),
         ("", "", "", "0 0 0"),
+        # an inline declaration wins over the attribute, also when it asks the parent
+        ("", ' color="lime"', ' color="red" style="color: inherit"', "0 1 0"),
+        ("", ' color="lime"', ' color="red" style="color: currentColor"', "0 1 0"),
+        ("", ' color="lime"', ' color="red" style="color: yellow"', "1 1 0"),
+        ("", ' color="lime"', ' color="inherit"', "0 1 0"),
     ],
 )
 def test_svg_gradient_stop_current_color(root, gradient_attrs, stop_attrs, color):
