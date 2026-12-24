@@ -334,3 +334,19 @@ def test_bidi_alias_with_one_unused_sentinel():
     assert (existing, TextDirection.LTR) in fragments
     assert "10/{nb}" in paragraph.get_reordered_string()
     assert existing in paragraph.get_reordered_string()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "a" + " " * 3000 + "b",  # long run of neutral characters (WS)
+        "first\n" + "-" * 3000 + "\nlast",  # neutral run (ON/ES)
+        "a" + "$" * 3000 + "1",  # long run of European terminators (ET, rule W5)
+    ],
+)
+def test_bidi_long_neutral_run_does_not_raise_recursion_error(text):
+    # Regression test for issue #2322: the strong-type and ET scans in
+    # IsolatingRun used to recurse once per character.
+    paragraph = BidiParagraph(text=text)
+    assert paragraph.get_bidi_fragments()
+    assert paragraph.get_reordered_string()

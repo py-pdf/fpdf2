@@ -262,18 +262,17 @@ class IsolatingRun:
         # W5. A sequence of European terminators adjacent to European numbers changes to all European numbers.
         # W6. All remaining separators and terminators (after the application of W4 and W5) change to Other Neutral.
         def prev_is_en(i: int) -> bool:
-            if i == 0:
-                return False
-            if self.characters[i - 1].bidi_class == "ET":
-                return prev_is_en(i - 1)
-            return self.characters[i - 1].bidi_class == "EN"
+            # Iterative: a long run of ET characters must not exhaust the
+            # recursion limit (see issue #2322).
+            while i > 0 and self.characters[i - 1].bidi_class == "ET":
+                i -= 1
+            return i > 0 and self.characters[i - 1].bidi_class == "EN"
 
         def next_is_en(i: int) -> bool:
-            if i == len(self.characters) - 1:
-                return False
-            if self.characters[i + 1].bidi_class == "ET":
-                return next_is_en(i + 1)
-            return self.characters[i + 1].bidi_class == "EN"
+            last = len(self.characters) - 1
+            while i < last and self.characters[i + 1].bidi_class == "ET":
+                i += 1
+            return i < last and self.characters[i + 1].bidi_class == "EN"
 
         for i, bidi_char in enumerate(self.characters):
             if bidi_char.bidi_class == "ET":
@@ -325,22 +324,27 @@ class IsolatingRun:
 
     def resolve_neutral_types(self) -> None:
         def previous_strong(index: int) -> str:
-            if index == 0:
-                return self.previous_direction
-            if self.characters[index - 1].bidi_class == "L":
-                return "L"
-            if self.characters[index - 1].bidi_class in ("R", "AN", "EN"):
-                return "R"
-            return previous_strong(index - 1)
+            # Iterative: a long run of neutral characters must not exhaust
+            # the recursion limit (see issue #2322).
+            while index > 0:
+                bidi_class = self.characters[index - 1].bidi_class
+                if bidi_class == "L":
+                    return "L"
+                if bidi_class in ("R", "AN", "EN"):
+                    return "R"
+                index -= 1
+            return self.previous_direction
 
         def next_strong(index: int) -> str:
-            if index >= len(self.characters) - 1:
-                return self.next_direction
-            if self.characters[index + 1].bidi_class == "L":
-                return "L"
-            if self.characters[index + 1].bidi_class in ("R", "AN", "EN"):
-                return "R"
-            return next_strong(index + 1)
+            last = len(self.characters) - 1
+            while index < last:
+                bidi_class = self.characters[index + 1].bidi_class
+                if bidi_class == "L":
+                    return "L"
+                if bidi_class in ("R", "AN", "EN"):
+                    return "R"
+                index += 1
+            return self.next_direction
 
         # N0-N2: Resolving neutral types
         # N0
