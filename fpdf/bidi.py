@@ -325,22 +325,26 @@ class IsolatingRun:
 
     def resolve_neutral_types(self) -> None:
         def previous_strong(index: int) -> str:
-            if index == 0:
-                return self.previous_direction
-            if self.characters[index - 1].bidi_class == "L":
-                return "L"
-            if self.characters[index - 1].bidi_class in ("R", "AN", "EN"):
-                return "R"
-            return previous_strong(index - 1)
+            # Iterative scan: a recursive version overflowed the stack on
+            # long runs of neutral characters (issue #2322).
+            while index > 0:
+                bidi_class = self.characters[index - 1].bidi_class
+                if bidi_class == "L":
+                    return "L"
+                if bidi_class in ("R", "AN", "EN"):
+                    return "R"
+                index -= 1
+            return self.previous_direction
 
         def next_strong(index: int) -> str:
-            if index >= len(self.characters) - 1:
-                return self.next_direction
-            if self.characters[index + 1].bidi_class == "L":
-                return "L"
-            if self.characters[index + 1].bidi_class in ("R", "AN", "EN"):
-                return "R"
-            return next_strong(index + 1)
+            while index < len(self.characters) - 1:
+                bidi_class = self.characters[index + 1].bidi_class
+                if bidi_class == "L":
+                    return "L"
+                if bidi_class in ("R", "AN", "EN"):
+                    return "R"
+                index += 1
+            return self.next_direction
 
         # N0-N2: Resolving neutral types
         # N0
