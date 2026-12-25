@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Any, Callable, Optional, Sequence
 from .deprecation import get_stack_level
 from .drawing_primitives import (
     ColorInput,
+    DeviceCMYK,
     DeviceGray,
     DeviceRGB,
     color_from_hex_string,
@@ -32,6 +33,7 @@ from .errors import FPDFException
 from .fonts import FontFace, TextStyle
 from .outline import OutlineSection
 from .table import Cell, Row, Table
+from .text_region import LineWrapper, Paragraph
 from .util import (
     get_scale_factor,
     int2roman,
@@ -42,7 +44,7 @@ from .util import (
 
 if TYPE_CHECKING:
     from .fpdf import FPDF
-    from .text_region import Paragraph
+    from .text_region import TextColumns
 
 LOGGER = logging.getLogger(__name__)
 MESSAGE_WAITING_WIN1252 = "\x95"  # MESSAGE WAITING character in Windows-1252 encoding
@@ -518,7 +520,7 @@ class HTML2FPDF(HTMLParser):
         self.font_family: str = pdf.font_family or font_family
         self.font_size_pt: float = pdf.font_size_pt
         self.font_emphasis = TextEmphasis.NONE
-        self.font_color = pdf.text_color
+        self.font_color: Optional[DeviceRGB | DeviceGray | DeviceCMYK] = pdf.text_color
         # For historical / backward-compatibility reasons,
         # write_html() sets an active font (Times by default):
         self.pdf.set_font(
@@ -551,6 +553,12 @@ class HTML2FPDF(HTMLParser):
         # <title>-related properties:
         self.render_title_tag = render_title_tag
         self._in_title = False
+        # True between the <caption> and </caption> of a <table>:
+        self._in_caption = False
+        # the text column of a table caption, and the column of the document,
+        # set aside while the caption is collected:
+        self._caption_column: Optional["TextColumns"] = None
+        self._document_column: Optional["TextColumns"] = None
         # id / <a name> targets waiting for the next text to be rendered:
         self._pending_anchors: list[str] = []
         # those of a <table> or its cells, set once the table is rendered:
@@ -770,6 +778,20 @@ class HTML2FPDF(HTMLParser):
             self.pdf._perform_page_break()  # pyright: ignore[reportPrivateUsage]
             self._page_break_after_paragraph = False
 
+    def _table_margins(self) -> tuple[float, float]:
+        "The left and right margins of the current table, as Table.render() places it."
+        assert self.table is not None
+        # pylint: disable=protected-access
+        width = float(self.table._width or self.pdf.epw)
+        align = self.table._table_align
+        if align == Align.C:
+            left = (self.pdf.w - width) / 2
+        elif align == Align.R:
+            left = self.pdf.w - self.pdf.r_margin - width
+        else:
+            left = self.pdf.l_margin
+        return left, self.pdf.w - left - width
+
     def _take_table_anchors(self) -> None:
         "Keep the pending anchors of a table with the index of the row they are in."
         assert self.table is not None
@@ -897,8 +919,8 @@ class HTML2FPDF(HTMLParser):
                 rowspan=rowspan,
             )
             self.td_th["inserted"] = True
-        elif self.table is not None:
-            # ignore anything else than td inside a table
+        elif self.table is not None and not self._in_caption:
+            # ignore anything else than td and caption inside a table
             pass
         elif self._pre_formatted:  # pre blocks
             # If we want to mimic the exact HTML semantics about newlines at the
@@ -1512,6 +1534,25 @@ class HTML2FPDF(HTMLParser):
             self.pdf.char_vpos = CharVPos.SUP
         if tag == "sub":
             self.pdf.char_vpos = CharVPos.SUB
+        if (
+            tag == "caption"
+            and self.table is not None
+            and self.td_th is None
+            and not self._in_caption
+        ):
+            # like browsers, the caption is centered above the table, across its
+            # width: it is collected in a text column of its own, and rendered
+            # with the table, on </table>
+            self._end_paragraph()
+            # the blank line opened by <table> goes above the caption:
+            self._column.render()
+            self._in_caption = True
+            self._document_column = self._column
+            l_margin, r_margin = self._table_margins()
+            self._caption_column = self._column = self.pdf.text_columns(
+                skip_leading_spaces=True, l_margin=l_margin, r_margin=r_margin
+            )
+            self._new_paragraph(align=Align.C)
         if tag == "title":
             self._in_title = True
         if tag in ("style", "script"):
@@ -1628,6 +1669,27 @@ class HTML2FPDF(HTMLParser):
                     table_width * self.pdf.k,
                     usable_width * self.pdf.k,
                 )
+            if self._caption_column is not None:
+                caption_column = self._caption_column
+                self._caption_column = None
+                # pylint: disable=protected-access
+                # collect_lines() consumes the text of the paragraphs, which the
+                # caption must keep to be rendered: measure it on a copy
+                fragments = [
+                    (paragraph, list(paragraph._text_fragments))
+                    for paragraph in caption_column._paragraphs
+                    if isinstance(paragraph, Paragraph)
+                ]
+                self.table._caption_height = sum(
+                    (line.line.height or 0)
+                    + (line.paragraph.top_margin if line.first_line else 0)
+                    + (line.paragraph.bottom_margin if line.last_line else 0)
+                    for line in caption_column.collect_lines()
+                    if isinstance(line, LineWrapper)
+                )
+                for paragraph, paragraph_fragments in fragments:
+                    paragraph._text_fragments = paragraph_fragments
+                self.table._render_caption = caption_column.render
             self.table.render()
             # table targets: where their row was rendered, after any page break
             positions = self.table.row_positions or [(self.pdf.page, self.pdf.y)]
@@ -1661,6 +1723,14 @@ class HTML2FPDF(HTMLParser):
             self.pdf.char_vpos = CharVPos.LINE
         if tag == "sub":
             self.pdf.char_vpos = CharVPos.LINE
+        if tag == "caption" and self._in_caption:
+            if self._paragraph:
+                self._column.end_paragraph()
+                self._paragraph = None
+            assert self._document_column is not None
+            self._column = self._document_column
+            self._document_column = None
+            self._in_caption = False
         if tag == "title":
             self._in_title = False
         if tag in ("style", "script"):
