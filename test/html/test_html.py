@@ -900,6 +900,31 @@ def test_html_invalid_css_color_is_ignored(caplog, tmp_path, html, plain):
     assert_pdf_equal(pdf, expected, tmp_path)
 
 
+@pytest.mark.parametrize(
+    "html, lowercase",
+    [
+        ('<h1 style="COLOR: #ff0000">a</h1>', '<h1 style="color: #ff0000">a</h1>'),
+        (
+            '<font style="Font-Size: 14pt">text</font>',
+            '<font style="font-size: 14pt">text</font>',
+        ),
+        (
+            '<p style="LINE-HEIGHT: 2">a<br>b</p>',
+            '<p style="line-height: 2">a<br>b</p>',
+        ),
+    ],
+)
+def test_html_css_property_names_are_case_insensitive(tmp_path, html, lowercase):
+    "Like browsers, CSS property names are read without regard to case."
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(html)
+    expected = FPDF()
+    expected.add_page()
+    expected.write_html(lowercase)
+    assert_pdf_equal(pdf, expected, tmp_path)
+
+
 def test_html_preserve_initial_text_color(tmp_path):  # issue 846
     pdf = FPDF()
     pdf.add_page()

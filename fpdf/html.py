@@ -361,7 +361,12 @@ def parse_css_style(style_attr: str) -> dict[str, str]:
         pair = element.split(":")
         if len(pair) == 2 and pair[0] and pair[1]:
             attr, value = pair
-            style[attr.strip()] = value.strip()
+            attr = attr.strip()
+            # Like browsers, property names are case-insensitive: COLOR is color.
+            # Custom properties such as --Main are case-sensitive, so they are kept.
+            if not attr.startswith("--"):
+                attr = attr.lower()
+            style[attr] = value.strip()
     return style
 
 
