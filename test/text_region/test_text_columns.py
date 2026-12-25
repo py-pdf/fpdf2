@@ -299,6 +299,35 @@ def test_tcols_images(tmp_path):
     assert_pdf_equal(pdf, HERE / "tcols_images.pdf", tmp_path)
 
 
+@pytest.mark.parametrize(
+    "image_path",
+    [
+        PNG_DIR / "ac6343a98f8edabfcc6e536dd75aacb0.png",
+        SVG_DIR / "SVG_logo.svg",
+    ],
+)
+def test_tcols_image_with_only_one_dimension(image_path):
+    "The other dimension is computed from the image ratio, as FPDF.image() does"
+
+    def column_image(**kwargs):
+        pdf = FPDF()
+        pdf.add_page()
+        with pdf.text_columns(ncols=2) as cols:
+            cols.image(image_path, **kwargs)
+        return pdf.pages[1].contents
+
+    def page_image(**kwargs):
+        pdf = FPDF()
+        pdf.add_page()
+        pdf.image(image_path, **kwargs)
+        return pdf.pages[1].contents
+
+    assert column_image(width=40) == page_image(w=40)
+    assert column_image(height=20) == page_image(h=20)
+    # An image wider than the column is reduced proportionally:
+    assert column_image(height=200) == column_image(fill_width=True)
+
+
 def test_tcols_no_font():
     pdf = FPDF()
     pdf.add_page()
