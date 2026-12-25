@@ -24,6 +24,8 @@ from .fpdf import FPDF
 
 def _skip_bom(encoding: str) -> str:
     """A byte order mark, which Excel writes in UTF-8 files, is not part of the text."""
+    if encoding == "locale":  # accepted by open(), but not known to codecs
+        encoding = locale.getencoding()
     return "utf-8-sig" if codecs.lookup(encoding).name == "utf-8" else encoding
 
 
