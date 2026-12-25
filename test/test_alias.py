@@ -157,6 +157,18 @@ def test_alias_in_middle_with_shaping(tmp_path):
     assert_pdf_equal(pdf, HERE / "alias_in_middle_with_shaping.pdf", tmp_path)
 
 
+def test_adjacent_aliases_with_shaping():
+    """Both page counts are printed, whether they fit on the same line or not."""
+    pdf = fpdf.FPDF()
+    pdf.add_font("Quicksand", style="", fname=HERE / "fonts" / "Quicksand-Regular.otf")
+    pdf.add_page()
+    pdf.set_font("Quicksand", size=24)
+    pdf.set_text_shaping(True)
+    for width in (pdf.epw, pdf.get_string_width("{nb}") + 2 * pdf.c_margin):
+        pdf.multi_cell(w=width, text="{nb}{nb}", new_x="LMARGIN", new_y="NEXT")
+    assert pdf.pages[1].contents.count(b"::placeholder:") == 4
+
+
 def test_alias_in_middle_with_shaping_many_pages(tmp_path):
     pdf = fpdf.FPDF()
     pdf.add_font("Quicksand", style="", fname=HERE / "fonts" / "Quicksand-Regular.otf")
