@@ -1,7 +1,10 @@
+from io import BytesIO
 from pathlib import Path
 
+from pypdf import PdfReader
+
 from fpdf import FPDF
-from fpdf.enums import XPos, YPos
+from fpdf.enums import EncryptionMethod, XPos, YPos
 from test.conftest import assert_pdf_equal
 
 import pytest
@@ -212,3 +215,20 @@ def test_unset_destinations_error():
 
     # Verify error message contains the missing destination name
     assert "missing-destination" in str(excinfo.value)
+
+
+@pytest.mark.parametrize("encryption_method", (None, *EncryptionMethod))
+def test_named_destinations_are_sorted(encryption_method):
+    # ISO 32000-1, 7.9.6: the keys of a name tree are sorted in lexical order
+    pdf = FPDF()
+    if encryption_method is not None:
+        pdf.set_encryption(owner_password="fpdf2", encryption_method=encryption_method)
+    pdf.add_page()
+    names = ["zeta", "part", "part #1", "ภาค", "é", "a(b", "aZ", "aé", "b"]
+    for name in names:
+        pdf.set_link(name=name)
+    reader = PdfReader(BytesIO(pdf.output()))
+    keys = reader.trailer["/Root"]["/Names"]["/Dests"]["/Names"][::2]
+    assert sorted(keys) == sorted(names)
+    raw_keys = [key.original_bytes for key in keys]
+    assert raw_keys == sorted(raw_keys)
