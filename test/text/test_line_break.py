@@ -6,7 +6,7 @@ from fpdf.line_break import (
     TextLine,
     TotalPagesSubstitutionFragment,
 )
-from fpdf.enums import Align, CharVPos
+from fpdf.enums import Align, CharVPos, WrapMode
 from fpdf.graphics_state import GraphicsState
 
 import pytest
@@ -1546,3 +1546,36 @@ def test_character_wider_than_line_raises():
             if multi_line_break.get_line() is None:
                 break
     assert "Not enough horizontal space" in str(error.value)
+
+
+def test_character_wider_than_line_raises_in_char_wrapmode():
+    """multi_cell(wrapmode="CHAR") in a column narrower than one glyph never returned."""
+    char_width = 50
+    test_width = 20
+    alphabet = {
+        "normal": {"x": char_width, "y": char_width},
+    }
+    fragments = [
+        FxFragment(
+            "xy", gs_with_font(_gs_normal, alphabet["normal"]), 1, None, alphabet
+        )
+    ]
+    multi_line_break = MultiLineBreak(
+        fragments, test_width, [0, 0], wrapmode=WrapMode.CHAR
+    )
+    with pytest.raises(FPDFException) as error:
+        for _ in range(10):
+            if multi_line_break.get_line() is None:
+                break
+    assert "Not enough horizontal space" in str(error.value)
+
+
+def test_write_char_wrapmode_wraps_when_remaining_width_is_narrow():
+    """The room left on the current line may be narrower than one character."""
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    pdf.set_x(pdf.w - pdf.r_margin - 1)
+    pdf.write(text="WWW", wrapmode="CHAR")
+    assert pdf.get_x() > pdf.l_margin
+    assert pdf.get_y() > pdf.t_margin

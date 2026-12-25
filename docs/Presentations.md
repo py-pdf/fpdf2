@@ -13,7 +13,7 @@ until when the viewer application automatically advances to the next page:
 ```python
 from fpdf import FPDF
 
-pdf = fpdf.FPDF()
+pdf = FPDF()
 pdf.set_font("Helvetica", size=120)
 pdf.add_page(duration=3)
 pdf.cell(text="Page 1")
@@ -36,7 +36,7 @@ from another page to the given page during a presentation:
 from fpdf import FPDF
 from fpdf.transitions import *
 
-pdf = fpdf.FPDF()
+pdf = FPDF()
 pdf.set_font("Helvetica", size=120)
 pdf.add_page()
 pdf.text(x=40, y=150, text="Page 0")

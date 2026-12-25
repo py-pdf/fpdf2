@@ -5,6 +5,7 @@ from fpdf.fpdf import FPDF
 from fpdf.template import FlexTemplate
 from ..conftest import assert_pdf_equal
 from test.template.charwrap_test_elements import elements as charwrap_elements
+import pytest
 
 HERE = Path(__file__).resolve().parent
 
@@ -497,6 +498,643 @@ def test_flextemplate_elements(tmp_path):
     assert_pdf_equal(pdf, HERE / "flextemplate_elements.pdf", tmp_path)
 
 
+def test_flextempalte_floating(tmp_path):
+    a = "2026-10-10"
+    b = "S0000"
+    c = ("test " * 50).strip()
+
+    pdf_mc = FPDF()
+    pdf_mc.add_page()
+
+    pdf_mc.set_font("helvetica", size=12)
+    pdf_mc.set_left_margin(20)
+
+    pdf_mc.set_xy(20, 10)
+    pdf_mc.multi_cell(text=a, w=115, h=5, align="L", new_y="TOP")
+
+    pdf_mc.set_x(80)
+    pdf_mc.multi_cell(w=110.0, h=5.0, align="R", text=b, new_x="LMARGIN", new_y="NEXT")
+    #
+    pdf_mc.multi_cell(text=c, w=170, h=5, align="L", new_x="LEFT", new_y="NEXT")
+    pdf_mc.multi_cell(text="", w=12, h=5, align="L", new_x="LMARGIN", new_y="NEXT")
+    pdf_mc.multi_cell(
+        text="LMARING", w=30, h=5, align="L", new_x="CENTER", new_y="NEXT"
+    )
+    pdf_mc.multi_cell(text="CENTER", w=30, h=5, align="L", new_x="END", new_y="NEXT")
+    pdf_mc.multi_cell(text="END", w=30, h=5, align="L", new_x="RIGHT", new_y="NEXT")
+    pdf_mc.multi_cell(text="RIGHT", w=30, h=5, align="L", new_x="START", new_y="NEXT")
+    pdf_mc.multi_cell(text="START", w=30, h=5, align="L", new_x="LEFT", new_y="NEXT")
+    pdf_mc.multi_cell(text="LEFT", w=30, h=5, align="L", new_x="RMARGIN", new_y="NEXT")
+    pdf_mc.multi_cell(
+        text="RMARGIN", w=30, h=5, align="L", new_x="LMARGIN", new_y="NEXT"
+    )
+
+    pdf_mc.multi_cell(text="LMARING", w=30, h=5, align="L", new_x="END", new_y="TOP")
+    pdf_mc.multi_cell(text="TOP", w=10, h=5, align="L", new_x="END", new_y="LAST")
+    pdf_mc.multi_cell(text="LAST", w=10, h=5, align="L", new_x="END", new_y="LAST")
+
+    elements = [
+        {
+            "name": "a",
+            "type": "T",
+            "x1": 20,
+            "y1": 10,
+            "w": 115,
+            "h": 5.0,
+            "font": "helvetica",
+            "size": 12.0,
+            "bold": 0,
+            "italic": 0,
+            "underline": 0,
+            "align": "L",
+            "text": a,
+            "priority": 2,
+            "multiline": False,
+        },
+        {
+            "name": "b",
+            "type": "T",
+            "x1": 80.0,
+            "w": 110,
+            "h": 5,
+            "font": "helvetica",
+            "size": 12.0,
+            "bold": 0,
+            "italic": 0,
+            "underline": 0,
+            "align": "R",
+            "text": b,
+            "priority": 2,
+            "multiline": False,
+            "new_x": "LMARGIN",
+            "new_y": "NEXT",
+        },
+        {
+            "name": "c",
+            "type": "T",
+            "w": 170,
+            "h": 5,
+            "font": "helvetica",
+            "size": 12.0,
+            "bold": 0,
+            "italic": 0,
+            "underline": 0,
+            "align": "L",
+            "text": c,
+            "priority": 2,
+            "multiline": True,
+            "wrapmode": "WORD",
+            "new_x": "LMARGIN",
+            "new_y": "NEXT",
+        },
+        {
+            "name": "xxx",
+            "type": "T",
+            "w": 170,
+            "h": 5,
+            "font": "helvetica",
+            "size": 12.0,
+            "bold": 0,
+            "italic": 0,
+            "underline": 0,
+            "align": "L",
+            "text": "",
+            "priority": 2,
+            "multiline": False,
+            "new_x": "LMARGIN",
+            "new_y": "NEXT",
+        },
+        {
+            "name": "d",
+            "type": "T",
+            "w": 30,
+            "h": 5,
+            "font": "helvetica",
+            "size": 12.0,
+            "bold": 0,
+            "italic": 0,
+            "underline": 0,
+            "align": "L",
+            "text": "LMARGIN",
+            "priority": 2,
+            "multiline": False,
+            "new_x": "CENTER",
+            "new_y": "NEXT",
+        },
+        {
+            "name": "d",
+            "type": "T",
+            "w": 30,
+            "h": 5,
+            "font": "helvetica",
+            "size": 12.0,
+            "bold": 0,
+            "italic": 0,
+            "underline": 0,
+            "align": "L",
+            "text": "CENTER",
+            "priority": 2,
+            "multiline": False,
+            "new_x": "END",
+            "new_y": "NEXT",
+        },
+        {
+            "name": "d",
+            "type": "T",
+            "w": 30,
+            "h": 5,
+            "font": "helvetica",
+            "size": 12.0,
+            "bold": 0,
+            "italic": 0,
+            "underline": 0,
+            "align": "L",
+            "text": "END",
+            "priority": 2,
+            "multiline": False,
+            "new_x": "RIGHT",
+            "new_y": "NEXT",
+        },
+        {
+            "name": "d",
+            "type": "T",
+            "w": 30,
+            "h": 5,
+            "font": "helvetica",
+            "size": 12.0,
+            "bold": 0,
+            "italic": 0,
+            "underline": 0,
+            "align": "L",
+            "text": "RIGHT",
+            "priority": 2,
+            "multiline": False,
+            "new_x": "START",
+            "new_y": "NEXT",
+        },
+        {
+            "name": "d",
+            "type": "T",
+            "w": 30,
+            "h": 5,
+            "font": "helvetica",
+            "size": 12.0,
+            "bold": 0,
+            "italic": 0,
+            "underline": 0,
+            "align": "L",
+            "text": "START",
+            "priority": 2,
+            "multiline": False,
+            "new_x": "LEFT",
+            "new_y": "NEXT",
+        },
+        {
+            "name": "d",
+            "type": "T",
+            "w": 30,
+            "h": 5,
+            "font": "helvetica",
+            "size": 12.0,
+            "bold": 0,
+            "italic": 0,
+            "underline": 0,
+            "align": "L",
+            "text": "LEFT",
+            "priority": 2,
+            "multiline": False,
+            "new_x": "RMARGIN",
+            "new_y": "NEXT",
+        },
+        {
+            "name": "d",
+            "type": "T",
+            "w": 30,
+            "h": 5,
+            "font": "helvetica",
+            "size": 12.0,
+            "bold": 0,
+            "italic": 0,
+            "underline": 0,
+            "align": "L",
+            "text": "RMARGIN",
+            "priority": 2,
+            "multiline": False,
+            "new_x": "LMARGIN",
+            "new_y": "NEXT",
+        },
+        {
+            "name": "d",
+            "type": "T",
+            "w": 30,
+            "h": 5,
+            "font": "helvetica",
+            "size": 12.0,
+            "bold": 0,
+            "italic": 0,
+            "underline": 0,
+            "align": "L",
+            "text": "LMARGIN",
+            "priority": 2,
+            "multiline": True,
+            "new_x": "END",
+            "new_y": "TOP",
+        },
+        {
+            "name": "d",
+            "type": "T",
+            "w": 10,
+            "h": 5,
+            "font": "helvetica",
+            "size": 12.0,
+            "bold": 0,
+            "italic": 0,
+            "underline": 0,
+            "align": "L",
+            "text": "TOP",
+            "priority": 2,
+            "multiline": True,
+            "new_x": "END",
+            "new_y": "LAST",
+        },
+        {
+            "name": "d",
+            "type": "T",
+            "w": 10,
+            "h": 5,
+            "font": "helvetica",
+            "size": 12.0,
+            "bold": 0,
+            "italic": 0,
+            "underline": 0,
+            "align": "L",
+            "text": "LAST",
+            "priority": 2,
+            "multiline": True,
+            "new_x": "END",
+            "new_y": "NEXT",
+        },
+    ]
+
+    pdf_temp = FPDF()
+    pdf_temp.add_page()
+    pdf_temp.set_font("helvetica", size=12)
+    pdf_temp.set_left_margin(20)
+
+    f = FlexTemplate(pdf_temp, elements=elements)
+    f.render()
+
+    assert_pdf_equal(pdf_temp, HERE / "flextemplate_floating_template.pdf", tmp_path)
+    assert_pdf_equal(pdf_mc, HERE / "flextemplate_floating_multicell.pdf", tmp_path)
+    # the following test does not work even though the two pdfs are visually
+    # equal. In the template case, the output is wrapped by "q" ... "Q"
+    # used to store the and restore the graphics state.
+    # assert_pdf_equal(pdf_temp, pdf_mc, tmp_path)
+
+    pdf_csv = FPDF()
+    pdf_csv.add_page()
+    pdf_csv.set_font("helvetica", size=12)
+    pdf_csv.set_left_margin(20)
+    t = FlexTemplate(pdf_csv)
+    t.parse_csv(HERE / "template_floating.csv", delimiter=";")
+    t.render()
+    assert_pdf_equal(pdf_csv, HERE / "flextemplate_floating_template.pdf", tmp_path)
+
+
+def test_flextemplate_elements_scale(tmp_path):
+    grid_elements = (
+        dict(name="v02", type="L", x1=20, y1=20, x2=20, y2=280),
+        dict(name="v04", type="L", x1=40, y1=20, x2=40, y2=280),
+        dict(name="v06", type="L", x1=60, y1=20, x2=60, y2=280),
+        dict(name="v08", type="L", x1=80, y1=20, x2=80, y2=280),
+        dict(name="v10", type="L", x1=100, y1=20, x2=100, y2=280),
+        dict(name="v12", type="L", x1=120, y1=20, x2=120, y2=280),
+        dict(name="v14", type="L", x1=140, y1=20, x2=140, y2=280),
+        dict(name="v15", type="L", x1=160, y1=20, x2=160, y2=280),
+        dict(name="v18", type="L", x1=180, y1=20, x2=180, y2=280),
+        dict(name="h02", type="L", x1=20, y1=20, x2=180, y2=20),
+        dict(name="h04", type="L", x1=20, y1=40, x2=180, y2=40),
+        dict(name="h06", type="L", x1=20, y1=60, x2=180, y2=60),
+        dict(name="h08", type="L", x1=20, y1=80, x2=180, y2=80),
+        dict(name="h10", type="L", x1=20, y1=100, x2=180, y2=100),
+        dict(name="h12", type="L", x1=20, y1=120, x2=180, y2=120),
+        dict(name="h14", type="L", x1=20, y1=140, x2=180, y2=140),
+        dict(name="h16", type="L", x1=20, y1=160, x2=180, y2=160),
+        dict(name="h18", type="L", x1=20, y1=180, x2=180, y2=180),
+        dict(name="h20", type="L", x1=20, y1=200, x2=180, y2=200),
+        dict(name="h22", type="L", x1=20, y1=220, x2=180, y2=220),
+        dict(name="h24", type="L", x1=20, y1=240, x2=180, y2=240),
+        dict(name="h26", type="L", x1=20, y1=260, x2=180, y2=260),
+        dict(name="h28", type="L", x1=20, y1=280, x2=180, y2=280),
+    )
+
+    text_elements_abs = (
+        dict(
+            name="t",
+            type="T",
+            x1=0,
+            y1=0,
+            x2=10,
+            y2=4,
+            text="text0",
+            background=0xFFFF00,
+        ),
+        dict(
+            name="t2",
+            type="T",
+            x1=20,
+            y1=0,
+            x2=30,
+            y2=4,
+            text="text2",
+            background=0xFFBB00,
+        ),
+        dict(
+            name="t3",
+            type="T",
+            x1=00,
+            y1=30,
+            x2=10,
+            y2=34,
+            text="text3",
+            background=0xBBBF00,
+            rotate=10,
+        ),
+    )
+    ml_elements_abs = (
+        dict(
+            name="ml",
+            type="T",
+            x1=0,
+            y1=0,
+            x2=15,
+            y2=4,
+            text="Lorem ipsum dolor sit amet",
+            multiline=True,
+        ),
+        dict(
+            name="ml2",
+            type="T",
+            x1=20,
+            y1=0,
+            x2=35,
+            y2=4,
+            text="Lorem ipsum dolor sit amet",
+            multiline=True,
+        ),
+        dict(
+            name="ml3",
+            type="T",
+            x1=00,
+            y1=30,
+            x2=15,
+            y2=34,
+            text="Lorem ipsum dolor sit amet",
+            multiline=True,
+            rotate=10,
+        ),
+    )
+
+    text_elements = (
+        dict(
+            name="t",
+            type="T",
+            x1=0,
+            y1=0,
+            w=10,
+            h=4,
+            text="text0",
+            background=0xFFFF00,
+            new_y="TOP",
+        ),
+        dict(
+            name="t2",
+            type="T",
+            x1=20,
+            w=10,
+            h=4,
+            text="text2",
+            background=0xFFBB00,
+            new_x="LMARGIN",
+            new_y="NEXT",
+        ),
+        dict(
+            name="t3",
+            type="T",
+            y1=30,
+            w=10,
+            h=4,
+            text="text3",
+            background=0xBBBF00,
+            rotate=10,
+            new_x="END",
+            new_y="TOP",
+        ),
+    )
+    ml_elements = (
+        dict(
+            name="ml",
+            type="T",
+            x1=0,
+            y1=0,
+            w=15,
+            h=4,
+            text="Lorem ipsum dolor sit amet",
+            multiline=True,
+            new_y="TOP",
+        ),
+        dict(
+            name="ml2",
+            type="T",
+            x1=20,
+            w=15,
+            h=4,
+            text="Lorem ipsum dolor sit amet",
+            multiline=True,
+            new_x="LMARGIN",
+        ),
+        dict(
+            name="ml3",
+            type="T",
+            y1=30,
+            w=15,
+            h=4,
+            text="Lorem ipsum dolor sit amet",
+            multiline=True,
+            rotate=10,
+            new_x="END",
+            new_y="TOP",
+        ),
+    )
+
+    pdf_abs = FPDF()
+    grid_t = FlexTemplate(pdf_abs, grid_elements)
+    pdf_abs.add_page()
+    grid_t.render()
+    text_t = FlexTemplate(pdf_abs, text_elements_abs)
+    text_t.render(offsetx=40, offsety=40)
+    text_t.render(offsetx=40, offsety=100, rotate=30)
+    text_t.render(offsetx=80, offsety=200, rotate=45)
+    pdf_abs.add_page()
+    grid_t.render()
+    ml_t = FlexTemplate(pdf_abs, ml_elements_abs)
+    ml_t.render(offsetx=40, offsety=40)
+    ml_t.render(offsetx=40, offsety=100, rotate=30)
+    ml_t.render(offsetx=80, offsety=200, rotate=45)
+
+    assert_pdf_equal(pdf_abs, HERE / "flextemplate_float_scaled_abs.pdf", tmp_path)
+
+    pdf_rel = FPDF()
+    pdf_rel.set_left_margin(0)
+    pdf_rel.set_top_margin(0)
+    grid_t = FlexTemplate(pdf_rel, grid_elements)
+    pdf_rel.add_page()
+    grid_t.render()
+    text_t = FlexTemplate(pdf_rel, text_elements)
+    text_t.render(offsetx=40, offsety=40)
+    text_t.render(offsetx=40, offsety=100, rotate=30)
+    text_t.render(offsetx=80, offsety=200, rotate=45)
+    pdf_rel.add_page()
+    grid_t.render()
+    ml_t = FlexTemplate(pdf_rel, ml_elements)
+    ml_t.render(offsetx=40, offsety=40)
+    ml_t.render(offsetx=40, offsety=100, rotate=30)
+    ml_t.render(offsetx=80, offsety=200, rotate=45)
+
+    assert_pdf_equal(pdf_rel, HERE / "flextemplate_float_scaled_rel.pdf", tmp_path)
+
+    assert_pdf_equal(pdf_abs, pdf_rel, tmp_path)
+
+
+def test_flextemplate_floating_rotation(tmp_path):
+    elements_abs = [
+        {
+            "name": "text!",
+            "type": "T",
+            "x1": 40,
+            "y1": 10,
+            "x2": 60,
+            "y2": 15,
+            "text": "rotatapalooza!",
+            "rotate": -15.0,
+        },
+        {
+            "name": "multi",
+            "type": "T",
+            "x1": 80,
+            "y1": 10,
+            "x2": 100,
+            "y2": 15,
+            "text": "Lorem ipsum dolor sit amet, consectetur adipisici elit",
+            "rotate": 90.0,
+            "background": 0xEEFFFF,
+            "multiline": True,
+        },
+    ]
+    elements_rel = [
+        {
+            "name": "text!",
+            "type": "T",
+            "x1": 40,
+            "y1": 10,
+            "w": 40,
+            "h": 5,
+            "text": "rotatapalooza!",
+            "rotate": -15.0,
+            "new_x": "RIGHT",
+            "new_y": "TOP",
+        },
+        {
+            "name": "multi",
+            "type": "T",
+            # "x1": 80,
+            # "y1": 10,
+            "w": 20,
+            "h": 5,
+            "text": "Lorem ipsum dolor sit amet, consectetur adipisici elit",
+            "rotate": 90.0,
+            "background": 0xEEFFFF,
+            "multiline": True,
+        },
+    ]
+
+    pdf_abs = FPDF()
+    pdf_abs.add_page()
+    pdf_abs.set_font("courier", size=10)
+    templ = FlexTemplate(pdf_abs, elements_abs)
+    templ.render(offsetx=100, offsety=100, rotate=5)
+    pdf_abs.add_page()
+    scale = 1.2
+    for i in range(0, 360, 6):
+        templ.render(offsetx=100, offsety=130, rotate=i, scale=scale)
+        scale -= 0.01
+    assert_pdf_equal(pdf_abs, HERE / "flextemplate_rotation_abs.pdf", tmp_path)
+
+    pdf_rel = FPDF()
+    pdf_rel.add_page()
+    pdf_rel.set_font("courier", size=10)
+    templ = FlexTemplate(pdf_rel, elements_rel)
+    templ.render(offsetx=100, offsety=100, rotate=5)
+    pdf_rel.add_page()
+    scale = 1.2
+    for i in range(0, 360, 6):
+        templ.render(offsetx=100, offsety=130, rotate=i, scale=scale)
+        scale -= 0.01
+    assert_pdf_equal(pdf_rel, HERE / "flextemplate_rotation_rel.pdf", tmp_path)
+
+    assert_pdf_equal(pdf_abs, pdf_rel, tmp_path)
+
+
+def test_flextempalte_floating_scaled(tmp_path):
+    elements = [
+        {
+            "name": "xxx",
+            "type": "T",
+            "w": 170,
+            "h": 5,
+            "font": "helvetica",
+            "size": 12.0,
+            "bold": 0,
+            "italic": 0,
+            "underline": 0,
+            "align": "L",
+            "text": "cursor",
+            "priority": 2,
+            "multiline": False,
+            "new_x": "LEFT",
+            "new_y": "NEXT",
+        },
+        {
+            "name": "d",
+            "type": "T",
+            "w": 30,
+            "h": 5,
+            "font": "helvetica",
+            "size": 12.0,
+            "bold": 0,
+            "italic": 0,
+            "underline": 0,
+            "align": "L",
+            "text": "LEFT",
+            "priority": 2,
+            "multiline": False,
+        },
+    ]
+
+    pdf_temp = FPDF()
+    pdf_temp.add_page()
+    pdf_temp.set_font("helvetica", size=12)
+    pdf_temp.set_left_margin(20)
+    pdf_temp.set_y(50)
+
+    f = FlexTemplate(pdf_temp, elements=elements)
+    f.render(scale=2.0)
+
+    assert_pdf_equal(
+        pdf_temp, HERE / "flextemplate_floating_template_scaled.pdf", tmp_path
+    )
+
+
 def test_flextemplate_leak(tmp_path):  # issue #570
     # rendering a template should not change the current graphics context.
     pdf = FPDF()
@@ -716,3 +1354,387 @@ def test_flextemplate_keep_aspect_ratio_badinput():
     pdf = FPDF()
     with raises(TypeError):
         FlexTemplate(pdf, tmpl)
+
+
+def test_y_pos_of_multiline():
+    pdf = FPDF()
+    pdf.add_page()
+    FlexTemplate(
+        pdf,
+        elements=[
+            {
+                "name": "text",
+                "type": "T",
+                "x1": 20,
+                "y1": 50,
+                "x2": 80,
+                "y2": 55,
+                "text": "one\ntwo",
+                "multiline": True,
+            }
+        ],
+    ).render()
+
+    assert pdf.get_x() == pytest.approx(80.0)
+    assert pdf.get_y() == pytest.approx(60.0)
+
+
+def test_xy_pos_for_non_text_template():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_xy(30, 40)
+    FlexTemplate(
+        pdf,
+        elements=[
+            {
+                "name": "line",
+                "type": "L",
+                "x1": 0,
+                "y1": 0,
+                "x2": 10,
+                "y2": 10,
+            }
+        ],
+    ).render(offsetx=10, offsety=20, scale=2)
+
+    assert pdf.get_x() == pytest.approx(30.0)
+    assert pdf.get_y() == pytest.approx(40.0)
+
+
+def test_xy_pos_for_empty_absolute_text():
+    # An empty legacy (absolute) text element is skipped and must not
+    # move the cursor, even when scale and offsets are applied.
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica")
+    pdf.set_xy(20, 30)
+    FlexTemplate(
+        pdf,
+        elements=[
+            {
+                "name": "blank",
+                "type": "T",
+                "x1": 10,
+                "y1": 10,
+                "x2": 50,
+                "y2": 20,
+                "text": "",
+            }
+        ],
+    ).render(offsetx=40, offsety=50, scale=2)
+
+    assert pdf.get_x() == pytest.approx(20.0)
+    assert pdf.get_y() == pytest.approx(30.0)
+
+
+def test_xy_pos_after_skipped_relative_text():
+    # A skipped (empty) relative text element must not consume the initial
+    # scaling/offset of the cursor: the next rendered element still starts
+    # at the scaled and offset cursor position.
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica")
+    pdf.set_xy(20, 30)
+    FlexTemplate(
+        pdf,
+        elements=[
+            {"name": "blank", "type": "T", "w": 10, "h": 5, "text": ""},
+            {"name": "text", "type": "T", "w": 10, "h": 5, "text": "x", "priority": 1},
+        ],
+    ).render(offsetx=40, offsety=50, scale=2)
+
+    # start at (20 * 2 + 40, 30 * 2 + 50), then move right by w * scale
+    assert pdf.get_x() == pytest.approx(100.0)
+    assert pdf.get_y() == pytest.approx(110.0)
+
+
+@pytest.mark.parametrize(
+    "elements, expected_cell_xy",
+    [
+        # only x1 given: x from x1, y from the scaled/offset cursor
+        (
+            [{"name": "a", "type": "T", "x1": 10, "w": 20, "h": 5, "text": "x"}],
+            (10 * 2 + 40, 30 * 2 + 50),
+        ),
+        # only y1 given: x from the scaled/offset cursor, y from y1
+        (
+            [{"name": "a", "type": "T", "y1": 10, "w": 20, "h": 5, "text": "x"}],
+            (20 * 2 + 40, 10 * 2 + 50),
+        ),
+        # a skipped blank absolute element must not consume the cursor scaling
+        (
+            [
+                {
+                    "name": "b",
+                    "type": "T",
+                    "x1": 10,
+                    "y1": 10,
+                    "x2": 50,
+                    "y2": 20,
+                    "text": "",
+                },
+                {
+                    "name": "a",
+                    "type": "T",
+                    "x1": 10,
+                    "w": 20,
+                    "h": 5,
+                    "text": "x",
+                    "priority": 1,
+                },
+            ],
+            (10 * 2 + 40, 30 * 2 + 50),
+        ),
+    ],
+    ids=["x1_only", "y1_only", "blank_abs_then_x1_only"],
+)
+def test_xy_pos_partially_relative_text(elements, expected_cell_xy):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica")
+    pdf.set_xy(20, 30)
+    cells = []
+    orig_cell = pdf.cell
+
+    def spy_cell(*args, **kwargs):
+        cells.append((pdf.get_x(), pdf.get_y(), kwargs["w"], kwargs["h"]))
+        return orig_cell(*args, **kwargs)
+
+    pdf.cell = spy_cell
+    FlexTemplate(pdf, elements=elements).render(offsetx=40, offsety=50, scale=2)
+
+    assert len(cells) == 1
+    x, y, w, h = cells[0]
+    assert (x, y) == pytest.approx(expected_cell_xy)
+    assert (w, h) == pytest.approx((40, 10))
+    assert pdf.get_x() == pytest.approx(expected_cell_xy[0] + 40)
+    assert pdf.get_y() == pytest.approx(expected_cell_xy[1])
+
+
+def test_split_multicell_cursor_dependent_size():
+    pdf = FPDF()
+    pdf.add_page()
+    templ = FlexTemplate(
+        pdf,
+        elements=[
+            # x2 without x1: width depends on the cursor x position
+            {
+                "name": "no_x1",
+                "type": "T",
+                "x2": 80,
+                "h": 5,
+                "font": "helvetica",
+                "size": 10,
+            },
+            # y2 without y1: height depends on the cursor y position
+            {
+                "name": "no_y1",
+                "type": "T",
+                "w": 60,
+                "y2": 80,
+                "font": "helvetica",
+                "size": 10,
+            },
+            # neither h nor y2: default line height, not cursor dependent
+            {"name": "no_h", "type": "T", "w": 60, "font": "helvetica", "size": 10},
+            # w and h: size is fully defined
+            {
+                "name": "w_h",
+                "type": "T",
+                "w": 60,
+                "h": 5,
+                "font": "helvetica",
+                "size": 10,
+            },
+        ],
+    )
+    with raises(ValueError, match="'x1' and 'x2'"):
+        templ.split_multicell("some text", "no_x1")
+    with raises(ValueError, match="'y1' and 'y2'"):
+        templ.split_multicell("some text", "no_y1")
+    assert templ.split_multicell("some text", "w_h") == ["some text"]
+    assert len(templ.split_multicell("some text " * 20, "no_h")) > 1
+
+
+@pytest.mark.parametrize(
+    "new_x, new_y",
+    [
+        ("LMARGIN", "TMARGIN"),
+        ("lmargin", "tmargin"),
+        ("LMargin", "TMargin"),
+    ],
+)
+def test_xy_pos_margin_values_case_insensitive(new_x, new_y):
+    # FPDF.cell() accepts new_x/new_y case-insensitively,
+    # the offsets must be applied for all spellings.
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica")
+    FlexTemplate(
+        pdf,
+        elements=[
+            {
+                "name": "text",
+                "type": "T",
+                "x1": 0,
+                "y1": 0,
+                "w": 20,
+                "h": 5,
+                "text": "x",
+                "new_x": new_x,
+                "new_y": new_y,
+            }
+        ],
+    ).render(offsetx=30, offsety=40)
+
+    assert pdf.get_x() == pytest.approx(pdf.l_margin + 30)
+    assert pdf.get_y() == pytest.approx(pdf.t_margin + 40)
+
+
+def _spy_text_calls(pdf):
+    """Record (method, x, y, w, h) of every outermost, non dry-run
+    cell()/multi_cell() call."""
+    calls = []
+    depth = [0]  # multi_cell(dry_run=True) calls itself again internally
+    for name in ("cell", "multi_cell"):
+        orig = getattr(pdf, name)
+
+        def spy(*args, _orig=orig, _name=name, **kwargs):
+            if depth[0] == 0 and not kwargs.get("dry_run"):
+                calls.append(
+                    (_name, pdf.get_x(), pdf.get_y(), kwargs["w"], kwargs["h"])
+                )
+            depth[0] += 1
+            try:
+                return _orig(*args, **kwargs)
+            finally:
+                depth[0] -= 1
+
+        setattr(pdf, name, spy)
+    return calls
+
+
+@pytest.mark.parametrize(
+    "element, expected_method, expected_w",
+    [
+        # no w/x2: single line cell fits the text width
+        ({"x1": 10}, "cell", None),
+        ({}, "cell", None),
+        # no w/x2: multi_cell extends up to the right margin
+        ({"multiline": True}, "multi_cell", 0),
+        ({"multiline": False}, "cell", 0),
+        # given w is used as is
+        ({"w": 20}, "cell", 20),
+    ],
+    ids=["x1_only", "relative", "multiline", "trimmed", "w_only"],
+)
+def test_text_size_defaults_without_w_h(element, expected_method, expected_w):
+    # Without h/y2 (resp. w/x2) the size of a cursor-relative text element
+    # must fall back to the defaults of cell()/multi_cell(), not be computed
+    # relative to coordinate 0 (which gave negative sizes).
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica")
+    pdf.set_xy(20, 100)
+    calls = _spy_text_calls(pdf)
+    FlexTemplate(
+        pdf, elements=[{"name": "a", "type": "T", "text": "Hello", **element}]
+    ).render()
+
+    assert len(calls) == 1
+    method, _, y, w, h = calls[0]
+    assert method == expected_method
+    assert y == pytest.approx(100)
+    assert w == expected_w
+    assert h is None
+
+
+def test_text_override_with_empty_string_is_skipped():
+    # Blanking an element with default text via template[name] = "" must
+    # skip it, without consuming the initial scaling of the cursor.
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica")
+    pdf.set_xy(20, 30)
+    templ = FlexTemplate(
+        pdf,
+        elements=[
+            {"name": "a", "type": "T", "w": 10, "h": 5, "text": "default"},
+            {"name": "b", "type": "T", "w": 10, "h": 5, "text": "x", "priority": 1},
+        ],
+    )
+    templ["a"] = ""
+    calls = _spy_text_calls(pdf)
+    templ.render(offsetx=40, offsety=50, scale=2)
+
+    assert [c[1:3] for c in calls] == [pytest.approx((80, 110))]
+
+
+def test_rotation_pivot_of_relative_text():
+    # The rotation pivot of a cursor-relative element is the scaled and
+    # offset cursor position.
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica")
+    pdf.set_xy(20, 30)
+    pivots = []
+    orig_rotation = pdf.rotation
+
+    def spy_rotation(angle, x=None, y=None):
+        pivots.append((angle, x, y))
+        return orig_rotation(angle, x, y)
+
+    pdf.rotation = spy_rotation
+    FlexTemplate(
+        pdf,
+        elements=[
+            {"name": "a", "type": "T", "w": 10, "h": 5, "text": "x", "rotate": 90}
+        ],
+    ).render(offsetx=40, offsety=50, scale=2)
+
+    assert pivots == [(90, pytest.approx(80), pytest.approx(110))]
+
+
+def test_x2_without_x1_scaled():
+    # Without x1, the cell spans from the (scaled) cursor to the scaled x2.
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica")
+    pdf.set_xy(20, 30)
+    calls = _spy_text_calls(pdf)
+    FlexTemplate(
+        pdf, elements=[{"name": "a", "type": "T", "x2": 60, "h": 5, "text": "x"}]
+    ).render(offsetx=10, scale=2)
+
+    _, x, y, w, h = calls[0]
+    assert (x, y) == pytest.approx((50, 60))
+    assert (w, h) == pytest.approx((80, 10))
+    assert pdf.get_x() == pytest.approx(130)
+
+
+def test_relative_text_from_csv(tmp_path):
+    # CSV columns: name;type;x1;y1;x2;y2;font;size;bold;italic;underline;
+    # foreground;background;align;text;priority;multiline;rotate;wrapmode;
+    # keep_aspect_ratio;w;h;new_x;new_y
+    csv_path = tmp_path / "relative.csv"
+    rows = [
+        "a;T;;;;;helvetica;10;0;0;0;0;;L;hello;0;;;;;20;5;lmargin;next",
+        "b;T;;;;;helvetica;10;0;0;0;0;;L;world;1;;;;;20;5;;",
+    ]
+    csv_path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica")
+    pdf.set_xy(20, 30)
+    templ = FlexTemplate(pdf)
+    templ.parse_csv(csv_path, delimiter=";", encoding="utf-8")
+    calls = _spy_text_calls(pdf)
+    templ.render(offsetx=30)
+
+    # "a" starts at the offset cursor; "lmargin" (lower case) gets the offset,
+    # "next" moves below it; "b" (empty new_x/new_y) follows from there.
+    assert [c[1:3] for c in calls] == [
+        pytest.approx((50, 30)),
+        pytest.approx((pdf.l_margin + 30, 35)),
+    ]
+    assert pdf.get_x() == pytest.approx(pdf.l_margin + 30 + 20)
