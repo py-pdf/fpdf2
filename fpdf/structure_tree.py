@@ -100,9 +100,9 @@ class StructElem(PDFObject):
         self.p = parent  # The structure element that is the immediate parent of this one in the structure hierarchy
         self.k = PDFArray(kids)  # The children of this structure element
         # a text string representing it in human-readable form:
-        self.t = None if title is None else PDFString(title)
+        self.t = None if title is None else PDFString(title, encrypt=True)
         # An alternate description of the structure element in human-readable form:
-        self.alt = None if alt is None else PDFString(alt)
+        self.alt = None if alt is None else PDFString(alt, encrypt=True)
         self.pg = None  # A page object on which some or all of the content items designated by the K entry are rendered
         self._page_number = page_number  # private so that it does not get serialized
 

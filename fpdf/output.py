@@ -294,7 +294,7 @@ class PDFCatalog(PDFObject):
     ) -> None:
         super().__init__()
         self.type = Name("Catalog")
-        self.lang = PDFString(lang) if lang else None
+        self.lang = PDFString(lang, encrypt=True) if lang else None
         self.page_layout = page_layout
         self.page_mode = page_mode
         self.viewer_preferences = viewer_preferences
@@ -343,7 +343,7 @@ class PDFOptionalContentGroup(PDFObject):
     def __init__(self, name: str, on_view: bool, on_print: bool) -> None:
         super().__init__()
         self.type = Name("OCG")
-        self.name = PDFString(name)
+        self.name = PDFString(name, encrypt=True)
         # The /Usage entry is applied automatically by the viewer through the
         # /AS usage-application array declared in the catalog's /OCProperties:
         view_state = "ON" if on_view else "OFF"
@@ -472,7 +472,7 @@ class PDFPageLabel:
 
     @property
     def p(self) -> Optional[PDFString]:
-        return PDFString(self._prefix) if self._prefix else None
+        return PDFString(self._prefix, encrypt=True) if self._prefix else None
 
     def __repr__(self) -> str:
         return f"PDFPageLabel({self._style}, {self._prefix}, {self.st})"
@@ -492,8 +492,16 @@ class PDFPageLabel:
                 ret += _page_label_letters(self.st or 1).lower()
         return ret
 
-    def serialize(self) -> dict[str, Any]:
-        return build_obj_dict({key: getattr(self, key) for key in dir(self)})
+    def serialize(
+        self,
+        _security_handler: Optional["StandardSecurityHandler"] = None,
+        _obj_id: Optional[int] = None,
+    ) -> dict[str, Any]:
+        return build_obj_dict(
+            {key: getattr(self, key) for key in dir(self)},
+            _security_handler=_security_handler,
+            _obj_id=_obj_id,
+        )
 
     def get_style(self) -> Optional[PageLabelStyle]:
         return self._style
@@ -743,20 +751,22 @@ class OutputIntentDictionary:
         self.type = Name("OutputIntent")
         self.s = Name(OutputIntentSubType.coerce(subtype).value)
         self.output_condition_identifier = (
-            PDFString(output_condition_identifier)
+            PDFString(output_condition_identifier, encrypt=True)
             if output_condition_identifier
             else None
         )
         self.output_condition = (
-            PDFString(output_condition) if output_condition else None
+            PDFString(output_condition, encrypt=True) if output_condition else None
         )
-        self.registry_name = PDFString(registry_name) if registry_name else None
+        self.registry_name = (
+            PDFString(registry_name, encrypt=True) if registry_name else None
+        )
         self.dest_output_profile = (
             dest_output_profile
             if dest_output_profile and isinstance(dest_output_profile, PDFICCProfile)
             else None
         )
-        self.info = PDFString(info) if info else None
+        self.info = PDFString(info, encrypt=True) if info else None
 
     def serialize(
         self,
@@ -2319,7 +2329,11 @@ class OutputProducer:
 
             if fpdf.embedded_files:
                 file_spec_names = [
-                    f"{PDFString(embedded_file.basename()).serialize()} {embedded_file.file_spec().ref}"
+                    PDFString(embedded_file.basename(), encrypt=True).serialize(
+                        _security_handler=fpdf._security_handler,
+                        _obj_id=catalog_obj.id,
+                    )
+                    + f" {embedded_file.file_spec().ref}"
                     # the keys of a name tree must be sorted by their bytes
                     for embedded_file in sorted(
                         fpdf.embedded_files,
@@ -2371,7 +2385,7 @@ class OutputProducer:
             catalog_obj.names = pdf_dict(names_dict_entries)
 
         page_labels = [
-            f"{i} {pdf_dict(label.serialize())}"
+            f"{i} {pdf_dict(label.serialize(_security_handler=fpdf._security_handler, _obj_id=catalog_obj.id))}"
             for i, page in enumerate(self._iter_pages_in_order())
             if (label := page.get_page_label()) is not None
         ]

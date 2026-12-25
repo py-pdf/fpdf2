@@ -109,7 +109,9 @@ class AnnotationMixin:
             else None
         )
         self.f_s = file_spec
-        self.d_a = default_appearance
+        self.d_a = (
+            PDFString(default_appearance, encrypt=True) if default_appearance else None
+        )
         # Normal appearance stream (/AP << /N ... >>): set to the raw content stream
         # bytes of the Form XObject. An empty bytestring produces a blank appearance,
         # which is a portable way to hide the default icon of an annotation.
@@ -173,6 +175,44 @@ class AnnotationDict(AnnotationMixin):
         return f"AnnotationDict(**{d})"
 
 
+class EmbeddedFileParams:
+    "The /Params dictionary of an embedded file"
+
+    def __init__(
+        self,
+        size: int,
+        creation_date: Optional[datetime] = None,
+        modification_date: Optional[datetime] = None,
+        checksum: Optional[bytes] = None,
+    ) -> None:
+        self.size = size
+        self.creation_date = creation_date
+        self.modification_date = modification_date
+        self.checksum = checksum
+
+    def serialize(
+        self,
+        _security_handler: Optional["StandardSecurityHandler"] = None,
+        _obj_id: Optional[int] = None,
+    ) -> str:
+        params: dict[str, object] = {"/Size": self.size}
+        for key, date in (
+            ("/CreationDate", self.creation_date),
+            ("/ModDate", self.modification_date),
+        ):
+            if date:
+                params[key] = PDFDate(date, with_tz=True, encrypt=True).serialize(
+                    _security_handler=_security_handler, _obj_id=_obj_id
+                )
+        if self.checksum:
+            checksum = self.checksum
+            if _security_handler:
+                assert _obj_id is not None
+                checksum = _security_handler.encrypt_stream(checksum, _obj_id)
+            params["/CheckSum"] = f"<{checksum.hex()}>"
+        return pdf_dict(params)
+
+
 class PDFEmbeddedFile(PDFContentStream):
     def __init__(
         self,
@@ -188,19 +228,17 @@ class PDFEmbeddedFile(PDFContentStream):
     ):
         super().__init__(contents=contents, compress=compress)
         self.type = Name("EmbeddedFile")
-        params: dict[str, object] = {"/Size": len(contents)}
-        if creation_date:
-            params["/CreationDate"] = PDFDate(creation_date, with_tz=True).serialize()
-        if modification_date:
-            params["/ModDate"] = PDFDate(modification_date, with_tz=True).serialize()
+        file_hash: Optional[bytes] = None
         if checksum:
-            file_hash = hashlib.new("md5", usedforsecurity=False)
-            file_hash.update(contents)
-            hash_hex = file_hash.hexdigest()
-            params["/CheckSum"] = f"<{hash_hex}>"
+            file_hash = hashlib.new("md5", contents, usedforsecurity=False).digest()
         if mime_type:
             self.subtype = Name(mime_type)
-        self.params = pdf_dict(params)
+        self.params = EmbeddedFileParams(
+            size=len(contents),
+            creation_date=creation_date,
+            modification_date=modification_date,
+            checksum=file_hash,
+        )
         self._basename: str = basename  # private so that it does not get serialized
         self._desc: str = desc  # private so that it does not get serialized
         self._globally_enclosed: bool = True
@@ -235,10 +273,10 @@ class FileSpec(PDFObject):
     ):
         super().__init__()
         self.type = Name("Filespec")
-        self.f = PDFString(basename)
-        self.u_f = PDFString(basename)
+        self.f = PDFString(basename, encrypt=True)
+        self.u_f = PDFString(basename, encrypt=True)
         if desc:
-            self.desc = PDFString(desc)
+            self.desc = PDFString(desc, encrypt=True)
         if af_relationship:
             self.a_f_relationship = Name(af_relationship.value)
         self._embedded_file = embedded_file
