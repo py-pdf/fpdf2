@@ -26,7 +26,13 @@ from fontTools import subset as ftsubset
 from .annotations import AnnotationDict, PDFAnnotation
 from .drawing import ImageSoftMask, PaintSoftMask
 from .drawing_primitives import Transform
-from .enums import OutputIntentSubType, PageLabelStyle, PDFResourceType, SignatureFlag
+from .enums import (
+    EncryptionMethod,
+    OutputIntentSubType,
+    PageLabelStyle,
+    PDFResourceType,
+    SignatureFlag,
+)
 from .errors import FPDFException
 from .font_type_3 import Type3Font
 from .fonts import CORE_FONTS, CoreFont, TTFFont
@@ -439,6 +445,27 @@ class PDFICCProfile(PDFContentStream):
         super().__init__(contents=contents, compress=True)
         self.n = n
         self.alternate = Name(alternate)
+
+
+def _name_tree_key(
+    name: str, security_handler: Optional["StandardSecurityHandler"]
+) -> bytes:
+    """
+    The bytes of `name` once decrypted by a reader:
+    the keys of a name tree must be sorted by them.
+    """
+    if name.isascii():
+        return name.encode("ascii")
+    if (
+        security_handler
+        and security_handler.encryption_method != EncryptionMethod.NO_ENCRYPTION
+    ):
+        # cf. StandardSecurityHandler.encrypt_string()
+        try:
+            return name.encode("latin-1")
+        except UnicodeEncodeError:
+            pass
+    return BOM_UTF16_BE + name.encode("utf-16-be")
 
 
 def _page_label_letters(n: int) -> str:
@@ -2337,10 +2364,8 @@ class OutputProducer:
                     # the keys of a name tree must be sorted by their bytes
                     for embedded_file in sorted(
                         fpdf.embedded_files,
-                        key=lambda ef: (
-                            ef.basename().encode("ascii")
-                            if ef.basename().isascii()
-                            else BOM_UTF16_BE + ef.basename().encode("utf-16-be")
+                        key=lambda ef: _name_tree_key(
+                            ef.basename(), fpdf._security_handler
                         ),
                     )
                 ]

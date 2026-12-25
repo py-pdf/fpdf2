@@ -401,3 +401,19 @@ def test_encrypt_all_strings(encryption_method):
     params = embedded_file["/Params"]
     assert params["/CreationDate"] == params["/ModDate"] == "D:20240102030405Z"
     assert params["/CheckSum"].original_bytes == md5(b"content").digest()
+
+
+@pytest.mark.parametrize("encryption_method", EncryptionMethod)
+def test_encrypted_embedded_file_names_are_sorted(encryption_method):
+    "The keys of a name tree must be sorted by their bytes once decrypted"
+    pdf = FPDF()
+    pdf.set_encryption(owner_password="fpdf2", encryption_method=encryption_method)
+    pdf.add_page()
+    basenames = ["b.txt", "ภาค.txt", "é.txt", "aé.txt", "a.txt"]
+    for basename in basenames:
+        pdf.embed_file(basename=basename, bytes=b"")
+    reader = PdfReader(BytesIO(pdf.output()))
+    names = reader.trailer["/Root"]["/Names"]["/EmbeddedFiles"]["/Names"][::2]
+    assert sorted(names) == sorted(basenames)
+    raw_names = [name.original_bytes for name in names]
+    assert raw_names == sorted(raw_names)
