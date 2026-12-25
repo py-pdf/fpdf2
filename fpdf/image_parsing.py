@@ -434,6 +434,13 @@ def preload_image(
         _reject_eps_image(name)
         bytes_ = name.tobytes()
         img_hash = hashlib.new("md5", usedforsecurity=False)  # nosec B324
+        # Pillow's raw samples do not describe the shape or how to interpret them.
+        img_hash.update(
+            repr((name.mode, name.size, name.info.get("transparency"))).encode()
+        )
+        if name.palette is not None:
+            img_hash.update(name.palette.mode.encode())
+            img_hash.update(bytes(name.palette.palette))
         img_hash.update(bytes_)
         raster_name, img = img_hash.hexdigest(), name
     elif isinstance(name, (bytes, io.BytesIO)):
