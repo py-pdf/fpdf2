@@ -3509,7 +3509,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             w * self.k,
             h * self.k,
             contents=text,
-            default_appearance=f"({self.draw_color.serialize()} /F{self.current_font.i} {self.font_size_pt:.2f} Tf)",
+            default_appearance=f"{self.draw_color.serialize()} /F{self.current_font.i} {self.font_size_pt:.2f} Tf",
             **kwargs,
         )
         self.pages[self.page].add_annotation(annotation)

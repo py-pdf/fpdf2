@@ -1,13 +1,17 @@
 # pylint: disable=protected-access
+from datetime import datetime, timezone
+from hashlib import md5
+from io import BytesIO
 from os import devnull
 from pathlib import Path
 
 import pytest
+from pypdf import PdfReader
 
 from fpdf import FPDF
 from fpdf.actions import GoToAction
 from fpdf.encryption import StandardSecurityHandler as sh
-from fpdf.enums import AccessPermission, EncryptionMethod
+from fpdf.enums import AccessPermission, EncryptionMethod, OutputIntentSubType
 from fpdf.errors import FPDFException
 from test.conftest import assert_pdf_equal
 
@@ -328,3 +332,88 @@ def test_goto_named_destination(tmp_path):
         HERE / "encryption_goto_named_destination.pdf",
         tmp_path,
     )
+
+
+@pytest.mark.parametrize(
+    "encryption_method",
+    (EncryptionMethod.RC4, EncryptionMethod.AES_128, EncryptionMethod.AES_256),
+)
+def test_encrypt_all_strings(encryption_method):
+    "Readers decrypt every string, so each of them must be encrypted"
+    pdf = FPDF()
+    pdf.set_encryption(
+        owner_password="fpdf2",
+        user_password="user",
+        encryption_method=encryption_method,
+    )
+    pdf.set_lang("en-US")
+    pdf.add_page()
+    pdf.set_page_label(label_style="D", label_prefix="App-")
+    pdf.set_font("Helvetica", size=12)
+    pdf.free_text_annotation("free text", x=10, y=10, w=50, h=10)
+    pdf.image(
+        HERE.parent / "image" / "png_images" / "0839d93f8e77e21acd0ac40a80b14b7b.png",
+        x=10,
+        y=30,
+        w=10,
+        title="image title",
+        alt_text="image description",
+    )
+    with pdf.optional_content(label="Watermark"):
+        pdf.text(x=10, y=60, text="draft")
+    pdf.add_output_intent(
+        OutputIntentSubType.PDFX,
+        output_condition_identifier="CGATS TR 001",
+        output_condition="Offset printing",
+        registry_name="http://www.color.org",
+        info="SWOP",
+    )
+    date = datetime(2024, 1, 2, 3, 4, 5, tzinfo=timezone.utc)
+    pdf.embed_file(
+        basename="invoice.txt",
+        bytes=b"content",
+        desc="An invoice",
+        creation_date=date,
+        modification_date=date,
+        checksum=True,
+    )
+
+    reader = PdfReader(BytesIO(pdf.output()), password="user")
+    catalog = reader.trailer["/Root"]
+    assert catalog["/Lang"] == "en-US"
+    assert reader.page_labels == ["App-1"]
+    assert reader.pages[0]["/Annots"][0]["/DA"] == "0 g /F1 12.00 Tf"
+    struct_elem = catalog["/StructTreeRoot"]["/K"][0]["/K"][0].get_object()
+    assert struct_elem["/T"] == "image title"
+    assert struct_elem["/Alt"] == "image description"
+    assert catalog["/OCProperties"]["/OCGs"][0]["/Name"] == "Watermark"
+    output_intent = catalog["/OutputIntents"][0]
+    assert output_intent["/OutputConditionIdentifier"] == "CGATS TR 001"
+    assert output_intent["/OutputCondition"] == "Offset printing"
+    assert output_intent["/RegistryName"] == "http://www.color.org"
+    assert output_intent["/Info"] == "SWOP"
+    name, file_spec = catalog["/Names"]["/EmbeddedFiles"]["/Names"]
+    file_spec = file_spec.get_object()
+    assert name == file_spec["/F"] == file_spec["/UF"] == "invoice.txt"
+    assert file_spec["/Desc"] == "An invoice"
+    embedded_file = file_spec["/EF"]["/F"]
+    assert embedded_file.get_data() == b"content"
+    params = embedded_file["/Params"]
+    assert params["/CreationDate"] == params["/ModDate"] == "D:20240102030405Z"
+    assert params["/CheckSum"].original_bytes == md5(b"content").digest()
+
+
+@pytest.mark.parametrize("encryption_method", EncryptionMethod)
+def test_encrypted_embedded_file_names_are_sorted(encryption_method):
+    "The keys of a name tree must be sorted by their bytes once decrypted"
+    pdf = FPDF()
+    pdf.set_encryption(owner_password="fpdf2", encryption_method=encryption_method)
+    pdf.add_page()
+    basenames = ["b.txt", "ภาค.txt", "é.txt", "aé.txt", "a.txt"]
+    for basename in basenames:
+        pdf.embed_file(basename=basename, bytes=b"")
+    reader = PdfReader(BytesIO(pdf.output()))
+    names = reader.trailer["/Root"]["/Names"]["/EmbeddedFiles"]["/Names"][::2]
+    assert sorted(names) == sorted(basenames)
+    raw_names = [name.original_bytes for name in names]
+    assert raw_names == sorted(raw_names)
