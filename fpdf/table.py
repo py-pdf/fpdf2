@@ -294,6 +294,12 @@ class Table:
         repeat_headings = (
             self._repeat_headings is TableHeadingsDisplay.ON_TOP_OF_EVERY_PAGE
         )
+        # space taken by the heading rows repeated on top of a new page:
+        repeated_headings_height = (
+            self._outer_border_margin[1]
+            + sum(info.height for info in rows_info[: self._num_heading_rows])
+            + self._gutter_height * max(self._num_heading_rows - 1, 0)
+        )
         self._fpdf.y += self._outer_border_margin[1]
         if len(self.rows) > self._num_heading_rows > 0:
             # We avoid having the heading rows alone on a page - issue #1391
@@ -303,12 +309,16 @@ class Table:
                     rows_info[i].pagebreak_height
                     for i in range(self._num_heading_rows + 1)
                 )
+                + self._gutter_height * self._num_heading_rows
             )
         for i in range(len(self.rows)):
             pagebreak_height = rows_info[i].pagebreak_height
+            # the vertical gutter added above every row but the 1st must fit too,
+            # else the row overflows the page and each of its cells breaks the page
+            gutter_above = self._gutter_height if i > 0 else 0
             # pylint: disable=protected-access
             page_break = self._fpdf._perform_page_break_if_need_be(  # pyright: ignore[reportPrivateUsage]
-                pagebreak_height
+                gutter_above + pagebreak_height
             )
             if (
                 page_break
@@ -321,10 +331,22 @@ class Table:
                 raise ValueError(
                     f"The row with index {i} is too high and cannot be rendered on a single page"
                 )
-            if page_break and repeat_headings and i >= self._num_heading_rows:
+            if (
+                page_break
+                and repeat_headings
+                and i >= self._num_heading_rows
+                # a row too high to fit below the headings is rendered alone,
+                # rather than being split across pages:
+                and not self._fpdf.will_page_break(
+                    repeated_headings_height + gutter_above + pagebreak_height
+                )
+            ):
                 # repeat headings on top:
                 self._fpdf.y += self._outer_border_margin[1]
                 for row_idx in range(self._num_heading_rows):
+                    # same spacing between heading rows as on the 1st page:
+                    if row_idx > 0:
+                        self._fpdf.y += self._gutter_height
                     self._render_table_row(
                         row_idx,
                         rows_info[row_idx],
