@@ -19,6 +19,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 ## [2.9.1] - Not yet released
 ### Added
 * Chinese translation of the [Tuto 7 - Creating PDF/A Documents](https://py-pdf.github.io/fpdf2/Tutorial-zh.html#-pdfa) tutorial section - _cf._ [issue #267](https://github.com/py-pdf/fpdf2/issues/267) - _cf._ [PR #2138](https://github.com/py-pdf/fpdf2/pull/2138) - thanks to @zheng-guannan577*
+* Russian tutorial synced with the English version: new translations of [Tuto 4 - Multi Columns](https://py-pdf.github.io/fpdf2/Tutorial-ru.html), Tuto 5 - Creating Tables and Tuto 7 - Creating PDF/A Documents, plus the sentences missing from Tuto 1, 2 and 3 - _cf._ [issue #267](https://github.com/py-pdf/fpdf2/issues/267) - thanks to @habib095
 * `FPDF.write_html()` makes the `id` of an element, and the `name` of an `<a>`, a named destination, so that `<a href="#...">` links within the document work, like in browsers, instead of raising `FPDFException: Named destination ... was referenced but never set` - thanks to @RavSinghChandan
 * Support cursor-relative positioning of text elements in FlexTemplate. Text elements can now use the current PDF cursor position instead of fixed coordinates. Added `w` and `h` properties to define template element dimensions, and `new_x` and `new_y` properties to control the cursor position after rendering. This simplifies layouts with dynamically sized and multi-line text.
 ### Fixed
