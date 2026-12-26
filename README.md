@@ -424,6 +424,7 @@ This library could only exist thanks to the dedication of many volunteers around
     <tr>
       <td align="center" valign="top" width="14.28%"><a href="https://z4forzubair.github.io/"><img src="https://avatars.githubusercontent.com/u/42717176?v=4&size=100" width="100px" height="100px" alt="Muhammad Zubair"/><br /><sub><b>Muhammad Zubair</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=z4forzubair" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://jelly-raytian.github.io"><img src="https://avatars.githubusercontent.com/u/285009427?v=4&size=100" width="100px" height="100px" alt="RayT"/><br /><sub><b>RayT</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=Jelly-RayTian" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/zuraiz-anjum"><img src="https://avatars.githubusercontent.com/u/218670708?v=4&size=100" width="100px" height="100px" alt="Zuraiz Anjum "/><br /><sub><b>Zuraiz Anjum </b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=zuraiz-anjum" title="Code">💻</a></td>
     </tr>
   </tbody>
 </table>
