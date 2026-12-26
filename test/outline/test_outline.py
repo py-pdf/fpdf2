@@ -9,7 +9,7 @@ from pypdf import PageObject, PdfReader
 
 from fpdf import FPDF, TextStyle, TitleStyle, errors
 from fpdf.enums import Align, MethodReturnValue
-from fpdf.outline import TableOfContents
+from fpdf.outline import OutlineSection, TableOfContents
 
 HERE = Path(__file__).resolve().parent
 
@@ -68,6 +68,22 @@ def test_incoherent_start_section_hierarchy():
     pdf.start_section("Title", level=0)
     with pytest.raises(ValueError):
         pdf.start_section("Subtitle", level=2)
+
+
+def test_toc_use_section_title_styles_without_style_for_level():
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=12)
+    pdf.add_page()
+    toc = TableOfContents(use_section_title_styles=True)
+    pdf.insert_toc_placeholder(toc.render_toc)
+    pdf.start_section("Title")
+    pdf.output()  # no section title style was set: the ToC uses its own text style
+    section_title_style = TextStyle(font_size_pt=20)
+    pdf.set_section_title_styles(section_title_style)
+    title = OutlineSection("Title", 0, 1, None)
+    subtitle = OutlineSection("Subtitle", 1, 1, None)
+    assert toc.get_text_style(pdf, title) is section_title_style
+    assert toc.get_text_style(pdf, subtitle) is toc.text_style
 
 
 def test_start_section_horizontal_alignment(tmp_path):  # issue-1282
