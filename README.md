@@ -427,6 +427,7 @@ This library could only exist thanks to the dedication of many volunteers around
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/zuraiz-anjum"><img src="https://avatars.githubusercontent.com/u/218670708?v=4&size=100" width="100px" height="100px" alt="Zuraiz Anjum "/><br /><sub><b>Zuraiz Anjum </b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=zuraiz-anjum" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/AdamT77"><img src="https://avatars.githubusercontent.com/u/248704068?v=4&size=100" width="100px" height="100px" alt="AdamT77"/><br /><sub><b>AdamT77</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=AdamT77" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/pizzaeaterman10"><img src="https://avatars.githubusercontent.com/u/67970275?v=4&size=100" width="100px" height="100px" alt="Ahnaf Nahiyan"/><br /><sub><b>Ahnaf Nahiyan</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=pizzaeaterman10" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="http://sadiqs.space"><img src="https://avatars.githubusercontent.com/u/24961132?v=4&size=100" width="100px" height="100px" alt="Sadiq Khan"/><br /><sub><b>Sadiq Khan</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=sadiqkhzn" title="Code">💻</a></td>
     </tr>
   </tbody>
 </table>
