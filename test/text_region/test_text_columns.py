@@ -328,6 +328,39 @@ def test_tcols_image_with_only_one_dimension(image_path):
     assert column_image(height=200) == column_image(fill_width=True)
 
 
+@pytest.mark.parametrize(
+    "kwargs", [{}, {"width": 40}, {"height": 20}, {"fill_width": True}]
+)
+@pytest.mark.parametrize("attributes", ["", 'width="10"', 'height="10"'])
+def test_tcols_svg_without_aspect_ratio(tmp_path, attributes, kwargs):
+    svg_path = tmp_path / "no_ratio.svg"
+    svg_path.write_text(
+        f'<svg xmlns="http://www.w3.org/2000/svg" {attributes}>'
+        '<rect width="5" height="5"/></svg>',
+        encoding="utf-8",
+    )
+    pdf = FPDF()
+    pdf.add_page()
+    with pytest.raises(ValueError, match="aspect ratio of .* cannot be determined"):
+        with pdf.text_columns() as cols:
+            cols.image(svg_path, **kwargs)
+
+
+@pytest.mark.parametrize("kwargs", [{"width": 40}, {"fill_width": True}])
+def test_tcols_svg_without_aspect_ratio_but_both_dimensions(tmp_path, kwargs):
+    svg_path = tmp_path / "no_ratio.svg"
+    svg_path.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg"><rect width="5" height="5"/></svg>',
+        encoding="utf-8",
+    )
+    pdf = FPDF()
+    pdf.add_page()
+    y = pdf.y
+    with pdf.text_columns() as cols:
+        cols.image(svg_path, height=20, **kwargs)
+    assert pdf.y == pytest.approx(y + 20)
+
+
 def test_tcols_no_font():
     pdf = FPDF()
     pdf.add_page()

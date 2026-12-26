@@ -323,6 +323,13 @@ class ImageParagraph:
         native_w = cast(float, self.info["w"]) / self.region.pdf.k
         native_h = cast(float, self.info["h"]) / self.region.pdf.k
         h = self.height
+        has_width = bool(self.width or self.fill_width)
+        if not (has_width and h) and not (native_w and native_h):
+            image_id = "<svg>" if isinstance(self.name, bytes) else self.name
+            raise ValueError(
+                f"The aspect ratio of {image_id} cannot be determined:"
+                " height= and either width= or fill_width= must be provided"
+            )
         if self.width:
             w = self.width
         elif self.fill_width:
