@@ -271,15 +271,15 @@ def test_round_corners_rect_invalid_value():
         pdf.rect(100, 100, 15, 20, round_corners="BOTTOM_CENTER")
 
 
-@pytest.mark.parametrize("size", [(0, 0), (0, 10), (10, 0)])
-def test_round_corners_rect_without_width_or_height(size):
+@pytest.mark.parametrize("dimensions", [(0, 0), (0, 10), (10, 0)])
+def test_round_corners_rect_without_width_or_height(dimensions):
     pdf = fpdf.FPDF()
     pdf.add_page()
-    pdf.rect(50, 50, *size, style="DF", round_corners=True)
+    pdf.rect(50, 50, *dimensions, style="DF", round_corners=True)
     rounded = bytes(pdf.pages[1].contents)
 
     plain = fpdf.FPDF()
     plain.add_page()
-    plain.rect(50, 50, *size, style="DF")
+    plain.rect(50, 50, *dimensions, style="DF")
 
     assert rounded == bytes(plain.pages[1].contents)
