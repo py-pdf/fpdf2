@@ -521,7 +521,9 @@ class TTFFont:
         )
 
         # a map unicode_char -> char_width
-        self.cw: dict[int, float] = defaultdict(lambda: default_width)
+        # Characters missing from the font are not rendered, so they have no width,
+        # except the space, that is always rendered: cf. SubsetMap.get_glyph()
+        self.cw: dict[int, float] = defaultdict(int, {0x20: default_width})
 
         # fonttools cmap = unicode char to glyph name
         # saving only the keys we have a tuple with
@@ -746,10 +748,12 @@ class TTFFont:
             return self.shaped_text_width(
                 mapped_text, font_size_pt, text_shaping_params
             )
-        return (
-            len(mapped_text),
-            sum(self.cw[ord(c)] for c in mapped_text) * font_size_pt * 0.001,
-        )
+        widths = [self.cw[ord(c)] for c in mapped_text]
+        char_len = len(widths)
+        if 0 in widths:
+            # Do not count the characters missing from the font: they are not rendered
+            char_len = sum(ord(c) in self.glyph_ids or c == " " for c in mapped_text)
+        return (char_len, sum(widths) * font_size_pt * 0.001)
 
     def shaped_text_width(
         self,
@@ -762,7 +766,7 @@ class TTFFont:
         This method will invoke harfbuzz to perform the text shaping and return the sum of "x_advance"
         and "x_offset" for each glyph. This method works for "left to right" or "right to left" texts.
         """
-        _, glyph_positions = self.perform_harfbuzz_shaping(
+        glyph_infos, glyph_positions = self.perform_harfbuzz_shaping(
             text, font_size_pt, text_shaping_params
         )
 
@@ -771,11 +775,16 @@ class TTFFont:
             return (0, 0)
 
         text_width: float = 0
-        for pos in glyph_positions:
+        glyph_count = 0
+        for info, pos in zip(glyph_infos, glyph_positions):
+            if info.codepoint == 0:
+                # .notdef: shape_text() does not render characters missing from the font
+                continue
+            glyph_count += 1
             text_width += (
                 round(self.scale * pos.x_advance + 0.001) * font_size_pt * 0.001
             )
-        return (len(glyph_positions), text_width)
+        return (glyph_count, text_width)
 
     # Disabling this check - looks like cython confuses pylint:
     # pylint: disable=no-member
