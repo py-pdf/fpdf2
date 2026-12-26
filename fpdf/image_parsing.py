@@ -694,6 +694,9 @@ def get_img_info(
 
     if img.mode in ("P", "PA") and image_filter != "FlateDecode":
         img = img.convert("RGBA")
+    elif img.mode == "1" and image_filter in ("DCTDecode", "JPXDecode"):
+        # JPEG samples have 8 bits, and Pillow cannot save a 1-bit image as JPEG 2000
+        img = img.convert("L")
 
     if img.mode not in ("1", "L", "LA", "RGB", "RGBA", "P", "PA", "CMYK"):
         img = img.convert("RGBA")
@@ -855,7 +858,7 @@ def get_img_info(
 
     dp = f"/Predictor 15 /Colors {dpn} /Columns {w}"
 
-    if img.mode == "1":
+    if image_filter == "CCITTFaxDecode":
         dp = f"/BlackIs1 true /Columns {w} /K -1 /Rows {h}"
 
     if not is_pil_img:
