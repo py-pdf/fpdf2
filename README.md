@@ -418,6 +418,7 @@ This library could only exist thanks to the dedication of many volunteers around
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/felipe1fan"><img src="https://avatars.githubusercontent.com/u/160325413?v=4&size=100" width="100px" height="100px" alt="Felipe"/><br /><sub><b>Felipe</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=felipe1fan" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/ketpatil77"><img src="https://avatars.githubusercontent.com/u/243740572?v=4&size=100" width="100px" height="100px" alt="KET ⚡"/><br /><sub><b>KET ⚡</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=ketpatil77" title="Documentation">📖</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/habib095"><img src="https://avatars.githubusercontent.com/u/364894443?v=4&size=100" width="100px" height="100px" alt="habib095"/><br /><sub><b>habib095</b></sub></a><br /><a href="#translation-habib095" title="Translation">🌍</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/Musaab1103"><img src="https://avatars.githubusercontent.com/u/119215109?v=4&size=100" width="100px" height="100px" alt="Musaab1103"/><br /><sub><b>Musaab1103</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=Musaab1103" title="Code">💻</a></td>
     </tr>
   </tbody>
 </table>
