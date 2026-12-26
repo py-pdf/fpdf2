@@ -377,6 +377,41 @@ def test_tcols_bad_uses():
     assert str(error.value) == expected_msg
 
 
+def test_tcols_image_too_high_for_a_page():
+    pdf = FPDF()
+    pdf.add_page()
+    with pytest.raises(FPDFException) as error:
+        with pdf.text_columns() as cols:
+            cols.image(SVG_DIR / "SVG_logo.svg", width=100, height=280)
+    expected_msg = "Not enough vertical space on a page to render an image"
+    assert str(error.value) == expected_msg
+
+
+def test_tcols_line_too_high_for_a_page():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    with pytest.raises(FPDFException) as error:
+        with pdf.text_columns(line_height=70) as cols:
+            cols.write("Hello")
+    expected_msg = "Not enough vertical space on a page to render a line of text"
+    assert str(error.value) == expected_msg
+
+
+def test_tcols_images_that_do_not_fit_below_the_header_of_even_pages():
+    class PDF(FPDF):
+        def header(self):
+            if self.page % 2 == 0:
+                self.set_y(100)
+
+    pdf = PDF()
+    pdf.add_page()
+    with pdf.text_columns() as cols:
+        for _ in range(3):
+            cols.image(SVG_DIR / "SVG_logo.svg", width=100, height=250)
+    assert pdf.page == 5
+
+
 def test_tcols_break_top_margin(tmp_path):  # regression test for #1214
     """Ensure that the top/bottom margins of a paragraph trigger
     a column break.

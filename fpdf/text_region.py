@@ -876,6 +876,7 @@ class TextColumns(TextRegion, TextColumnarMixin):
         first_page_top = max(self.pdf.t_margin, self.pdf.y)
         self._render_page_lines(text_lines, first_page_top, page_bottom)
         # Note: text_lines is progressively emptied by ._render_column_lines()
+        empty_pages = 0
         while text_lines:
             page_break = self.pdf._perform_page_break_if_need_be(  # pyright: ignore[reportPrivateUsage]
                 self.pdf.h
@@ -884,7 +885,22 @@ class TextColumns(TextRegion, TextColumnarMixin):
                 # Can happen when rendering a footer in the wrong place - cf. issue #1222
                 break
             self._cur_column = 0
+            remaining_lines = len(text_lines)
             self._render_page_lines(text_lines, self.pdf.y, page_bottom)
+            if len(text_lines) < remaining_lines:
+                empty_pages = 0
+                continue
+            empty_pages += 1
+            # A single empty page is not enough to give up: its header may be the only tall one
+            if empty_pages > 1:
+                content = (
+                    "an image"
+                    if isinstance(text_lines[0], ImageParagraph)
+                    else "a line of text"
+                )
+                raise FPDFException(
+                    f"Not enough vertical space on a page to render {content}"
+                )
 
     def current_x_extents(self, y: float, height: float) -> tuple[float, float]:
         left, right = self._cols[self._cur_column]
