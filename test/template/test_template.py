@@ -731,5 +731,5 @@ def test_template_with_no_elements():
     tmpl.add_page()
     tmpl.render()
 
-    assert tmpl.keys == []
+    assert not tmpl.keys
     assert "a" not in tmpl

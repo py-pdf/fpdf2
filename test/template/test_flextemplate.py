@@ -1747,5 +1747,5 @@ def test_flextemplate_with_no_elements():
     templ = FlexTemplate(pdf, elements=[])
     templ.render()
 
-    assert templ.keys == []
+    assert not templ.keys
     assert "a" not in templ
