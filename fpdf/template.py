@@ -13,11 +13,13 @@ import json
 import locale
 import os
 import warnings
+from copy import deepcopy
 from typing import Any, Optional, Sequence, List
 
 from .deprecation import get_stack_level
 from .enums import WrapMode, XPos, YPos
 from .errors import FPDFException
+from .fonts import TTFFont
 from .fpdf import FPDF
 
 
@@ -284,6 +286,8 @@ class FlexTemplate:
             encoding = locale.getpreferredencoding()
         with open(infile, encoding=encoding) as f:
             for row in csv.reader(f, delimiter=delimiter):
+                if not any(val.strip() for val in row):
+                    continue  # a blank line, or the empty rows of a spreadsheet
                 # fill in blanks for any missing items
                 row.extend([""] * (len(key_config) - len(row)))
                 kargs: dict[str, Any] = {}
@@ -332,9 +336,9 @@ class FlexTemplate:
         assert isinstance(
             name, str
         ), f"name must be of type 'str', not '{type(name).__name__}'."
-        if name not in self.keys:
-            raise KeyError(name)
         key = name.lower()
+        if key not in self.keys:
+            raise KeyError(name)
         if key in self.texts:
             # text for this page:
             return self.texts[key]
@@ -372,9 +376,16 @@ class FlexTemplate:
             style += "B"
         if element.get("italic"):
             style += "I"
+        family = (element["font"] or "").strip().lower()
+        fontkey = family + style
+        if fontkey not in self.splitting_pdf.fonts:
+            font = self.pdf.fonts.get(fontkey)
+            if isinstance(font, TTFFont):
+                # Even a dry run can add glyphs to the font subset.
+                self.splitting_pdf.fonts[fontkey] = deepcopy(font)
         if element.get("underline"):
             style += "U"
-        self.splitting_pdf.set_font(element["font"], style, element["size"])
+        self.splitting_pdf.set_font(family, style, element["size"])
         # Without w (resp. h), a cursor-relative element's size depends on the
         # cursor position at render time, so it cannot be determined here.
         if "w" in element:

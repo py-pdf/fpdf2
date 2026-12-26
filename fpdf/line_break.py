@@ -55,6 +55,9 @@ BREAKING_SPACE_SYMBOLS_STR = "".join(BREAKING_SPACE_SYMBOLS)
 NBSP = "\u00a0"
 NEWLINE = "\n"
 FORM_FEED = "\u000c"
+# A running sum of character widths differs from the measured width of the
+# whole text only by float rounding, far below this.
+SUMMED_WIDTH_MARGIN = 1e-6
 
 
 class Fragment:
@@ -663,6 +666,11 @@ class CurrentLine:
         # to break in multiple places, depending on condition.
         self.space_break_hint: Optional[SpaceHint] = None
         self.hyphen_break_hint: Optional[HyphenHint] = None
+        # Running sum of the widths of the added characters, so that the line
+        # does not have to be measured again for every character. None once
+        # the line holds text whose width is not that sum (text shaping, the
+        # page-count alias, a NBSP stored as a space).
+        self.summed_width: Optional[float] = 0
 
     @property
     def width(self) -> float:
@@ -722,6 +730,7 @@ class CurrentLine:
             # PDF viewers ignore NBSP for word spacing with "Tw".
             character = SPACE
             self.number_of_spaces += 1
+            self.summed_width = None
         elif character == SOFT_HYPHEN and not self.print_sh:
             self.hyphen_break_hint = HyphenHint(
                 original_fragment_index,
@@ -738,6 +747,18 @@ class CurrentLine:
 
         if character != SOFT_HYPHEN or self.print_sh:
             active_fragment.characters.append(character)
+            if self.summed_width is not None:
+                if not (
+                    active_fragment.text_shaping_parameters
+                    or isinstance(active_fragment, TotalPagesSubstitutionFragment)
+                ):
+                    self.summed_width += character_width
+                else:
+                    self.summed_width = None
+        elif not active_fragment.characters:
+            # A dropped soft hyphen at the start of the line: the next character
+            # was measured with char spacing that the line width does not give it.
+            self.summed_width = None
 
     def trim_trailing_spaces(self) -> None:
         if not self.fragments:
@@ -968,9 +989,14 @@ class MultiLineBreak:
                     trailing_nl=character == NEWLINE,
                     trailing_form_feed=character == FORM_FEED,
                 )
-            if FloatTolerance.greater_than(
-                current_line.width + character_width, max_width
+            line_width = current_line.summed_width
+            if (
+                line_width is None
+                or line_width + character_width > max_width - SUMMED_WIDTH_MARGIN
             ):
+                # Near the limit, the exact width decides.
+                line_width = current_line.width
+            if FloatTolerance.greater_than(line_width + character_width, max_width):
                 self._is_first_line = False
                 if (
                     character in BREAKING_SPACE_SYMBOLS_STR
