@@ -67,6 +67,18 @@ def test_incoherent_start_section_hierarchy():
         pdf.start_section("Subtitle", level=2)
 
 
+def test_start_section_level_without_section_title_style():
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=12)
+    pdf.add_page()
+    pdf.set_section_title_styles(TextStyle(font_size_pt=20))
+    pdf.start_section("Title")
+    y = pdf.get_y()
+    pdf.start_section("Subtitle", level=1)  # only level 0 has a style
+    assert pdf.get_y() == y  # no title is written for it
+    pdf.output()
+
+
 def test_toc_use_section_title_styles_without_style_for_level():
     pdf = FPDF()
     pdf.set_font("Helvetica", size=12)
