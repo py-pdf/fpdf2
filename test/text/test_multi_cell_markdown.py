@@ -215,6 +215,24 @@ def test_multi_cell_markdown_unordered_list(tmp_path):
     assert_pdf_equal(pdf, HERE / "multi_cell_markdown_unordered_list.pdf", tmp_path)
 
 
+@pytest.mark.parametrize("unit", ["pt", "cm", "in"])
+def test_multi_cell_markdown_unordered_list_unit(tmp_path, unit):
+    # The indentation is in mm, so the list looks the same in any document unit
+    pdf = fpdf.FPDF(unit=unit)
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    text = (
+        "Shopping list:\n"
+        "* Apples\n"
+        "- **Bananas**\n"
+        "+ __Cherries__\n"
+        "\n"
+        "End of list."
+    )
+    pdf.multi_cell(w=pdf.epw, text=text, markdown=True)
+    assert_pdf_equal(pdf, HERE / "multi_cell_markdown_unordered_list.pdf", tmp_path)
+
+
 def test_multi_cell_markdown_unordered_list_ttf(tmp_path):
     pdf = fpdf.FPDF()
     pdf.add_page()

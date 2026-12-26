@@ -5637,7 +5637,11 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 continue
             paragraph = raw_paragraph
             marker = self.MARKDOWN_BULLET_REGEX.match(paragraph)
-            offset = self.MARKDOWN_BULLET_INDENT if marker else 0
+            offset = (
+                self.MARKDOWN_BULLET_INDENT * get_scale_factor("mm") / self.k
+                if marker
+                else 0
+            )
             if marker:
                 paragraph = paragraph[marker.end() :]
             empty_last = not paragraph and index == len(paragraphs) - 1
