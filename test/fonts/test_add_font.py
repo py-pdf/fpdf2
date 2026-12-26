@@ -240,6 +240,38 @@ def test_font_missing_glyphs(caplog):
     )
 
 
+@pytest.mark.parametrize("char_spacing", (0, 3))
+@pytest.mark.parametrize("text_shaping", (False, True))
+@pytest.mark.parametrize("missing", ("\t", "\u4e2d"))
+def test_missing_glyphs_have_no_width(missing, text_shaping, char_spacing):
+    # Roboto has none of those characters: they are not rendered,
+    # so they must not shift the text that is
+    def render(text):
+        pdf = FPDF()
+        pdf.add_font(fname=HERE / "Roboto-Regular.ttf")
+        pdf.set_font("Roboto-Regular", size=20)
+        pdf.set_text_shaping(text_shaping)
+        pdf.set_char_spacing(char_spacing)
+        pdf.add_page()
+        pdf.cell(w=100, text=text, align="R")
+        return pdf.get_string_width(text), pdf.pages[1].contents
+
+    assert render(f"12{missing}50") == render("1250")
+
+
+def test_missing_narrow_no_break_space_right_aligned():
+    # In French, this space separates the thousands: "1 250,00"
+    def render(text):
+        pdf = FPDF()
+        pdf.add_font(fname=HERE / "Roboto-Regular.ttf")
+        pdf.set_font("Roboto-Regular", size=20)
+        pdf.add_page()
+        pdf.cell(w=100, text=text, align="R")
+        return pdf.pages[1].contents
+
+    assert render("1\u202f250,00") == render("1250,00")
+
+
 def test_font_with_more_than_10_missing_glyphs(caplog):
     pdf = FPDF()
     pdf.add_page()
