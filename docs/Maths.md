@@ -144,7 +144,10 @@ Before running this example, please install the required dependencies using the 
 pip install fpdf2 plotly kaleido numpy
 ```
 
-[kaleido](https://pypi.org/project/kaleido/) is a cross-platform library for generating static images that is used by plotly.
+[Kaleido](https://pypi.org/project/kaleido/) exports Plotly figures as static images.
+Kaleido v1 requires a compatible Chrome or Chromium installation for both examples below.
+If you do not have one, run `plotly_get_chrome` after installing the Python dependencies.
+See [Plotly's static image export guide](https://plotly.com/python/static-image-export/#chrome).
 
 Example taken from [Plotly static image export tutorial](https://plotly.com/python/static-image-export/):
 
