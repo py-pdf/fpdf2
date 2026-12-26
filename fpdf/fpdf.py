@@ -326,7 +326,11 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         MARKDOWN_UNDERLINE_MARKER,
     )
     MARKDOWN_ESCAPE_CHARACTER = "\\"
-    MARKDOWN_LINK_REGEX = re.compile(r"^\[([^][]+)\]\(([^()]+)\)(.*)$", re.DOTALL)
+    MARKDOWN_LINK_REGEX = re.compile(
+        # the destination may contain balanced parentheses, as in Wikipedia URLs
+        r"^\[([^][]+)\]\(((?:[^()]|\([^()]*\))+)\)(.*)$",
+        re.DOTALL,
+    )
     MARKDOWN_LINK_COLOR = None
     MARKDOWN_LINK_UNDERLINE = True
     MARKDOWN_BULLET_INDENT = 10  # in mm
@@ -5637,7 +5641,11 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 continue
             paragraph = raw_paragraph
             marker = self.MARKDOWN_BULLET_REGEX.match(paragraph)
-            offset = self.MARKDOWN_BULLET_INDENT if marker else 0
+            offset = (
+                self.MARKDOWN_BULLET_INDENT * get_scale_factor("mm") / self.k
+                if marker
+                else 0
+            )
             if marker:
                 paragraph = paragraph[marker.end() :]
             empty_last = not paragraph and index == len(paragraphs) - 1
@@ -7079,8 +7087,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             )
         dest = DestinationXYZ(self.page, top=self.h_pt - self.y * self.k)
         outline_struct_elem = None
-        if self.section_title_styles:
-            text_style = self.section_title_styles[level]
+        text_style = self.section_title_styles.get(level)
+        if text_style is not None:
             # We first check if adding this multi-cell will trigger a page break:
             if text_style.size_pt is not None:
                 prev_font_size_pt = self.font_size_pt
