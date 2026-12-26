@@ -14,6 +14,7 @@ import re
 
 # pylint: disable=protected-access
 from abc import ABC, abstractmethod
+from codecs import BOM_UTF16_BE
 from collections import OrderedDict, defaultdict
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -2319,7 +2320,15 @@ class OutputProducer:
             if fpdf.embedded_files:
                 file_spec_names = [
                     f"{PDFString(embedded_file.basename()).serialize()} {embedded_file.file_spec().ref}"
-                    for embedded_file in fpdf.embedded_files
+                    # the keys of a name tree must be sorted by their bytes
+                    for embedded_file in sorted(
+                        fpdf.embedded_files,
+                        key=lambda ef: (
+                            ef.basename().encode("ascii")
+                            if ef.basename().isascii()
+                            else BOM_UTF16_BE + ef.basename().encode("utf-16-be")
+                        ),
+                    )
                 ]
                 names_dict_entries["/EmbeddedFiles"] = pdf_dict(
                     {"/Names": pdf_list(file_spec_names)}
