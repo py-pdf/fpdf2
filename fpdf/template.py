@@ -56,7 +56,7 @@ class FlexTemplate:
             raise TypeError("'pdf' must be an instance of fpdf.FPDF()")
         self.pdf = pdf
         self.splitting_pdf: Optional[FPDF] = None  # for split_multicell()
-        if elements:
+        if elements is not None:
             self.load_elements(elements)
         self.handlers = {
             "T": self._text,

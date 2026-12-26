@@ -1738,3 +1738,14 @@ def test_relative_text_from_csv(tmp_path):
         pytest.approx((pdf.l_margin + 30, 35)),
     ]
     assert pdf.get_x() == pytest.approx(pdf.l_margin + 30 + 20)
+
+
+def test_flextemplate_with_no_elements():
+    # An empty list is a template with nothing in it, not a missing one
+    pdf = FPDF()
+    pdf.add_page()
+    templ = FlexTemplate(pdf, elements=[])
+    templ.render()
+
+    assert not templ.keys
+    assert "a" not in templ
