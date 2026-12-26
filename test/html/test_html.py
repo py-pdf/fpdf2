@@ -900,6 +900,31 @@ def test_html_invalid_css_color_is_ignored(caplog, tmp_path, html, plain):
     assert_pdf_equal(pdf, expected, tmp_path)
 
 
+@pytest.mark.parametrize(
+    "html, lowercase",
+    [
+        ('<h1 style="COLOR: #ff0000">a</h1>', '<h1 style="color: #ff0000">a</h1>'),
+        (
+            '<font style="Font-Size: 14pt">text</font>',
+            '<font style="font-size: 14pt">text</font>',
+        ),
+        (
+            '<p style="LINE-HEIGHT: 2">a<br>b</p>',
+            '<p style="line-height: 2">a<br>b</p>',
+        ),
+    ],
+)
+def test_html_css_property_names_are_case_insensitive(tmp_path, html, lowercase):
+    "Like browsers, CSS property names are read without regard to case."
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(html)
+    expected = FPDF()
+    expected.add_page()
+    expected.write_html(lowercase)
+    assert_pdf_equal(pdf, expected, tmp_path)
+
+
 def test_html_preserve_initial_text_color(tmp_path):  # issue 846
     pdf = FPDF()
     pdf.add_page()
@@ -1318,6 +1343,15 @@ def test_html_anchor_without_href(tmp_path):
 def test_html_ol_letters_past_z(ol_type, index, expected):
     "Lettered list items continue past z like browsers do: aa, ab, ..."
     assert ol_prefix(ol_type, index) == expected
+
+
+@pytest.mark.parametrize("ol_type", ["i", "I"])
+def test_html_ol_roman_range(ol_type):
+    assert ol_prefix(ol_type, -1) == -1
+    assert ol_prefix(ol_type, 0) == 0
+    assert ol_prefix(ol_type, 1) == ol_type
+    assert ol_prefix(ol_type, 3999) == ("mmmcmxcix" if ol_type == "i" else "MMMCMXCIX")
+    assert ol_prefix(ol_type, 4000) == 4000
 
 
 @pytest.mark.parametrize(
