@@ -206,6 +206,21 @@ def test_html_strikethrough(tmp_path):
     assert_pdf_equal(pdf, HERE / "html_strikethrough.pdf", tmp_path)
 
 
+def test_html_text_decoration_with_several_font_sizes(tmp_path):
+    "Underlines, strikethroughs & link areas follow the size of their own text"
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(
+        '<p><font size="40">Total</font> <u>underlined</u> <s>struck</s>'
+        ' <a href="https://py-pdf.github.io/fpdf2/">link</a></p>'
+        '<p><u>small</u> <font size="40"><u>big</u> <s>big</s>'
+        ' <a href="https://py-pdf.github.io/fpdf2/">link</a></font></p>'
+    )
+    assert_pdf_equal(
+        pdf, HERE / "html_text_decoration_with_several_font_sizes.pdf", tmp_path
+    )
+
+
 def test_html_customize_ul(tmp_path):
     html = """<ul>
         <li><b>term1</b>: definition1</li>

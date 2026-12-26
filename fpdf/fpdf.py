@@ -4382,6 +4382,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 word_spacing = (
                     w - l_c_margin - r_c_margin - styled_txt_width
                 ) / text_line.number_of_spaces
+            # All the fragments are drawn on the same baseline, whatever their font size:
+            baseline_y = self.y + 0.5 * h + 0.3 * max_font_size
             sl.append(
                 f"BT {(self.x + dx) * k:.2f} "
                 f"{(self.h - self.y - 0.5 * h - 0.3 * max_font_size) * k:.2f} Td"
@@ -4503,7 +4505,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                     current_ws,
                     word_spacing,
                     self.x + dx + s_width,
-                    self.y + (0.5 * h + 0.3 * max_font_size),
+                    baseline_y,
                     self.h,
                 )
                 if r_text:
@@ -4535,7 +4537,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 if frag.link:
                     self.link(
                         x=self.x + dx + s_width,
-                        y=self.y + (0.5 * h) - (0.5 * frag.font_size),
+                        y=baseline_y - 0.8 * frag.font_size,
                         w=frag_width,
                         h=frag.font_size,
                         link=frag.link,
@@ -4557,9 +4559,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                         sl.append(last_used_color.serialize().lower())
                         fill_color_changed = True
                     sl.append(
-                        self._do_underline(
-                            start_x, self.y + (0.5 * h) + (0.3 * font_size), width, font
-                        )
+                        self._do_underline(start_x, baseline_y, width, font, font_size)
                     )
             if strikethroughs:
                 for start_x, width, font, font_size, text_color in strikethroughs:
@@ -4571,7 +4571,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                         fill_color_changed = True
                     sl.append(
                         self._do_strikethrough(
-                            start_x, self.y + (0.5 * h) + (0.3 * font_size), width, font
+                            start_x, baseline_y, width, font, font_size
                         )
                     )
             if link:
@@ -6649,37 +6649,53 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         return f"<{hash_hex}><{hash_hex}>"
 
     def _do_underline(
-        self, x: float, y: float, w: float, font: Optional[CoreFont | TTFFont] = None
+        self,
+        x: float,
+        y: float,
+        w: float,
+        font: Optional[CoreFont | TTFFont] = None,
+        font_size: Optional[float] = None,
     ) -> str:
         """
         Draw an horizontal line under some text,
-        starting from (x, y) with a length equal to 'w'
+        starting from (x, y) with a length equal to 'w'.
+        `y` is the baseline of the text, and `font_size` its size in document units.
         """
         if font is None:
             font = self.current_font
         assert font is not None
+        if font_size is None:
+            font_size = self.font_size
         return (
             f"{x * self.k:.2f} "
-            f"{(self.h - y + font.up / 1000 * self.font_size) * self.k:.2f} "  # pyright: ignore[reportUnknownMemberType]
+            f"{(self.h - y + font.up / 1000 * font_size) * self.k:.2f} "  # pyright: ignore[reportUnknownMemberType]
             f"{w * self.k:.2f} "
-            f"{-font.ut / 1000 * self.font_size_pt:.2f} re f"  # pyright: ignore[reportUnknownMemberType]
+            f"{-font.ut / 1000 * font_size * self.k:.2f} re f"  # pyright: ignore[reportUnknownMemberType]
         )
 
     def _do_strikethrough(
-        self, x: float, y: float, w: float, font: Optional[CoreFont | TTFFont] = None
+        self,
+        x: float,
+        y: float,
+        w: float,
+        font: Optional[CoreFont | TTFFont] = None,
+        font_size: Optional[float] = None,
     ) -> str:
         """
         Draw an horizontal line through some text,
-        starting from (x, y) with a length equal to 'w'
+        starting from (x, y) with a length equal to 'w'.
+        `y` is the baseline of the text, and `font_size` its size in document units.
         """
         if font is None:
             font = self.current_font
         assert font is not None
+        if font_size is None:
+            font_size = self.font_size
         return (
             f"{x * self.k:.2f} "
-            f"{(self.h - y + font.sp / 1000 * self.font_size) * self.k:.2f} "  # pyright: ignore[reportUnknownMemberType]
+            f"{(self.h - y + font.sp / 1000 * font_size) * self.k:.2f} "  # pyright: ignore[reportUnknownMemberType]
             f"{w * self.k:.2f} "
-            f"{-font.ss / 1000 * self.font_size_pt:.2f} re f"  # pyright: ignore[reportUnknownMemberType]
+            f"{-font.ss / 1000 * font_size * self.k:.2f} re f"  # pyright: ignore[reportUnknownMemberType]
         )
 
     def _out(self, s: str | bytes) -> None:
