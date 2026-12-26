@@ -34,4 +34,5 @@ extend-exclude = [
 [type.md]
 extend-ignore-words-re = [
     "Suh",
+    "^KET$", # Contributor display name in README.md
 ]

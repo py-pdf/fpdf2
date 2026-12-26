@@ -2136,6 +2136,33 @@
       "contributions": [
         "doc"
       ]
+    },
+    {
+      "login": "felipe1fan",
+      "name": "Felipe",
+      "avatar_url": "https://avatars.githubusercontent.com/u/160325413?v=4",
+      "profile": "https://github.com/felipe1fan",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "ketpatil77",
+      "name": "KET ⚡",
+      "avatar_url": "https://avatars.githubusercontent.com/u/243740572?v=4",
+      "profile": "https://github.com/ketpatil77",
+      "contributions": [
+        "doc"
+      ]
+    },
+    {
+      "login": "habib095",
+      "name": "habib095",
+      "avatar_url": "https://avatars.githubusercontent.com/u/364894443?v=4",
+      "profile": "https://github.com/habib095",
+      "contributions": [
+        "translation"
+      ]
     }
   ],
   "contributorsPerLine": 7,
