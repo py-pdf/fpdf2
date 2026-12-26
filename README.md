@@ -421,6 +421,9 @@ This library could only exist thanks to the dedication of many volunteers around
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/Musaab1103"><img src="https://avatars.githubusercontent.com/u/119215109?v=4&size=100" width="100px" height="100px" alt="Musaab1103"/><br /><sub><b>Musaab1103</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=Musaab1103" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/Vuap12"><img src="https://avatars.githubusercontent.com/u/180910092?v=4&size=100" width="100px" height="100px" alt="Vuap12"/><br /><sub><b>Vuap12</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=Vuap12" title="Documentation">📖</a></td>
     </tr>
+    <tr>
+      <td align="center" valign="top" width="14.28%"><a href="https://z4forzubair.github.io/"><img src="https://avatars.githubusercontent.com/u/42717176?v=4&size=100" width="100px" height="100px" alt="Muhammad Zubair"/><br /><sub><b>Muhammad Zubair</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=z4forzubair" title="Code">💻</a></td>
+    </tr>
   </tbody>
 </table>
 
