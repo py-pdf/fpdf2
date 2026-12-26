@@ -161,8 +161,10 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `Template.parse_csv()` and `FlexTemplate.parse_csv()` now skip blank lines and rows of empty fields, as spreadsheets export, instead of failing with `FPDFException: Mandatory value 'name' missing in csv data` - thanks to @RavSinghChandan
 * `FPDF.write_html()` now ends a `<td>` or `<th>` without its end tag, which is optional in HTML, at the start of the next cell or row, or at the end of its row or table, as browsers do: such an empty cell was dropped, shifting the next cells of its row, and text after the table failed with `IndexError: list index out of range`, or with `NotImplementedError: Unsupported nested HTML tags inside <td> element`
 * `FPDF.image()` now draws a palette image whose palette is in RGBA, such as the one that `Image.quantize()` gives to an RGBA image, in its colors, keeping the alpha of its palette as transparency, instead of shifting its colors as if the palette were in RGB, and no longer fails with `TypeError: a bytes-like object is required, not 'tuple'` for a TIFF image in mode `PA`
+* `FPDF.text_columns()`: images are no longer drawn again when more content is added to a region that was already rendered - thanks to @ItsLimitlezz
 ### Changed
 * `FPDF.multi_cell()`, `FPDF.write()`, `FPDF.write_html()` and text regions lay out text faster (about twice as fast for plain paragraphs): line breaking no longer measures the whole current line again for every character it adds, unless text shaping is enabled - thanks to @felipe1fan
+* `FPDF.write_html()` is a lot faster for long documents, 2 s instead of 30 s for 4000 paragraphs: it no longer goes through all the previous paragraphs again for every new one - thanks to @ItsLimitlezz
 
 ## [2.9.0] - 2026-10-29
 ### Added
