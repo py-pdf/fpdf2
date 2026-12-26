@@ -2104,6 +2104,14 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         if r >= min / 2:
             r = min / 2
 
+        # A rectangle without width or height has no corner to round
+        if r == 0:
+            self._out(
+                f"{x * self.k:.2f} {(self.h - y) * self.k:.2f} {w * self.k:.2f} "
+                f"{-h * self.k:.2f} re {style.operator}"
+            )
+            return
+
         # Calculate corner points
         point_1 = point_8 = (x, y)
         point_2 = (x + w, y)
