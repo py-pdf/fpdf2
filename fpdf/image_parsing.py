@@ -12,6 +12,7 @@ import zlib
 from dataclasses import dataclass
 from io import BytesIO
 from math import ceil
+from os import name as os_name
 from pathlib import Path
 from typing import (
     TYPE_CHECKING,
@@ -160,20 +161,19 @@ def _validate_resource_access(
     filename: Any,
     resource_access_policy: ResourceAccessPolicy,
 ) -> None:
-    if isinstance(filename, Path):
-        if ResourceAccessPolicy.LOCAL_FILES not in resource_access_policy:
-            raise FPDFResourceAccessError(
-                "Local file access is disabled by resource_access_policy: "
-                f"{filename!r}"
-            )
+    if not isinstance(filename, (str, Path)):
         return
-    if not isinstance(filename, str):
-        return
-    if filename.startswith("data:"):
-        return
-    if filename.startswith(("http://", "https://")):
-        _validate_remote_url_access(filename, resource_access_policy)
-        return
+    if os_name == "nt" and str(filename).replace("/", "\\").startswith("\\\\"):
+        # Windows can resolve UNC and device paths through the OS file APIs.
+        raise FPDFResourceAccessError(
+            f"Windows UNC and device paths are unsupported: {filename!r}"
+        )
+    if isinstance(filename, str):
+        if filename.startswith("data:"):
+            return
+        if filename.startswith(("http://", "https://")):
+            _validate_remote_url_access(filename, resource_access_policy)
+            return
     if ResourceAccessPolicy.LOCAL_FILES not in resource_access_policy:
         raise FPDFResourceAccessError(
             f"Local file access is disabled by resource_access_policy: {filename!r}"
@@ -383,19 +383,14 @@ def preload_image(
     Returns: A tuple, consisting of 3 values: the name, the image data,
         and an instance of a subclass of `ImageInfo`.
     """
+    _validate_resource_access(name, resource_access_policy)
     if isinstance(name, Path):
-        if ResourceAccessPolicy.LOCAL_FILES not in resource_access_policy:
-            raise FPDFResourceAccessError(
-                "Local file access is disabled by resource_access_policy: " f"{name!r}"
-            )
         name = str(name)
         if not name.endswith(".svg"):
             info = image_cache.images.get(name)
             if info is not None:
                 info["usages"] = info["usages"] + 1  # type: ignore[operator]
                 return name, None, info
-    else:
-        _validate_resource_access(name, resource_access_policy)
 
     # Identify and load SVG data:
     if isinstance(name, str) and (name.endswith(".svg") or _is_svg_data_uri(name)):
@@ -439,6 +434,13 @@ def preload_image(
         _reject_eps_image(name)
         bytes_ = name.tobytes()
         img_hash = hashlib.new("md5", usedforsecurity=False)  # nosec B324
+        # Pillow's raw samples do not describe the shape or how to interpret them.
+        img_hash.update(
+            repr((name.mode, name.size, name.info.get("transparency"))).encode()
+        )
+        if name.palette is not None:
+            img_hash.update(name.palette.mode.encode())
+            img_hash.update(bytes(name.palette.palette))
         img_hash.update(bytes_)
         raster_name, img = img_hash.hexdigest(), name
     elif isinstance(name, (bytes, io.BytesIO)):
@@ -808,10 +810,16 @@ def get_img_info(
     elif img.mode == "P":
         dpn, bpc, colspace = 1, 8, "Indexed"
         info["data"] = _to_data(img, image_filter)
-        info["pal"] = img.palette.palette if img.palette is not None else None
+        info["pal"] = _rgb_palette(img)
 
-        # check if the P image has transparency
-        if img.info.get("transparency", None) is not None and image_filter not in (
+        # check if the P image has transparency, from a tRNS chunk or from the
+        # alpha of an RGBA palette, as Image.quantize() gives to an RGBA image
+        has_transparency = img.info.get("transparency", None) is not None or (
+            img.palette is not None
+            and img.palette.mode == "RGBA"
+            and _has_alpha(img.convert("RGBA"))
+        )
+        if has_transparency and image_filter not in (
             "DCTDecode",
             "JPXDecode",
         ):
@@ -821,7 +829,7 @@ def get_img_info(
             )
     elif img.mode == "PA":
         dpn, bpc, colspace = 1, 8, "Indexed"
-        info["pal"] = img.palette.palette if img.palette is not None else None
+        info["pal"] = _rgb_palette(img)
         alpha_channel = slice(1, None, 2)
         info["data"] = _to_data(img, image_filter, remove_slice=alpha_channel)
         if _has_alpha(img) and image_filter not in (
@@ -1152,6 +1160,17 @@ def _to_zdata(
         data_with_padding.extend(data[i : i + row_size])
 
     return zlib.compress(data_with_padding, level=SETTINGS.compression_level)
+
+
+def _rgb_palette(img: "PILImage") -> Optional[bytes]:
+    """
+    Return the palette of a P or PA image as RGB triplets, as the /Indexed /DeviceRGB
+    color space expects them: the palette of an image can be in another mode, such as
+    the RGBA palette that `Image.quantize()` gives to an RGBA image, and it is only
+    read from some files, such as TIFF files, when the image is loaded.
+    """
+    palette = img.getpalette()
+    return bytes(palette) if palette is not None else None
 
 
 def _has_alpha(img: "PILImage") -> bool:

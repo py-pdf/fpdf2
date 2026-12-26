@@ -85,6 +85,54 @@ class TestUnits:
         with pytest.raises(ValueError):
             fpdf.svg.resolve_angle("1 fake")
 
+    @pytest.mark.parametrize("angle", ["a", "", "deg"])
+    def test_resolve_angle_without_a_number(self, angle):
+        with pytest.raises(ValueError, match="as an angle"):
+            fpdf.svg.resolve_angle(angle)
+
+    @pytest.mark.parametrize(
+        "unit, lowercase",
+        [("DEG", "deg"), ("Rad", "rad"), ("TURN", "turn"), ("Grad", "grad")],
+    )
+    def test_resolve_angle_units_are_case_insensitive(self, unit, lowercase):
+        assert fpdf.svg.resolve_angle(f"45{unit}") == fpdf.svg.resolve_angle(
+            f"45{lowercase}"
+        )
+
+    @pytest.mark.parametrize(
+        "unit", ["PX", "Pt", "IN", "CM", "MM", "PC", "Q", "q", "Px"]
+    )
+    def test_resolve_length_units_are_case_insensitive(self, unit):
+        assert fpdf.svg.resolve_length(f"10{unit}") == fpdf.svg.resolve_length(
+            f"10{unit.lower()}"
+        )
+
+    @pytest.mark.parametrize("unit", ["Q", "q", "PX", "Mm"])
+    def test_resolve_length_default_unit_in_any_case(self, unit):
+        assert fpdf.svg.resolve_length(
+            "10", default_unit=unit
+        ) == fpdf.svg.resolve_length(f"10{unit.lower()}")
+
+    def test_resolve_angle_default_unit_in_any_case(self):
+        assert fpdf.svg.resolve_angle(
+            "45", default_unit="DEG"
+        ) == fpdf.svg.resolve_angle("45deg")
+
+    def test_svg_lengths_in_uppercase_units(self):
+        # the units of CSS are case-insensitive, also those relative to the font size
+        def draw(width, height):
+            svg = fpdf.svg.SVGObject(
+                '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">'
+                f'<g font-size="10px"><rect width="{width}" height="{height}"/></g>'
+                "</svg>"
+            )
+            rect = svg.base_group.path_items[0].path_items[0]
+            return rect.bounding_box(fpdf.drawing.Point(0, 0))[0]
+
+        assert draw("10PX", "2EM") == draw("10px", "2em")
+        assert draw("10PX", "3EX") == draw("10px", "3ex")
+        assert draw("1IN", "2.54CM") == draw("1in", "2.54cm")
+
     @pytest.mark.parametrize(
         "name", [pytest.param(name, id=name) for name in fpdf.svg.angle_units]
     )
@@ -1130,6 +1178,252 @@ class TestSVGObject:
             pdf, GENERATED_PDF_DIR / f"{svg_file.stem}{file_suffix}.pdf", tmp_path
         )
 
+    def test_svg_context_fill_is_the_color_of_the_fpdf(self):
+        # as in the icons of Firefox: the document that draws the SVG is its context
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        pdf.set_fill_color(0, 0, 255)
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" '
+            'fill="context-fill" fill-opacity="context-fill-opacity">'
+            '<path d="M0 0h5v5z"/></svg>'
+        ).draw_to_page(pdf)
+        assert "0 0 1 rg" in bytes(pdf.output()).decode("latin-1")
+
+    def test_svg_context_fill_is_the_paint_of_the_use(self):
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+            '<defs><path id="p" d="M0 0h5v5z" fill="context-fill" '
+            'stroke="context-stroke" stroke-opacity="context-stroke-opacity"/></defs>'
+            '<use href="#p" fill="red" stroke="lime"/></svg>'
+        ).draw_to_page(pdf)
+        output = bytes(pdf.output()).decode("latin-1")
+        assert "1 0 0 rg" in output and "0 1 0 RG" in output
+
+    @pytest.mark.parametrize(
+        "path, use, expected",
+        [
+            # context-stroke is the stroke of the <use>, also in a fill
+            (
+                'fill="context-stroke" stroke="context-fill"',
+                'fill="red" stroke="lime"',
+                {"fill_color": "#0f0", "stroke_color": "#f00"},
+            ),
+            (
+                'style="fill: context-stroke"',
+                'style="stroke: lime"',
+                {"fill_color": "#0f0"},
+            ),
+            (
+                'fill="context-fill" fill-opacity="context-stroke-opacity"',
+                'fill="red" stroke-opacity="0.5"',
+                {"fill_color": "#f00", "fill_opacity": 0.5},
+            ),
+        ],
+    )
+    def test_svg_context_paints_of_the_use(self, path, use, expected):
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+            f'<defs><path id="p" d="M0 0h5v5z" {path}/></defs>'
+            f'<use href="#p" {use}/></svg>'
+        )
+        style = svg.base_group.path_items[0].path_items[0].style
+        for attr, value in expected.items():
+            if attr.endswith("_color"):
+                expected_value = fpdf.drawing.color_from_hex_string(value)
+            else:
+                expected_value = value
+            assert getattr(style, attr) == expected_value
+
+    @pytest.mark.parametrize(
+        "group",
+        ['fill="red" stroke="lime" stroke-opacity="0.5"', 'style="stroke: lime"'],
+    )
+    def test_svg_context_paints_inherited_by_the_use(self, group):
+        # the <use> inherits them from its parent, also as presentation attributes
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs>'
+            '<path id="p" d="M0 0h5v5z" fill="context-stroke" '
+            'fill-opacity="context-stroke-opacity"/></defs>'
+            f'<g {group}><g><use href="#p"/></g></g></svg>'
+        )
+        path = svg.base_group.path_items[0].path_items[0].path_items[0].path_items[0]
+        assert path.style.fill_color == fpdf.drawing.color_from_hex_string("#0f0")
+        # without one, the opacity of the <use> is the initial 1
+        assert path.style.fill_opacity == (0.5 if "opacity" in group else 1)
+
+    @pytest.mark.parametrize(
+        "use, defs_color, fill",
+        [
+            # currentColor is the color of the <use>, not the one of the path it draws
+            ('<use href="#p" color="red" stroke="currentColor"/>', "blue", "#f00"),
+            (
+                '<use href="#p" style="color: red" stroke="currentColor"/>',
+                "blue",
+                "#f00",
+            ),
+            (
+                '<g color="red" stroke="currentColor"><use href="#p"/></g>',
+                "blue",
+                "#f00",
+            ),
+            (
+                '<g stroke="currentColor"><use href="#p" color="red"/></g>',
+                "blue",
+                "#f00",
+            ),
+            ('<use href="#p" color="red" stroke="lime"/>', "blue", "#0f0"),
+        ],
+    )
+    def test_svg_context_stroke_of_current_color_is_the_color_of_the_use(
+        self, use, defs_color, fill
+    ):
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs>'
+            f'<path id="p" d="M0 0h5v5z" color="{defs_color}" fill="context-stroke"/>'
+            f"</defs>{use}</svg>"
+        )
+        path = svg.base_group.path_items[0]
+        while not isinstance(path, fpdf.drawing.PaintedPath):
+            path = path.path_items[0]
+        assert path.style.fill_color == fpdf.drawing.color_from_hex_string(fill)
+
+    @pytest.mark.parametrize(
+        "defs, fill",
+        [
+            # a <use> of a <use> inherits the paint of the outer one
+            ('<use id="u" href="#p"/>', "#0f0"),
+            ('<use id="u" href="#p" stroke="blue"/>', "#00f"),
+            ('<g id="u"><use href="#p"/></g>', "#0f0"),
+            ('<g id="u" stroke="red"><use href="#p"/></g>', "#f00"),
+        ],
+    )
+    def test_svg_context_paints_through_a_use_of_a_use(self, defs, fill):
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs>'
+            f'<path id="p" d="M0 0h5v5z" fill="context-stroke"/>{defs}</defs>'
+            '<use href="#u" stroke="lime"/></svg>'
+        )
+        path = svg.base_group.path_items[0]
+        while not isinstance(path, fpdf.drawing.PaintedPath):
+            path = path.path_items[0]
+        assert path.style.fill_color == fpdf.drawing.color_from_hex_string(fill)
+
+    @pytest.mark.parametrize(
+        "defs",
+        [
+            pytest.param(
+                '<path id="p" d="M0 0h5v5z" style="fill:context-stroke"/>',
+                id="style",
+            ),
+            pytest.param(
+                (
+                    "<style>.c { fill: context-stroke }</style>"
+                    '<path id="p" d="M0 0h5v5z" class="c"/>'
+                ),
+                id="class",
+            ),
+        ],
+    )
+    def test_svg_context_paints_in_css_through_a_use_of_a_use(self, defs):
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+            f'<defs>{defs}<use id="u" href="#p"/></defs>'
+            '<use href="#u" fill="red" stroke="lime"/></svg>'
+        )
+        path = svg.base_group.path_items[0]
+        while not isinstance(path, fpdf.drawing.PaintedPath):
+            path = path.path_items[0]
+        assert path.style.fill_color == fpdf.drawing.color_from_hex_string("#0f0")
+
+    @pytest.mark.parametrize(
+        "use",
+        [
+            pytest.param('<use href="#g"/>', id="not-set"),
+            pytest.param('<use href="#g" stroke="none"/>', id="none"),
+        ],
+    )
+    def test_svg_context_stroke_not_set_on_the_use_is_none(self, use):
+        # not the fill of the group the path is in
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs>'
+            '<g id="g" fill="blue"><path d="M0 0h5v5z" fill="context-stroke"/></g>'
+            f"</defs>{use}</svg>"
+        )
+        path = svg.base_group.path_items[0]
+        while not isinstance(path, fpdf.drawing.PaintedPath):
+            path = path.path_items[0]
+        assert path.style.fill_color is None
+
+    def test_svg_context_paint_detection_is_not_exponential(self):
+        # each <g> is drawn by two <use> of the next one, in the branch of a <switch>
+        # that is not drawn, so the limits do not count them
+        depth = 24
+        levels = "".join(
+            f'<g id="g{i}"><use href="#g{i + 1}"/><use href="#g{i + 1}"/></g>'
+            for i in range(depth)
+        )
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs>'
+            '<g id="a"><switch><rect width="1" height="1"/>'
+            f'<g>{levels}<g id="g{depth}"/><use href="#g0"/></g></switch></g>'
+            '</defs><use href="#a"/></svg>'
+        )
+        assert svg.base_group.path_items
+
+    def test_svg_context_opacity_not_set_on_the_use(self):
+        # the initial opacity of the <use>, not that of a group in between
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs>'
+            '<g id="p" fill-opacity="0.2"><path d="M0 0h5v5z" fill="red" '
+            'fill-opacity="context-stroke-opacity"/></g></defs><use href="#p"/></svg>'
+        )
+        path = svg.base_group.path_items[0].path_items[0].path_items[0]
+        assert path.style.fill_opacity == 1
+
+    @pytest.mark.parametrize(
+        "content",
+        [
+            '<defs><path id="p" d="M0 0H5V5z" color="blue" fill="context-stroke"/>'
+            + '<use id="inner" href="#p" stroke="currentColor"/></defs>'
+            + '<use href="#inner" color="red"/>',
+            '<defs><g id="g" fill="blue"><path d="M0 0H5V5z" fill="context-stroke"/>'
+            + '</g></defs><g stroke="red"><use href="#g" stroke="INHERIT"/></g>',
+        ],
+    )
+    def test_svg_context_stroke_inherited_color_and_keyword_case(self, content):
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+            f"{content}</svg>"
+        ).draw_to_page(pdf)
+        output = bytes(pdf.output()).decode("latin-1")
+        # the fill in effect where the path is drawn
+        assert "1 0 0 rg 0 0 m" in output
+
+    def test_svg_context_fill_through_a_group(self):
+        # the fill of a group between the <use> and the path does not replace it
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+            '<defs><g id="p" fill="blue"><path d="M0 0h5v5z" fill="context-fill"/></g>'
+            '</defs><use href="#p" fill="red"/><use href="#p" fill="lime"/></svg>'
+        )
+        first, second = svg.base_group.path_items
+        red, lime = (
+            fpdf.drawing.color_from_hex_string(color) for color in ("#f00", "#0f0")
+        )
+        assert first.path_items[0].path_items[0].style.fill_color == red
+        assert second.path_items[0].path_items[0].style.fill_color == lime
+        # the definition keeps its context-fill
+        definition = svg.cross_references["#p"].path_items[0]
+        assert definition.style.fill_color is fpdf.drawing.GraphicsStyle.INHERIT
+
     @pytest.mark.parametrize(
         "css",
         [
@@ -1240,6 +1534,254 @@ class TestSVGObject:
         )
         for path in svg.base_group.path_items:
             assert path.style.stroke_join_style == join_style
+
+    @pytest.mark.parametrize(
+        "body, operators",
+        [
+            # the fallback of an undefined custom property, as Figma and VS Code write
+            ('<rect width="5" height="5" fill="var(--fill-0, #f00)"/>', ["1 0 0 rg"]),
+            (
+                '<rect width="5" height="5" fill="VAR(--x, rgb(255, 0, 0))"/>',
+                ["1 0 0 rg"],
+            ),
+            # a custom property of the element or an ancestor, in CSS or a style
+            (
+                '<g style="--c: lime"><rect width="5" height="5" fill="var(--c, red)"/></g>',
+                ["0 1 0 rg"],
+            ),
+            (
+                (
+                    "<style>svg { --c: red } .a { --c: lime }</style>"
+                    '<rect class="a" width="5" height="5" style="fill: var(--c)"/>'
+                ),
+                ["0 1 0 rg"],
+            ),
+            (
+                (
+                    '<g style="--a: var(--b, lime)">'
+                    '<rect width="5" height="5" fill="var(--a)"/></g>'
+                ),
+                ["0 1 0 rg"],
+            ),
+            (
+                (
+                    '<rect width="5" height="5" fill="red" stroke="var(--s, var(--t, lime))" '
+                    'stroke-width="var(--w, 3)"/>'
+                ),
+                ["0 1 0 RG", "/LW 3"],
+            ),
+            # a custom property is computed where it is declared, then inherited
+            (
+                (
+                    '<g style="--a: red; --b: var(--a)">'
+                    '<rect width="5" height="5" style="--a: lime; fill: var(--b)"/></g>'
+                ),
+                ["1 0 0 rg"],
+            ),
+            # one that is invalid or in a cycle takes the fallback where it is used
+            (
+                (
+                    '<g style="--a: var(--missing)">'
+                    '<rect width="5" height="5" fill="var(--a, red)"/></g>'
+                ),
+                ["1 0 0 rg"],
+            ),
+            (
+                (
+                    '<g style="--a: var(--a)">'
+                    '<rect width="5" height="5" fill="var(--a, red)"/></g>'
+                ),
+                ["1 0 0 rg"],
+            ),
+            (
+                (
+                    '<g style="--a: var(--b, lime); --b: var(--a); --c: var(--a, red)">'
+                    '<rect width="5" height="5" fill="var(--c)"/></g>'
+                ),
+                ["1 0 0 rg"],
+            ),
+            # without a value or a fallback, or in a cycle, the property is inherited
+            (
+                '<g fill="blue"><rect width="5" height="5" fill="var(--undefined)"/></g>',
+                ["0 0 1 rg"],
+            ),
+            (
+                '<g fill="blue"><rect width="5" height="5" fill="var(--c, red"/></g>',
+                ["0 0 1 rg"],
+            ),
+            (
+                '<g fill="blue"><rect width="5" height="5" fill="var(c, red)"/></g>',
+                ["0 0 1 rg"],
+            ),
+            (
+                (
+                    '<g style="--a: var(--b); --b: var(--a)" fill="blue">'
+                    '<rect width="5" height="5" fill="var(--a)"/></g>'
+                ),
+                ["0 0 1 rg"],
+            ),
+        ],
+    )
+    def test_svg_css_var(self, body, operators):
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        fpdf.svg.SVGObject(
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">{body}</svg>'
+        ).draw_to_page(pdf)
+        output = bytes(pdf.output()).decode("latin-1")
+        for operator in operators:
+            assert operator in output
+
+    def test_svg_css_var_opacity_and_transform(self):
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg">'
+            '<rect width="5" height="5" opacity="var(--o, 0.5)" '
+            'style="transform: var(--t, translate(1, 2))"/>'
+            '<rect width="5" height="5" opacity="var(--o)"/></svg>'
+        )
+        first, second = svg.base_group.path_items
+        assert first.style.fill_opacity == 0.5
+        assert first.transform == fpdf.drawing.Transform.translation(1, 2)
+        # invalid when computed, so the initial value of a property that is not inherited
+        assert second.style.fill_opacity == 1
+
+    @pytest.mark.parametrize(
+        "body, operators",
+        [
+            # --c: initial is the guaranteed-invalid value, so the fallback is used
+            (
+                '<rect width="5" height="5" style="--c: initial; fill: var(--c, red)"/>',
+                ["1 0 0 rg"],
+            ),
+            # inherit, and unset for a property that is inherited, is the value of the parent
+            (
+                (
+                    '<g style="--c: lime"><rect width="5" height="5" '
+                    'style="--c: inherit; fill: var(--c, red)"/></g>'
+                ),
+                ["0 1 0 rg"],
+            ),
+            (
+                (
+                    '<g style="--c: lime"><rect width="5" height="5" '
+                    'style="--c: unset; fill: var(--c, red)"/></g>'
+                ),
+                ["0 1 0 rg"],
+            ),
+            # without a value of the parent it is invalid, so the fallback is used
+            (
+                '<rect width="5" height="5" style="--c: inherit; fill: var(--c, red)"/>',
+                ["1 0 0 rg"],
+            ),
+            # no fallback: invalid, so the fill is inherited
+            (
+                (
+                    '<g fill="blue"><rect width="5" height="5" '
+                    'style="--c: initial; fill: var(--c)"/></g>'
+                ),
+                ["0 0 1 rg"],
+            ),
+        ],
+    )
+    def test_svg_css_var_css_wide_keywords_of_custom_properties(self, body, operators):
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        fpdf.svg.SVGObject(
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">{body}</svg>'
+        ).draw_to_page(pdf)
+        output = bytes(pdf.output()).decode("latin-1")
+        for operator in operators:
+            assert operator in output
+
+    def test_svg_css_var_invalid_takes_the_initial_value_not_the_attribute(self):
+        # a var() invalid when computed makes the CSS property its initial value,
+        # which wins over the attribute of lower priority
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg">'
+            '<rect width="5" height="5" transform="translate(10, 20)" '
+            'opacity="0.5" style="transform: var(--missing); opacity: var(--missing)"/>'
+            '<rect width="5" height="5" transform="translate(10, 20)" opacity="0.5" '
+            'style="transform: var(--missing, translate(1, 2)); '
+            'opacity: var(--missing, 0.25)"/></svg>'
+        )
+        invalid, with_fallback = svg.base_group.path_items
+        assert invalid.transform == fpdf.drawing.Transform.identity()
+        assert invalid.style.fill_opacity == 1
+        assert with_fallback.transform == fpdf.drawing.Transform.translation(1, 2)
+        assert with_fallback.style.fill_opacity == 0.25
+
+    def test_svg_css_var_fallback_not_read_when_the_property_is_set(self):
+        # so a var() in the fallback does not matter
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg"><rect width="5" height="5" '
+            'style="--t: translate(1, 2); '
+            'transform: var(--t, translate(var(--missing), 0))"/></svg>'
+        )
+        rect = svg.base_group.path_items[0]
+        assert rect.transform == fpdf.drawing.Transform.translation(1, 2)
+
+    def test_svg_css_var_references_are_bounded(self):
+        # a long chain of custom properties stops being followed
+        own = {f"--p{i}": f"var(--p{i + 1})" for i in range(200)}
+        own["--p200"] = "lime"
+        computed = fpdf.svg._compute_custom_properties(own, {})
+        assert computed["--p200"] == "lime"
+        assert computed["--p0"] is None
+
+    @pytest.mark.parametrize("references, lime", [(64, True), (65, False)])
+    def test_svg_css_var_depth_does_not_depend_on_the_order(self, references, lime):
+        # the consumer, then a chain of references that ends in lime
+        chain = {f"--c{i}": f"var(--c{i + 1})" for i in range(references - 1)}
+        chain[f"--c{references - 1}"] = "lime"
+        own = {"--x": "var(--c0)", **chain}
+        reverse = dict(reversed(own.items()))
+        # pylint: disable=protected-access
+        computed = fpdf.svg._compute_custom_properties(own, {})
+        computed_in_reverse = fpdf.svg._compute_custom_properties(reverse, {})
+        # pylint: enable=protected-access
+        assert computed == computed_in_reverse
+        assert computed["--x"] == ("lime" if lime else None)
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            '<rect width="5" height="5" style="--c: bogus; fill: var(--c)"/>',
+            '<rect width="5" height="5" style="--c: bogus" fill="var(--c)"/>',
+            '<rect width="5" height="5" style="--c: bogus; fill: var(--c, blue)"/>',
+        ],
+    )
+    def test_svg_css_var_invalid_paint_is_inherited(self, body):
+        # invalid when computed, so not set: the rectangle inherits the red of the group
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+            f'<g fill="red">{body}</g></svg>'
+        ).draw_to_page(pdf)
+        output = bytes(pdf.output()).decode("latin-1")
+        assert "1 0 0 rg" in output
+
+    def test_svg_css_var_invalid_opacity_takes_the_initial_value(self):
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg"><g opacity="0.5">'
+            '<rect width="5" height="5" style="--o: bogus; opacity: var(--o)"/>'
+            "</g></svg>"
+        )
+        rect = svg.base_group.path_items[0].path_items[0]
+        assert rect.style.fill_opacity == 1
+
+    def test_svg_css_var_substitutions_are_bounded(self):
+        # custom properties that double at each step stop being substituted
+        own = {f"--p{i}": f"var(--p{i + 1}) var(--p{i + 1})" for i in range(40)}
+        own["--p40"] = "x"
+        computed = fpdf.svg._compute_custom_properties(own, {})
+        assert computed["--p39"] == "x x" and computed["--p0"] is None
+        # and so do fallbacks nested too deeply
+        nested = "".join(f"var(--f{i}, " for i in range(20)) + "lime" + ")" * 20
+        assert fpdf.svg._substitute_css_var(nested, {}) is None
 
     @pytest.mark.parametrize(
         "text, operators",
@@ -1880,7 +2422,8 @@ class TestSVGObject:
         svg = fpdf.svg.SVGObject(svg_data)
         symbol_use = svg.base_group.path_items[0]
         assert tuple(symbol_use.transform) == pytest.approx((10, 0, 0, 10, 5, 5))
-        assert tuple(symbol_use.path_items[0].transform) == pytest.approx(
+        clipped = symbol_use.path_items[0]
+        assert tuple(clipped.path_items[0].transform) == pytest.approx(
             (0.5, 0, 0, 0.5, 0, 0)
         )
 
@@ -1895,7 +2438,81 @@ class TestSVGObject:
         )
         svg = fpdf.svg.SVGObject(svg_data)
         symbol_use = svg.base_group.path_items[0]
-        assert tuple(symbol_use.transform) == pytest.approx((40, 0, 0, 20, 5, 5))
+        # the viewBox is fitted in the width and height, centered, as in browsers
+        assert tuple(symbol_use.transform) == pytest.approx((20, 0, 0, 20, 15, 5))
+
+    @pytest.mark.parametrize(
+        "aspect_ratio, size, transform",
+        [
+            # the viewBox 2 x 2 of the symbol, in the width and height of the <use>
+            ("xMidYMid meet", (40, 20), (20, 0, 0, 20, 15, 5)),
+            ("xMinYMid meet", (40, 20), (20, 0, 0, 20, 5, 5)),
+            ("xMaxYMid meet", (40, 20), (20, 0, 0, 20, 25, 5)),
+            ("xMidYMin meet", (20, 40), (20, 0, 0, 20, 5, 5)),
+            ("xMidYMid meet", (20, 40), (20, 0, 0, 20, 5, 15)),
+            ("xMidYMax meet", (20, 40), (20, 0, 0, 20, 5, 25)),
+            ("none", (40, 20), (40, 0, 0, 20, 5, 5)),
+            ("defer none", (40, 20), (40, 0, 0, 20, 5, 5)),
+            # slice fills the width and height
+            ("xMidYMid slice", (40, 20), (40, 0, 0, 40, 5, -5)),
+            ("xMinYMin slice", (40, 20), (40, 0, 0, 40, 5, 5)),
+        ],
+    )
+    def test_svg_symbol_preserve_aspect_ratio(self, aspect_ratio, size, transform):
+        svg_data = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">'
+            f'<symbol id="myDot" viewBox="0 0 2 2" preserveAspectRatio="{aspect_ratio}">'
+            '<circle cx="1" cy="1" r="1" />'
+            "</symbol>"
+            f'<use href="#myDot" x="5" y="5" width="{size[0]}" height="{size[1]}" />'
+            "</svg>"
+        )
+        svg = fpdf.svg.SVGObject(svg_data)
+        symbol_use = svg.base_group.path_items[0]
+        assert tuple(symbol_use.transform) == pytest.approx(transform)
+
+    @pytest.mark.parametrize(
+        "aspect_ratio, size, viewport",
+        [
+            # the part of the unit square of the viewBox that is in the width and
+            # height of the <use>, which a slice overflows
+            ("xMidYMid slice", (40, 20), (0, 0.25, 1, 0.5)),
+            ("xMinYMin slice", (40, 20), (0, 0, 1, 0.5)),
+            ("xMaxYMax slice", (40, 20), (0, 0.5, 1, 0.5)),
+            ("xMidYMid slice", (20, 40), (0.25, 0, 0.5, 1)),
+            ("defer xMidYMid slice", (20, 40), (0.25, 0, 0.5, 1)),
+        ],
+    )
+    def test_svg_symbol_slice_is_clipped_to_the_viewport(
+        self, aspect_ratio, size, viewport
+    ):
+        svg_data = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">'
+            f'<symbol id="myDot" viewBox="0 0 2 2" preserveAspectRatio="{aspect_ratio}">'
+            '<circle cx="1" cy="1" r="1" />'
+            "</symbol>"
+            f'<use href="#myDot" x="5" y="5" width="{size[0]}" height="{size[1]}" />'
+            "</svg>"
+        )
+        svg = fpdf.svg.SVGObject(svg_data)
+        clipped = svg.base_group.path_items[0].path_items[0]
+        box, _ = clipped.clipping_path.bounding_box(fpdf.drawing.Point(0, 0))
+        assert (box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0) == pytest.approx(
+            viewport
+        )
+
+    @pytest.mark.parametrize("aspect_ratio", ["xMidYMid meet", "none"])
+    def test_svg_symbol_with_visible_overflow_is_not_clipped(self, aspect_ratio):
+        svg_data = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">'
+            f'<symbol id="myDot" viewBox="0 0 2 2" preserveAspectRatio="{aspect_ratio}" overflow="visible">'
+            '<circle cx="1" cy="1" r="1" />'
+            "</symbol>"
+            '<use href="#myDot" width="40" height="20" />'
+            "</svg>"
+        )
+        svg = fpdf.svg.SVGObject(svg_data)
+        assert svg.base_group.path_items[0].path_items[0].clipping_path is None
 
     @pytest.mark.parametrize("viewbox", ["0 0 nan 2", "0 0 2 inf"])
     def test_svg_symbol_not_finite_viewbox(self, viewbox):
@@ -1919,7 +2536,8 @@ class TestSVGObject:
         svg = fpdf.svg.SVGObject(svg_data)
         symbol_use = svg.base_group.path_items[0]
         assert tuple(symbol_use.transform) == pytest.approx((10, 0, 0, 10, 5, 5))
-        assert tuple(symbol_use.path_items[0].transform) == pytest.approx(
+        clipped = symbol_use.path_items[0]
+        assert tuple(clipped.path_items[0].transform) == pytest.approx(
             (0.5, 0, 0, 0.5, -5, -5)
         )
 
@@ -2253,6 +2871,162 @@ def test_svg_percentage_size_in_the_units_of_the_document(unit):
 
 
 @pytest.mark.parametrize(
+    "element, width",
+    [
+        ('<rect {R} font-size="20" stroke="red" stroke-width="1.5em"/>', b"/LW 30"),
+        ('<rect {R} font-size="20" stroke="red" stroke-width="2ex"/>', b"/LW 20"),
+        (
+            '<rect {R} font-size="20" style="stroke:red;stroke-width:1.5em"/>',
+            b"/LW 30",
+        ),
+        (
+            (
+                "<style>.c{stroke:red;stroke-width:1.5em}</style>"
+                '<rect {R} font-size="20" class="c"/>'
+            ),
+            b"/LW 30",
+        ),
+        (
+            '<g font-size="10"><rect {R} stroke="red" stroke-width="2em"/></g>',
+            b"/LW 20",
+        ),
+        # the font size is 16px, which is 12pt in fpdf2, if no element sets one
+        ('<rect {R} stroke="red" stroke-width="1em"/>', b"/LW 12"),
+        (
+            '<path d="M10 10h80" font-size="20" stroke="red" stroke-width="1.5em"/>',
+            b"/LW 30",
+        ),
+        (
+            '<polyline points="10,10 90,90" font-size="20" stroke="red" stroke-width="1.5em"/>',
+            b"/LW 30",
+        ),
+        (
+            '<polygon points="10,10 90,10 50,90" font-size="20" stroke="red" stroke-width="1.5em"/>',
+            b"/LW 30",
+        ),
+        (
+            '<switch font-size="20"><rect {R} stroke="red" stroke-width="1.5em"/></switch>',
+            b"/LW 30",
+        ),
+        (
+            '<text x="10" y="50" font-size="20" stroke="red" stroke-width="0.1em">Hi</text>',
+            b"/LW 2",
+        ),
+        # computed where it is declared, then inherited: the nested font size is not used
+        (
+            (
+                '<g style="font-size:10;stroke:red;stroke-width:2em">'
+                '<g font-size="40"><rect {R}/></g></g>'
+            ),
+            b"/LW 20",
+        ),
+        (
+            (
+                "<style>.c{font-size:10;stroke:red;stroke-width:2em}</style>"
+                '<g class="c"><g font-size="40"><rect {R}/></g></g>'
+            ),
+            b"/LW 20",
+        ),
+        (
+            (
+                '<g style="font-size:10;stroke:red;stroke-width:2em">'
+                '<switch><g font-size="40"><rect {R}/></g></switch></g>'
+            ),
+            b"/LW 20",
+        ),
+        # relative to the font size of the <use>, for a path, and for a rectangle
+        (
+            (
+                '<defs><path id="u" d="M10 10h80" stroke="red" stroke-width="2em"/>'
+                '</defs><use href="#u" font-size="40"/>'
+            ),
+            b"/LW 80",
+        ),
+        (
+            (
+                '<defs><rect id="u" {R} style="stroke:red;stroke-width:2em"/></defs>'
+                '<use href="#u" font-size="40"/>'
+            ),
+            b"/LW 80",
+        ),
+        # inherited by the content of a pattern from the <defs> that declares it
+        (
+            (
+                '<defs stroke="red" stroke-width="2em" font-size="4">'
+                '<pattern id="p" width="10" height="10" patternUnits="userSpaceOnUse">'
+                '<rect width="5" height="5" fill="none"/></pattern></defs>'
+                '<rect x="10" y="10" width="20" height="20" fill="url(#p)"/>'
+            ),
+            b"/LW 8",
+        ),
+        # computed where it is declared, then inherited: not 2em of the child's 40
+        (
+            '<g font-size="10" stroke="red" stroke-width="2em"><rect {R} font-size="40"/></g>',
+            b"/LW 20",
+        ),
+        # relative to the font size of the <use>, for a group that it draws
+        (
+            (
+                '<defs><g id="u" stroke="red" stroke-width="1em"><rect {R}/></g></defs>'
+                '<use href="#u" font-size="40"/>'
+            ),
+            b"/LW 40",
+        ),
+        # the declaration of a nested group wins over the inherited width
+        (
+            (
+                '<g style="font-size:10;stroke:red;stroke-width:2em">'
+                '<g font-size="40" stroke-width="1em"><rect {R}/></g></g>'
+            ),
+            b"/LW 40",
+        ),
+        (
+            (
+                '<g style="font-size:10;stroke:red;stroke-width:2em">'
+                '<switch font-size="40" stroke-width="1em"><rect {R}/></switch></g>'
+            ),
+            b"/LW 40",
+        ),
+    ],
+    ids=(
+        "attribute em",
+        "attribute ex",
+        "style em",
+        "class em",
+        "font size of the group",
+        "default font size",
+        "path",
+        "polyline",
+        "polygon",
+        "switch",
+        "text",
+        "nested group",
+        "nested class",
+        "nested switch",
+        "use of a path",
+        "use of a rectangle",
+        "pattern",
+        "computed where declared",
+        "use of a group",
+        "nested group declaration",
+        "nested switch declaration",
+    ),
+)
+def test_svg_stroke_width_in_em_and_ex(element, width):
+    # An em or ex stroke-width used to fail with:
+    # ValueError: 1.5em uses unsupported relative length em
+    rect = 'x="10" y="10" width="80" height="80" fill="none"'
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" '
+        f'viewBox="0 0 100 100">{element.replace("{R}", rect)}</svg>'
+    )
+    pdf = fpdf.FPDF(unit="pt", format=(100, 100))
+    pdf.add_page()
+    pdf.image(BytesIO(svg.encode()), x=0, y=0, w=100, h=100)
+    assert width in bytes(pdf.output())
+
+
+@pytest.mark.parametrize(
     "keyword, font, size",
     [
         # inherit, and unset as the font is inherited, are the font of the parent
@@ -2308,3 +3082,106 @@ def test_svg_opacity_inherit(attributes):
     # the rect in the group keeps the opacity of the group, the other has none
     assert pdf_bytes.count(b"/ca 0.5") == 1
     assert pdf_bytes.count(b"/CA 0.5") == 1
+
+
+@pytest.mark.parametrize(
+    "preserve, overflow, clipped",
+    [
+        ("xMidYMid meet", "", True),
+        ("none", "", True),
+        ("xMidYMid slice", "", True),
+        ("xMidYMid slice", 'overflow="visible"', False),
+        ("xMidYMid meet", 'style="overflow: visible"', False),
+    ],
+)
+def test_svg_symbol_overflow(preserve, overflow, clipped):
+    # the artwork extends past the viewBox of the symbol
+    pdf = fpdf.FPDF(unit="pt", format=(100, 100))
+    pdf.compress = False
+    pdf.add_page()
+    pdf.image(
+        BytesIO(
+            (
+                '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">'
+                f'<symbol id="s" viewBox="0 0 10 10" preserveAspectRatio="{preserve}" '
+                f'{overflow}><rect x="-5" width="20" height="10"/></symbol>'
+                '<use href="#s" x="20" y="20" width="40" height="20"/></svg>'
+            ).encode()
+        ),
+        x=0,
+        y=0,
+        w=100,
+        h=100,
+    )
+    assert (b" W n" in bytes(pdf.output())) == clipped
+
+
+@pytest.mark.parametrize(
+    "properties",
+    [
+        "--a: var(--b) var(--c); --b: var(--a); --c: var(--b, lime)",
+        "--c: var(--b, lime); --b: var(--a); --a: var(--b) var(--c)",
+    ],
+)
+def test_svg_css_var_overlapping_cycles(properties):
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+        f'<rect width="5" height="5" style="{properties}; fill: var(--c, red)"/></svg>'
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    assert "1 0 0 rg" in output
+    assert "0 1 0 rg" not in output
+
+
+@pytest.mark.parametrize(
+    "stop, color",
+    [
+        ('<stop stop-color="var(--bad)"/>', "0 0 0"),
+        ('<stop style="stop-color: var(--bad)"/>', "0 0 0"),
+        ('<stop class="hot"/>', "0 1 0"),
+    ],
+)
+def test_svg_css_var_gradient_stops(stop, color):
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" '
+        'style="--bad: bogus; --lime: lime">'
+        "<style>.hot { stop-color: var(--lime) }</style>"
+        f'<linearGradient id="g">{stop}<stop offset="1" stop-color="blue"/>'
+        '</linearGradient><rect width="5" height="5" fill="url(#g)"/></svg>'
+    ).draw_to_page(pdf)
+    assert f"/C0 [{color}]" in bytes(pdf.output()).decode("latin-1")
+
+
+@pytest.mark.parametrize(
+    "color, expected",
+    [
+        ("rgb(300,0,0)", (1, 0, 0)),
+        ("rgb(-5,0,255)", (0, 0, 1)),
+        ("rgb(0,0,256)", (0, 0, 1)),
+        ("rgb(0%,120%,-10%)", (0, 1, 0)),
+        ("rgba(300,0,-4,0.5)", (1, 0, 0)),
+        ("rgb(255,0,0)", (1, 0, 0)),
+        ("rgb(100%,0%,0%)", (1, 0, 0)),
+    ],
+)
+def test_svg_comma_rgb_channels_out_of_range_are_clamped(color, expected):
+    # as in CSS, rather than failing with "1.17 not in range [0.0, 1.0]"
+    rgb = fpdf.svg.svgcolor(color)
+    assert (rgb.r, rgb.g, rgb.b) == pytest.approx(expected)
+
+
+def test_svg_css_var_invalid_gradient_stop_opacity():
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" '
+        'style="--bad: bogus"><linearGradient id="g">'
+        '<stop stop-opacity=".3" style="stop-opacity: var(--bad)"/>'
+        "</linearGradient></svg>"
+    )
+    style = svg._style_map_for(svg._elements_by_id["#g"][0])
+    assert style["stop-opacity"] == "1"

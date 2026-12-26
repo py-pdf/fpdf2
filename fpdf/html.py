@@ -451,6 +451,7 @@ class HTML2FPDF(HTMLParser):
         "meta",
         "source",
         "td",
+        "th",
         "tr",
         "track",
         "wbr",
@@ -571,6 +572,10 @@ class HTML2FPDF(HTMLParser):
         self.td_th: Optional[dict[str, Any]] = (
             None  # becomes a dict of attributes when processing <td>/<th> tags
         )
+        # whether the parser is inside the <thead> of the current table,
+        # and how many <tr> rows that <thead> has: they are the heading rows
+        self.in_thead = False
+        self.thead_rows = 0
         #                    "inserted" is a special attribute indicating that a cell has be inserted in self.table_row
 
         self.tag_styles = _scale_units(pdf, DEFAULT_TAG_STYLES)
@@ -886,6 +891,7 @@ class HTML2FPDF(HTMLParser):
             self.table_row.cell(
                 text=data,
                 align=align,
+                link=self.href or None,
                 style=font_style,
                 colspan=colspan,
                 rowspan=rowspan,
@@ -1376,6 +1382,8 @@ class HTML2FPDF(HTMLParser):
             else:
                 spacing = 0.0
             self.first_row_widths = []
+            self.in_thead = False
+            self.thead_rows = 0
             self.table = Table(
                 self.pdf,
                 align=align,
@@ -1387,22 +1395,35 @@ class HTML2FPDF(HTMLParser):
                 gutter_height=spacing,
             )
             self._ln()
+        if tag == "thead" and self.table is not None and not self.table.rows:
+            self.in_thead = True
+        if tag in ("tbody", "tfoot"):
+            # the </thead> end tag can be omitted before <tbody> or <tfoot>
+            self.in_thead = False
         if tag == "tr":
             if not self.table:
                 raise FPDFException("Invalid HTML: <tr> used outside any <table>")
+            self._end_table_cell()
             self.tr = {k.lower(): v for k, v in attrs_dict.items()}
             self.table_row = self.table.row()
+            if self.in_thead:
+                self.thead_rows += 1
         if tag in ("td", "th"):
             if not self.table or not self.table_row:
                 raise FPDFException(f"Invalid HTML: <{tag}> used outside any <tr>")
+            self._end_table_cell()
             self.td_th = {k.lower(): v for k, v in attrs_dict.items()}
             self.td_th["tag"] = tag
             if tag == "th":
                 if "align" not in self.td_th:
                     self.td_th["align"] = "CENTER"
                 self.td_th["b"] = True
-            elif len(self.table.rows) == 1 and not self.table_row.cells:
-                # => we are in the 1st <tr>, and the 1st cell is a <td>
+            elif (
+                len(self.table.rows) == 1
+                and not self.table_row.cells
+                and not self.in_thead
+            ):
+                # => we are in the 1st <tr>, outside any <thead>, and the 1st cell is a <td>
                 # => we do not treat the first row as a header
                 # pylint: disable=protected-access
                 self.table._first_row_as_headings = (
@@ -1578,12 +1599,21 @@ class HTML2FPDF(HTMLParser):
             self.bullet.pop()
         if tag == "table":
             assert self.table is not None
+            self._end_table_cell()
             # like browsers, a rowspan that goes past the last row stops at the last row
             rows = self.table.rows
             for i, row in enumerate(rows):
                 for j, cell in enumerate(row.cells):
                     if isinstance(cell, Cell) and cell.rowspan > len(rows) - i:
                         row.cells[j] = replace(cell, rowspan=len(rows) - i)
+            # like browsers, the rows of an explicit <thead> are the heading rows,
+            # whatever their cells are, so that a <th rowspan> inside the <thead>
+            # stays within the heading; tables without one keep the first-cell rule
+            # pylint: disable=protected-access
+            if self.thead_rows:
+                self.table._first_row_as_headings = True
+                self.table._num_heading_rows = self.thead_rows
+            self.in_thead = False
             if None in self.first_row_widths and any(self.first_row_widths):
                 # some cells of the first row have no width: they share the rest
                 # pylint: disable=protected-access
@@ -1607,7 +1637,10 @@ class HTML2FPDF(HTMLParser):
             self._table_anchors.clear()
             self.table = None
             self._ln()
+        if tag == "thead":
+            self.in_thead = False
         if tag == "tr":
+            self._end_table_cell()
             self.tr = None
             self.table_row = None
         if tag in ("td", "th"):
@@ -1616,19 +1649,7 @@ class HTML2FPDF(HTMLParser):
                 and self.tr is not None
                 and self.table_row is not None
             )
-            if "inserted" not in self.td_th:
-                # handle_data() was not called => we call it to produce an empty cell:
-                bgcolor = color_as_decimal(
-                    _without_transparent(self.td_th.get("bgcolor"))
-                    or _without_transparent(self.tr.get("bgcolor", None))
-                )
-                style = FontFace(fill_color=bgcolor) if bgcolor else None
-                colspan = _parse_html_span(self.td_th.get("colspan"))
-                rowspan = _parse_html_span(self.td_th.get("rowspan"))
-                self.table_row.cell(
-                    text="", style=style, colspan=colspan, rowspan=rowspan
-                )
-            self.td_th = None
+            self._end_table_cell()
         if tag == "font":
             if self.style_stack:
                 font_face = self.style_stack.pop()
@@ -1644,6 +1665,30 @@ class HTML2FPDF(HTMLParser):
             self._in_title = False
         if tag in ("style", "script"):
             self._in_style_or_script = False
+
+    def _end_table_cell(self) -> None:
+        """
+        End the current <td> or <th>, if any. Its end tag is optional: like in browsers,
+        a cell also ends at the start of the next cell or row, and at the end of its
+        row or table.
+        """
+        if self.td_th is None:
+            return
+        if (
+            "inserted" not in self.td_th
+            and self.tr is not None
+            and self.table_row is not None
+        ):
+            # handle_data() was not called => we call it to produce an empty cell:
+            bgcolor = color_as_decimal(
+                _without_transparent(self.td_th.get("bgcolor"))
+                or _without_transparent(self.tr.get("bgcolor", None))
+            )
+            style = FontFace(fill_color=bgcolor) if bgcolor else None
+            colspan = _parse_html_span(self.td_th.get("colspan"))
+            rowspan = _parse_html_span(self.td_th.get("rowspan"))
+            self.table_row.cell(text="", style=style, colspan=colspan, rowspan=rowspan)
+        self.td_th = None
 
     def feed(self, data: str) -> None:
         super().feed(data)

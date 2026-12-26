@@ -2064,6 +2064,12 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
 
             corner_radius: Optional radius of the corners
         """
+        _check_coordinate("x", x)
+        _check_coordinate("y", y)
+        if not (math.isfinite(w) and math.isfinite(h)):
+            raise ValueError(
+                f"Rectangle dimensions must be finite numbers: w={w}, h={h}"
+            )
 
         style = RenderStyle.coerce(style) if style is not None else RenderStyle.D
         if round_corners is not False:
@@ -2096,7 +2102,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             r = min / 5
 
         if r >= min / 2:
-            r /= min
+            r = min / 2
 
         # Calculate corner points
         point_1 = point_8 = (x, y)
@@ -2474,6 +2480,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         """
         style = RenderStyle.coerce(style) if style is not None else RenderStyle.D
 
+        _check_coordinate("x", x)
+        _check_coordinate("y", y)
         if b is None:
             b = a
         if a == 0 or b == 0 or not (math.isfinite(a) and math.isfinite(b)):
@@ -3626,7 +3634,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         annotation = AnnotationDict(
             type,
             contents=text,
-            x=y_min,
+            x=x_min,
             y=y_max,
             width=x_max - x_min,
             height=y_max - y_min,
@@ -4940,6 +4948,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             text_script = get_unicode_script(text[0])
             if text_script not in (
                 UnicodeScript.COMMON,
+                UnicodeScript.INHERITED,
                 UnicodeScript.UNKNOWN,
                 current_text_script,
             ):
