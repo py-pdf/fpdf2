@@ -515,6 +515,19 @@ def test_text_columns_restore_page_font_after_context(tmp_path):
     )
 
 
+def test_tcols_images_are_drawn_once():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    cols = pdf.text_columns()
+    with cols:
+        cols.write("Text before the image")
+        cols.image(PNG_DIR / "ac6343a98f8edabfcc6e536dd75aacb0.png")
+    with cols:
+        cols.write("Text after the image")
+    assert pdf.pages[1].contents.count(b" Do ") == 1
+
+
 def test_tcols_ln_with_custom_height():
     """Regression test for issue #1786.
 

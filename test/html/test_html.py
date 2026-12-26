@@ -9,6 +9,7 @@ from fpdf import FPDF, FontFace, HTMLMixin, TextStyle, TitleStyle
 from fpdf.drawing import DeviceRGB
 from fpdf.errors import FPDFException, PDFAComplianceError
 from fpdf.html import ol_prefix, ul_prefix
+from fpdf.text_region import Paragraph
 from fpdf.util import int_to_letters
 from test.conftest import assert_pdf_equal, LOREM_IPSUM, assert_same_file
 
@@ -2107,3 +2108,19 @@ def test_html_scientific_dimensions_match_decimals(
         pdf.write_html(template.format(value=value, image=image))
         pdfs.append(pdf)
     assert_pdf_equal(pdfs[0], pdfs[1], tmp_path)
+
+
+def test_html_does_not_go_through_previous_paragraphs_again(monkeypatch):
+    laid_out = []
+    build_lines = Paragraph.build_lines
+
+    def record(paragraph, *args, **kwargs):
+        laid_out.append(paragraph)
+        return build_lines(paragraph, *args, **kwargs)
+
+    monkeypatch.setattr(Paragraph, "build_lines", record)
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html("<p>Hello</p>" * 100)
+    # Only the last paragraph is checked again for more text:
+    assert len(laid_out) <= 2 * len(set(laid_out))
