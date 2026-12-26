@@ -2163,6 +2163,33 @@
       "contributions": [
         "translation"
       ]
+    },
+    {
+      "login": "Musaab1103",
+      "name": "Musaab1103",
+      "avatar_url": "https://avatars.githubusercontent.com/u/119215109?v=4",
+      "profile": "https://github.com/Musaab1103",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "Vuap12",
+      "name": "Vuap12",
+      "avatar_url": "https://avatars.githubusercontent.com/u/180910092?v=4",
+      "profile": "https://github.com/Vuap12",
+      "contributions": [
+        "doc"
+      ]
+    },
+    {
+      "login": "z4forzubair",
+      "name": "Muhammad Zubair",
+      "avatar_url": "https://avatars.githubusercontent.com/u/42717176?v=4",
+      "profile": "https://z4forzubair.github.io/",
+      "contributions": [
+        "code"
+      ]
     }
   ],
   "contributorsPerLine": 7,
