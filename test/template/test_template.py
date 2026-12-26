@@ -724,3 +724,12 @@ def test_template_csv_with_blank_rows(tmp_path, blank):
     tmpl = Template()
     tmpl.parse_csv(csv_path)
     assert tmpl.keys == ["first", "second"]
+
+
+def test_template_with_no_elements():
+    tmpl = Template(elements=[])
+    tmpl.add_page()
+    tmpl.render()
+
+    assert tmpl.keys == []
+    assert "a" not in tmpl
