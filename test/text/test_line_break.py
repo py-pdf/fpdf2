@@ -6,7 +6,7 @@ from fpdf.line_break import (
     TextLine,
     TotalPagesSubstitutionFragment,
 )
-from fpdf.enums import Align, CharVPos
+from fpdf.enums import Align, CharVPos, WrapMode
 from fpdf.graphics_state import GraphicsState
 
 import pytest
@@ -607,13 +607,16 @@ def test_two_words_two_lines_break_by_space_justify():
     }
     for char in text:
         alphabet["normal"][char] = char_width
-    gs = gs_with_font(_gs_normal, alphabet["normal"])
-    fragments = [FxFragment(text, gs, 1, None, alphabet)]
+    fragments = [
+        FxFragment(
+            text, gs_with_font(_gs_normal, alphabet["normal"]), 1, None, alphabet
+        )
+    ]
     multi_line_break = MultiLineBreak(fragments, test_width, [0, 0])
 
     res = multi_line_break.get_line()
     exp = TextLine(
-        fragments=[Fragment("hello", gs, 1)],
+        fragments=[Fragment("hello", _gs_normal, 1)],
         text_width=test_width,
         number_of_spaces=0,
         align=Align.L,
@@ -624,7 +627,7 @@ def test_two_words_two_lines_break_by_space_justify():
     assert res == exp
     res = multi_line_break.get_line()
     exp = TextLine(
-        fragments=[Fragment("world", gs, 1)],
+        fragments=[Fragment("world", _gs_normal, 1)],
         text_width=test_width,
         number_of_spaces=0,
         align=Align.L,
@@ -658,12 +661,15 @@ def test_four_words_two_lines_break_by_space():
     }
     for char in text:
         alphabet["normal"][char] = char_width
-    gs = gs_with_font(_gs_normal, alphabet["normal"])
-    fragments = [FxFragment(text, gs, 1, None, alphabet)]
+    fragments = [
+        FxFragment(
+            text, gs_with_font(_gs_normal, alphabet["normal"]), 1, None, alphabet
+        )
+    ]
     multi_line_break = MultiLineBreak(fragments, test_width_A, [0, 0])
     res = multi_line_break.get_line()
     exp = TextLine(
-        fragments=[Fragment(first_line_text, gs, 1)],
+        fragments=[Fragment(first_line_text, _gs_normal, 1)],
         text_width=test_width_AA,
         number_of_spaces=1,
         align=Align.L,
@@ -674,7 +680,7 @@ def test_four_words_two_lines_break_by_space():
     assert res == exp
     res = multi_line_break.get_line()
     exp = TextLine(
-        fragments=[Fragment(second_line_text, gs, 1)],
+        fragments=[Fragment(second_line_text, _gs_normal, 1)],
         text_width=test_width_AA,
         number_of_spaces=1,
         align=Align.L,
@@ -710,12 +716,15 @@ def test_four_words_two_lines_break_by_space_justify():
     }
     for char in text:
         alphabet["normal"][char] = char_width
-    gs = gs_with_font(_gs_normal, alphabet["normal"])
-    fragments = [FxFragment(text, gs, 1, None, alphabet)]
+    fragments = [
+        FxFragment(
+            text, gs_with_font(_gs_normal, alphabet["normal"]), 1, None, alphabet
+        )
+    ]
     multi_line_break = MultiLineBreak(fragments, test_width_A, [0, 0], align=Align.J)
     res = multi_line_break.get_line()
     exp = TextLine(
-        fragments=[Fragment(first_line_text, gs, 1)],
+        fragments=[Fragment(first_line_text, _gs_normal, 1)],
         text_width=test_width_AA,
         number_of_spaces=1,
         align=Align.J,
@@ -728,7 +737,7 @@ def test_four_words_two_lines_break_by_space_justify():
     assert res == exp
     res = multi_line_break.get_line()
     exp = TextLine(
-        fragments=[Fragment(second_line_text, gs, 1)],
+        fragments=[Fragment(second_line_text, _gs_normal, 1)],
         text_width=test_width_AA,
         number_of_spaces=1,
         align=Align.L,
@@ -1438,8 +1447,11 @@ def test_line_break_no_initial_newline():  # issue-847
     text = "X" * 50
     alphabet = {"normal": {}}
     alphabet["normal"]["X"] = 4.7
-    gs = gs_with_font(_gs_normal, alphabet["normal"])
-    fragments = [FxFragment(text, gs, 1, None, alphabet)]
+    fragments = [
+        FxFragment(
+            text, gs_with_font(_gs_normal, alphabet["normal"]), 1, None, alphabet
+        )
+    ]
     multi_line_break = MultiLineBreak(fragments, 188, [0, 0])
     text_line = multi_line_break.get_line()
     assert text_line.fragments
@@ -1534,3 +1546,36 @@ def test_character_wider_than_line_raises():
             if multi_line_break.get_line() is None:
                 break
     assert "Not enough horizontal space" in str(error.value)
+
+
+def test_character_wider_than_line_raises_in_char_wrapmode():
+    """multi_cell(wrapmode="CHAR") in a column narrower than one glyph never returned."""
+    char_width = 50
+    test_width = 20
+    alphabet = {
+        "normal": {"x": char_width, "y": char_width},
+    }
+    fragments = [
+        FxFragment(
+            "xy", gs_with_font(_gs_normal, alphabet["normal"]), 1, None, alphabet
+        )
+    ]
+    multi_line_break = MultiLineBreak(
+        fragments, test_width, [0, 0], wrapmode=WrapMode.CHAR
+    )
+    with pytest.raises(FPDFException) as error:
+        for _ in range(10):
+            if multi_line_break.get_line() is None:
+                break
+    assert "Not enough horizontal space" in str(error.value)
+
+
+def test_write_char_wrapmode_wraps_when_remaining_width_is_narrow():
+    """The room left on the current line may be narrower than one character."""
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    pdf.set_x(pdf.w - pdf.r_margin - 1)
+    pdf.write(text="WWW", wrapmode="CHAR")
+    assert pdf.get_x() > pdf.l_margin
+    assert pdf.get_y() > pdf.t_margin
