@@ -183,6 +183,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.image()` now ignores an ICC profile that does not match the colors of its image, such as the RGB profile that Pillow keeps when converting an image with `.convert("L")`. A grayscale and an RGB image sharing such a profile were written with the same number of color components, so that one of them was drawn as noise
 * `FPDF.image()` now draws a CMYK image in its colors when it is stored as a JPEG with `FPDF.set_image_filter("DCTDecode")`, instead of drawing its negative: Pillow inverts the values of a CMYK image when saving it as a JPEG. This affected Pillow images, TIFF files, and JPEG files resized with `dims`
 ### Changed
+* `TableOfContents` renders about three times faster: the dots between a title and its page number are no longer added and measured one by one. It also no longer hangs with a font whose dot has no width - thanks to @ItsLimitlezz
 * `FPDF.multi_cell()`, `FPDF.write()`, `FPDF.write_html()` and text regions lay out text faster (about twice as fast for plain paragraphs): line breaking no longer measures the whole current line again for every character it adds, unless text shaping is enabled - thanks to @felipe1fan
 * `FPDF.write_html()` is a lot faster for long documents, 2 s instead of 30 s for 4000 paragraphs: it no longer goes through all the previous paragraphs again for every new one - thanks to @ItsLimitlezz
 

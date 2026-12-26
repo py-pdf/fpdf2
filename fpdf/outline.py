@@ -192,6 +192,27 @@ class TableOfContents:
             )
         return self.text_style
 
+    @staticmethod
+    def _fit_dots(pdf: "FPDF", max_width: float) -> str:
+        "Return as many dots as fit in the given width"
+
+        def fits(count: int) -> bool:
+            return FloatTolerance.less_than(
+                pdf.get_string_width("." * count), max_width
+            )
+
+        dot_width = pdf.get_string_width(".")
+        if dot_width <= 0 or not fits(1):
+            return ""
+        # Adding dots one by one and measuring them every time is slow, hence this estimate.
+        # It can be a bit off, as text shaping can change the space between the dots.
+        count = int(max_width / dot_width)
+        while not fits(count):
+            count -= 1
+        while fits(count + 1):
+            count += 1
+        return "." * count
+
     def render_toc_item(self, pdf: "FPDF", item: OutlineSection) -> None:
         link = pdf.add_link(page=item.page_number)
         page_label = pdf.pages[item.page_number].get_label()
@@ -223,24 +244,17 @@ class TableOfContents:
                 pdf.set_x(pdf.l_margin + indent)
                 current_x = pdf.get_x()
                 in_between_space = pdf.w - current_x - page_label_length - pdf.r_margin
-            in_between = ""
-            if in_between_space > 0:
-                while FloatTolerance.less_than(
-                    pdf.get_string_width(in_between) + clearance_margin,
-                    in_between_space,
-                ):
-                    in_between += "."
-
-                if len(in_between) > 1:
-                    pdf.multi_cell(
-                        w=pdf.w - current_x - pdf.r_margin,
-                        text=in_between[:-1],
-                        new_x=XPos.END,
-                        new_y=YPos.LAST,
-                        link=link,
-                        align=Align.L,
-                        h=pdf.font_size * self.line_spacing,
-                    )
+            dots = self._fit_dots(pdf, in_between_space - clearance_margin)
+            if dots:
+                pdf.multi_cell(
+                    w=pdf.w - current_x - pdf.r_margin,
+                    text=dots,
+                    new_x=XPos.END,
+                    new_y=YPos.LAST,
+                    link=link,
+                    align=Align.L,
+                    h=pdf.font_size * self.line_spacing,
+                )
 
             # render the page number on the right
             pdf.set_x(current_x)
