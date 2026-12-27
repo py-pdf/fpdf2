@@ -430,6 +430,9 @@ This library could only exist thanks to the dedication of many volunteers around
       <td align="center" valign="top" width="14.28%"><a href="http://sadiqs.space"><img src="https://avatars.githubusercontent.com/u/24961132?v=4&size=100" width="100px" height="100px" alt="Sadiq Khan"/><br /><sub><b>Sadiq Khan</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=sadiqkhzn" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://limitlezz.tech"><img src="https://avatars.githubusercontent.com/u/251225437?v=4&size=100" width="100px" height="100px" alt="Juan"/><br /><sub><b>Juan</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=ItsLimitlezz" title="Code">💻</a></td>
     </tr>
+    <tr>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/medricz"><img src="https://avatars.githubusercontent.com/u/180440015?v=4&size=100" width="100px" height="100px" alt="medric"/><br /><sub><b>medric</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=medricz" title="Code">💻</a></td>
+    </tr>
   </tbody>
 </table>
 
