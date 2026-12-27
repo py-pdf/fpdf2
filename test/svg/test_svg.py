@@ -3185,3 +3185,155 @@ def test_svg_css_var_invalid_gradient_stop_opacity():
     )
     style = svg._style_map_for(svg._elements_by_id["#g"][0])
     assert style["stop-opacity"] == "1"
+
+
+@pytest.mark.parametrize(
+    "element, expected",
+    [
+        ('<path d="M0 0H80" stroke-dashoffset="10%"/>', 10),
+        ('<rect width="5" height="5" style="stroke-dashoffset:-12.5%"/>', -12.5),
+        ('<circle r="4" stroke-dashoffset="0%"/>', 0),
+        ('<line x2="50" stroke-dashoffset="125%"/>', 125),
+        ('<path d="M0 0H80" stroke-dashoffset="2pt"/>', 2),
+    ],
+)
+def test_stroke_dashoffset_viewbox(element, expected):
+    # The normalized diagonal of 140 by 20 is 100, regardless of output size.
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="500" height="200" '
+        f'viewBox="20 30 140 20">{element}</svg>'
+    )
+    assert svg.base_group.path_items[0].style.stroke_dash_phase == pytest.approx(
+        expected
+    )
+
+
+def test_stroke_dashoffset_resized_viewport():
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="50%" height="100%">'
+        "<style>.dashed {stroke-dashoffset: 10%}</style>"
+        '<path class="dashed" d="M0 0H80"/></svg>'
+    )
+    for size in (100, 200):
+        _, _, group = svg.transform_to_rect_viewport(1, 2 * size, size)
+        assert group.path_items[0].style.stroke_dash_phase == pytest.approx(size / 10)
+
+
+def test_stroke_dashoffset_inherited_in_pdf():
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="140pt" height="20pt">'
+        '<g stroke="black" stroke-dasharray="8 6" stroke-dashoffset="10%">'
+        '<path d="M0 0H80"/></g></svg>'
+    )
+    pdf = fpdf.FPDF(unit="pt")
+    pdf.add_page()
+    svg.draw_to_page(pdf)
+    assert b"[8 6] 10 d" in pdf.pages[1].contents
+
+
+def test_stroke_dashoffset_resized_use():
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg">'
+        '<defs><path id="p" stroke-dashoffset="25%" d="M0 0H80"/></defs>'
+        '<use href="#p"/></svg>'
+    )
+    _, _, group = svg.transform_to_rect_viewport(1, 140, 20)
+    path = group.path_items[0].path_items[0]
+    assert path.style.stroke_dash_phase == pytest.approx(25)
+
+
+def test_stroke_dashoffset_resized_text_run():
+    # A <tspan> has its own copy of the style of the text, which also follows the
+    # viewport it is finally drawn in.
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">'
+        "<style>.dashed {stroke-dashoffset: 10%}</style>"
+        '<text x="0" y="20" font-size="16" stroke="black" '
+        'stroke-dasharray="8 6"><tspan class="dashed">Hi</tspan></text></svg>'
+    )
+    for width, height in ((140, 20), (280, 40)):
+        _, _, group = svg.transform_to_rect_viewport(1, width, height)
+        text = next(
+            item
+            for item in group.path_items[0]._root_graphics_context.path_items
+            if hasattr(item, "text_runs")
+        )
+        run_style = text.text_runs[0].run_style
+        assert run_style is not None
+        assert run_style.stroke_dash_phase == pytest.approx(width / 14)
+
+
+@pytest.mark.parametrize(
+    "style",
+    [
+        "--offset: 25%; stroke-dashoffset: var(--offset)",
+        "stroke-dashoffset: var(--offset, 25%)",
+    ],
+)
+def test_stroke_dashoffset_percentage_css_variable(style):
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="140pt" height="20pt">'
+        f'<path d="M0 0H80" style="{style}"/></svg>'
+    )
+    assert svg.base_group.path_items[0].style.stroke_dash_phase == pytest.approx(25)
+
+
+def test_stroke_dashoffset_symbol_viewbox():
+    # A <symbol> creates a viewport for its content: the percentage is relative to
+    # the diagonal of its own viewBox, not to the root one.
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="140pt" height="20pt" '
+        'viewBox="0 0 140 20">'
+        '<defs><symbol id="s" viewBox="0 0 24 24">'
+        '<path d="M0 0H24" stroke="black" stroke-dashoffset="10%"/>'
+        "</symbol></defs>"
+        '<use href="#s" width="24" height="24"/></svg>'
+    )
+    assert svg.cross_references["#s"].path_items[0].style.stroke_dash_phase == (
+        pytest.approx(2.4)
+    )
+
+
+def test_stroke_dashoffset_symbol_inherited_percentage():
+    # A percentage inherited from a style ancestor is resolved in the viewport of
+    # the <symbol> content, as in browsers.
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="140pt" height="20pt" '
+        'viewBox="0 0 140 20">'
+        '<g style="stroke-dashoffset: 10%">'
+        '<symbol id="s" viewBox="0 0 24 24"><path d="M0 0H24" stroke="black"/></symbol>'
+        '<use href="#s" width="24" height="24"/></g></svg>'
+    )
+    pdf = fpdf.FPDF(unit="pt")
+    pdf.add_page()
+    svg.draw_to_page(pdf)
+    assert b"[] 2.4 d" in pdf.pages[1].contents
+
+
+def test_stroke_dashoffset_pattern_content_viewport():
+    # A <pattern> does not create a viewport: its content resolves percentages
+    # against the viewport of its own ancestors, also when first resolved from
+    # inside a <symbol>.
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="140pt" height="20pt" '
+        'viewBox="0 0 140 20">'
+        "<defs>"
+        '<pattern id="rootPat" width="20" height="20" patternUnits="userSpaceOnUse">'
+        '<path d="M0 0H20" stroke="black" stroke-dasharray="8 6" '
+        'stroke-dashoffset="10%"/></pattern>'
+        '<symbol id="s" viewBox="0 0 24 24">'
+        '<pattern id="symbolPat" width="20" height="20" patternUnits="userSpaceOnUse">'
+        '<path d="M0 0H20" stroke="black" stroke-dasharray="8 6" '
+        'stroke-dashoffset="10%"/></pattern>'
+        '<rect width="24" height="24" fill="url(#rootPat)"/>'
+        '<rect width="24" height="24" fill="url(#symbolPat)"/>'
+        "</symbol>"
+        "</defs>"
+        '<use href="#s" width="24" height="24"/></svg>'
+    )
+    root_pattern = svg.pattern_definitions["#rootPat"]
+    symbol_pattern = svg.pattern_definitions["#symbolPat"]
+    assert root_pattern.group.path_items[0].style.stroke_dash_phase == pytest.approx(10)
+    assert symbol_pattern.group.path_items[0].style.stroke_dash_phase == (
+        pytest.approx(2.4)
+    )

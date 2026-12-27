@@ -325,8 +325,23 @@ def _stop_color(color: str) -> Any:
     return svgcolor(_light_color(color))
 
 
+def _dash_offset_fraction(value: Any) -> Optional[float]:
+    """The fraction of a percentage stroke-dashoffset, or None if it is not one."""
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    if not value.endswith("%"):
+        return None
+    try:
+        return float(value[:-1]) / 100
+    except ValueError:
+        return None
+
+
 def _is_valid_value(name: str, value: str) -> bool:
     """Whether the converter of a property accepts a value, as after a var()."""
+    if name == "stroke-dashoffset" and _dash_offset_fraction(value) is not None:
+        return True
     converter = svg_attr_map.get(name)
     if name in ("opacity", "stop-opacity"):
         converter = clamp_float(0.0, 1.0)
@@ -909,7 +924,6 @@ svg_attr_map: dict[str, Any] = {
         "stroke_dash_pattern",
         optional(dasharray, convert_dasharray),
     ),
-    # stroke-dashoffset may be a percentage, which we don't support currently
     # https://www.w3.org/TR/SVG11/painting.html#StrokeDashoffsetProperty
     "stroke-dashoffset": lambda dashoff: (
         "stroke_dash_phase",
@@ -991,13 +1005,14 @@ def apply_styles(
     allow_fill_and_stroke: bool = True,
     current_color: Optional[str] = None,
     font_size: Optional[float] = None,
+    svg: Optional["SVGObject"] = None,
 ) -> None:
     """
     Apply the known styles from `svg_element` to the pdf path/group `stylable`.
     A fill or stroke of currentColor takes `current_color`, the color property, when
     the SVG sets one; otherwise it is inherited, as from the color set on the FPDF.
     A stroke-width in em or ex is relative to `font_size` in pt; it is not applied
-    without one.
+    without one. Percentage dash offsets require the viewport of the owning SVG.
     """
     if computed_style is not None:
         style = computed_style
@@ -1031,6 +1046,13 @@ def apply_styles(
                 and attr_value.lower() == "currentcolor"
             ):
                 attr_value = current_color
+            if attr_name == "stroke-dashoffset":
+                fraction = _dash_offset_fraction(attr_value)
+                if fraction is not None:
+                    # ShapeBuilder also calls apply_styles before the viewport is known.
+                    if svg is not None:
+                        svg.set_dash_offset(stylable.style, fraction)
+                    continue
             if attr_name == "stroke-width" and isinstance(attr_value, str):
                 width_unit = unit_splitter.fullmatch(attr_value.strip())
                 if width_unit and width_unit.group("unit") in ("em", "ex"):
@@ -2268,6 +2290,10 @@ class SVGObject:
         self.image_cache = image_cache  # Needed to render images
         self.resource_access_policy = resource_access_policy
         self.svg_limits = svg_limits or SVGLimits()
+        self._relative_dash_offsets: dict[int, tuple[GraphicsStyle, float]] = {}
+        # The viewport that percentage dash offsets resolve against, when it is not
+        # the root one: the viewBox of a <symbol> being built.
+        self._dash_offset_viewport: Optional[tuple[float, float]] = None
         self._resolved_element_count = 0
         self.cross_references: dict[str, Any] = {}
         self._cross_reference_costs: dict[str, int] = {}
@@ -3053,23 +3079,40 @@ class SVGObject:
                 _resolve_relative_letter_spacing(inherited, parent_style)
                 _resolve_relative_stroke_width(inherited)
                 _resolve_inherited_color(inherited, parent_style)
-            empty = copy(element)
-            empty.attrib = {}
-            apply_styles(group, empty, inherited)
-            self._apply_gradient_paint(group, empty, inherited)
-            self.build_group(
-                element,
-                group,
-                {
-                    key: value
-                    for key, value in inherited.items()
-                    if key in (*font_keys, "color")
-                    or (
-                        key in ("fill", "stroke")
-                        and self._extract_gradient_id(value) in self._pattern_elements
-                    )
-                },
-            )
+            # A pattern does not establish a viewport: percentages in its content
+            # resolve against the viewport of its own DOM ancestors, even when the
+            # pattern is first resolved while a <symbol> is being built.
+            previous_viewport = self._dash_offset_viewport
+            self._dash_offset_viewport = None
+            for ancestor in ancestors:
+                if ancestor.tag in xmlns_lookup("svg", "symbol"):
+                    ancestor_viewbox = ancestor.attrib.get("viewBox")
+                    if ancestor_viewbox:
+                        avw, avh = parse_viewbox(ancestor_viewbox)[2:]
+                        if avw > 0 and avh > 0:
+                            self._dash_offset_viewport = (avw, avh)
+                            break
+            try:
+                empty = copy(element)
+                empty.attrib = {}
+                apply_styles(group, empty, inherited, svg=self)
+                self._apply_gradient_paint(group, empty, inherited)
+                self.build_group(
+                    element,
+                    group,
+                    {
+                        key: value
+                        for key, value in inherited.items()
+                        if key in (*font_keys, "color")
+                        or (
+                            key in ("fill", "stroke")
+                            and self._extract_gradient_id(value)
+                            in self._pattern_elements
+                        )
+                    },
+                )
+            finally:
+                self._dash_offset_viewport = previous_viewport
             paint = SVGPatternPaint(
                 group, dict(element.attrib), self, self._record_resolved_elements
             )
@@ -3214,6 +3257,27 @@ class SVGObject:
 
         self.base_group = base_group
 
+    def _normalized_diagonal(self) -> float:
+        viewport = self._dash_offset_viewport or self.pattern_viewport
+        return math.hypot(*viewport) / math.sqrt(2)
+
+    def set_dash_offset(self, style: GraphicsStyle, fraction: float) -> None:
+        """Resolve a percentage against the normalized diagonal in SVG user units."""
+        style.stroke_dash_phase = fraction * self._normalized_diagonal()
+        if not self.viewbox and self._dash_offset_viewport is None:
+            # The embedding document may supply or change the viewport later.
+            self._relative_dash_offsets[id(style)] = (style, fraction)
+
+    def _track_dash_offset_copies(self, memo: dict[int, Any]) -> None:
+        """
+        Keep the viewport-relative dash offset of the styles a deepcopy() produced,
+        as a <use> or a <tspan> has its own copies of the styles of the definition.
+        """
+        for original_id, clone in memo.items():
+            offset = self._relative_dash_offsets.get(original_id)
+            if offset is not None:
+                self._relative_dash_offsets[id(clone)] = (clone, offset[1])
+
     def transform_to_page_viewport(
         self, pdf: "FPDF", align_viewbox: bool = True
     ) -> tuple[float, float, GraphicsContext]:
@@ -3345,6 +3409,10 @@ class SVGObject:
             if self.viewbox
             else (float(vp_width), float(vp_height))
         )
+        if self._relative_dash_offsets:
+            diagonal = self._normalized_diagonal()
+            for style, fraction in self._relative_dash_offsets.values():
+                style.stroke_dash_phase = fraction * diagonal
         self.base_group.transform = transform
 
         return vp_width / scale, vp_height / scale, self.base_group
@@ -3444,37 +3512,43 @@ class SVGObject:
         self, symbol: "Element", inherited_style: Optional[dict[str, Any]] = None
     ) -> GraphicsContext:
         """Parse <symbol> as reusable content, not rendered directly."""
-        group = self.build_group(symbol, None, inherited_style)
         viewbox = symbol.attrib.get("viewBox")
-        if viewbox:
-            vx, vy, vw, vh = parse_viewbox(viewbox)
-            if vw == 0 or vh == 0:
-                group = GraphicsContext()
-            else:
-                group.transform = Transform.translation(
-                    x=-vx, y=-vy
-                ) @ Transform.scaling(x=1 / vw, y=1 / vh)
-            symbol_id = symbol.attrib.get("id")
-            if symbol_id:
-                symbol_key = (
-                    "#" + symbol_id if not symbol_id.startswith("#") else symbol_id
+        if viewbox is None:
+            return self.build_group(symbol, None, inherited_style)
+        vx, vy, vw, vh = parse_viewbox(viewbox)
+        if vw == 0 or vh == 0:
+            self.build_group(symbol, None, inherited_style)
+            group = GraphicsContext()
+        else:
+            # A <symbol> instantiated by <use> establishes a viewport: percentages
+            # resolved while building it are relative to its viewBox, not to the
+            # root viewport, as for a percentage inherited from a style ancestor.
+            previous_viewport = self._dash_offset_viewport
+            self._dash_offset_viewport = (vw, vh)
+            try:
+                group = self.build_group(symbol, None, inherited_style)
+            finally:
+                self._dash_offset_viewport = previous_viewport
+            group.transform = Transform.translation(x=-vx, y=-vy) @ Transform.scaling(
+                x=1 / vw, y=1 / vh
+            )
+        symbol_id = symbol.attrib.get("id")
+        if symbol_id:
+            symbol_key = "#" + symbol_id if not symbol_id.startswith("#") else symbol_id
+            self.symbol_info[symbol_key] = SymbolInfo(
+                viewbox=(vx, vy, vw, vh),
+                width=resolve_optional_length(symbol.attrib.get("width")),
+                height=resolve_optional_length(symbol.attrib.get("height")),
+                preserve_aspect_ratio=symbol.attrib.get(
+                    "preserveAspectRatio", "xMidYMid meet"
+                ),
+                overflow=(
+                    _get_attr_or_style(symbol, "overflow", self._style_map_for(symbol))
+                    or "hidden"
                 )
-                self.symbol_info[symbol_key] = SymbolInfo(
-                    viewbox=(vx, vy, vw, vh),
-                    width=resolve_optional_length(symbol.attrib.get("width")),
-                    height=resolve_optional_length(symbol.attrib.get("height")),
-                    preserve_aspect_ratio=symbol.attrib.get(
-                        "preserveAspectRatio", "xMidYMid meet"
-                    ),
-                    overflow=(
-                        _get_attr_or_style(
-                            symbol, "overflow", self._style_map_for(symbol)
-                        )
-                        or "hidden"
-                    )
-                    .strip()
-                    .lower(),
-                )
+                .strip()
+                .lower(),
+            )
         return group
 
     @force_nodocument
@@ -3489,6 +3563,7 @@ class SVGObject:
             xref,
             _with_inherited_current_color(style_map, xref, inherited_style),
             current_color=_current_color(style_map, inherited_style),
+            svg=self,
             font_size=self._shape_font_size(style_map, inherited_style),
         )
 
@@ -3540,7 +3615,9 @@ class SVGObject:
             )
             referenced = self._rebuild_for_use(ref, element, font_style, context)
         else:
-            referenced = deepcopy(referenced)
+            memo: dict[int, Any] = {}
+            referenced = deepcopy(referenced, memo)
+            self._track_dash_offset_copies(memo)
         pattern_paints: dict[str, Optional[SVGPatternPaint | GradientPaint]] = {}
         for attr in ("fill", "stroke"):
             own_value = _get_attr_or_style(xref, attr, style_map)
@@ -3840,6 +3917,7 @@ class SVGObject:
             group,
             merged_style,
             current_color=_current_color(merged_style, None),
+            svg=self,
             font_size=_font_size_pt(merged_style.get("font-size")),
         )
 
@@ -3978,6 +4056,7 @@ class SVGObject:
             switch,
             merged_style,
             current_color=_current_color(merged_style, None),
+            svg=self,
             font_size=_font_size_pt(merged_style.get("font-size")),
         )
 
@@ -4006,6 +4085,7 @@ class SVGObject:
             path,
             _with_inherited_current_color(style_map, path, inherited_style),
             current_color=_current_color(style_map, inherited_style),
+            svg=self,
             font_size=self._shape_font_size(style_map, inherited_style),
         )
         self._apply_gradient_paint(pdf_path, path, style_map)
@@ -4063,6 +4143,7 @@ class SVGObject:
             shape,
             _with_inherited_current_color(style_map, shape, inherited_style),
             current_color=_current_color(style_map, inherited_style),
+            svg=self,
             font_size=font_size,
         )
         self._apply_gradient_paint(shape_path, shape, style_map)
@@ -4299,6 +4380,7 @@ class SVGObject:
             text_tag,
             _with_inherited_current_color(local_style, text_tag, inherited_style),
             current_color=_current_color(effective_style, None),
+            svg=self,
             font_size=_font_size_pt(effective_style.get("font-size")),
         )
         self._apply_gradient_paint(path, text_tag, effective_style)
@@ -4335,6 +4417,7 @@ class SVGObject:
                 tag,
                 _with_inherited_current_color(style_map_for_tag, tag, effective_style),
                 current_color=_current_color(style_map_for_tag, effective_style),
+                svg=self,
                 font_size=self._shape_font_size(style_map_for_tag, effective_style),
             )
             self._apply_gradient_paint(context, tag, style_map_for_tag)
@@ -4345,7 +4428,12 @@ class SVGObject:
             )
             if not overrides:
                 return None
-            return deepcopy(context.style)
+            memo: dict[int, Any] = {}
+            run_style = deepcopy(context.style, memo)
+            self._track_dash_offset_copies(memo)
+            # Only the copy of the style that is kept needs to follow the viewport.
+            self._relative_dash_offsets.pop(id(context.style), None)
+            return run_style
 
         def _add_run(
             raw_text: str,

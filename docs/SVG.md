@@ -252,7 +252,7 @@ logging.getLogger("fpdf.svg").propagate = False
 - basic cross-references, with `defs` tags anywhere in the SVG code
 - basic `<switch>` elements, selecting the first child without conditional processing attributes
 - stroke & fill coloring and opacity
-- basic stroke styling
+- basic stroke styling, including percentage values for `stroke-dashoffset`. For example, `10%` shifts the dash pattern by 10% of the normalized diagonal of the current viewport: the `viewBox` of the SVG (or of the `<symbol>` for its content), or the SVG viewport when there is no `viewBox`.
 - basic CSS styling via `style="..."` attributes and class rules in `<style>` tags
 - clipping paths
 - gradients: `<linearGradient>` and `<radialGradient>` elements with stops, opacity, transforms, and spread methods
