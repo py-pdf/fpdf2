@@ -3239,6 +3239,43 @@ def test_svg_css_var_gradient_stops(stop, color):
             ),
             {"red"},
         ),
+        # what a <use> draws is not hidden by the ancestors of the element it references
+        (
+            (
+                '<g visibility="hidden"><g id="g"><rect width="5" height="5" fill="red"/>'
+                '</g></g><use href="#g" x="5" visibility="visible"/>'
+            ),
+            {"red"},
+        ),
+        (
+            (
+                '<g visibility="hidden"><g id="g"><rect width="5" height="5" fill="red"/>'
+                '</g></g><use href="#g" x="5"/>'
+            ),
+            {"red"},
+        ),
+        (
+            (
+                '<g visibility="hidden"><g id="g" visibility="inherit">'
+                '<rect width="5" height="5" fill="red"/></g></g>'
+                '<use href="#g" x="5"/>'
+            ),
+            {"red"},
+        ),
+        (
+            (
+                '<g visibility="hidden"><g id="g"><rect width="5" height="5" fill="red"/>'
+                '</g><use href="#g" x="5"/></g>'
+            ),
+            set(),
+        ),
+        (
+            (
+                '<g visibility="hidden"><g id="g"><rect width="5" height="5" fill="red"/>'
+                '</g></g><use href="#g" x="5" visibility="hidden"/>'
+            ),
+            set(),
+        ),
     ],
 )
 def test_svg_visibility(body, drawn):

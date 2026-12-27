@@ -3557,7 +3557,10 @@ class SVGObject:
             style_map.get("visibility", (inherited_style or {}).get("visibility"))
         )
         if element is not None and (
-            uses_context_paint or use_hidden or self._has_em_lengths(element)
+            uses_context_paint
+            or use_hidden
+            or self._has_em_lengths(element)
+            or self._is_hidden_by_ancestors(element)
         ):
             # the em and ex of the referenced shapes are relative to the font size
             # that the <use> gives them, as its copy inherits from it
@@ -4072,6 +4075,19 @@ class SVGObject:
         font_style = {**(inherited_style or {}), **style_map}
         _resolve_relative_font_size(font_style, inherited_style)
         return _font_size_pt(font_style.get("font-size"))
+
+    def _is_hidden_by_ancestors(self, element: "Element") -> bool:
+        """
+        Whether the visibility that the ancestors of an element give it hides it, as
+        when it was built with them. A <use> draws it with its own visibility instead.
+        """
+        parent = self._pattern_parents.get(element)
+        while parent is not None:
+            visibility = self._style_map_for(parent).get("visibility")
+            if visibility is not None and visibility != "inherit":
+                return _is_hidden_visibility(visibility)
+            parent = self._pattern_parents.get(parent)
+        return False
 
     def _ancestors_font_style(self, element: "Element") -> dict[str, Any]:
         """
