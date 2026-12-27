@@ -432,6 +432,7 @@ This library could only exist thanks to the dedication of many volunteers around
     </tr>
     <tr>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/medricz"><img src="https://avatars.githubusercontent.com/u/180440015?v=4&size=100" width="100px" height="100px" alt="medric"/><br /><sub><b>medric</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=medricz" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://satyam-after-the-fall.vercel.app"><img src="https://avatars.githubusercontent.com/u/235647520?v=4&size=100" width="100px" height="100px" alt="Satyam Shrivastav"/><br /><sub><b>Satyam Shrivastav</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=satyamshrivastav955-dotcom" title="Code">💻</a></td>
     </tr>
   </tbody>
 </table>
