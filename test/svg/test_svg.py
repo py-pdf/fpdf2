@@ -3216,6 +3216,11 @@ def test_svg_gradient_percentages_in_user_space(gradient, units, coords):
         ('width="100%" height="100%"', [(400, 200), (600, 300)], (0, 0, 600, 0)),
         # an absolute size does not depend on the viewport
         ('width="100" height="100"', [(400, 200)], (0, 0, 100, 0)),
+        # without a size, the SVG takes the size of the viewport
+        ("", [(400, 200)], (0, 0, 400, 0)),
+        ("", [(400, 200), (600, 300)], (0, 0, 600, 0)),
+        ('height="100"', [(400, 200)], (0, 0, 400, 0)),
+        ('width="100"', [(400, 200)], (0, 0, 100, 0)),
     ],
 )
 def test_svg_percentage_in_user_space_of_a_percentage_sized_svg(

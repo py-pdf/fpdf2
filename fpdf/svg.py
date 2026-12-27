@@ -2269,10 +2269,17 @@ class SVGObject:
         self.image_cache = image_cache  # Needed to render images
         self.resource_access_policy = resource_access_policy
         self.svg_limits = svg_limits or SVGLimits()
-        # The size of the viewport of an SVG whose width or height is a percentage: it
-        # is known when the SVG is drawn, which builds it again if it needs the size
         self._svg_text = svg_text
-        self._viewport_hint = _viewport
+        self._convert_svg(_viewport)
+
+    def _convert_svg(self, viewport: Optional[tuple[float, float]]) -> None:
+        """
+        Convert the SVG text. The size of the viewport of an SVG whose width or height
+        is a percentage or omitted is known when the SVG is drawn, which converts it
+        again with that size if it needs it.
+        """
+        svg_text = self._svg_text
+        self._viewport_hint = viewport
         self._needs_viewport = False
         self._resolved_element_count = 0
         self.cross_references: dict[str, Any] = {}
@@ -2655,13 +2662,16 @@ class SVGObject:
         if self.viewbox:
             return self.viewbox[2], self.viewbox[3]
         width, height = float(self.width or 300), float(self.height or 150)
-        if isinstance(self.width, Percent) or isinstance(self.height, Percent):
-            # a percentage of the viewport, which is only known when the SVG is drawn
+        # a percentage of the viewport, and the viewport itself when there is no size,
+        # which are only known when the SVG is drawn
+        width_is_open = self.width is None or isinstance(self.width, Percent)
+        height_is_open = self.height is None or isinstance(self.height, Percent)
+        if width_is_open or height_is_open:
             self._needs_viewport = True
             if self._viewport_hint is not None:
-                if isinstance(self.width, Percent):
+                if width_is_open:
                     width = self._viewport_hint[0]
-                if isinstance(self.height, Percent):
+                if height_is_open:
                     height = self._viewport_hint[1]
         return width, height
 
@@ -3384,13 +3394,7 @@ class SVGObject:
         ):
             # the gradients that take a percentage of the viewport were converted
             # before its size was known, so they are converted again with it
-            self.__init__(  # type: ignore[misc]
-                self._svg_text,
-                self.image_cache,
-                self.resource_access_policy,
-                self.svg_limits,
-                _viewport=(vp_width, vp_height),
-            )
+            self._convert_svg((vp_width, vp_height))
 
         self.pattern_viewport = (
             (self.viewbox[2], self.viewbox[3])
