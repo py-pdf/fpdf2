@@ -32,6 +32,10 @@ if TYPE_CHECKING:
 # pylint: disable=protected-access
 
 
+# Number of pages in a row whose header may leave too little room for an image or a line
+_MAX_EMPTY_PAGES = 100
+
+
 class Extents(NamedTuple):
     left: float
     right: float
@@ -312,14 +316,12 @@ class ImageParagraph:
         )
         return self
 
-    def render(
-        self, col_left: float, col_width: float, max_height: float
-    ) -> Optional[RasterImageInfo | VectorImageInfo]:
+    def get_size(self, col_width: float) -> tuple[float, float]:
+        "Returns the width and height of the image in a column of the given width."
         if self.info is None:
             raise RuntimeError(
-                "ImageParagraph.build_line() must be called before render()."
+                "ImageParagraph.build_line() must be called before get_size()."
             )
-        is_svg = isinstance(self.info, VectorImageInfo)
         native_w = cast(float, self.info["w"]) / self.region.pdf.k
         native_h = cast(float, self.info["h"]) / self.region.pdf.k
         h = self.height
@@ -341,8 +343,15 @@ class ImageParagraph:
                 h = None
         if not h:
             h = w * native_h / native_w
+        return w, h
+
+    def render(
+        self, col_left: float, col_width: float, max_height: float
+    ) -> Optional[RasterImageInfo | VectorImageInfo]:
+        w, h = self.get_size(col_width)
         if h > max_height:
             return None
+        is_svg = isinstance(self.info, VectorImageInfo)
         x = col_left
         if self.align:
             if self.align == Align.R:
@@ -724,6 +733,11 @@ class TextRegion(ParagraphCollectorMixin):
                 if not cur_lines:
                     continue
                 text_lines.extend(cur_lines)
+        # Don't go through all of them again when rendering more content:
+        # only the last paragraph can still get text, and images are done
+        self._paragraphs = [
+            p for p in self._paragraphs[-1:] if isinstance(p, Paragraph)
+        ]
         return text_lines
 
     def render(self) -> None:
@@ -878,6 +892,7 @@ class TextColumns(TextRegion, TextColumnarMixin):
         first_page_top = max(self.pdf.t_margin, self.pdf.y)
         self._render_page_lines(text_lines, first_page_top, page_bottom)
         # Note: text_lines is progressively emptied by ._render_column_lines()
+        empty_pages = 0
         while text_lines:
             page_break = self.pdf._perform_page_break_if_need_be(  # pyright: ignore[reportPrivateUsage]
                 self.pdf.h
@@ -886,7 +901,24 @@ class TextColumns(TextRegion, TextColumnarMixin):
                 # Can happen when rendering a footer in the wrong place - cf. issue #1222
                 break
             self._cur_column = 0
+            remaining_lines = len(text_lines)
             self._render_page_lines(text_lines, self.pdf.y, page_bottom)
+            if len(text_lines) < remaining_lines:
+                empty_pages = 0
+                continue
+            empty_pages += 1
+            line = text_lines[0]
+            if isinstance(line, ImageParagraph):
+                content = "an image"
+                _, height = line.get_size(self._cols[0].right - self._cols[0].left)
+            else:
+                content = "a line of text"
+                height = line.line.height
+            # The header of a next page may leave enough room, unless this is higher than a page
+            if height > page_bottom or empty_pages == _MAX_EMPTY_PAGES:
+                raise FPDFException(
+                    f"Not enough vertical space on a page to render {content}"
+                )
 
     def current_x_extents(self, y: float, height: float) -> tuple[float, float]:
         left, right = self._cols[self._cur_column]
