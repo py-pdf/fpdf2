@@ -1,3 +1,5 @@
+import re
+import runpy
 from pathlib import Path
 
 from fpdf import FPDF
@@ -19,6 +21,19 @@ from test.conftest import assert_pdf_equal
 import pytest
 
 HERE = Path(__file__).resolve().parent
+PRESENTATIONS_DOC = HERE.parent / "docs" / "Presentations.md"
+
+
+def test_presentation_documentation_examples(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    examples = re.findall(
+        r"```python\n(.*?)```", PRESENTATIONS_DOC.read_text(), flags=re.DOTALL
+    )
+    assert len(examples) == 2
+    for index, example in enumerate(examples):
+        example_path = tmp_path / f"presentation_example_{index}.py"
+        example_path.write_text(example)
+        runpy.run_path(example_path, run_name="__main__")
 
 
 def test_transitions(tmp_path):
