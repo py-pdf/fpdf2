@@ -4,7 +4,7 @@ from io import BytesIO
 from pathlib import Path
 
 import pytest
-from PIL import EpsImagePlugin, Image, UnidentifiedImageError
+from PIL import EpsImagePlugin, Image, ImageCms, UnidentifiedImageError
 from pypdf import PdfReader
 
 import fpdf
@@ -275,6 +275,33 @@ def test_get_img_info_pa_with_putpalette():
     img.putpalette([255, 0, 0, 0, 0, 255])
     info = fpdf.image_parsing.get_img_info("pa_putpalette", img)
     assert info["pal"][:6] == bytes([255, 0, 0, 0, 0, 255])
+
+
+@pytest.mark.parametrize(
+    "mode, color_space",
+    [("1", "/DeviceGray"), ("L", "/DeviceGray"), ("LA", "/DeviceGray")]
+    + [("CMYK", "/DeviceCMYK"), ("RGB", "/ICCBased"), ("RGBA", "/ICCBased")],
+)
+def test_rgb_icc_profile_only_used_for_rgb_images(mode, color_space):
+    # Pillow keeps the ICC profile of an image that it converts to another mode
+    srgb = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB"))
+    img = Image.new("RGB", (8, 8), (200, 60, 30))
+    img.info["icc_profile"] = srgb.tobytes()
+    converted = img.convert(mode)
+    assert "icc_profile" in converted.info
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    # Both images have the same profile, that is written once in the document:
+    pdf.image(converted)
+    pdf.image(img)
+    page = PdfReader(BytesIO(pdf.output())).get_page(0)
+    actual = [
+        obj.get_object()["/ColorSpace"]
+        for obj in page["/Resources"]["/XObject"].values()
+    ]
+    assert (actual[0][0] if color_space == "/ICCBased" else actual[0]) == color_space
+    assert actual[-1][0] == "/ICCBased"
+    assert actual[-1][1].get_object()["/N"] == 3
 
 
 @pytest.mark.parametrize("image_filter", ["AUTO", "FlateDecode", "DCTDecode"])
