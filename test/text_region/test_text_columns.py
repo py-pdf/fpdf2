@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 
 import pytest
 from fpdf import FPDF, FPDFException
@@ -630,3 +631,25 @@ def test_tcols_negative_gutter(gutter):
         str(error.value)
         == f"'gutter' parameter must be equal or greater than 0: {gutter}"
     )
+
+
+@pytest.mark.parametrize("style", ["U", "S"])
+@pytest.mark.parametrize("other_size", [8, 12, 40])
+def test_tcols_text_decoration_next_to_another_font_size(style, other_size):
+    "The line under or through a text does not depend on the text next to it"
+
+    def decoration(size_before):
+        "Returns the position (relatively to the baseline) & thickness of the line"
+        pdf = FPDF()
+        pdf.set_font("Helvetica", size=size_before)
+        pdf.add_page()
+        with pdf.text_columns() as cols:
+            cols.write("before ")
+            pdf.set_font(style=style, size=12)
+            cols.write("decorated")
+        content = pdf.pages[1].contents.decode("latin-1")
+        baseline = float(re.search(r"BT \S+ (\S+) Td", content).group(1))
+        y, thickness = re.search(r"(\S+) \S+ (\S+) re f", content).groups()
+        return float(y) - baseline, float(thickness)
+
+    assert decoration(other_size) == pytest.approx(decoration(12), abs=0.02)
