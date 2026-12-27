@@ -55,7 +55,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L74-L90" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L78-L94" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Bullet:
     def __init__(
@@ -85,7 +85,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L86-L90" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L90-L94" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_fragments_width(self) -&gt; float:
     fragments_width: float = 0
@@ -105,7 +105,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L35-L37" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L39-L41" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Extents(NamedTuple):
     left: float
@@ -123,7 +123,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L35-L37" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L39-L41" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Extents(NamedTuple):
     left: float
@@ -136,7 +136,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L35-L37" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L39-L41" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Extents(NamedTuple):
     left: float
@@ -154,7 +154,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L265-L387" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L269-L396" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class ImageParagraph:
     def __init__(
@@ -206,14 +206,12 @@ el.replaceWith(d);
         )
         return self
 
-    def render(
-        self, col_left: float, col_width: float, max_height: float
-    ) -&gt; Optional[RasterImageInfo | VectorImageInfo]:
+    def get_size(self, col_width: float) -&gt; tuple[float, float]:
+        &#34;Returns the width and height of the image in a column of the given width.&#34;
         if self.info is None:
             raise RuntimeError(
                 &#34;ImageParagraph.build_line() must be called before render().&#34;
             )
-        is_svg = isinstance(self.info, VectorImageInfo)
         native_h = h = float(0)
         if self.height:
             h = self.height
@@ -233,8 +231,15 @@ el.replaceWith(d);
                 * native_h
                 / native_w  # pyright: ignore[reportPossiblyUnboundVariable]
             )
+        return w, h
+
+    def render(
+        self, col_left: float, col_width: float, max_height: float
+    ) -&gt; Optional[RasterImageInfo | VectorImageInfo]:
+        w, h = self.get_size(col_width)
         if h &gt; max_height:
             return None
+        is_svg = isinstance(self.info, VectorImageInfo)
         x = col_left
         if self.align:
             if self.align == Align.R:
@@ -290,7 +295,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L304-L313" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L308-L317" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def build_line(self) -&gt; &#34;ImageParagraph&#34;:
     # We do double duty as a &#34;text line wrapper&#34; here, since all the necessary
@@ -305,23 +310,21 @@ el.replaceWith(d);
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.text_region.ImageParagraph.render"><code class="name flex">
-<span>def <span class="ident">render</span></span>(<span>self, col_left: float, col_width: float, max_height: float) ‑> <a title="fpdf.image_datastructures.RasterImageInfo" href="image_datastructures.html#fpdf.image_datastructures.RasterImageInfo">RasterImageInfo</a> | <a title="fpdf.image_datastructures.VectorImageInfo" href="image_datastructures.html#fpdf.image_datastructures.VectorImageInfo">VectorImageInfo</a> | None</span>
+<dt id="fpdf.text_region.ImageParagraph.get_size"><code class="name flex">
+<span>def <span class="ident">get_size</span></span>(<span>self, col_width: float) ‑> tuple[float, float]</span>
 </code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L315-L387" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L319-L344" class="git-link" target="_blank">Browse git</a>
 </summary>
-<pre><code class="python">def render(
-    self, col_left: float, col_width: float, max_height: float
-) -&gt; Optional[RasterImageInfo | VectorImageInfo]:
+<pre><code class="python">def get_size(self, col_width: float) -&gt; tuple[float, float]:
+    &#34;Returns the width and height of the image in a column of the given width.&#34;
     if self.info is None:
         raise RuntimeError(
             &#34;ImageParagraph.build_line() must be called before render().&#34;
         )
-    is_svg = isinstance(self.info, VectorImageInfo)
     native_h = h = float(0)
     if self.height:
         h = self.height
@@ -341,8 +344,26 @@ el.replaceWith(d);
             * native_h
             / native_w  # pyright: ignore[reportPossiblyUnboundVariable]
         )
+    return w, h</code></pre>
+</details>
+<div class="desc"><p>Returns the width and height of the image in a column of the given width.</p></div>
+</dd>
+<dt id="fpdf.text_region.ImageParagraph.render"><code class="name flex">
+<span>def <span class="ident">render</span></span>(<span>self, col_left: float, col_width: float, max_height: float) ‑> <a title="fpdf.image_datastructures.RasterImageInfo" href="image_datastructures.html#fpdf.image_datastructures.RasterImageInfo">RasterImageInfo</a> | <a title="fpdf.image_datastructures.VectorImageInfo" href="image_datastructures.html#fpdf.image_datastructures.VectorImageInfo">VectorImageInfo</a> | None</span>
+</code></dt>
+<dd>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L346-L396" class="git-link" target="_blank">Browse git</a>
+</summary>
+<pre><code class="python">def render(
+    self, col_left: float, col_width: float, max_height: float
+) -&gt; Optional[RasterImageInfo | VectorImageInfo]:
+    w, h = self.get_size(col_width)
     if h &gt; max_height:
         return None
+    is_svg = isinstance(self.info, VectorImageInfo)
     x = col_left
     if self.align:
         if self.align == Align.R:
@@ -400,7 +421,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L62-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L66-L75" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class LineWrapper(NamedTuple):
     &#34;&#34;&#34;Connects each TextLine with the Paragraph it was written to.
@@ -427,7 +448,7 @@ top/bottom margins when rendering the line.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L62-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L66-L75" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class LineWrapper(NamedTuple):
     &#34;&#34;&#34;Connects each TextLine with the Paragraph it was written to.
@@ -447,7 +468,7 @@ top/bottom margins when rendering the line.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L62-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L66-L75" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class LineWrapper(NamedTuple):
     &#34;&#34;&#34;Connects each TextLine with the Paragraph it was written to.
@@ -467,7 +488,7 @@ top/bottom margins when rendering the line.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L62-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L66-L75" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class LineWrapper(NamedTuple):
     &#34;&#34;&#34;Connects each TextLine with the Paragraph it was written to.
@@ -487,7 +508,7 @@ top/bottom margins when rendering the line.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L62-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L66-L75" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class LineWrapper(NamedTuple):
     &#34;&#34;&#34;Connects each TextLine with the Paragraph it was written to.
@@ -512,7 +533,7 @@ top/bottom margins when rendering the line.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L93-L262" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L97-L266" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Paragraph:
     def __init__(
@@ -695,7 +716,7 @@ top/bottom margins when rendering the line.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L235-L262" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L239-L266" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def build_lines(self, print_sh: bool) -&gt; list[LineWrapper]:
     text_lines: list[LineWrapper] = []
@@ -735,7 +756,7 @@ top/bottom margins when rendering the line.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L193-L220" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L197-L224" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def generate_bullet_frags_and_tl(
     self, bullet_string: str, bullet_r_margin: float
@@ -775,7 +796,7 @@ top/bottom margins when rendering the line.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L222-L233" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L226-L237" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def ln(self, h: Optional[float] = None) -&gt; None:
     if not self.pdf.font_family:
@@ -799,7 +820,7 @@ top/bottom margins when rendering the line.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L174-L191" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L178-L195" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def write(self, text: str, link: Optional[str | int] = None) -&gt; None:
     if not self.pdf.font_family:
@@ -832,7 +853,7 @@ top/bottom margins when rendering the line.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L390-L594" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L399-L603" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class ParagraphCollectorMixin(ABC):
     def __init__(
@@ -1059,7 +1080,7 @@ inheritance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L550-L554" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L559-L563" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def end_paragraph(self) -&gt; None:
     if not self._active_paragraph:
@@ -1076,7 +1097,7 @@ inheritance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L593-L594" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L602-L603" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@abstractmethod
 def get_width(self, height: float) -&gt; float: ...</code></pre>
@@ -1090,7 +1111,7 @@ def get_width(self, height: float) -&gt; float: ...</code></pre>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L556-L588" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L565-L597" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def image(
     self,
@@ -1135,7 +1156,7 @@ def get_width(self, height: float) -&gt; float: ...</code></pre>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L496-L499" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L505-L508" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def ln(self, h: Optional[float] = None) -&gt; None:
     self._check_paragraph()
@@ -1151,7 +1172,7 @@ def get_width(self, height: float) -&gt; float: ...</code></pre>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L501-L548" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L510-L557" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def paragraph(
     self,
@@ -1238,7 +1259,7 @@ No spacing will be added at the bottom if it would result in overstepping the bo
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L590-L591" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L599-L600" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@abstractmethod
 def render(self) -&gt; None: ...</code></pre>
@@ -1252,7 +1273,7 @@ def render(self) -&gt; None: ...</code></pre>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L487-L494" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L496-L503" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def write(
     self,
@@ -1275,7 +1296,7 @@ def render(self) -&gt; None: ...</code></pre>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L743-L771" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L752-L780" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextColumnarMixin(ABC):
     &#34;&#34;&#34;Enable a TextRegion to perform page breaks&#34;&#34;&#34;
@@ -1332,7 +1353,7 @@ def render(self) -&gt; None: ...</code></pre>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L774-L896" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L783-L923" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextColumns(TextRegion, TextColumnarMixin):
 
@@ -1444,6 +1465,7 @@ def render(self) -&gt; None: ...</code></pre>
         first_page_top = max(self.pdf.t_margin, self.pdf.y)
         self._render_page_lines(text_lines, first_page_top, page_bottom)
         # Note: text_lines is progressively emptied by ._render_column_lines()
+        empty_pages = 0
         while text_lines:
             page_break = self.pdf._perform_page_break_if_need_be(  # pyright: ignore[reportPrivateUsage]
                 self.pdf.h
@@ -1452,7 +1474,24 @@ def render(self) -&gt; None: ...</code></pre>
                 # Can happen when rendering a footer in the wrong place - cf. issue #1222
                 break
             self._cur_column = 0
+            remaining_lines = len(text_lines)
             self._render_page_lines(text_lines, self.pdf.y, page_bottom)
+            if len(text_lines) &lt; remaining_lines:
+                empty_pages = 0
+                continue
+            empty_pages += 1
+            line = text_lines[0]
+            if isinstance(line, ImageParagraph):
+                content = &#34;an image&#34;
+                _, height = line.get_size(self._cols[0].right - self._cols[0].left)
+            else:
+                content = &#34;a line of text&#34;
+                height = line.line.height
+            # The header of a next page may leave enough room, unless this is higher than a page
+            if height &gt; page_bottom or empty_pages == _MAX_EMPTY_PAGES:
+                raise FPDFException(
+                    f&#34;Not enough vertical space on a page to render {content}&#34;
+                )
 
     def current_x_extents(self, y: float, height: float) -&gt; tuple[float, float]:
         left, right = self._cols[self._cur_column]
@@ -1490,7 +1529,7 @@ def render(self) -&gt; None: ...</code></pre>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L894-L896" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L921-L923" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def current_x_extents(self, y: float, height: float) -&gt; tuple[float, float]:
     left, right = self._cols[self._cur_column]
@@ -1507,7 +1546,7 @@ Regions with non-vertical boundaries …</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L815-L820" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L824-L829" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def new_column(self) -&gt; None:
     &#34;End the current column and continue at the top of the next one.&#34;
@@ -1542,7 +1581,7 @@ Regions with non-vertical boundaries …</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L874-L892" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L883-L919" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render(self) -&gt; None:
     if not self._paragraphs:
@@ -1554,6 +1593,7 @@ Regions with non-vertical boundaries …</p></div>
     first_page_top = max(self.pdf.t_margin, self.pdf.y)
     self._render_page_lines(text_lines, first_page_top, page_bottom)
     # Note: text_lines is progressively emptied by ._render_column_lines()
+    empty_pages = 0
     while text_lines:
         page_break = self.pdf._perform_page_break_if_need_be(  # pyright: ignore[reportPrivateUsage]
             self.pdf.h
@@ -1562,7 +1602,24 @@ Regions with non-vertical boundaries …</p></div>
             # Can happen when rendering a footer in the wrong place - cf. issue #1222
             break
         self._cur_column = 0
-        self._render_page_lines(text_lines, self.pdf.y, page_bottom)</code></pre>
+        remaining_lines = len(text_lines)
+        self._render_page_lines(text_lines, self.pdf.y, page_bottom)
+        if len(text_lines) &lt; remaining_lines:
+            empty_pages = 0
+            continue
+        empty_pages += 1
+        line = text_lines[0]
+        if isinstance(line, ImageParagraph):
+            content = &#34;an image&#34;
+            _, height = line.get_size(self._cols[0].right - self._cols[0].left)
+        else:
+            content = &#34;a line of text&#34;
+            height = line.line.height
+        # The header of a next page may leave enough room, unless this is higher than a page
+        if height &gt; page_bottom or empty_pages == _MAX_EMPTY_PAGES:
+            raise FPDFException(
+                f&#34;Not enough vertical space on a page to render {content}&#34;
+            )</code></pre>
 </details>
 <div class="desc"></div>
 </dd>
@@ -1576,7 +1633,7 @@ Regions with non-vertical boundaries …</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L597-L740" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L606-L749" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextRegion(ParagraphCollectorMixin):
     &#34;&#34;&#34;Abstract base class for all text region subclasses.&#34;&#34;&#34;
@@ -1742,7 +1799,7 @@ Regions with non-vertical boundaries …</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L714-L730" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L723-L739" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def collect_lines(self) -&gt; list[ImageParagraph | LineWrapper]:
     text_lines: list[ImageParagraph | LineWrapper] = []
@@ -1771,7 +1828,7 @@ Regions with non-vertical boundaries …</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L600-L608" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L609-L617" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def current_x_extents(self, y: float, height: float) -&gt; tuple[float, float]:
     &#34;&#34;&#34;
@@ -1796,7 +1853,7 @@ For that reason we include the current y and the line height.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L735-L740" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L744-L749" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_width(self, height: float) -&gt; float:
     start, end = self.current_x_extents(self.pdf.y, height)
@@ -1831,7 +1888,7 @@ For that reason we include the current y and the line height.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L732-L733" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L741-L742" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render(self) -&gt; None:
     raise NotImplementedError()</code></pre>
@@ -1848,7 +1905,7 @@ For that reason we include the current y and the line height.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L40-L59" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L44-L63" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextRegionMixin(ABC):
     &#34;&#34;&#34;Mix-in to be added to FPDF() in order to support text regions.&#34;&#34;&#34;
@@ -1889,7 +1946,7 @@ For that reason we include the current y and the line height.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L58-L59" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L62-L63" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def clear_text_region(self) -&gt; None:
     self.__current_text_region = None</code></pre>
@@ -1903,7 +1960,7 @@ For that reason we include the current y and the line height.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L53-L56" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L57-L60" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def is_current_text_region(
     self, region: &#34;TextRegion | ParagraphCollectorMixin&#34;
@@ -1919,7 +1976,7 @@ For that reason we include the current y and the line height.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fd9c08e05b4b6734420946abbd627e5738e17366/fpdf/text_region.py#L48-L51" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/68f68805f401561d56f4b6d850ad03d882dac81a/fpdf/text_region.py#L52-L55" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def register_text_region(
     self, region: &#34;TextRegion | ParagraphCollectorMixin&#34;
@@ -1962,6 +2019,7 @@ For that reason we include the current y and the line height.</p></div>
 <h4><code><a title="fpdf.text_region.ImageParagraph" href="#fpdf.text_region.ImageParagraph">ImageParagraph</a></code></h4>
 <ul class="">
 <li><code><a title="fpdf.text_region.ImageParagraph.build_line" href="#fpdf.text_region.ImageParagraph.build_line">build_line</a></code></li>
+<li><code><a title="fpdf.text_region.ImageParagraph.get_size" href="#fpdf.text_region.ImageParagraph.get_size">get_size</a></code></li>
 <li><code><a title="fpdf.text_region.ImageParagraph.render" href="#fpdf.text_region.ImageParagraph.render">render</a></code></li>
 </ul>
 </li>
