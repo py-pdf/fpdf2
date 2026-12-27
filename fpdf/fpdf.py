@@ -3175,6 +3175,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         page_number = self._link_page(page)
         top = self.h_pt - y * self.k
         left = x * self.k
+        # Validate before mutating the existing destination, so that a
+        # rejected coordinate or zoom leaves it unchanged:
+        DestinationXYZ(page_number, top=top, left=left, zoom=zoom)
         destination.zoom = zoom
         destination.page_number = page_number
         destination.top = top
