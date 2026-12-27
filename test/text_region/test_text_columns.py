@@ -300,6 +300,68 @@ def test_tcols_images(tmp_path):
     assert_pdf_equal(pdf, HERE / "tcols_images.pdf", tmp_path)
 
 
+@pytest.mark.parametrize(
+    "image_path",
+    [
+        PNG_DIR / "ac6343a98f8edabfcc6e536dd75aacb0.png",
+        SVG_DIR / "SVG_logo.svg",
+    ],
+)
+def test_tcols_image_with_only_one_dimension(image_path):
+    "The other dimension is computed from the image ratio, as FPDF.image() does"
+
+    def column_image(**kwargs):
+        pdf = FPDF()
+        pdf.add_page()
+        with pdf.text_columns(ncols=2) as cols:
+            cols.image(image_path, **kwargs)
+        return pdf.pages[1].contents
+
+    def page_image(**kwargs):
+        pdf = FPDF()
+        pdf.add_page()
+        pdf.image(image_path, **kwargs)
+        return pdf.pages[1].contents
+
+    assert column_image(width=40) == page_image(w=40)
+    assert column_image(height=20) == page_image(h=20)
+    # An image wider than the column is reduced proportionally:
+    assert column_image(height=200) == column_image(fill_width=True)
+
+
+@pytest.mark.parametrize(
+    "kwargs", [{}, {"width": 40}, {"height": 20}, {"fill_width": True}]
+)
+@pytest.mark.parametrize("attributes", ["", 'width="10"', 'height="10"'])
+def test_tcols_svg_without_aspect_ratio(tmp_path, attributes, kwargs):
+    svg_path = tmp_path / "no_ratio.svg"
+    svg_path.write_text(
+        f'<svg xmlns="http://www.w3.org/2000/svg" {attributes}>'
+        '<rect width="5" height="5"/></svg>',
+        encoding="utf-8",
+    )
+    pdf = FPDF()
+    pdf.add_page()
+    with pytest.raises(ValueError, match="aspect ratio of .* cannot be determined"):
+        with pdf.text_columns() as cols:
+            cols.image(svg_path, **kwargs)
+
+
+@pytest.mark.parametrize("kwargs", [{"width": 40}, {"fill_width": True}])
+def test_tcols_svg_without_aspect_ratio_but_both_dimensions(tmp_path, kwargs):
+    svg_path = tmp_path / "no_ratio.svg"
+    svg_path.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg"><rect width="5" height="5"/></svg>',
+        encoding="utf-8",
+    )
+    pdf = FPDF()
+    pdf.add_page()
+    y = pdf.y
+    with pdf.text_columns() as cols:
+        cols.image(svg_path, height=20, **kwargs)
+    assert pdf.y == pytest.approx(y + 20)
+
+
 def test_tcols_no_font():
     pdf = FPDF()
     pdf.add_page()
