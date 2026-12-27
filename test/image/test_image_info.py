@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from PIL import EpsImagePlugin, Image, UnidentifiedImageError
+from pypdf import PdfReader
 
 import fpdf
 
@@ -274,3 +275,26 @@ def test_get_img_info_pa_with_putpalette():
     img.putpalette([255, 0, 0, 0, 0, 255])
     info = fpdf.image_parsing.get_img_info("pa_putpalette", img)
     assert info["pal"][:6] == bytes([255, 0, 0, 0, 0, 255])
+
+
+@pytest.mark.parametrize("image_filter", ["AUTO", "FlateDecode", "DCTDecode"])
+@pytest.mark.parametrize(
+    "source, dims",
+    [("pillow", None), ("TIFF", None), ("JPEG", None), ("JPEG", (16, 16))],
+)
+def test_cmyk_image_keeps_its_colors(source, dims, image_filter):
+    # Pillow inverts the values of a CMYK image when saving it as a JPEG
+    img = Image.new("CMYK", (32, 32), (0, 255, 255, 0))
+    if source == "pillow":
+        image = img
+    else:
+        image = BytesIO()
+        img.save(image, format=source)
+    pdf = fpdf.FPDF()
+    pdf.set_image_filter(image_filter)
+    pdf.add_page()
+    pdf.image(image, w=32, h=32, dims=dims)
+    page = PdfReader(BytesIO(pdf.output())).get_page(0)
+    pixel = page.images[0].image.convert("CMYK").getpixel((8, 8))
+    # JPEG is lossy, so allow for a small difference:
+    assert pixel == pytest.approx((0, 255, 255, 0), abs=5)
