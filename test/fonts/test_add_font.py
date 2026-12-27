@@ -259,6 +259,20 @@ def test_missing_glyphs_have_no_width(missing, text_shaping, char_spacing):
     assert render(f"12{missing}50") == render("1250")
 
 
+@pytest.mark.parametrize("text_shaping", (False, True))
+@pytest.mark.parametrize("text", ("\u4e2d", "\t\u4e2d"))
+def test_cell_with_only_missing_glyphs_and_char_spacing(text, text_shaping):
+    pdf = FPDF()
+    pdf.add_font(fname=HERE / "Roboto-Regular.ttf")
+    pdf.set_font("Roboto-Regular", size=20)
+    pdf.set_text_shaping(text_shaping)
+    pdf.set_char_spacing(3)
+    pdf.add_page()
+    pdf.cell(text=text)
+    # The cell is as wide as its margins, not narrower
+    assert pdf.x == pytest.approx(pdf.l_margin + 2 * pdf.c_margin)
+
+
 def test_missing_narrow_no_break_space_right_aligned():
     # In French, this space separates the thousands: "1 250,00"
     def render(text):
