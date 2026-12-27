@@ -165,3 +165,17 @@ def test_embed_file_duplicate(tmp_path):
     pdf.embed_file(EMBEDDED_FILE)
     with pytest.raises(ValueError):
         pdf.embed_file(EMBEDDED_FILE)
+
+
+def test_embed_file_names_are_sorted():
+    # ISO 32000-1, 7.9.6: the keys of a name tree are sorted in lexical order
+    pdf = FPDF()
+    pdf.add_page()
+    for basename in ["b.txt", "é.txt", "a.txt", "C.txt"]:
+        pdf.embed_file(bytes=b"", basename=basename)
+    output = bytes(pdf.output())
+    names = output[output.index(b"/EmbeddedFiles") :]
+    positions = [
+        names.index(name) for name in (b"(C.txt)", b"(a.txt)", b"(b.txt)", b"<feff00e9")
+    ]
+    assert positions == sorted(positions)

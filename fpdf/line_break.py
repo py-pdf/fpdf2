@@ -10,6 +10,7 @@ Usage documentation at: <https://py-pdf.github.io/fpdf2/LineBreaks.html>
 """
 
 import warnings
+from itertools import takewhile
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -19,6 +20,7 @@ from typing import (
     Sequence,
     cast,
 )
+from unicodedata import category
 from uuid import uuid4
 
 from fpdf.drawing_primitives import DeviceCMYK, DeviceGray, DeviceRGB
@@ -55,6 +57,10 @@ BREAKING_SPACE_SYMBOLS_STR = "".join(BREAKING_SPACE_SYMBOLS)
 NBSP = "\u00a0"
 NEWLINE = "\n"
 FORM_FEED = "\u000c"
+WORD_END_SYMBOLS_STR = BREAKING_SPACE_SYMBOLS_STR + SOFT_HYPHEN + NEWLINE + FORM_FEED
+# A running sum of character widths differs from the measured width of the
+# whole text only by float rounding, far below this.
+SUMMED_WIDTH_MARGIN = 1e-6
 
 
 class Fragment:
@@ -467,6 +473,11 @@ class TotalPagesSubstitutionFragment(Fragment):
         clone_obj.align = self.align
         return clone_obj
 
+    def has_same_style(self, other: Fragment) -> bool:
+        # With text shaping, the alias is a single character. Two of them must not be
+        # joined: each one needs its own width and its own placeholder.
+        return not self.graphics_state.text_shaping and super().has_same_style(other)
+
     def get_width(
         self,
         start: int = 0,
@@ -663,6 +674,11 @@ class CurrentLine:
         # to break in multiple places, depending on condition.
         self.space_break_hint: Optional[SpaceHint] = None
         self.hyphen_break_hint: Optional[HyphenHint] = None
+        # Running sum of the widths of the added characters, so that the line
+        # does not have to be measured again for every character. None once
+        # the line holds text whose width is not that sum (text shaping, the
+        # page-count alias, a NBSP stored as a space).
+        self.summed_width: Optional[float] = 0
 
     @property
     def width(self) -> float:
@@ -670,6 +686,21 @@ class CurrentLine:
         for i, fragment in enumerate(self.fragments):
             width += fragment.get_width(initial_cs=i > 0)
         return width
+
+    def width_with(self, fragment: Fragment, characters: list[str]) -> float:
+        """
+        Width of the line with these characters from this fragment added to it, all
+        shaped together, because adjacent characters can change each other's width.
+        """
+        fragments = self.fragments[:]
+        if (
+            fragments
+            and fragment.has_same_style(fragments[-1])
+            and fragment.link == fragments[-1].link
+        ):
+            characters = fragments.pop().characters + characters
+        fragments.append(fragment.clone(characters))
+        return sum(f.get_width(initial_cs=i > 0) for i, f in enumerate(fragments))
 
     def add_character(
         self,
@@ -722,6 +753,7 @@ class CurrentLine:
             # PDF viewers ignore NBSP for word spacing with "Tw".
             character = SPACE
             self.number_of_spaces += 1
+            self.summed_width = None
         elif character == SOFT_HYPHEN and not self.print_sh:
             self.hyphen_break_hint = HyphenHint(
                 original_fragment_index,
@@ -738,20 +770,33 @@ class CurrentLine:
 
         if character != SOFT_HYPHEN or self.print_sh:
             active_fragment.characters.append(character)
+            if self.summed_width is not None:
+                if not (
+                    active_fragment.text_shaping_parameters
+                    or isinstance(active_fragment, TotalPagesSubstitutionFragment)
+                ):
+                    self.summed_width += character_width
+                else:
+                    self.summed_width = None
+        elif not active_fragment.characters:
+            # A dropped soft hyphen at the start of the line: the next character
+            # was measured with char spacing that the line width does not give it.
+            self.summed_width = None
 
     def trim_trailing_spaces(self) -> None:
         if not self.fragments:
             return
         last_frag = self.fragments[-1]
-        last_char = last_frag.characters[-1]
-        while last_char == " ":
+        last_char = last_frag.characters[-1:]
+        # A fragment has no characters yet if it started with a soft hyphen.
+        while last_char in ([], [" "]):
             last_frag.trim(-1)
             if not last_frag.characters:
                 del self.fragments[-1]
             if not self.fragments:
                 return
             last_frag = self.fragments[-1]
-            last_char = last_frag.characters[-1]
+            last_char = last_frag.characters[-1:]
 
     def _apply_automatic_hint(self, break_hint: SpaceHint | HyphenHint) -> None:
         """
@@ -886,6 +931,28 @@ class MultiLineBreak:
         ]
         return line._replace(anchors=tuple(anchors)) if anchors else line
 
+    def _fits_once_shaped(self, line: CurrentLine, max_width: float) -> bool:
+        """
+        Whether the next character fits when it is shaped together with the line: most
+        Arabic letters, for example, are narrower next to other letters than alone.
+        """
+        fragment = self.fragments[self.fragment_index]
+        start = self.character_index
+        following = fragment.characters[start : start + 20]
+        # The letter must fit with its marks: with character spacing, they take room.
+        marks = takewhile(lambda c: category(c)[0] == "M", following[1:])
+        if not FloatTolerance.greater_than(
+            line.width_with(fragment, [following[0], *marks]), max_width
+        ):
+            return True
+        # Also try the rest of the word: a letter is often wider at the end of a word
+        # than inside it, so the first letters alone can be wider than the whole word.
+        # A few more letters settle that, so looking 20 characters ahead is enough.
+        word = list(takewhile(lambda c: c not in WORD_END_SYMBOLS_STR, following))
+        return not FloatTolerance.greater_than(
+            line.width_with(fragment, word), max_width
+        )
+
     # pylint: disable=too-many-return-statements
     def _get_line(self) -> Optional[TextLine]:
         first_char = True  # "Tw" ignores the first character in a text object.
@@ -948,9 +1015,17 @@ class MultiLineBreak:
                     max_width -= self.first_line_indent
 
             character = current_fragment.characters[self.character_index]
-            character_width = current_fragment.get_character_width(
-                character, self.print_sh, initial_cs=not first_char
+            shaped = (
+                bool(current_fragment.text_shaping_parameters)
+                and character not in WORD_END_SYMBOLS_STR
             )
+            # Shaped letters change each other's width, so they are measured in place.
+            in_place = shaped and bool(current_line.fragments)
+            character_width: float = 0
+            if not in_place:
+                character_width = current_fragment.get_character_width(
+                    character, self.print_sh, initial_cs=not first_char
+                )
             first_char = False
 
             if character in (NEWLINE, FORM_FEED):
@@ -968,9 +1043,20 @@ class MultiLineBreak:
                     trailing_nl=character == NEWLINE,
                     trailing_form_feed=character == FORM_FEED,
                 )
-            if FloatTolerance.greater_than(
-                current_line.width + character_width, max_width
-            ):
+            if in_place:
+                fits = self._fits_once_shaped(current_line, max_width)
+            else:
+                line_width = current_line.summed_width
+                if (
+                    line_width is None
+                    or line_width + character_width > max_width - SUMMED_WIDTH_MARGIN
+                ):
+                    # Near the limit, the exact width decides.
+                    line_width = current_line.width
+                fits = not FloatTolerance.greater_than(
+                    line_width + character_width, max_width
+                ) or (shaped and self._fits_once_shaped(current_line, max_width))
+            if not fits:
                 self._is_first_line = False
                 if (
                     character in BREAKING_SPACE_SYMBOLS_STR
@@ -978,6 +1064,22 @@ class MultiLineBreak:
                     self.character_index += 1
                     return current_line.manual_break(self.align)
                 if self.wrapmode == WrapMode.CHAR:
+                    if not current_line.fragments:
+                        # Same safeguard as below: an empty line is allowed once
+                        # (write() starts with the room left on the current line),
+                        # a second one at the same character would loop forever.
+                        if idx_last_forced_break == (
+                            self.fragment_index,
+                            self.character_index,
+                        ):
+                            raise FPDFException(
+                                "Not enough horizontal space to render a single character"
+                            )
+                        self.idx_last_forced_break = (
+                            self.fragment_index,
+                            self.character_index,
+                        )
+                        return current_line.manual_break(self.align)
                     # If the line ends with one or more spaces, then we want to get
                     # rid of them so it can be justified correctly.
                     current_line.trim_trailing_spaces()
