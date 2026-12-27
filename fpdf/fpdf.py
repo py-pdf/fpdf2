@@ -3728,6 +3728,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         if self.text_mode != TextMode.FILL:
             sl.append(f" {self.text_mode} Tr {self.line_width:.2f} w")
         sl.append(f"{self.current_font.encode_text(text)} ET")
+        if self.text_mode != TextMode.FILL:
+            # Do not leak the text mode into the next text:
+            sl.append(f"BT {TextMode.FILL} Tr ET")
         if (
             text != "" and (self.underline or self.strikethrough)
         ) or self._record_text_quad_points:
@@ -4551,6 +4554,10 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 s_width += frag_width
 
             sl.append("ET")
+            if current_text_mode != TextMode.FILL:
+                # Do not leak the text mode into the next text. This must be in its own
+                # text object, for the CLIP modes to still apply to the previous one:
+                sl.append(f"BT {TextMode.FILL} Tr ET")
 
             # Underlines & strikethrough must be rendred OUTSIDE BT/ET contexts,
             # cf. https://github.com/py-pdf/fpdf2/issues/1456
