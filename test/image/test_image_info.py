@@ -302,3 +302,26 @@ def test_rgb_icc_profile_only_used_for_rgb_images(mode, color_space):
     assert (actual[0][0] if color_space == "/ICCBased" else actual[0]) == color_space
     assert actual[-1][0] == "/ICCBased"
     assert actual[-1][1].get_object()["/N"] == 3
+
+
+@pytest.mark.parametrize("image_filter", ["AUTO", "FlateDecode", "DCTDecode"])
+@pytest.mark.parametrize(
+    "source, dims",
+    [("pillow", None), ("TIFF", None), ("JPEG", None), ("JPEG", (16, 16))],
+)
+def test_cmyk_image_keeps_its_colors(source, dims, image_filter):
+    # Pillow inverts the values of a CMYK image when saving it as a JPEG
+    img = Image.new("CMYK", (32, 32), (0, 255, 255, 0))
+    if source == "pillow":
+        image = img
+    else:
+        image = BytesIO()
+        img.save(image, format=source)
+    pdf = fpdf.FPDF()
+    pdf.set_image_filter(image_filter)
+    pdf.add_page()
+    pdf.image(image, w=32, h=32, dims=dims)
+    page = PdfReader(BytesIO(pdf.output())).get_page(0)
+    pixel = page.images[0].image.convert("CMYK").getpixel((8, 8))
+    # JPEG is lossy, so allow for a small difference:
+    assert pixel == pytest.approx((0, 255, 255, 0), abs=5)

@@ -855,6 +855,8 @@ def get_img_info(
     elif img.mode == "CMYK":
         dpn, bpc, colspace = 4, 8, "DeviceCMYK"
         info["data"] = _to_data(img, image_filter)
+        # Pillow inverts the values of a CMYK image when saving it as a JPEG:
+        jpeg_inverted = image_filter == "DCTDecode"
     elif img.mode == "RGB":
         dpn, bpc, colspace = 3, 8, "DeviceRGB"
         info["data"] = _to_data(img, image_filter)
