@@ -2,6 +2,7 @@
 from io import BytesIO
 from pathlib import Path
 import re
+import time
 import zlib
 
 import fpdf
@@ -1177,6 +1178,121 @@ class TestSVGObject:
         assert_pdf_equal(
             pdf, GENERATED_PDF_DIR / f"{svg_file.stem}{file_suffix}.pdf", tmp_path
         )
+
+    @pytest.mark.parametrize(
+        "shape, operators, absent",
+        [
+            # the paint server does not exist: the fallback paint is used
+            ('<rect width="5" height="5" fill="url(#nope) blue"/>', ["0 0 1 rg"], []),
+            (
+                '<rect width="5" height="5" fill="none" stroke="url(#nope) lime"/>',
+                ["0 1 0 RG"],
+                [],
+            ),
+            (
+                '<rect width="5" height="5" fill="url(\'#nope\') rgb(0, 0, 255)"/>',
+                ["0 0 1 rg"],
+                [],
+            ),
+            (
+                '<rect width="5" height="5" style="fill: url(#nope) blue"/>',
+                ["0 0 1 rg"],
+                [],
+            ),
+            (
+                '<rect width="5" height="5" fill="url(other.svg#nope) blue"/>',
+                ["0 0 1 rg"],
+                [],
+            ),
+            (
+                '<g fill="url(#nope) blue"><rect width="5" height="5"/></g>',
+                ["0 0 1 rg"],
+                [],
+            ),
+            (
+                (
+                    '<g color="lime"><rect width="5" height="5" '
+                    'fill="url(#nope) currentColor"/></g>'
+                ),
+                ["0 1 0 rg"],
+                [],
+            ),
+            # a quoted reference can hold a closing parenthesis
+            (
+                '<rect width="5" height="5" fill="url(\'other(1).svg#nope\') blue"/>',
+                ["0 0 1 rg"],
+                [],
+            ),
+            (
+                '<rect width="5" height="5" fill=\'url("a)b.svg#nope") blue\'/>',
+                ["0 0 1 rg"],
+                [],
+            ),
+            # currentColor is the color of the shape that inherits the paint
+            (
+                (
+                    '<g color="red" fill="url(#nope) currentColor">'
+                    '<rect color="lime" width="5" height="5"/></g>'
+                ),
+                ["0 1 0 rg"],
+                [],
+            ),
+            (
+                (
+                    '<g color="red" stroke="url(#nope) currentColor">'
+                    '<rect color="lime" width="5" height="5" fill="none"/></g>'
+                ),
+                ["0 1 0 RG"],
+                [],
+            ),
+            (
+                (
+                    '<defs><linearGradient id="g"><stop offset="0" stop-color="red"/>'
+                    '<stop offset="1" stop-color="blue"/></linearGradient></defs>'
+                    '<g color="red" fill="url(#g) currentColor">'
+                    '<rect color="lime" width="5" height="5"/></g>'
+                ),
+                [],
+                ["0 1 0 rg"],
+            ),
+            # no fallback, or a fallback of none: nothing is painted
+            ('<rect width="5" height="5" fill="url(#nope)"/>', [], ["0 0 1 rg"]),
+            ('<rect width="5" height="5" fill="url(#nope) none"/>', [], [" rg"]),
+            # the paint server exists: its paint is used, even when it paints nothing
+            (
+                (
+                    '<defs><linearGradient id="g"><stop offset="0" stop-color="red"/>'
+                    '<stop offset="1" stop-color="red"/></linearGradient></defs>'
+                    '<rect width="5" height="5" fill="url(#g) blue"/>'
+                ),
+                [],
+                ["0 0 1 rg"],
+            ),
+            (
+                (
+                    '<defs><linearGradient id="g"/></defs>'
+                    '<rect width="5" height="5" fill="url(#g) blue"/>'
+                ),
+                [],
+                ["0 0 1 rg"],
+            ),
+        ],
+    )
+    def test_svg_paint_fallback_of_a_missing_paint_server(
+        self, shape, operators, absent
+    ):
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+            f"{shape}</svg>"
+        ).draw_to_page(pdf)
+        output = bytes(pdf.output()).decode("latin-1")
+        for operator in operators:
+            assert operator in output
+        for operator in absent:
+            assert operator not in output
 
     def test_svg_context_fill_is_the_color_of_the_fpdf(self):
         # as in the icons of Firefox: the document that draws the SVG is its context
@@ -3156,6 +3272,335 @@ def test_svg_css_var_gradient_stops(stop, color):
         '</linearGradient><rect width="5" height="5" fill="url(#g)"/></svg>'
     ).draw_to_page(pdf)
     assert f"/C0 [{color}]" in bytes(pdf.output()).decode("latin-1")
+
+
+@pytest.mark.parametrize(
+    "root, gradient_attrs, stop_attrs, color",
+    [
+        # the color of the stop is inherited from the SVG, a gradient or the stop itself
+        (' color="lime"', "", "", "0 1 0"),
+        ("", ' color="lime"', "", "0 1 0"),
+        ("", "", ' color="lime"', "0 1 0"),
+        ("", "", ' style="color: lime"', "0 1 0"),
+        (' style="color: lime"', ' color="red"', ' color="lime"', "0 1 0"),
+        # currentColor as the color is that of the parent, and is black without any
+        (' color="lime"', ' color="currentColor"', "", "0 1 0"),
+        ("", "", "", "0 0 0"),
+        # an inline declaration wins over the attribute, also when it asks the parent
+        ("", ' color="lime"', ' color="red" style="color: inherit"', "0 1 0"),
+        ("", ' color="lime"', ' color="red" style="color: currentColor"', "0 1 0"),
+        ("", ' color="lime"', ' color="red" style="color: yellow"', "1 1 0"),
+        ("", ' color="lime"', ' color="inherit"', "0 1 0"),
+    ],
+)
+def test_svg_gradient_stop_current_color(root, gradient_attrs, stop_attrs, color):
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"{root}>'
+        f'<linearGradient id="g"{gradient_attrs}>'
+        f'<stop offset="0" stop-color="currentColor"{stop_attrs}/>'
+        '<stop offset="1" stop-color="blue"/></linearGradient>'
+        '<rect width="5" height="5" fill="url(#g)"/></svg>'
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    assert f"/C0 [{color}]" in output
+    assert "/C1 [0 0 1]" in output
+
+
+@pytest.mark.parametrize(
+    "body, drawn",
+    [
+        ('<rect width="5" height="5" fill="red" visibility="hidden"/>', set()),
+        ('<rect width="5" height="5" fill="red" style="visibility: collapse"/>', set()),
+        ('<rect width="5" height="5" fill="red" visibility="visible"/>', {"red"}),
+        ('<g visibility="hidden"><rect width="5" height="5" fill="red"/></g>', set()),
+        (
+            (
+                '<g visibility="hidden"><rect width="5" height="5" fill="red"/>'
+                '<rect width="5" height="5" fill="blue" visibility="visible"/></g>'
+            ),
+            {"blue"},
+        ),
+        (
+            (
+                '<g visibility="hidden"><g visibility="inherit">'
+                '<rect width="5" height="5" fill="red"/></g></g>'
+            ),
+            set(),
+        ),
+        (
+            (
+                "<style>.h { visibility: hidden }</style>"
+                '<path d="M0 0h5v5z" fill="red" class="h"/>'
+            ),
+            set(),
+        ),
+        (
+            (
+                '<defs><rect id="r" width="5" height="5" fill="red"/></defs>'
+                '<use href="#r" visibility="hidden"/>'
+            ),
+            set(),
+        ),
+        (
+            (
+                '<defs><rect id="r" width="5" height="5" fill="red"/></defs>'
+                '<use href="#r" visibility="hidden"/><use href="#r" x="5"/>'
+            ),
+            {"red"},
+        ),
+        # the content of a <use> has the visibility that it declares, else the one of
+        # the <use>
+        (
+            (
+                '<defs><rect id="r" width="5" height="5" fill="red" visibility="visible"/>'
+                '</defs><use href="#r" visibility="hidden"/>'
+            ),
+            {"red"},
+        ),
+        (
+            (
+                '<defs><rect id="r" width="5" height="5" fill="red" visibility="hidden"/>'
+                '</defs><use href="#r"/>'
+            ),
+            set(),
+        ),
+        (
+            (
+                '<defs><rect id="r" width="5" height="5" fill="red" visibility="hidden"/>'
+                '</defs><use href="#r" visibility="visible"/>'
+            ),
+            set(),
+        ),
+        (
+            (
+                '<defs><g id="g"><rect width="5" height="5" fill="red"/>'
+                '<rect width="5" height="5" fill="blue" visibility="visible"/></g></defs>'
+                '<use href="#g" visibility="hidden"/>'
+            ),
+            {"blue"},
+        ),
+        (
+            (
+                '<defs><rect id="r" width="5" height="5" fill="red"/></defs>'
+                '<g visibility="hidden"><use href="#r"/>'
+                '<use href="#r" visibility="visible" x="5"/></g>'
+            ),
+            {"red"},
+        ),
+        # what a <use> draws is not hidden by the ancestors of the element it references
+        (
+            (
+                '<g visibility="hidden"><g id="g"><rect width="5" height="5" fill="red"/>'
+                '</g></g><use href="#g" x="5" visibility="visible"/>'
+            ),
+            {"red"},
+        ),
+        (
+            (
+                '<g visibility="hidden"><g id="g"><rect width="5" height="5" fill="red"/>'
+                '</g></g><use href="#g" x="5"/>'
+            ),
+            {"red"},
+        ),
+        (
+            (
+                '<g visibility="hidden"><g id="g" visibility="inherit">'
+                '<rect width="5" height="5" fill="red"/></g></g>'
+                '<use href="#g" x="5"/>'
+            ),
+            {"red"},
+        ),
+        (
+            (
+                '<g visibility="hidden"><g id="g"><rect width="5" height="5" fill="red"/>'
+                '</g><use href="#g" x="5"/></g>'
+            ),
+            set(),
+        ),
+        (
+            (
+                '<g visibility="hidden"><g id="g"><rect width="5" height="5" fill="red"/>'
+                '</g></g><use href="#g" x="5" visibility="hidden"/>'
+            ),
+            set(),
+        ),
+    ],
+)
+def test_svg_visibility(body, drawn):
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">{body}</svg>'
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    assert {
+        name
+        for name, operator in (("red", "1 0 0 rg"), ("blue", "0 0 1 rg"))
+        if operator in output
+    } == drawn
+
+
+@pytest.mark.parametrize(
+    "text, modes",
+    [
+        # 3 is the invisible text rendering mode, 0 paints the fill
+        ('<text y="5" visibility="hidden">Hi</text>', ["3"]),
+        ('<text y="5">Hi</text>', ["0"]),
+        (
+            '<text y="5" visibility="hidden">a<tspan visibility="visible">b</tspan>c</text>',
+            ["3", "0", "3"],
+        ),
+        (
+            '<text y="5">a<tspan visibility="hidden">b</tspan>c</text>',
+            ["0", "3", "0"],
+        ),
+        (
+            '<text y="5" visibility="hidden">a<tspan>b</tspan></text>',
+            ["3", "3"],
+        ),
+        (
+            (
+                '<defs><text id="t" y="5">a<tspan visibility="hidden">b</tspan>'
+                '<tspan visibility="visible">c</tspan></text></defs>'
+                '<use href="#t" visibility="hidden"/>'
+            ),
+            ["3", "3", "0"],
+        ),
+    ],
+)
+def test_svg_text_visibility_of_each_text_run(text, modes):
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">{text}</svg>'
+    ).draw_to_page(pdf)
+    assert re.findall(r"(\d) Tr", bytes(pdf.output()).decode("latin-1")) == modes
+
+
+@pytest.mark.parametrize(
+    "offset, expected",
+    [
+        ("0.25", 0.25),
+        (".5", 0.5),
+        ("+5e-1", 0.5),
+        ("1.", 1.0),
+        ("50%", 0.5),
+        ("150%", 1.0),
+        ("-1", 0.0),
+        ("abc", 0.0),
+        ("50 %", 0.0),
+        ("0.5px", 0.0),
+        ("0,5", 0.0),
+        ("%", 0.0),
+        ("", 0.0),
+        ("nan", 0.0),
+        ("inf", 0.0),
+    ],
+)
+def test_svg_gradient_stop_offset_syntax(offset, expected):
+    # An offset that is not a number or a percentage has the initial value, 0
+    gradient = parse_xml_str(
+        f'<linearGradient><stop offset="{offset}" stop-color="red"/></linearGradient>'
+    )
+    stops = fpdf.svg.SVGObject._parse_gradient_stops(gradient)
+    assert [offset for offset, _ in stops] == [expected]
+
+
+def test_svg_gradient_stop_offset_of_many_digits_is_read_in_linear_time():
+    # a malformed offset used to take a time quadratic in its length: 20000 digits
+    # took about 16 seconds
+    gradient = parse_xml_str(
+        f'<linearGradient><stop offset="{"1" * 20000}x" stop-color="red"/>'
+        "</linearGradient>"
+    )
+    started = time.perf_counter()
+    stops = fpdf.svg.SVGObject._parse_gradient_stops(gradient)
+    assert time.perf_counter() - started < 2
+    assert [offset for offset, _ in stops] == [0.0]
+
+
+@pytest.mark.parametrize(
+    "color, expected",
+    [
+        ("rgb(300,0,0)", (1, 0, 0)),
+        ("rgb(-5,0,255)", (0, 0, 1)),
+        ("rgb(0,0,256)", (0, 0, 1)),
+        ("rgb(0%,120%,-10%)", (0, 1, 0)),
+        ("rgba(300,0,-4,0.5)", (1, 0, 0)),
+        ("rgb(255,0,0)", (1, 0, 0)),
+        ("rgb(100%,0%,0%)", (1, 0, 0)),
+    ],
+)
+def test_svg_comma_rgb_channels_out_of_range_are_clamped(color, expected):
+    # as in CSS, rather than failing with "1.17 not in range [0.0, 1.0]"
+    rgb = fpdf.svg.svgcolor(color)
+    assert (rgb.r, rgb.g, rgb.b) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    "gradient",
+    [
+        '<radialGradient id="g" r="0">{stops}</radialGradient>',
+        '<radialGradient id="g" r="0%" spreadMethod="repeat">{stops}</radialGradient>',
+        '<linearGradient id="g" x1="0.5" x2="0.5">{stops}</linearGradient>',
+        (
+            '<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="5" y1="2" '
+            'x2="5" y2="2" spreadMethod="reflect">{stops}</linearGradient>'
+        ),
+    ],
+)
+def test_svg_degenerate_gradient_is_the_color_of_the_last_stop(gradient):
+    stops = '<stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/>'
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs>'
+        f'{gradient.format(stops=stops)}</defs><rect width="5" height="5" fill="url(#g)"/></svg>'
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    assert "/C0 [0 0 1]" in output
+    assert "/C0 [1 0 0]" not in output
+
+
+@pytest.mark.parametrize(
+    "attributes, coords",
+    [
+        ('fx="0.1" fy="0.9" fr="0.3"', "0.5 0.5 0 0.5 0.5 1"),
+        ('cx="0.4" cy="0.6" fx="0.1" fy="0.9" fr="0.3"', "0.4 0.6 0 0.4 0.6 1"),
+    ],
+)
+def test_svg_degenerate_radial_gradient_has_no_focal_circle(attributes, coords):
+    # The replacement gradient is a single circle at the center, whatever the focal
+    # point and radius were: a focal circle could leave part of the shape unpainted
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs>'
+        f'<radialGradient id="g" r="0" {attributes}>'
+        '<stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/>'
+        '</radialGradient></defs><rect width="5" height="5" fill="url(#g)"/></svg>'
+    ).draw_to_page(pdf)
+    assert f"/Coords [{coords}]" in bytes(pdf.output()).decode("latin-1")
+
+
+def test_svg_radial_gradient_with_a_negative_radius_is_skipped():
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs>'
+        '<radialGradient id="g" r="-1"><stop offset="0" stop-color="red"/>'
+        '<stop offset="1" stop-color="blue"/></radialGradient></defs>'
+        '<rect width="5" height="5" fill="url(#g)"/></svg>'
+    ).draw_to_page(pdf)
+    assert "/ShadingType" not in bytes(pdf.output()).decode("latin-1")
 
 
 def test_svg_css_var_invalid_gradient_stop_opacity():

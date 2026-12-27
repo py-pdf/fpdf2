@@ -1,3 +1,4 @@
+import locale
 from pathlib import Path
 from pytest import mark, raises, warns
 import qrcode
@@ -165,6 +166,83 @@ def test_template_csv_barcode_type_with_padding():
     (element,) = tmpl.elements
     assert element["type"] == "BC"
     assert element["x2"] == 0  # load_elements() defaults missing barcode x2 to zero.
+
+
+def test_template_getitem_case_insensitive():
+    """Element names are case-insensitive for "in" and for setting a value,
+    so reading a value must be too."""
+    elements = [
+        {
+            "name": "Title",
+            "type": "T",
+            "x1": 20,
+            "y1": 20,
+            "x2": 100,
+            "y2": 30,
+            "font": "helvetica",
+            "size": 12,
+            "text": "default title",
+        }
+    ]
+    tmpl = Template(elements=elements)
+    assert "Title" in tmpl and "TITLE" in tmpl
+    assert tmpl["Title"] == "default title"
+    assert tmpl["TITLE"] == "default title"
+    tmpl["Title"] = "new title"
+    assert tmpl["Title"] == "new title"
+    assert tmpl["title"] == "new title"
+    with raises(KeyError):
+        tmpl["missing"]  # pylint: disable=pointless-statement
+
+
+def test_template_csv_barcode_type_in_lower_case():
+    """A barcode row needs no x2, whatever case its type is written in.
+
+    render() looks the handler up by the upper-cased type, so "bc" draws a
+    barcode, but the check that exempts BC and C39 from the mandatory x2
+    compared the type as written.
+    """
+    tmpl = Template()
+    tmpl.parse_csv(HERE / "barcode_lowercase_type.csv", delimiter=";")
+    (element,) = tmpl.elements
+    assert element["type"] == "bc"
+    assert element["x2"] == 0  # load_elements() defaults missing barcode x2 to zero.
+
+
+def test_template_barcode_type_in_lower_case():
+    """The x2 and size defaults of a barcode element ignore the type's case."""
+    tmpl = Template(
+        elements=[
+            {"name": "bc", "type": "bc", "x1": 20, "y1": 20, "y2": 30},
+            {"name": "c39", "type": "c39", "x1": 20, "y1": 40, "y2": 50},
+        ]
+    )
+    bc, c39 = tmpl.elements
+    assert bc["x2"] == 0
+    assert c39["x2"] == 0
+
+
+def test_template_code39_legacy_lower_case(tmp_path):
+    """The legacy x/y/w/h keys of a C39 element are read whatever its case.
+
+    Same values and reference file as test_template_code39_legacy.
+    """
+    elements = [
+        {
+            "name": "code39",
+            "type": "c39",
+            "x": 40,
+            "y": 50,
+            "w": 1.5,
+            "h": 20,
+            "text": "*Code 39 barcode*",
+            "priority": 1,
+        },
+    ]
+    with warns(DeprecationWarning):
+        tmpl = Template(format="A4", title="Sample Code 39 barcode", elements=elements)
+        tmpl.add_page()
+        assert_pdf_equal(tmpl, HERE / "template_code39.pdf", tmp_path)
 
 
 def test_template_nominal_csv(tmp_path):
@@ -635,3 +713,53 @@ def test_template_wrapmode(tmp_path):
     tmpl = Template(elements=charwrap_elements)
     tmpl.add_page()
     assert_pdf_equal(tmpl, HERE / "template_wrapmode.pdf", tmp_path)
+
+
+@mark.parametrize("encoding", ["utf-8", "UTF8", "locale"])
+def test_template_csv_and_json_with_a_byte_order_mark(tmp_path, monkeypatch, encoding):
+    monkeypatch.setattr(locale, "getencoding", lambda: "utf-8")
+    # as written by Excel for "CSV UTF-8"
+    csv_path = tmp_path / "bom.csv"
+    csv_path.write_text("name,T,10,10,50,20\n", encoding="utf-8-sig")
+    tmpl = Template()
+    tmpl.parse_csv(csv_path, encoding=encoding)
+    assert tmpl.keys == ["name"]
+
+    json_path = tmp_path / "bom.json"
+    json_path.write_text(
+        '[{"name": "name", "type": "T", "x1": 10, "y1": 10, "x2": 50, "y2": 20}]',
+        encoding="utf-8-sig",
+    )
+    tmpl = Template()
+    tmpl.parse_json(json_path, encoding=encoding)
+    assert tmpl.keys == ["name"]
+
+
+def test_template_csv_with_the_locale_encoding(tmp_path, monkeypatch):
+    monkeypatch.setattr(locale, "getencoding", lambda: "cp1252")
+    csv_path = tmp_path / "locale.csv"
+    csv_path.write_text("na\u00efve,T,10,10,50,20\n", encoding="cp1252")
+    tmpl = Template()
+    tmpl.parse_csv(csv_path, encoding="locale")
+    assert tmpl.keys == ["na\u00efve"]
+
+
+@mark.parametrize("blank", ["\n", ",,,,,,\n", "  \n"])
+def test_template_csv_with_blank_rows(tmp_path, blank):
+    # an empty line, or a row of empty fields, as spreadsheets export
+    csv_path = tmp_path / "blank_rows.csv"
+    csv_path.write_text(
+        f"first,T,10,10,50,20\n{blank}second,T,10,30,50,40\n{blank}", encoding="utf-8"
+    )
+    tmpl = Template()
+    tmpl.parse_csv(csv_path)
+    assert tmpl.keys == ["first", "second"]
+
+
+def test_template_with_no_elements():
+    tmpl = Template(elements=[])
+    tmpl.add_page()
+    tmpl.render()
+
+    assert not tmpl.keys
+    assert "a" not in tmpl

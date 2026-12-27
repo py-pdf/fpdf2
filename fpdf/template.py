@@ -8,17 +8,27 @@ __author__ = "Mariano Reingart <reingart@gmail.com>"
 __copyright__ = "Copyright (C) 2010 Mariano Reingart"
 __license__ = "LGPL 3.0"
 
+import codecs
 import csv
 import json
 import locale
 import os
 import warnings
+from copy import deepcopy
 from typing import Any, Optional, Sequence, List
 
 from .deprecation import get_stack_level
 from .enums import WrapMode, XPos, YPos
 from .errors import FPDFException
+from .fonts import TTFFont
 from .fpdf import FPDF
+
+
+def _skip_bom(encoding: str) -> str:
+    """A byte order mark, which Excel writes in UTF-8 files, is not part of the text."""
+    if encoding == "locale":  # accepted by open(), but not known to codecs
+        encoding = locale.getencoding()
+    return "utf-8-sig" if codecs.lookup(encoding).name == "utf-8" else encoding
 
 
 def _rgb(col: int) -> tuple[float, float, float]:
@@ -56,7 +66,7 @@ class FlexTemplate:
             raise TypeError("'pdf' must be an instance of fpdf.FPDF()")
         self.pdf = pdf
         self.splitting_pdf: Optional[FPDF] = None  # for split_multicell()
-        if elements:
+        if elements is not None:
             self.load_elements(elements)
         self.handlers = {
             "T": self._text,
@@ -133,7 +143,7 @@ class FlexTemplate:
                 if "y2" not in e and "h" in e and "y1" in e:
                     e["y2"] = e["y1"] + e["h"]
 
-            if e["type"] == "C39":
+            if e["type"].upper() == "C39":
                 # Preserve legacy aliases, including support for rotation/scaling.
                 if "x1" not in e and "x" in e:
                     e["x1"] = e["x"]
@@ -143,7 +153,7 @@ class FlexTemplate:
                     e["y2"] = e["y1"] + e["h"]
             # x2 is optional for barcode types and cursor-positioned text.
             if "x2" not in e:
-                if e["type"] in ["BC", "C39"]:
+                if e["type"].upper() in ["BC", "C39"]:
                     e["x2"] = 0
             for k in ("x1", "y1", "x2", "y2"):
                 if k not in e and not cursor_text:
@@ -151,7 +161,7 @@ class FlexTemplate:
             # Cursor-positioned text without h/y2 (resp. w/x2) is deliberately
             # left without y2 (resp. x2): its size then defaults to the font's
             # line height (resp. to the text width or up to the right margin).
-            if not "size" in e and e["type"] == "C39":
+            if not "size" in e and e["type"].upper() == "C39":
                 if "w" in e:
                     e["size"] = e["w"]
             if "dash_pattern" in e:
@@ -205,7 +215,7 @@ class FlexTemplate:
             infile (str, path-like object): The filepath of the JSON file.
             encoding (str): The character encoding of the file. Default is UTF-8.
         """
-        with open(infile, encoding=encoding) as f:
+        with open(infile, encoding=_skip_bom(encoding)) as f:
             data = json.load(f)
             for d in data:
                 fgval = d.get("foreground")
@@ -282,8 +292,10 @@ class FlexTemplate:
         elements: List[dict[str, Any]] = []
         if encoding is None:
             encoding = locale.getpreferredencoding()
-        with open(infile, encoding=encoding) as f:
+        with open(infile, encoding=_skip_bom(encoding)) as f:
             for row in csv.reader(f, delimiter=delimiter):
+                if not any(val.strip() for val in row):
+                    continue  # a blank line, or the empty rows of a spreadsheet
                 # fill in blanks for any missing items
                 row.extend([""] * (len(key_config) - len(row)))
                 kargs: dict[str, Any] = {}
@@ -291,7 +303,10 @@ class FlexTemplate:
                     vs = val.strip()
                     if not vs:
                         if cfg[2]:  # mandatory
-                            if cfg[0] == "x2" and row[1].strip() in ["BC", "C39"]:
+                            if cfg[0] == "x2" and row[1].strip().upper() in [
+                                "BC",
+                                "C39",
+                            ]:
                                 # two types don't need x2, but offset rendering does
                                 pass
                             else:
@@ -329,9 +344,9 @@ class FlexTemplate:
         assert isinstance(
             name, str
         ), f"name must be of type 'str', not '{type(name).__name__}'."
-        if name not in self.keys:
-            raise KeyError(name)
         key = name.lower()
+        if key not in self.keys:
+            raise KeyError(name)
         if key in self.texts:
             # text for this page:
             return self.texts[key]
@@ -369,9 +384,16 @@ class FlexTemplate:
             style += "B"
         if element.get("italic"):
             style += "I"
+        family = (element["font"] or "").strip().lower()
+        fontkey = family + style
+        if fontkey not in self.splitting_pdf.fonts:
+            font = self.pdf.fonts.get(fontkey)
+            if isinstance(font, TTFFont):
+                # Even a dry run can add glyphs to the font subset.
+                self.splitting_pdf.fonts[fontkey] = deepcopy(font)
         if element.get("underline"):
             style += "U"
-        self.splitting_pdf.set_font(element["font"], style, element["size"])
+        self.splitting_pdf.set_font(family, style, element["size"])
         # Without w (resp. h), a cursor-relative element's size depends on the
         # cursor position at render time, so it cannot be determined here.
         if "w" in element:
