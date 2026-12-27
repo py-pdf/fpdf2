@@ -320,7 +320,7 @@ class ImageParagraph:
         "Returns the width and height of the image in a column of the given width."
         if self.info is None:
             raise RuntimeError(
-                "ImageParagraph.build_line() must be called before get_size()."
+                "ImageParagraph.build_line() must be called before render()."
             )
         native_w = cast(float, self.info["w"]) / self.region.pdf.k
         native_h = cast(float, self.info["h"]) / self.region.pdf.k
