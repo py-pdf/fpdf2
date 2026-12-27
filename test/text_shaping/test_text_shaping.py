@@ -113,6 +113,22 @@ def test_arabic_right_to_left(tmp_path):  # issue #549
     assert_pdf_equal(pdf, HERE / "arabic.pdf", tmp_path)
 
 
+def test_combining_marks_are_shaped_with_their_base_letter(tmp_path):
+    # Arabic harakat and Latin combining accents belong to the Unicode script
+    # "Inherited": they must stay in the shaping run of the letter they follow,
+    # so that Arabic letters keep joining and the marks are positioned on them.
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.add_font(family="NotoNaskhArabic", fname=HERE / "NotoNaskhArabic-Regular.ttf")
+    pdf.add_font(family="NotoSans", fname=FONTS_DIR / "NotoSans-Regular.ttf")
+    pdf.set_text_shaping(True)
+    pdf.set_font("NotoNaskhArabic", size=24)
+    pdf.cell(text="بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("NotoSans", size=24)
+    pdf.cell(text="Café mañana å", new_x="LMARGIN", new_y="NEXT")
+    assert_pdf_equal(pdf, HERE / "combining_marks.pdf", tmp_path)
+
+
 def test_multi_cell_markdown_with_shaping(tmp_path):
     pdf = FPDF()
     pdf.add_page()
@@ -205,6 +221,35 @@ def test_multi_cell_uses_soft_hyphen_with_text_shaping():
         "This is an international-",
         "ization example.",
     ]
+
+
+def test_multi_cell_keeps_shaped_words_that_fit():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.add_font("DejaVuSans", fname=FONTS_DIR / "DejaVuSans.ttf")
+    pdf.set_font("DejaVuSans", size=16)
+    pdf.set_text_shaping(True)
+
+    def lines(text, width):
+        return pdf.multi_cell(
+            w=width + 2 * pdf.c_margin,
+            text=text,
+            dry_run=True,
+            output=MethodReturnValue.LINES,
+        )
+
+    width_of = pdf.get_string_width
+    # Arabic letters are narrower joined than alone
+    assert lines("مستشفى", width_of("مستشفى")) == ["مستشفى"]
+    # Here even the first two letters without the third are wider than the whole word
+    assert lines("لنا", width_of("لنا")) == ["لنا"]
+    # A word that does not fit is still split, after the last letter that fits
+    assert lines("مستشفى", width_of("مستش")) == ["مستش", "فى"]
+    # The last letter is wider joined than alone, and does not fit with its mark
+    assert lines("هُمْ", width_of("هُمْ") - 0.1) == ["هُ", "مْ"]
+    # With character spacing, marks take room: this letter would fit without its mark
+    pdf.set_char_spacing(1)
+    assert lines("قلمٌ", width_of("قلمٌ") - 0.5) == ["قل", "مٌ"]
 
 
 def test_multilingual_string(tmp_path):
