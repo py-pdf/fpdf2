@@ -722,6 +722,11 @@ class TextRegion(ParagraphCollectorMixin):
                 if not cur_lines:
                     continue
                 text_lines.extend(cur_lines)
+        # Don't go through all of them again when rendering more content:
+        # only the last paragraph can still get text, and images are done
+        self._paragraphs = [
+            p for p in self._paragraphs[-1:] if isinstance(p, Paragraph)
+        ]
         return text_lines
 
     def render(self) -> None:

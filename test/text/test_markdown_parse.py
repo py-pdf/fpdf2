@@ -483,3 +483,16 @@ def test_markdown_link_escaped_marker_adjacency(marker, escape_count, balanced):
     assert frags[-1].font_style == ""
     assert not frags[-1].underline
     assert not frags[-1].strikethrough
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://en.wikipedia.org/wiki/Python_(programming_language)",
+        "https://example.com/a_(b)/c_(d)",
+    ],
+)
+def test_markdown_link_with_parentheses_in_url(url):
+    frags = tuple(FPDF()._parse_chars(f"[Python]({url}) (tail)", True))
+    assert "".join(frag.string for frag in frags if frag.link == url) == "Python"
+    assert "".join(frag.string for frag in frags if not frag.link) == " (tail)"

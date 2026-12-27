@@ -4,7 +4,7 @@ from io import BytesIO
 from pathlib import Path
 
 import pytest
-from PIL import EpsImagePlugin, Image, UnidentifiedImageError, features
+from PIL import EpsImagePlugin, Image, ImageCms, UnidentifiedImageError, features
 from pypdf import PdfReader
 
 import fpdf
@@ -327,3 +327,53 @@ def test_1_bit_image_jpeg_filters(image_filter):
     # JPEG samples have 8 bits, and Pillow cannot save a 1-bit image as JPEG 2000
     info = read_back_1_bit_image(image_filter)
     assert info["bpc"] == 8
+
+
+@pytest.mark.parametrize(
+    "mode, color_space",
+    [("1", "/DeviceGray"), ("L", "/DeviceGray"), ("LA", "/DeviceGray")]
+    + [("CMYK", "/DeviceCMYK"), ("RGB", "/ICCBased"), ("RGBA", "/ICCBased")],
+)
+def test_rgb_icc_profile_only_used_for_rgb_images(mode, color_space):
+    # Pillow keeps the ICC profile of an image that it converts to another mode
+    srgb = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB"))
+    img = Image.new("RGB", (8, 8), (200, 60, 30))
+    img.info["icc_profile"] = srgb.tobytes()
+    converted = img.convert(mode)
+    assert "icc_profile" in converted.info
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    # Both images have the same profile, that is written once in the document:
+    pdf.image(converted)
+    pdf.image(img)
+    page = PdfReader(BytesIO(pdf.output())).get_page(0)
+    actual = [
+        obj.get_object()["/ColorSpace"]
+        for obj in page["/Resources"]["/XObject"].values()
+    ]
+    assert (actual[0][0] if color_space == "/ICCBased" else actual[0]) == color_space
+    assert actual[-1][0] == "/ICCBased"
+    assert actual[-1][1].get_object()["/N"] == 3
+
+
+@pytest.mark.parametrize("image_filter", ["AUTO", "FlateDecode", "DCTDecode"])
+@pytest.mark.parametrize(
+    "source, dims",
+    [("pillow", None), ("TIFF", None), ("JPEG", None), ("JPEG", (16, 16))],
+)
+def test_cmyk_image_keeps_its_colors(source, dims, image_filter):
+    # Pillow inverts the values of a CMYK image when saving it as a JPEG
+    img = Image.new("CMYK", (32, 32), (0, 255, 255, 0))
+    if source == "pillow":
+        image = img
+    else:
+        image = BytesIO()
+        img.save(image, format=source)
+    pdf = fpdf.FPDF()
+    pdf.set_image_filter(image_filter)
+    pdf.add_page()
+    pdf.image(image, w=32, h=32, dims=dims)
+    page = PdfReader(BytesIO(pdf.output())).get_page(0)
+    pixel = page.images[0].image.convert("CMYK").getpixel((8, 8))
+    # JPEG is lossy, so allow for a small difference:
+    assert pixel == pytest.approx((0, 255, 255, 0), abs=5)
