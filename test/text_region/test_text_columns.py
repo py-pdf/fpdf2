@@ -386,6 +386,7 @@ def test_tcols_image_too_high_for_a_page():
             cols.image(SVG_DIR / "SVG_logo.svg", width=100, height=280)
     expected_msg = "Not enough vertical space on a page to render an image"
     assert str(error.value) == expected_msg
+    assert pdf.page == 2
 
 
 def test_tcols_line_too_high_for_a_page():
@@ -397,6 +398,7 @@ def test_tcols_line_too_high_for_a_page():
             cols.write("Hello")
     expected_msg = "Not enough vertical space on a page to render a line of text"
     assert str(error.value) == expected_msg
+    assert pdf.page == 2
 
 
 def test_tcols_images_that_do_not_fit_below_the_header_of_even_pages():
@@ -411,6 +413,35 @@ def test_tcols_images_that_do_not_fit_below_the_header_of_even_pages():
         for _ in range(3):
             cols.image(SVG_DIR / "SVG_logo.svg", width=100, height=250)
     assert pdf.page == 5
+
+
+def test_tcols_image_that_does_not_fit_below_several_headers_in_a_row():
+    class PDF(FPDF):
+        def header(self):
+            if self.page in (2, 3):
+                self.set_y(100)
+
+    pdf = PDF()
+    pdf.add_page()
+    pdf.set_y(100)
+    with pdf.text_columns() as cols:
+        cols.image(SVG_DIR / "SVG_logo.svg", width=100, height=250)
+    assert pdf.page == 4
+
+
+def test_tcols_image_that_never_fits_below_the_header():
+    class PDF(FPDF):
+        def header(self):
+            self.set_y(100)
+
+    pdf = PDF()
+    pdf.add_page()
+    with pytest.raises(FPDFException) as error:
+        with pdf.text_columns() as cols:
+            cols.image(SVG_DIR / "SVG_logo.svg", width=100, height=250)
+    expected_msg = "Not enough vertical space on a page to render an image"
+    assert str(error.value) == expected_msg
+    assert pdf.page == 101  # tried on 100 more pages
 
 
 def test_tcols_break_top_margin(tmp_path):  # regression test for #1214

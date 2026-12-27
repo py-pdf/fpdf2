@@ -32,6 +32,10 @@ if TYPE_CHECKING:
 # pylint: disable=protected-access
 
 
+# Number of pages in a row whose header may leave too little room for an image or a line
+_MAX_EMPTY_PAGES = 100
+
+
 class Extents(NamedTuple):
     left: float
     right: float
@@ -312,14 +316,12 @@ class ImageParagraph:
         )
         return self
 
-    def render(
-        self, col_left: float, col_width: float, max_height: float
-    ) -> Optional[RasterImageInfo | VectorImageInfo]:
+    def get_size(self, col_width: float) -> tuple[float, float]:
+        "Returns the width and height of the image in a column of the given width."
         if self.info is None:
             raise RuntimeError(
                 "ImageParagraph.build_line() must be called before render()."
             )
-        is_svg = isinstance(self.info, VectorImageInfo)
         native_h = h = float(0)
         if self.height:
             h = self.height
@@ -339,8 +341,15 @@ class ImageParagraph:
                 * native_h
                 / native_w  # pyright: ignore[reportPossiblyUnboundVariable]
             )
+        return w, h
+
+    def render(
+        self, col_left: float, col_width: float, max_height: float
+    ) -> Optional[RasterImageInfo | VectorImageInfo]:
+        w, h = self.get_size(col_width)
         if h > max_height:
             return None
+        is_svg = isinstance(self.info, VectorImageInfo)
         x = col_left
         if self.align:
             if self.align == Align.R:
@@ -896,13 +905,15 @@ class TextColumns(TextRegion, TextColumnarMixin):
                 empty_pages = 0
                 continue
             empty_pages += 1
-            # A single empty page is not enough to give up: its header may be the only tall one
-            if empty_pages > 1:
-                content = (
-                    "an image"
-                    if isinstance(text_lines[0], ImageParagraph)
-                    else "a line of text"
-                )
+            line = text_lines[0]
+            if isinstance(line, ImageParagraph):
+                content = "an image"
+                _, height = line.get_size(self._cols[0].right - self._cols[0].left)
+            else:
+                content = "a line of text"
+                height = line.line.height
+            # The header of a next page may leave enough room, unless this is higher than a page
+            if height > page_bottom or empty_pages == _MAX_EMPTY_PAGES:
                 raise FPDFException(
                     f"Not enough vertical space on a page to render {content}"
                 )
