@@ -5306,6 +5306,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             link (str): optional link to add on the cell, internal
                 (identifier returned by `add_link`) or external URL.
             new_x (fpdf.enums.XPos, str): New current position in x after the call. Default: RIGHT
+                With RIGHT, a text that ends with a newline goes back to the left margin instead.
             new_y (fpdf.enums.YPos, str): New current position in y after the call. Default: NEXT
             ln (int): **DEPRECATED since 2.5.1**: Use `new_x` and `new_y` instead.
             max_line_height (float): optional maximum height of each sub-cell generated
@@ -5584,7 +5585,13 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         last_line = text_lines[-1]
         if last_line and last_line.trailing_nl and new_y in (YPos.LAST, YPos.NEXT):
             # The line renderer can't handle trailing newlines in the text.
+            line_x, line_y = self.x, self.y
             self.ln()
+            total_height += self.y - line_y
+            if new_x != XPos.RIGHT:
+                # .ln() goes back to the left margin. With the default new_x,
+                # this lets successive calls start there - cf. issue #455
+                self.x = line_x
 
         if new_y == YPos.TOP:  # We may have jumped a few lines -> reset
             self.y = prev_y
