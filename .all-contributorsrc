@@ -2244,6 +2244,15 @@
       "contributions": [
         "code"
       ]
+    },
+    {
+      "login": "medricz",
+      "name": "medric",
+      "avatar_url": "https://avatars.githubusercontent.com/u/180440015?v=4",
+      "profile": "https://github.com/medricz",
+      "contributions": [
+        "code"
+      ]
     }
   ],
   "contributorsPerLine": 7,
