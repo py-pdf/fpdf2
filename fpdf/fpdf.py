@@ -7254,6 +7254,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         name: Optional[Literal[""]] = "",
         *,
         linearize: bool = False,
+        xref_stream: bool = False,
         output_producer_class: type[OutputProducer] = OutputProducer,
     ) -> bytearray: ...
     @overload
@@ -7262,6 +7263,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         name: str | os.PathLike[str] | BinaryIO,
         *,
         linearize: bool = False,
+        xref_stream: bool = False,
         output_producer_class: type[OutputProducer] = OutputProducer,
     ) -> None: ...
     @deprecated_parameter([("dest", "2.2.0")])
@@ -7270,6 +7272,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         name: Optional[str | os.PathLike[str] | BinaryIO] = "",
         *,
         linearize: bool = False,
+        xref_stream: bool = False,
         output_producer_class: type[OutputProducer] = OutputProducer,
     ) -> Optional[bytearray]:
         """
@@ -7282,12 +7285,22 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
 
         Args:
             name (str): optional File object or file path where to save the PDF under
+            xref_stream (bool): write a cross-reference stream instead of the default
+                table (PDF 1.5 or later). Follows the compression setting. Incompatible
+                with PDF/A-1 and linearization. Only applies on the first output call.
             output_producer_class (class): use a custom class for PDF file generation
         """
         # Clear cache of cached functions to free up memory after output
         get_unicode_script.cache_clear()
         # Finish document if necessary:
         if not self.buffer:
+            if xref_stream:
+                if linearize:
+                    raise FPDFException("Cannot combine xref_stream with linearize")
+                if self._compliance == DocumentCompliance.PDFA_1B:
+                    raise PDFAComplianceError(
+                        "Cross-reference streams are not allowed in PDF/A-1"
+                    )
             if self.page == 0:
                 self.add_page()
             # Generating final page footer:
@@ -7334,6 +7347,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             if linearize:
                 output_producer_class = LinearizedOutputProducer
             output_producer = output_producer_class(self)
+            output_producer.xref_stream = xref_stream
             self.buffer = output_producer.bufferize()
         if name:
             if isinstance(name, (str, os.PathLike)):

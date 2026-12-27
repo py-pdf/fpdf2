@@ -679,7 +679,7 @@ class PDFExtGState(PDFObject):
 
 
 class PDFXrefAndTrailer(ContentWithoutID):
-    "Cross-reference table & file trailer"
+    "Cross-reference table and trailer, or a cross-reference stream."
 
     def __init__(self, output_builder: "OutputProducer") -> None:
         self.output_builder = output_builder
@@ -689,28 +689,19 @@ class PDFXrefAndTrailer(ContentWithoutID):
         self.info_obj: Optional[PDFInfo] = None
         self.encryption_obj: Optional["EncryptionDictionary"] = None
 
-    def serialize(
-        self, _security_handler: Optional["StandardSecurityHandler"] = None
-    ) -> str:
+    def _trailer_entries(self) -> dict[str, object]:
         if self.catalog_obj is None:
             raise FPDFException("Invalid state for XREF production.")
         builder = self.output_builder
-        startxref = str(len(builder.buffer))
-        out: list[str] = []
-        out.append("xref")
-        out.append(f"0 {self.count}")
-        out.append("0000000000 65535 f ")
-        for obj_id in range(1, self.count):
-            out.append(f"{builder.offsets[obj_id]:010} 00000 n ")
-        out.append("trailer")
-        out.append("<<")
-        out.append(f"/Size {self.count}")
-        out.append(f"/Root {pdf_ref(self.catalog_obj.id)}")
+        entries: dict[str, object] = {
+            "/Size": self.count,
+            "/Root": pdf_ref(self.catalog_obj.id),
+        }
         if self.info_obj:
-            out.append(f"/Info {pdf_ref(self.info_obj.id)}")
+            entries["/Info"] = pdf_ref(self.info_obj.id)
         fpdf = builder.fpdf
         if self.encryption_obj:
-            out.append(f"/Encrypt {pdf_ref(self.encryption_obj.id)}")
+            entries["/Encrypt"] = pdf_ref(self.encryption_obj.id)
             assert fpdf._security_handler is not None
             file_id: Optional[str | Literal[-1]] = fpdf._security_handler.file_id
         else:
@@ -718,11 +709,46 @@ class PDFXrefAndTrailer(ContentWithoutID):
             if file_id == -1:
                 file_id = fpdf._default_file_id(builder.buffer)
         if file_id is not None:
-            out.append(f"/ID [{file_id}]")
-        out.append(">>")
-        out.append("startxref")
-        out.append(startxref)
-        out.append("%%EOF")
+            entries["/ID"] = f"[{file_id}]"
+        return entries
+
+    def _serialize_stream(self, startxref: int, trailer: dict[str, object]) -> str:
+        # ISO 32000-1, 7.5.8. The last object is the stream itself, so its
+        # offset determines how many bytes are needed for the second field.
+        builder = self.output_builder
+        width = (startxref.bit_length() + 7) // 8
+        data = bytearray(1 + width)
+        data.extend(b"\xff\xff")  # Free object 0, generation 65535.
+        for obj_id in range(1, self.count + 1):
+            offset = startxref if obj_id == self.count else builder.offsets[obj_id]
+            data.append(1)  # In-use object, generation 0.
+            data.extend(offset.to_bytes(width, "big"))
+            data.extend(b"\x00\x00")
+
+        stream = PDFContentStream(data, compress=builder.fpdf.compress)
+        stream.id = self.count
+        trailer.update(stream._build_obj_dict())
+        trailer["/Type"] = "/XRef"
+        trailer["/Size"] = self.count + 1
+        trailer["/W"] = f"[1 {width} 2]"
+        # The cross-reference stream must remain readable before decryption.
+        return stream.serialize(obj_dict=trailer)
+
+    def serialize(
+        self, _security_handler: Optional["StandardSecurityHandler"] = None
+    ) -> str:
+        builder = self.output_builder
+        startxref = len(builder.buffer)
+        trailer = self._trailer_entries()
+        if builder.xref_stream:
+            out = [self._serialize_stream(startxref, trailer)]
+        else:
+            out = ["xref", f"0 {self.count}", "0000000000 65535 f "]
+            for obj_id in range(1, self.count):
+                out.append(f"{builder.offsets[obj_id]:010} 00000 n ")
+            out.append("trailer")
+            out.append(pdf_dict(trailer, open_dict="<<\n", close_dict="\n>>"))
+        out.extend(("startxref", str(startxref), "%%EOF"))
         return "\n".join(out)
 
 
@@ -1085,6 +1111,7 @@ class OutputProducer:
 
     def __init__(self, fpdf: "FPDF") -> None:
         self.fpdf = fpdf
+        self.xref_stream = False
         self.pdf_objs: list[PDFObject | ContentWithoutID] = []
         self.iccp_i_to_pdf_i: dict[int, int] = {}
         self.obj_id: int = (
@@ -1116,6 +1143,10 @@ class OutputProducer:
             fpdf._security_handler.generate_passwords(str(file_id))
 
         pdf_version = fpdf.pdf_version
+        if self.xref_stream:
+            # Only the file header needs a higher version. Changing the document
+            # version would also add a transparency group to each PDF 1.3 page.
+            pdf_version = max(pdf_version, "1.5")
         if (
             fpdf.viewer_preferences
             and fpdf.viewer_preferences._min_pdf_version > pdf_version

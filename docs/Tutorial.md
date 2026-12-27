@@ -66,6 +66,13 @@ Finally, the document is closed and saved under the provided file path using
 [output](https://py-pdf.github.io/fpdf2/fpdf/fpdf.html#fpdf.fpdf.FPDF.output). Without any parameter provided, `output()`
 returns the PDF `bytearray` buffer.
 
+For documents with many objects, you can save space by replacing the default
+cross-reference table with a compressed cross-reference stream. On the first
+call to `output()`, use `pdf.output("example.pdf", xref_stream=True)`.
+This requires PDF 1.5 or later. `fpdf2` raises the PDF version automatically
+if needed. Calling `pdf.set_compression(False)` leaves the stream uncompressed.
+Cross-reference streams cannot be combined with PDF/A-1 or `linearize=True`.
+
 ## Tuto 2 - Header, footer, page break and image ##
 
 Here is a two page example with header, footer and logo:
