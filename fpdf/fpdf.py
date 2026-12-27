@@ -384,6 +384,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         """
         # array of PDFPage objects starting at index 1:
         self.pages: dict[int, PDFPage] = {}
+        self._presentation_steps: dict[PDFPage, list[str]] = defaultdict(list)
         # map page numbers to a set of font indices:
         self.links: dict[int, DestinationXYZ] = (
             {}
@@ -398,6 +399,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         self.in_footer = False  # flag set while rendering footer
         # indicates that we are inside an .unbreakable() code block:
         self._in_unbreakable = False
+        self._in_presentation_step = False
         self._lasth: float = 0  # height of last cell printed
         self.alias_nb_pages()  # enable alias by default
 
@@ -1257,8 +1259,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 f"'duration' parameter must be equal or greater than 0: {duration}"
             )
 
-        if self._active_tiling_patterns:
-            raise FPDFException("Finish use_pattern() before changing pages")
+        self._check_page_change()
 
         if self.buffer:
             raise FPDFException(
@@ -5101,14 +5102,19 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             return True
         return False
 
+    def _check_page_change(self) -> None:
+        if self._active_tiling_patterns:
+            raise FPDFException("Finish use_pattern() before changing pages")
+        if self._in_presentation_step:
+            raise FPDFException("Finish presentation_step() before changing pages")
+
     def _perform_page_break(self) -> None:
         """
         Performs a page break, taking care to preserve self.x
         and a potential existing `fpdf.fpdf.FPDF.local_context()`.
         A call to `fpdf.fpdf.FPDF.will_page_break()` should be performed beforehand.
         """
-        if self._active_tiling_patterns:
-            raise FPDFException("Finish use_pattern() before changing pages")
+        self._check_page_change()
         x = self.x
         # If we are in a .local_context(), we need to temporarily leave it,
         # by popping out every GraphicsState:
@@ -6283,6 +6289,40 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
 
     @check_page
     @contextmanager
+    def presentation_step(
+        self, label: str = "Presentation step"
+    ) -> Generator[None, None, None]:
+        """
+        Reveal the enclosed page content on the next forward navigation in
+        presentation mode. Going back hides the most recently revealed step.
+        Viewers that do not support sub-page navigation show all steps.
+
+        Steps cannot be nested or span multiple pages.
+
+        Args:
+            label (str): name of the step in the viewer's layers panel.
+        """
+        if self._compliance and self._compliance.profile == "PDFA":
+            raise PDFAComplianceError(
+                f"Presentation steps are not allowed for documents compliant with {self._compliance.label}"
+            )
+        if self._in_presentation_step:
+            raise FPDFException("Presentation steps cannot be nested")
+        self._set_min_pdf_version("1.5")
+        name = self._resource_catalog.add_optional_content_group(
+            on_view=True, on_print=True, label=label, page_number=self.page, reuse=False
+        )
+        self._presentation_steps[self.pages[self.page]].append(name)
+        self._out(f"/OC /{name} BDC")
+        self._in_presentation_step = True
+        try:
+            yield
+        finally:
+            self._in_presentation_step = False
+            self._out("EMC")
+
+    @check_page
+    @contextmanager
     def optional_content(
         self,
         on_view: bool = True,
@@ -7284,6 +7324,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             name (str): optional File object or file path where to save the PDF under
             output_producer_class (class): use a custom class for PDF file generation
         """
+        if self._in_presentation_step:
+            raise FPDFException("Finish presentation_step() before calling output()")
         # Clear cache of cached functions to free up memory after output
         get_unicode_script.cache_clear()
         # Finish document if necessary:

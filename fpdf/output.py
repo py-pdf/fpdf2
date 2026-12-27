@@ -360,6 +360,18 @@ class PDFOptionalContentGroup(PDFObject):
         )
 
 
+class PDFNavigationNode(PDFObject):
+    """A state in a page's presentation (ISO 32000-1, table 163)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.type = Name("NavNode")
+        self.n_a: Optional[Raw] = None
+        self.p_a: Optional[Raw] = None
+        self.next: Optional[PDFNavigationNode] = None
+        self.prev: Optional[PDFNavigationNode] = None
+
+
 class PDFFontStream(PDFContentStream):
     def __init__(self, contents: bytes) -> None:
         super().__init__(contents=contents, compress=True)
@@ -570,6 +582,7 @@ class PDFPage(PDFObject):
         "contents",
         "dur",
         "trans",
+        "pres_steps",
         "annots",
         "group",
         "media_box",
@@ -595,6 +608,7 @@ class PDFPage(PDFObject):
         self.contents = contents
         self.dur = duration if duration else None
         self.trans = transition
+        self.pres_steps: Optional[PDFNavigationNode] = None
         self.annots: Optional[PDFArray] = PDFArray()  # list of PDFAnnotation
         self.group: Optional[str] = None
         self.media_box: Optional[str] = None
@@ -917,15 +931,22 @@ class ResourceCatalog:
         return self.graphics_styles[style_str]
 
     def add_optional_content_group(
-        self, on_view: bool, on_print: bool, label: str, page_number: int
+        self,
+        on_view: bool,
+        on_print: bool,
+        label: str,
+        page_number: int,
+        *,
+        reuse: bool = True,
     ) -> str:
         """
         Register an Optional Content Group for the given visibility and associate
-        it with a page. Groups sharing the same visibility are reused.
+        it with a page. Groups with the same visibility are reused by default.
+        Presentation steps need independent groups, even with the same visibility.
         Returns the resource name (e.g. "OC1") to reference in a /OC marked sequence.
         """
         state = (on_view, on_print)
-        name = self._ocg_names_by_state.get(state)
+        name = self._ocg_names_by_state.get(state) if reuse else None
         if name is None:
             name = f"OC{len(self.optional_content_groups) + 1}"
             self.optional_content_groups[name] = {
@@ -933,7 +954,8 @@ class ResourceCatalog:
                 "on_print": on_print,
                 "label": label,
             }
-            self._ocg_names_by_state[state] = name
+            if reuse:
+                self._ocg_names_by_state[state] = name
         self.resources_per_page[(page_number, PDFResourceType.PROPERTIES)].add(name)
         return name
 
@@ -1131,6 +1153,8 @@ class OutputProducer:
             self._add_pdf_obj(embedded_file, "embedded_files")
             self._add_pdf_obj(embedded_file.file_spec(), "file_spec")
         self._add_optional_content_groups(catalog_obj)
+        for page, steps in fpdf._presentation_steps.items():
+            self._add_presentation_steps(page, steps)
         self._insert_resources(page_objs)
         struct_tree_root_obj = self._add_structure_tree()
         outline_dict_obj, outline_items = self._add_document_outline()
@@ -1833,6 +1857,38 @@ class OutputProducer:
             f" /AS [ << /Event /View /OCGs [{all_refs}] /Category [/View] >>"
             f" << /Event /Print /OCGs [{all_refs}] /Category [/Print] >> ] >> >>"
         )
+
+    def _add_presentation_steps(self, page: PDFPage, steps: list[str]) -> None:
+        """
+        Build a page's navigation nodes (ISO 32000-1, 12.4.4.2).
+
+        The viewer runs the entry action before showing the page. Forward or
+        direct entry starts with no steps visible, backward entry with all.
+        """
+        refs = [self._ocg_objs_per_name[name].ref for name in steps]
+
+        def set_state(state: str, targets: str) -> Raw:
+            return Raw(f"<< /S /SetOCGState /State [/{state} {targets}] >>")
+
+        entry = PDFNavigationNode()
+        self._add_pdf_obj(entry, "presentation_steps")
+        page.pres_steps = entry
+        all_refs = " ".join(refs)
+        entry.n_a = set_state("OFF", all_refs)
+        entry.p_a = set_state("ON", all_refs)
+
+        current = PDFNavigationNode()
+        self._add_pdf_obj(current, "presentation_steps")
+        entry.next = current
+        for ref in refs:
+            following = PDFNavigationNode()
+            self._add_pdf_obj(following, "presentation_steps")
+            current.n_a = set_state("ON", ref)
+            current.next = following
+            following.p_a = set_state("OFF", ref)
+            following.prev = current
+            current = following
+        entry.prev = current
 
     def _add_soft_masks(
         self,
