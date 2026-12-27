@@ -3332,7 +3332,7 @@ def test_svg_text_visibility_of_each_text_run(text, modes):
     assert re.findall(r"(\d) Tr", bytes(pdf.output()).decode("latin-1")) == modes
 
 
-@pytest.mark.parametrize(    
+@pytest.mark.parametrize(
     "offset, expected",
     [
         ("0.25", 0.25),
