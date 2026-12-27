@@ -361,7 +361,12 @@ def parse_css_style(style_attr: str) -> dict[str, str]:
         pair = element.split(":")
         if len(pair) == 2 and pair[0] and pair[1]:
             attr, value = pair
-            style[attr.strip()] = value.strip()
+            attr = attr.strip()
+            # Like browsers, property names are case-insensitive: COLOR is color.
+            # Custom properties such as --Main are case-sensitive, so they are kept.
+            if not attr.startswith("--"):
+                attr = attr.lower()
+            style[attr] = value.strip()
     return style
 
 
@@ -1791,10 +1796,12 @@ def ol_prefix(ol_type: str, index: int) -> int | str:
             return index
         letters = int_to_letters(index - 1)
         return letters.lower() if ol_type == "a" else letters
-    if ol_type == "I":
-        return int2roman(index)
-    if ol_type == "i":
-        return int2roman(index).lower()
+    if ol_type in ("i", "I"):
+        # CSS Roman counters fall back to decimal outside this range.
+        if not 1 <= index <= 3999:
+            return index
+        roman = int2roman(index)
+        return roman.lower() if ol_type == "i" else roman
     raise NotImplementedError(f"Unsupported type: {ol_type}")
 
 

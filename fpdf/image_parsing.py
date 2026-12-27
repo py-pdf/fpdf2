@@ -555,8 +555,8 @@ def _is_svg_data_uri(name: str) -> bool:
 
 
 @no_type_check
-def is_iccp_valid(iccp: bytes, filename: str | Path) -> bool:
-    "Checks the validity of an ICC profile"
+def is_iccp_valid(iccp: bytes, filename: str | Path, image_mode: str) -> bool:
+    "Checks the validity of an ICC profile for an image in the given Pillow mode"
     try:
         profile: "ImageCmsProfile" = ImageCms.getOpenProfile(BytesIO(iccp))
     except ImageCms.PyCMSError:
@@ -568,6 +568,21 @@ def is_iccp_valid(iccp: bytes, filename: str | Path) -> bool:
             "Unsupported color space %s in ICC Profile of file %s - cf. issue #711",
             color_space,
             filename,
+        )
+        return False
+    # Pillow keeps the profile of an image that it converts to another mode:
+    if image_mode == "CMYK":
+        image_color_space = "CMYK"
+    elif image_mode in ("1", "L", "LA"):
+        image_color_space = "GRAY"
+    else:
+        image_color_space = "RGB"
+    if color_space != image_color_space:
+        LOGGER.info(
+            "Ignoring the %s ICC Profile of file %s, as its image is in mode %s",
+            color_space,
+            filename,
+            image_mode,
         )
         return False
     return True
@@ -694,6 +709,9 @@ def get_img_info(
 
     if img.mode in ("P", "PA") and image_filter != "FlateDecode":
         img = img.convert("RGBA")
+    elif img.mode == "1" and image_filter in ("DCTDecode", "JPXDecode"):
+        # JPEG samples have 8 bits, and Pillow cannot save a 1-bit image as JPEG 2000
+        img = img.convert("L")
 
     if img.mode not in ("1", "L", "LA", "RGB", "RGBA", "P", "PA", "CMYK"):
         img = img.convert("RGBA")
@@ -709,7 +727,7 @@ def get_img_info(
 
     iccp = None
     if "icc_profile" in img.info:
-        if is_iccp_valid(img.info["icc_profile"], filename):
+        if is_iccp_valid(img.info["icc_profile"], filename, img.mode):
             iccp = img.info["icc_profile"]
 
     if img_raw_data is not None and not img_altered:
@@ -840,6 +858,8 @@ def get_img_info(
     elif img.mode == "CMYK":
         dpn, bpc, colspace = 4, 8, "DeviceCMYK"
         info["data"] = _to_data(img, image_filter)
+        # Pillow inverts the values of a CMYK image when saving it as a JPEG:
+        jpeg_inverted = image_filter == "DCTDecode"
     elif img.mode == "RGB":
         dpn, bpc, colspace = 3, 8, "DeviceRGB"
         info["data"] = _to_data(img, image_filter)
@@ -855,7 +875,7 @@ def get_img_info(
 
     dp = f"/Predictor 15 /Colors {dpn} /Columns {w}"
 
-    if img.mode == "1":
+    if image_filter == "CCITTFaxDecode":
         dp = f"/BlackIs1 true /Columns {w} /K -1 /Rows {h}"
 
     if not is_pil_img:
