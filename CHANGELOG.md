@@ -33,6 +33,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FlexTemplate` and `Template` now read the value of an element with any case of its name, such as `tmpl["Title"]` for an element named `Title`, as setting a value and `in` already did, instead of raising `KeyError` - thanks to @chammiose
 * SVG: a color such as `rgb(300, 0, 0)` or `rgba(0, 0, -4, 0.5)`, with an R, G or B that is out of range, no longer fails with `ValueError: 1.17 not in range [0.0, 1.0]`; the channel is clamped, as in CSS and in browsers
 * `FPDF.write_html()` uses decimal numbers for Roman list markers outside the range 1 to 3999.
+* `FPDF.text_columns()`: images are no longer drawn again when more content is added to a region that was already rendered - thanks to @ItsLimitlezz
 * page transitions are now written as the PDF specification defines them: `BoxTransition`, `FlyTransition` and `FadeTransition` were written as other styles, the dimension of `SplitTransition` and `BlindsTransition` was in an unknown `/DM` entry instead of `/Dm`, and directions were names instead of numbers, so PDF viewers showed another effect or ignored these entries
 * `FlexTemplate.split_multicell()` and `Template.split_multicell()` now measure text with fonts registered on the target document via `FPDF.add_font()` instead of raising `FPDFException: Undefined font`
 * SVG: the units of a length or an angle are now read without regard to case, as in CSS: `width="10PX"`, `height="2EM"` or `rotate(45DEG)` failed with `ValueError: 10PX contains unrecognized unit PX`, and the `Q` unit only worked in upper case. An angle that is not a number, such as `rotate(a)`, now fails with `ValueError: Unable to parse 'a' as an angle` instead of `UnboundLocalError` - thanks to @RavSinghChandan
@@ -175,6 +176,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.multi_cell(markdown=True)`: the indentation of unordered lists, `FPDF.MARKDOWN_BULLET_INDENT`, is now in mm in any document unit. It was 10 cm with `unit="cm"`, and `unit="in"` failed with `FPDFException: Not enough horizontal space to render a single character`
 ### Changed
 * `FPDF.multi_cell()`, `FPDF.write()`, `FPDF.write_html()` and text regions lay out text faster (about twice as fast for plain paragraphs): line breaking no longer measures the whole current line again for every character it adds, unless text shaping is enabled - thanks to @felipe1fan
+* `FPDF.write_html()` is a lot faster for long documents, 2 s instead of 30 s for 4000 paragraphs: it no longer goes through all the previous paragraphs again for every new one - thanks to @ItsLimitlezz
 
 ## [2.9.0] - 2026-10-29
 ### Added
