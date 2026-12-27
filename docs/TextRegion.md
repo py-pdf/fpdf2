@@ -103,5 +103,7 @@ Since the image will be placed automatically, the `x` and `y` parameters are not
 
 If neither width nor height are specified, the image will be inserted with the size resulting from the PDF default resolution of 72 dpi. If the `fill_width` parameter is set to True, it increases the size to fill the full column width if necessary. If the image is wider than the column width, it will always be reduced in size proportionally.
 
+An image that doesn't fit in the rest of a column is moved to the next column or page. If it is higher than a page, an `FPDFException` is raised. This also happens if the headers of 100 pages in a row leave too little room for it. The same applies to a line of text.
+
 The `top_margin` and `bottom_margin` parameters have the same effect as with text paragraphs.
 
