@@ -2253,6 +2253,15 @@
       "contributions": [
         "code"
       ]
+    },
+    {
+      "login": "satyamshrivastav955-dotcom",
+      "name": "Satyam Shrivastav",
+      "avatar_url": "https://avatars.githubusercontent.com/u/235647520?v=4",
+      "profile": "https://satyam-after-the-fall.vercel.app",
+      "contributions": [
+        "code"
+      ]
     }
   ],
   "contributorsPerLine": 7,
