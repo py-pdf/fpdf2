@@ -44,6 +44,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FlexTemplate` and `Template` now read the value of an element with any case of its name, such as `tmpl["Title"]` for an element named `Title`, as setting a value and `in` already did, instead of raising `KeyError` - thanks to @chammiose
 * SVG: a color such as `rgb(300, 0, 0)` or `rgba(0, 0, -4, 0.5)`, with an R, G or B that is out of range, no longer fails with `ValueError: 1.17 not in range [0.0, 1.0]`; the channel is clamped, as in CSS and in browsers
 * `FPDF.write_html()` uses decimal numbers for Roman list markers outside the range 1 to 3999.
+* `FPDF.write_html()` now stops striking text through at the `</del>` end tag, as it does at `</s>`: the text that follows, up to the end of the document in some cases, was also struck through
 * `FPDF.text_columns()`: images are no longer drawn again when more content is added to a region that was already rendered - thanks to @ItsLimitlezz
 * page transitions are now written as the PDF specification defines them: `BoxTransition`, `FlyTransition` and `FadeTransition` were written as other styles, the dimension of `SplitTransition` and `BlindsTransition` was in an unknown `/DM` entry instead of `/Dm`, and directions were names instead of numbers, so PDF viewers showed another effect or ignored these entries
 * `FlexTemplate.split_multicell()` and `Template.split_multicell()` now measure text with fonts registered on the target document via `FPDF.add_font()` instead of raising `FPDFException: Undefined font`
