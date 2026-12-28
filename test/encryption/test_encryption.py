@@ -328,3 +328,21 @@ def test_goto_named_destination(tmp_path):
         HERE / "encryption_goto_named_destination.pdf",
         tmp_path,
     )
+
+
+@pytest.mark.parametrize(
+    "name,version",
+    (("RC4", b"/V 2"), ("aes_128", b"/V 4"), ("AES_256", b"/V 5")),
+)
+def test_encryption_method_name(name, version):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_encryption(owner_password="fpdf2", encryption_method=name)
+    assert version in pdf.output()
+
+
+@pytest.mark.parametrize("method,error", (("AES", ValueError), (3, TypeError)))
+def test_encryption_method_invalid(method, error):
+    pdf = FPDF()
+    with pytest.raises(error):
+        pdf.set_encryption(owner_password="fpdf2", encryption_method=method)

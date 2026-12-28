@@ -2546,6 +2546,256 @@ class TestSVGObject:
             pdf, GENERATED_PDF_DIR / "svg_rendering_image_over_page_break.pdf", tmp_path
         )
 
+    @pytest.mark.parametrize(
+        "text, baselines",
+        [
+            ('<text y="20">a</text>', ["20"]),
+            # as Mermaid centers its labels: the y is on the middle of the x-height
+            ('<text y="20" dominant-baseline="middle">a</text>', ["25.23"]),
+            ('<text y="20" style="dominant-baseline: middle">a</text>', ["25.23"]),
+            ('<g dominant-baseline="middle"><text y="20">a</text></g>', ["25.23"]),
+            ('<text y="20" dominant-baseline="central">a</text>', ["25.11"]),
+            ('<text y="20" dominant-baseline="hanging">a</text>', ["31.488"]),
+            ('<text y="20" dominant-baseline="text-after-edge">a</text>', ["15.86"]),
+            (
+                '<text y="20">a<tspan dominant-baseline="middle">b</tspan>c</text>',
+                ["20", "25.23", "20"],
+            ),
+            ('<text y="20" dominant-baseline="unknown">a</text>', ["20"]),
+            # inherit is the dominant-baseline of the parent
+            (
+                (
+                    '<g dominant-baseline="middle">'
+                    '<text y="20" dominant-baseline="inherit">a</text></g>'
+                ),
+                ["25.23"],
+            ),
+            (
+                (
+                    '<g dominant-baseline="middle">'
+                    '<text y="20" style="dominant-baseline: inherit">a</text></g>'
+                ),
+                ["25.23"],
+            ),
+            (
+                (
+                    '<g dominant-baseline="middle"><g dominant-baseline="inherit">'
+                    '<text y="20" dominant-baseline="inherit">a</text></g></g>'
+                ),
+                ["25.23"],
+            ),
+            (
+                (
+                    '<text y="20" dominant-baseline="middle">a'
+                    '<tspan dominant-baseline="inherit">b</tspan></text>'
+                ),
+                ["25.23", "25.23"],
+            ),
+            ('<text y="20" dominant-baseline="inherit">a</text>', ["20"]),
+            # unset is inherit, and an invalid value is ignored
+            (
+                (
+                    '<g dominant-baseline="middle">'
+                    '<text y="20" style="dominant-baseline: unset">a</text></g>'
+                ),
+                ["25.23"],
+            ),
+            (
+                (
+                    '<g dominant-baseline="middle">'
+                    '<text y="20" dominant-baseline="bogus">a</text></g>'
+                ),
+                ["25.23"],
+            ),
+            ('<text y="20" dominant-baseline="unset">a</text>', ["20"]),
+            # alphabetic and auto are values, which reset the baseline of the parent
+            (
+                (
+                    '<g dominant-baseline="middle">'
+                    '<text y="20" dominant-baseline="alphabetic">a</text></g>'
+                ),
+                ["20"],
+            ),
+            (
+                (
+                    '<g dominant-baseline="middle">'
+                    '<text y="20" dominant-baseline="auto">a</text></g>'
+                ),
+                ["20"],
+            ),
+            # a <use> gives the text it draws its dominant-baseline
+            (
+                (
+                    '<defs><text id="l" y="20" font-size="20">a</text></defs>'
+                    '<g dominant-baseline="middle"><use href="#l"/></g>'
+                ),
+                ["25.23"],
+            ),
+            (
+                (
+                    '<defs><text id="l" y="20" font-size="20">a</text></defs>'
+                    '<use href="#l" dominant-baseline="middle"/>'
+                ),
+                ["25.23"],
+            ),
+            (
+                (
+                    '<defs><g id="l"><text y="20">a</text></g></defs>'
+                    '<g dominant-baseline="middle"><use href="#l"/></g>'
+                ),
+                ["25.23"],
+            ),
+            (
+                (
+                    '<defs><text id="l" y="20" font-size="20" dominant-baseline="central">a</text>'
+                    '</defs><g dominant-baseline="middle"><use href="#l"/></g>'
+                ),
+                ["25.11"],
+            ),
+            (
+                (
+                    '<defs><text id="l" y="20" font-size="20">a</text></defs>'
+                    '<g dominant-baseline="middle"><use href="#l" '
+                    'dominant-baseline="inherit"/></g>'
+                ),
+                ["25.23"],
+            ),
+        ],
+    )
+    def test_svg_text_dominant_baseline(self, text, baselines):
+        # with the metrics of Helvetica: x-height 523, ascender 718, descender -207
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40" '
+            f'font-family="helvetica" font-size="20">{text}</svg>'
+        ).draw_to_page(pdf)
+        output = bytes(pdf.output()).decode("latin-1")
+        assert re.findall(r"1 0 0 -1 [\d.]+ ([\d.]+) Tm", output) == baselines
+
+    def test_svg_text_dominant_baseline_use_keeps_font_size(self):
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40" '
+            'font-family="helvetica"><defs><text id="t" y="20">a</text></defs>'
+            '<g font-size="20"><use href="#t" dominant-baseline="auto"/></g></svg>'
+        ).draw_to_page(pdf)
+        output = bytes(pdf.output()).decode("latin-1")
+        assert re.findall(r"([\d.]+) Tf", output) == ["12"]
+        assert re.findall(r"1 0 0 -1 [\d.]+ ([\d.]+) Tm", output) == ["20"]
+
+    @pytest.mark.parametrize(
+        "style",
+        [
+            'style="dominant-baseline: bogus"',
+            'class="bad"',
+        ],
+    )
+    def test_svg_text_dominant_baseline_invalid_declaration(self, style):
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40" '
+            'font-family="helvetica" font-size="20">'
+            "<style>.bad { dominant-baseline: bogus }</style>"
+            f'<text y="20" dominant-baseline="middle" {style}>a</text></svg>'
+        ).draw_to_page(pdf)
+        output = bytes(pdf.output()).decode("latin-1")
+        assert re.findall(r"1 0 0 -1 [\d.]+ ([\d.]+) Tm", output) == ["25.23"]
+
+    @pytest.mark.parametrize("baseline, y", [("auto", "20"), ("middle", "24.5")])
+    def test_svg_text_dominant_baseline_use_keeps_text_style(self, baseline, y):
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40" '
+            'font-family="times" font-size="20">'
+            '<g letter-spacing="0.2em" text-anchor="end">'
+            '<text id="t" x="50" y="20">ab</text></g>'
+            f'<use href="#t" dominant-baseline="{baseline}"/></svg>'
+        ).draw_to_page(pdf)
+        output = bytes(pdf.output()).decode("latin-1")
+        assert "/BaseFont /Times-Roman" in output
+        original, copy = re.findall(r"BT (.*?) ET", output)
+        assert "4 Tc" in original
+        assert copy == original.replace(" 20 Tm", f" {y} Tm")
+
+    def test_svg_text_dominant_baseline_use_ignores_root_font_size(self):
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40" '
+            'font-family="helvetica" font-size="20">'
+            '<defs><text id="t" y="20">ab</text></defs>'
+            '<use href="#t" dominant-baseline="auto"/></svg>'
+        ).draw_to_page(pdf)
+        output = bytes(pdf.output()).decode("latin-1")
+        assert re.findall(r"([\d.]+) Tf", output) == ["12"]
+
+    @pytest.mark.parametrize(
+        "defs, style",
+        [
+            ("", "dominant-baseline: middle; dominant-baseline: bogus"),
+            ("", "dominant-baseline: var(--b, middle)"),
+            (
+                "<style>text { --b: middle }</style>",
+                "dominant-baseline: var(--b)",
+            ),
+        ],
+    )
+    def test_svg_text_dominant_baseline_declarations(self, defs, style):
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40" '
+            f'font-family="times" font-size="20">{defs}'
+            f'<text y="20" style="{style}">a</text></svg>'
+        ).draw_to_page(pdf)
+        output = bytes(pdf.output()).decode("latin-1")
+        assert re.findall(r"1 0 0 -1 [\d.]+ ([\d.]+) Tm", output) == ["24.5"]
+
+    @pytest.mark.parametrize(
+        "font_file, baseline",
+        [
+            # its x-height, 536 of 1000
+            ("NotoSans-Regular.ttf", "25.36"),
+            # without one in its OS/2 table, half its ascender, 928 of 1000
+            ("DejaVuSans.ttf", "24.64"),
+        ],
+    )
+    def test_svg_text_dominant_baseline_ttf_font(self, font_file, baseline):
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        pdf.add_font(family="custom", fname=HERE.parent / "fonts" / font_file)
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40" '
+            'font-family="custom" font-size="20">'
+            '<text y="20" dominant-baseline="middle">a</text></svg>'
+        ).draw_to_page(pdf)
+        assert f"1 0 0 -1 0 {baseline} Tm" in bytes(pdf.output()).decode("latin-1")
+
+    def test_svg_text_dominant_baseline_bounding_box(self):
+        text = fpdf.drawing.Text(
+            0,
+            10,
+            (
+                fpdf.drawing.TextRun(
+                    "a", "helvetica", "", 10, dominant_baseline="middle"
+                ),
+            ),
+        )
+        bbox, _ = text.bounding_box(fpdf.drawing.Point(0, 0))
+        # estimated with an x-height of half an em, 2.5 lower
+        assert (bbox.y0, bbox.y1) == pytest.approx((10 + 2.5 - 8, 10 + 2.5 + 2))
+
     def test_svg_text_ttf_font(self, tmp_path):
         pdf = fpdf.FPDF()
         pdf.add_page()
@@ -3146,6 +3396,161 @@ class TestSVGObject:
         assert tuple(path_use.transform) == pytest.approx((1, 0, 0, 1, 5, 5))
 
 
+def _draw_svg(svg_body, width=100, height=100):
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+        f'width="{width}" height="{height}">{svg_body}</svg>'
+    ).draw_to_page(pdf)
+    return bytes(pdf.output()).decode("latin-1")
+
+
+_CLIP_50 = '<clipPath id="c"><rect width="50" height="50"/></clipPath>'
+_SQUARE = '<rect width="100" height="100" fill="red"/>'
+
+
+@pytest.mark.parametrize(
+    "svg_body",
+    [
+        pytest.param(f'<g clip-path="url(#c)">{_SQUARE}</g>', id="g"),
+        pytest.param(f'<g style="clip-path: url(#c)">{_SQUARE}</g>', id="g-style"),
+        pytest.param(
+            f'<style>.k{{clip-path:url(#c)}}</style><g class="k">{_SQUARE}</g>',
+            id="g-class",
+        ),
+        pytest.param(f'<switch clip-path="url(#c)">{_SQUARE}</switch>', id="switch"),
+        pytest.param(f'<a clip-path="url(#c)">{_SQUARE}</a>', id="a"),
+        pytest.param(f'<g clip-path="url(#c)"><g>{_SQUARE}</g></g>', id="g-in-the-g"),
+        pytest.param(
+            f'<defs>{_SQUARE.replace("<rect", "<rect id=" + chr(34) + "r" + chr(34))}</defs>'
+            '<use href="#r" clip-path="url(#c)"/>',
+            id="use",
+        ),
+        pytest.param(
+            f'<defs><g id="r" clip-path="url(#c)">{_SQUARE}</g></defs><use href="#r"/>',
+            id="use-of-a-g",
+        ),
+        pytest.param(
+            f'<defs><g id="r" clip-path="url(#c)">{_SQUARE}</g></defs>'
+            '<use href="#r" x="10"/>',
+            id="use-of-a-g-with-x",
+        ),
+        pytest.param(
+            '<g clip-path="url(#c)"><text y="50">Hello</text></g>',
+            id="text",
+        ),
+        pytest.param(
+            '<g style="clip-path: url(#c)"><text y="50" transform="translate(5 5)">Hi</text></g>',
+            id="text-with-transform",
+        ),
+    ],
+)
+def test_svg_clip_path_of_a_container(svg_body):
+    """A clip-path of a <g>, <switch>, <a> or <use> clips what they draw, once."""
+    output = _draw_svg(_CLIP_50 + svg_body)
+    assert output.count(" W n ") == 1
+    clip = output.index("0 0 m 0 0 50 50 re W n")
+    assert clip < max(output.rfind(" re f"), output.rfind(" Tj"), output.rfind(" TJ"))
+
+
+@pytest.mark.parametrize(
+    "clip_path",
+    [
+        pytest.param("none", id="none"),
+        pytest.param("url(#nope)", id="missing-clip-path"),
+        pytest.param("", id="empty-value"),
+    ],
+)
+def test_svg_clip_path_of_a_container_that_clips_nothing(clip_path):
+    output = _draw_svg(_CLIP_50 + f'<g clip-path="{clip_path}">{_SQUARE}</g>')
+    assert " W n " not in output
+
+
+def test_svg_clip_path_of_a_container_does_not_clip_its_siblings():
+    output = _draw_svg(
+        _CLIP_50 + f'<g clip-path="url(#c)">{_SQUARE}</g><rect width="9" height="9"/>'
+    )
+    assert output.count(" W n ") == 1
+    assert output.index(" W n ") < output.index("0 0 100 100 re f")
+    assert output.index("0 0 100 100 re f") < output.index("0 0 9 9 re f")
+
+
+def test_svg_clip_path_of_a_container_clips_its_children_too():
+    output = _draw_svg(
+        _CLIP_50
+        + '<clipPath id="d"><rect width="30" height="30"/></clipPath>'
+        + '<g clip-path="url(#c)"><rect width="100" height="100" clip-path="url(#d)"/></g>'
+    )
+    assert "0 0 m 0 0 50 50 re W n" in output
+    assert "0 0 m 0 0 30 30 re W n" in output
+    assert output.index("0 0 50 50 re W n") < output.index("0 0 30 30 re W n")
+
+
+def test_svg_clip_path_of_a_container_is_in_its_transformed_space():
+    """The clip-path of a <g> clips in the user space of the <g>, with its transform."""
+    output = _draw_svg(
+        _CLIP_50 + f'<g transform="translate(20 10)" clip-path="url(#c)">{_SQUARE}</g>'
+    )
+    assert re.search(r"1 0 0 1 20 10 cm [^Q]*0 0 50 50 re W n", output)
+
+
+@pytest.mark.parametrize("child", ["path", "group", "rect", "use"])
+def test_svg_transform_of_a_clip_path_shape_does_not_move_the_content(child):
+    """
+    The transform of a shape of a <clipPath> moves the shape but not what follows it,
+    as in the clipping paths that PyMuPDF writes, which flip every clipping path.
+    """
+    flip = 'transform="matrix(1,0,0,-1,0,100)"'
+    content = {
+        "path": '<path d="M0 0H50V100" fill="red" clip-path="url(#c)"/>',
+        "group": '<g clip-path="url(#c)"><path d="M0 0H50V100" fill="red"/></g>',
+        "rect": '<rect width="20" height="30" fill="red" clip-path="url(#c)"/>',
+        "use": '<use href="#p" clip-path="url(#c)"/>',
+    }[child]
+    output = _draw_svg(
+        f'<defs><path id="p" d="M0 0H50V100" fill="red"/>'
+        f'<clipPath id="c"><path {flip} d="M0 0H70V70H0Z"/></clipPath></defs>' + content
+    )
+    # the points of the clipping path are flipped, and nothing after it
+    assert "0 100 m 70 100 l 70 30 l 0 30 l h W n" in output
+    assert "1 0 0 -1 0 100 cm" not in output.split(" W n", 1)[1]
+
+
+@pytest.mark.parametrize("transform", ["scale(0)", "scale(0 1)", "matrix(0 0 0 0 0 0)"])
+def test_svg_clip_path_shape_with_a_collapsing_transform_clips_everything(transform):
+    """A shape that the transform collapses has no area: it makes no error."""
+    output = _draw_svg(
+        f'<defs><clipPath id="c"><path d="M0 0H50V50Z" transform="{transform}"/>'
+        '</clipPath></defs><rect width="100" height="100" fill="red" '
+        'clip-path="url(#c)"/><rect x="0" y="80" width="10" height="10" fill="blue"/>'
+    )
+    # the clip is empty, and the rectangle that is not clipped is drawn
+    assert "0 0 m W n" in output
+    assert "0 0 1 rg" in output and "0 80 10 10 re f" in output
+
+
+@pytest.mark.parametrize(
+    "use_attributes",
+    ['width="100" height="100"', 'x="30" y="30" width="50" height="50"'],
+)
+def test_svg_clip_path_of_a_use_of_a_symbol_is_not_scaled(use_attributes):
+    """The clip of a <use> is in its user space, not in the scaled space of its symbol."""
+    output = _draw_svg(
+        '<defs><clipPath id="c"><rect width="20" height="20"/></clipPath>'
+        '<symbol id="s" viewBox="0 0 100 100"><rect width="100" height="100"/>'
+        f'</symbol></defs><use href="#s" {use_attributes} clip-path="url(#c)"/>'
+    )
+    # the 20 x 20 clip comes before the scale and the translation of the symbol
+    assert output.index("0 0 20 20 re W n") < output.index("0.01 0 0 0.01 0 0 cm")
+
+
+def test_svg_clip_path_shape_without_transform_has_nothing_to_undo():
+    output = _draw_svg(_CLIP_50 + f'<g clip-path="url(#c)">{_SQUARE}</g>')
+    assert "re W n q" in output
+
+
 def test_user_space_gradient_tracks_svg_image_transform(tmp_path):
     svg_data = """
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50">
@@ -3400,6 +3805,227 @@ def test_svg_image_opacity_with_fill_opacity_override(attributes):
     assert b"/ca 0\n" not in pdf_bytes and b"/ca 0.0" not in pdf_bytes
 
 
+_STAR = 'points="50,5 20,95 95,35 5,35 80,95"'
+
+
+@pytest.mark.parametrize(
+    ("svg_body", "rule"),
+    [
+        pytest.param(f"<polygon {_STAR}/>", "W", id="initial-value"),
+        pytest.param(f'<polygon clip-rule="evenodd" {_STAR}/>', "W*", id="attribute"),
+        pytest.param(
+            f'<polygon clip-rule="nonzero" {_STAR}/>', "W", id="attribute-nonzero"
+        ),
+        pytest.param(
+            f'<polygon style="clip-rule: evenodd" {_STAR}/>', "W*", id="style"
+        ),
+        pytest.param(
+            f'<polygon clip-rule="nonzero" style="clip-rule:evenodd" {_STAR}/>',
+            "W*",
+            id="style-over-attribute",
+        ),
+        pytest.param(
+            f'<style>.e{{clip-rule:evenodd}}</style><polygon class="e" {_STAR}/>',
+            "W*",
+            id="class-rule",
+        ),
+        pytest.param(
+            '<path clip-rule="evenodd" d="M50 5L20 95L95 35L5 35L80 95Z"/>',
+            "W*",
+            id="path",
+        ),
+        pytest.param(f'<polygon clip-rule="bogus" {_STAR}/>', "W", id="invalid-value"),
+        pytest.param(
+            f'<polygon clip-rule="inherit" {_STAR}/>', "W", id="inherit-without-parent"
+        ),
+        pytest.param(
+            f'<polygon fill-rule="evenodd" {_STAR}/>', "W", id="fill-rule-is-ignored"
+        ),
+        pytest.param(
+            f'<polygon clip-rule="evenodd" style="clip-rule:bogus" {_STAR}/>',
+            "W*",
+            id="invalid-style-keeps-attribute",
+        ),
+        pytest.param(
+            f'<polygon clip-rule="evenodd" fill-rule="bogus" {_STAR}/>',
+            "W*",
+            id="invalid-fill-rule",
+        ),
+        pytest.param(
+            '<path style="clip-rule:evenodd;fill-rule:bogus" d="M50 5L20 95H80Z"/>',
+            "W*",
+            id="invalid-fill-rule-of-a-path",
+        ),
+        pytest.param(
+            f'<polygon clip-rule="evenodd" fill-rule="nonzero" {_STAR}/>',
+            "W*",
+            id="clip-rule-and-fill-rule",
+        ),
+    ],
+)
+def test_svg_clip_rule(svg_body, rule):
+    """The shapes of a <clipPath> clip with their clip-rule, not their fill-rule."""
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">'
+        f'<clipPath id="c">{svg_body}</clipPath>'
+        '<rect width="100" height="100" fill="green" clip-path="url(#c)"/></svg>'
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    assert re.search(rf" {re.escape(rule)} n 0 0 m 0 0 100 100 re f", output)
+
+
+@pytest.mark.parametrize(
+    "style_element, shape_attrs",
+    [
+        (".e { clip-rule: evenodd }", 'class="e" style="clip-rule:bogus"'),
+        ("", 'style="clip-rule:evenodd;clip-rule:bogus"'),
+        (".e { clip-rule: evenodd; clip-rule: bogus }", 'class="e"'),
+    ],
+)
+def test_svg_clip_rule_invalid_declaration_is_discarded(style_element, shape_attrs):
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">'
+        f"<style>{style_element}</style>"
+        f'<clipPath id="c"><polygon {shape_attrs} {_STAR}/></clipPath>'
+        '<rect width="100" height="100" fill="green" clip-path="url(#c)"/></svg>'
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    assert re.search(r" W\* n 0 0 m 0 0 100 100 re f", output)
+
+
+@pytest.mark.parametrize(
+    ("defs_attrs", "use_attrs", "rule"),
+    [
+        # the shape is a child of the <use>, not of the <defs> it is written in
+        pytest.param('clip-rule="evenodd"', 'clip-rule="nonzero"', "W", id="use-wins"),
+        pytest.param('clip-rule="evenodd"', "", "W", id="defs-is-not-a-parent"),
+        pytest.param('clip-rule="nonzero"', 'clip-rule="evenodd"', "W*", id="use-sets"),
+    ],
+)
+def test_svg_clip_rule_of_a_use_is_not_the_one_of_the_defs(defs_attrs, use_attrs, rule):
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">'
+        f'<defs {defs_attrs}><polygon id="star" {_STAR}/></defs>'
+        f'<clipPath id="c"><use href="#star" {use_attrs}/></clipPath>'
+        '<rect width="100" height="100" fill="green" clip-path="url(#c)"/></svg>'
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    assert re.search(rf" {re.escape(rule)} n 0 0 m 0 0 100 100 re f", output)
+
+
+@pytest.mark.parametrize(
+    ("use_attrs", "star_attrs", "clip_attrs", "rule"),
+    [
+        pytest.param('clip-rule="evenodd"', "", "", "W*", id="use-sets-it"),
+        pytest.param("", 'clip-rule="evenodd"', "", "W*", id="target-sets-it"),
+        pytest.param(
+            'clip-rule="evenodd"', 'clip-rule="nonzero"', "", "W", id="target-wins"
+        ),
+        pytest.param("", "", 'clip-rule="evenodd"', "W*", id="clip-path-sets-it"),
+        pytest.param(
+            'clip-rule="nonzero"', "", 'clip-rule="evenodd"', "W", id="use-wins"
+        ),
+        pytest.param("", 'fill-rule="evenodd"', "", "W", id="fill-rule-is-ignored"),
+    ],
+)
+def test_svg_clip_rule_of_a_use(use_attrs, star_attrs, clip_attrs, rule):
+    """A shape drawn by a <use> in a <clipPath> inherits the clip-rule of the <use>."""
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">'
+        f'<defs><polygon id="star" {star_attrs} {_STAR}/></defs>'
+        f'<clipPath id="c" {clip_attrs}><use href="#star" {use_attrs}/></clipPath>'
+        '<rect width="100" height="100" fill="green" clip-path="url(#c)"/></svg>'
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    assert re.search(rf" {re.escape(rule)} n 0 0 m 0 0 100 100 re f", output)
+
+
+@pytest.mark.parametrize(
+    ("svg_attrs", "clip_attrs", "shape_attrs", "rule"),
+    [
+        pytest.param("", 'clip-rule="evenodd"', "", "W*", id="on-the-clip-path"),
+        pytest.param(
+            "", 'style="clip-rule:evenodd"', "", "W*", id="style-on-the-clip-path"
+        ),
+        pytest.param(
+            "", 'clip-rule="evenodd"', 'clip-rule="nonzero"', "W", id="shape-wins"
+        ),
+        pytest.param(
+            "", 'clip-rule="evenodd"', 'clip-rule="inherit"', "W*", id="inherit"
+        ),
+        pytest.param("", 'clip-rule="evenodd"', 'clip-rule="unset"', "W*", id="unset"),
+        pytest.param(
+            "",
+            "",
+            'clip-rule="evenodd" style="clip-rule:revert"',
+            "W",
+            id="revert-ignores-attribute",
+        ),
+        pytest.param(
+            "",
+            'clip-rule="evenodd"',
+            'clip-rule="nonzero" style="clip-rule:revert"',
+            "W*",
+            id="revert-inherits-parent",
+        ),
+        # initial is the initial value, nonzero, not the rule of the parent
+        pytest.param(
+            "", 'clip-rule="evenodd"', 'clip-rule="initial"', "W", id="initial"
+        ),
+        pytest.param(
+            "",
+            'clip-rule="evenodd"',
+            'style="clip-rule: initial"',
+            "W",
+            id="initial-in-a-style",
+        ),
+        pytest.param('clip-rule="evenodd"', "", "", "W*", id="on-the-svg"),
+        pytest.param(
+            "", "", 'fill-rule="evenodd"', "W", id="fill-rule-of-the-clip-path-shape"
+        ),
+    ],
+)
+def test_svg_clip_rule_inherited(svg_attrs, clip_attrs, shape_attrs, rule):
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" {svg_attrs}>'
+        f'<clipPath id="c" {clip_attrs}><polygon {shape_attrs} {_STAR}/></clipPath>'
+        '<rect width="100" height="100" fill="green" clip-path="url(#c)"/></svg>'
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    assert re.search(rf" {re.escape(rule)} n 0 0 m 0 0 100 100 re f", output)
+
+
+def test_svg_clip_rule_of_the_clipped_shape_is_not_used():
+    """The fill-rule of the clipped shape does not change how the clipping path clips."""
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">'
+        f'<clipPath id="c"><polygon {_STAR}/></clipPath>'
+        '<rect width="100" height="100" fill="green" fill-rule="evenodd" '
+        'clip-path="url(#c)"/></svg>'
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    assert " W n " in output
+    assert " W* n " not in output
+
+
 @pytest.mark.parametrize(
     "clip_path",
     [
@@ -3620,6 +4246,227 @@ def test_svg_stroke_width_in_em_and_ex(element, width):
 
 
 @pytest.mark.parametrize(
+    "body, widths",
+    [
+        ('<g stroke-width="6">{R}</g>', {b"6"}),
+        ('<g style="stroke-width:6">{R}</g>', {b"6"}),
+        ('<g stroke-width="6"><g>{R}</g></g>', {b"6"}),
+        ('<g stroke-width="6"><g stroke-width="inherit">{R}</g></g>', {b"6"}),
+        ('<g stroke-width="inherit">{R}</g>', {b"1"}),
+        ('<g stroke-width="6"><g stroke-width="4">{R}</g></g>', {b"6", b"4"}),
+        ('<g stroke-width="6">{R_WIDTH}</g>', {b"6", b"3"}),
+        (
+            (
+                '<defs><linearGradient id="g"><stop offset="0" stop-color="red"/>'
+                '<stop offset="1" stop-color="blue"/></linearGradient></defs>'
+                '<g stroke-width="6">{R_GRADIENT}</g>'
+            ),
+            {b"6"},
+        ),
+        ('<switch stroke-width="6">{R}</switch>', {b"6"}),
+        ('<g stroke-width="6"><path d="M10 10h80" stroke="red"/></g>', {b"6"}),
+        (
+            '<g stroke-width="6"><polyline points="10,10 90,90" stroke="red"/></g>',
+            {b"6"},
+        ),
+        (
+            '<g stroke-width="6"><text x="10" y="50" stroke="red">Hi</text></g>',
+            {b"6"},
+        ),
+        (
+            (
+                '<g stroke-width="6"><text x="10" y="50"><tspan stroke="red">Hi'
+                "</tspan></text></g>"
+            ),
+            {b"6"},
+        ),
+        # the width of its immediate parent, not of the group above it
+        (
+            (
+                '<g stroke-width="6"><text x="10" y="50" stroke-width="3">'
+                '<tspan stroke="red">Hi</tspan></text></g>'
+            ),
+            {b"6", b"3"},
+        ),
+        # a currentColor stroke takes the width too
+        ('<g color="red" stroke-width="6">{R_CURRENT}</g>', {b"6"}),
+        (
+            '<defs>{R_CURRENT}</defs><use href="#r" color="red" stroke-width="6"/>',
+            {b"6"},
+        ),
+        ('<defs>{R_ID}</defs><use href="#r" stroke-width="6"/>', {b"6"}),
+        ('<defs>{R_ID}</defs><g stroke-width="6"><use href="#r"/></g>', {b"6"}),
+        (
+            (
+                '<defs>{R_ID}<use id="u" href="#r"/></defs>'
+                '<use href="#u" stroke-width="6"/>'
+            ),
+            {b"6"},
+        ),
+        (
+            '<defs><g id="s">{R}</g></defs><use href="#s" stroke-width="6"/>',
+            {b"6"},
+        ),
+        (
+            (
+                '<defs>{R_ID}<rect id="q" width="5" height="5"/><g id="s">'
+                '<use href="#r"/><use href="#q"/><use href="#q"/><use href="#missing"/>'
+                '</g></defs><use href="#s" stroke-width="6"/>'
+            ),
+            {b"6"},
+        ),
+        (
+            (
+                '<defs stroke-width="6"><pattern id="p" width="100" height="100" '
+                'patternUnits="userSpaceOnUse">{R}</pattern></defs>'
+                '<rect width="100" height="100" fill="url(#p)"/>'
+            ),
+            {b"6"},
+        ),
+        ('<g stroke-width="6"><g stroke="red">{R_BARE}</g></g>', {b"6"}),
+        ('<g stroke-width="6"><switch stroke="red">{R_BARE}</switch></g>', {b"6"}),
+        (
+            (
+                '<defs><rect id="b" x="10" y="10" width="80" height="80" fill="none"/>'
+                '</defs><g stroke-width="6"><use href="#b" stroke="red"/></g>'
+            ),
+            {b"6"},
+        ),
+    ],
+    ids=(
+        "group",
+        "group style",
+        "nested group",
+        "inherit keyword",
+        "inherit without a width above",
+        "group in group",
+        "own width",
+        "gradient stroke",
+        "switch",
+        "path",
+        "polyline",
+        "text",
+        "tspan",
+        "tspan of a text with a width",
+        "currentColor",
+        "currentColor in a use",
+        "use",
+        "use in group",
+        "use of use",
+        "use of group",
+        "use of a group with repeated and missing references",
+        "pattern",
+        "group between with a stroke",
+        "switch between with a stroke",
+        "use with a stroke in a group",
+    ),
+)
+def test_svg_stroke_width_of_the_ancestors(body, widths):
+    # A shape that sets a stroke, but no width, used to get a width of 1 and lose the
+    # stroke-width of its group, of its <use> or of the <svg>.
+    shape = 'x="10" y="10" width="80" height="80" fill="none"'
+    body = (
+        body.replace("{R}", f'<rect {shape} stroke="red"/>')
+        .replace("{R_BARE}", f"<rect {shape}/>")
+        .replace("{R_WIDTH}", f'<rect {shape} stroke="red" stroke-width="3"/>')
+        .replace("{R_GRADIENT}", f'<rect {shape} stroke="url(#g)"/>')
+        .replace("{R_ID}", f'<rect id="r" {shape} stroke="red"/>')
+        .replace("{R_CURRENT}", f'<rect id="r" {shape} stroke="currentColor"/>')
+    )
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" '
+        f'viewBox="0 0 100 100">{body}</svg>'
+    )
+    pdf = fpdf.FPDF(unit="pt", format=(100, 100))
+    pdf.add_page()
+    pdf.image(BytesIO(svg.encode()), x=0, y=0, w=100, h=100)
+    found = set(re.findall(rb"/LW ([\d.]+)", bytes(pdf.output())))
+    # 0.567 is the line width of the page
+    assert found - {b"0.567"} == widths
+
+
+def test_svg_stroke_width_of_a_tspan_is_the_one_of_its_text():
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" '
+        'viewBox="0 0 100 100"><g stroke-width="6">'
+        '<text x="10" y="50" font-size="20" stroke-width="3">'
+        '<tspan stroke="red">Hi</tspan></text></g></svg>'
+    )
+    pdf = fpdf.FPDF(unit="pt", format=(100, 100))
+    pdf.add_page()
+    pdf.image(BytesIO(svg.encode()), x=0, y=0, w=100, h=100)
+    widths = re.findall(rb"/LW ([\d.]+)", bytes(pdf.output()))
+    # the width of the group is only its own; the text and its tspan have 3, not 6
+    assert widths.count(b"6") == 1
+    assert widths.count(b"3") == 2
+
+
+def test_svg_stroke_width_of_the_svg_element():
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" '
+        'viewBox="0 0 100 100" stroke-width="6">'
+        '<rect x="10" y="10" width="80" height="80" fill="none" stroke="red"/></svg>'
+    )
+    pdf = fpdf.FPDF(unit="pt", format=(100, 100))
+    pdf.add_page()
+    pdf.image(BytesIO(svg.encode()), x=0, y=0, w=100, h=100)
+    found = set(re.findall(rb"/LW ([\d.]+)", bytes(pdf.output())))
+    assert found - {b"0.567"} == {b"6"}
+
+
+def test_svg_stroke_width_zero_of_a_group_draws_no_stroke():
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" '
+        'viewBox="0 0 100 100"><g stroke-width="0">'
+        '<rect x="10" y="10" width="80" height="80" fill="none" stroke="red"/>'
+        "</g></svg>"
+    )
+    pdf = fpdf.FPDF(unit="pt", format=(100, 100))
+    pdf.add_page()
+    pdf.image(BytesIO(svg.encode()), x=0, y=0, w=100, h=100)
+    content = bytes(pdf.pages[1].contents)
+    assert b" re S" not in content and b" re B" not in content
+
+
+def _svg_page(body):
+    pdf = fpdf.FPDF(unit="pt", format=(100, 100))
+    pdf.compress = False
+    pdf.add_page()
+    pdf.image(
+        BytesIO(
+            (
+                '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" '
+                f'viewBox="0 0 100 100">{body}</svg>'
+            ).encode()
+        ),
+        x=0,
+        y=0,
+        w=100,
+        h=100,
+    )
+    return bytes(pdf.output())
+
+
+def test_svg_use_with_a_stroke_width_keeps_its_color():
+    content = _svg_page(
+        '<defs><rect id="r" width="50" height="50" fill="none" stroke="currentColor"/>'
+        '</defs><use href="#r" color="red" stroke-width="6"/>'
+    )
+    assert b"1 0 0 RG" in content
+    assert b"6 w" in content or b"/LW 6" in content
+
+
+def test_svg_use_does_not_rebuild_a_shape_with_its_own_width():
+    svg = fpdf.svg.SVGObject(
+        """<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
+        <defs><rect id="r" width="50" height="50" stroke="red" stroke-width="3"/>
+        </defs><use href="#r" stroke-width="6"/></svg>""",
+        svg_limits=fpdf.svg.SVGLimits(max_resolved_elements=5),
+    )
+    assert svg.base_group.path_items
+
+
+@pytest.mark.parametrize(
     "keyword, font, size",
     [
         # inherit, and unset as the font is inherited, are the font of the parent
@@ -3783,6 +4630,44 @@ def test_svg_css_ancestor_selector_does_not_match_a_use_copy(selector):
         '<use href="#r"/></svg>'
     ).draw_to_page(pdf)
     assert "1 0 0 rg" not in bytes(pdf.output()).decode("latin-1")
+
+
+def _clipped_content(body, root=""):
+    pdf = fpdf.FPDF(unit="pt", format=(100, 100))
+    pdf.compress = False
+    pdf.add_page()
+    pdf.image(
+        BytesIO(
+            (
+                '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" '
+                f'viewBox="0 0 100 100" {root}>{body}'
+                '<rect width="100" height="100" fill="red" clip-path="url(#c)"/></svg>'
+            ).encode()
+        ),
+        x=0,
+        y=0,
+        w=100,
+        h=100,
+    )
+    return bytes(pdf.output())
+
+
+def test_svg_clip_path_with_a_scale_that_rounds():
+    # a matrix of 0.00006 and its inverse, each rounded, did not cancel out
+    content = _clipped_content(
+        '<clipPath id="c"><rect width="1000000" height="100" '
+        'transform="scale(.00006 1)"/></clipPath>'
+    )
+    assert b"0 0 m 60 0 l 60 100 l 0 100 l h W n" in content
+    assert b"16666.6667" not in content
+
+
+def test_svg_root_clip_path_keeps_the_root_transform():
+    content = _clipped_content(
+        '<clipPath id="c"><rect width="20" height="20"/></clipPath>',
+        root='transform="translate(30 10)"',
+    )
+    assert b"1 0 0 1 30 10 cm" in content
 
 
 @pytest.mark.parametrize(
@@ -4368,6 +5253,24 @@ def test_svg_css_var_invalid_gradient_stop_opacity():
     assert style["stop-opacity"] == "1"
 
 
+def test_svg_clip_path_is_transformed_before_rounding():
+    # .00006 is written as 0.0001 in the PDF, so the points must be transformed first
+    pdf = fpdf.FPDF(unit="pt", format=(200, 200))
+    pdf.compress = False
+    pdf.add_page()
+    pdf.image(
+        BytesIO(
+            b'<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">'
+            b'<clipPath id="c"><rect width=".00006" height="100" '
+            b'transform="scale(1000000 1)"/></clipPath>'
+            b'<rect width="200" height="200" fill="red" clip-path="url(#c)"/></svg>'
+        ),
+        x=0,
+        y=0,
+    )
+    assert b"0 0 m 60 0 l 60 100 l 0 100 l h" in bytes(pdf.output())
+
+
 _PATTERN = (
     '<defs><pattern id="p" width="2" height="2" patternUnits="userSpaceOnUse">'
     '<rect width="1" height="1" fill="red"/></pattern>'
@@ -4439,3 +5342,21 @@ def test_svg_use_display_none_is_matched_in_the_copy(style, drawn, rect):
         f'<style>{style}</style><defs>{shape}</defs><use href="#r"/></svg>'
     ).draw_to_page(pdf)
     assert (b"0 0 5 5 re" in bytes(pdf.output())) is drawn
+
+
+@pytest.mark.parametrize("unit", ["pt", "mm", "in"])
+def test_svg_root_transform_does_not_depend_on_the_document_unit(unit):
+    pdf = fpdf.FPDF(unit=unit)
+    pdf.compress = False
+    pdf.add_page()
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" '
+        'viewBox="0 0 100 100" transform="translate(30 10)">'
+        '<rect width="10" height="10"/></svg>'
+    )
+    pdf.image(BytesIO(svg.encode()), x=0, y=0, w=100 / pdf.k, h=100 / pdf.k)
+    content = pdf.pages[1].contents.decode("latin-1")
+    match = re.search(r"([\d.]+) 0 0 [\d.]+ ([\d.]+) ([\d.]+) cm /GS0", content)
+    # the translation is 30 x 10 points, whatever the unit it is written in
+    assert float(match[2]) * pdf.k == pytest.approx(30, abs=0.01)
+    assert float(match[3]) * pdf.k == pytest.approx(10, abs=0.01)
