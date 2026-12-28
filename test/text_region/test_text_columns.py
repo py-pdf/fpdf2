@@ -300,6 +300,68 @@ def test_tcols_images(tmp_path):
     assert_pdf_equal(pdf, HERE / "tcols_images.pdf", tmp_path)
 
 
+@pytest.mark.parametrize(
+    "image_path",
+    [
+        PNG_DIR / "ac6343a98f8edabfcc6e536dd75aacb0.png",
+        SVG_DIR / "SVG_logo.svg",
+    ],
+)
+def test_tcols_image_with_only_one_dimension(image_path):
+    "The other dimension is computed from the image ratio, as FPDF.image() does"
+
+    def column_image(**kwargs):
+        pdf = FPDF()
+        pdf.add_page()
+        with pdf.text_columns(ncols=2) as cols:
+            cols.image(image_path, **kwargs)
+        return pdf.pages[1].contents
+
+    def page_image(**kwargs):
+        pdf = FPDF()
+        pdf.add_page()
+        pdf.image(image_path, **kwargs)
+        return pdf.pages[1].contents
+
+    assert column_image(width=40) == page_image(w=40)
+    assert column_image(height=20) == page_image(h=20)
+    # An image wider than the column is reduced proportionally:
+    assert column_image(height=200) == column_image(fill_width=True)
+
+
+@pytest.mark.parametrize(
+    "kwargs", [{}, {"width": 40}, {"height": 20}, {"fill_width": True}]
+)
+@pytest.mark.parametrize("attributes", ["", 'width="10"', 'height="10"'])
+def test_tcols_svg_without_aspect_ratio(tmp_path, attributes, kwargs):
+    svg_path = tmp_path / "no_ratio.svg"
+    svg_path.write_text(
+        f'<svg xmlns="http://www.w3.org/2000/svg" {attributes}>'
+        '<rect width="5" height="5"/></svg>',
+        encoding="utf-8",
+    )
+    pdf = FPDF()
+    pdf.add_page()
+    with pytest.raises(ValueError, match="aspect ratio of .* cannot be determined"):
+        with pdf.text_columns() as cols:
+            cols.image(svg_path, **kwargs)
+
+
+@pytest.mark.parametrize("kwargs", [{"width": 40}, {"fill_width": True}])
+def test_tcols_svg_without_aspect_ratio_but_both_dimensions(tmp_path, kwargs):
+    svg_path = tmp_path / "no_ratio.svg"
+    svg_path.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg"><rect width="5" height="5"/></svg>',
+        encoding="utf-8",
+    )
+    pdf = FPDF()
+    pdf.add_page()
+    y = pdf.y
+    with pdf.text_columns() as cols:
+        cols.image(svg_path, height=20, **kwargs)
+    assert pdf.y == pytest.approx(y + 20)
+
+
 def test_tcols_no_font():
     pdf = FPDF()
     pdf.add_page()
@@ -376,6 +438,72 @@ def test_tcols_bad_uses():
             col._paragraphs[-1].render(1, 2, 3)  # pylint: disable=protected-access
     expected_msg = "ImageParagraph.build_line() must be called before render()."
     assert str(error.value) == expected_msg
+
+
+def test_tcols_image_too_high_for_a_page():
+    pdf = FPDF()
+    pdf.add_page()
+    with pytest.raises(FPDFException) as error:
+        with pdf.text_columns() as cols:
+            cols.image(SVG_DIR / "SVG_logo.svg", width=100, height=280)
+    expected_msg = "Not enough vertical space on a page to render an image"
+    assert str(error.value) == expected_msg
+    assert pdf.page == 2
+
+
+def test_tcols_line_too_high_for_a_page():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    with pytest.raises(FPDFException) as error:
+        with pdf.text_columns(line_height=70) as cols:
+            cols.write("Hello")
+    expected_msg = "Not enough vertical space on a page to render a line of text"
+    assert str(error.value) == expected_msg
+    assert pdf.page == 2
+
+
+def test_tcols_images_that_do_not_fit_below_the_header_of_even_pages():
+    class PDF(FPDF):
+        def header(self):
+            if self.page % 2 == 0:
+                self.set_y(100)
+
+    pdf = PDF()
+    pdf.add_page()
+    with pdf.text_columns() as cols:
+        for _ in range(3):
+            cols.image(SVG_DIR / "SVG_logo.svg", width=100, height=250)
+    assert pdf.page == 5
+
+
+def test_tcols_image_that_does_not_fit_below_several_headers_in_a_row():
+    class PDF(FPDF):
+        def header(self):
+            if self.page in (2, 3):
+                self.set_y(100)
+
+    pdf = PDF()
+    pdf.add_page()
+    pdf.set_y(100)
+    with pdf.text_columns() as cols:
+        cols.image(SVG_DIR / "SVG_logo.svg", width=100, height=250)
+    assert pdf.page == 4
+
+
+def test_tcols_image_that_never_fits_below_the_header():
+    class PDF(FPDF):
+        def header(self):
+            self.set_y(100)
+
+    pdf = PDF()
+    pdf.add_page()
+    with pytest.raises(FPDFException) as error:
+        with pdf.text_columns() as cols:
+            cols.image(SVG_DIR / "SVG_logo.svg", width=100, height=250)
+    expected_msg = "Not enough vertical space on a page to render an image"
+    assert str(error.value) == expected_msg
+    assert pdf.page == 101  # tried on 100 more pages
 
 
 def test_tcols_break_top_margin(tmp_path):  # regression test for #1214

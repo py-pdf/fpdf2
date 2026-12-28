@@ -497,7 +497,9 @@ class DestinationXYZ(Destination):
 
     @left.setter
     def left(self, value: float) -> None:
-        self._left = self._validate_coordinate("left", value, allow_none=False)
+        validated = self._validate_coordinate("left", value, allow_none=False)
+        assert validated is not None  # allow_none=False never returns None
+        self._left = validated
 
     @staticmethod
     def _validate_coordinate(
