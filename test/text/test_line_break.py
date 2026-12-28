@@ -1570,6 +1570,22 @@ def test_character_wider_than_line_raises_in_char_wrapmode():
     assert "Not enough horizontal space" in str(error.value)
 
 
+def test_char_wrapmode_breaks_after_soft_hyphen_in_new_fragment():
+    """Only the hyphen fits, and it is not printed: this raised an IndexError."""
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    lines = pdf.multi_cell(
+        w=pdf.get_string_width("one -") + 2 * pdf.c_margin,
+        text="one **\u00adsix**",
+        markdown=True,
+        wrapmode="CHAR",
+        dry_run=True,
+        output="LINES",
+    )
+    assert lines == ["one", "**six**"]
+
+
 def test_write_char_wrapmode_wraps_when_remaining_width_is_narrow():
     """The room left on the current line may be narrower than one character."""
     pdf = FPDF()
