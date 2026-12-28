@@ -4096,6 +4096,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         fill_color: Optional[ColorInput] = None,
         text_color: Optional[ColorInput] = None,
         dash_pattern: Optional[tuple[float, float, float] | dict[str, float]] = None,
+        char_spacing: Optional[float] = None,
+        font_stretching: Optional[float] = None,
         **kwargs: Any,
     ) -> None:
         """
@@ -4131,11 +4133,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                     self._set_min_pdf_version("1.4")
             elif key in (
                 "char_vpos",
-                "char_spacing",
                 "current_font",
                 "denom_lift",
                 "denom_scale",
-                "font_stretching",
                 "nom_lift",
                 "nom_scale",
                 "strikethrough",
@@ -4187,6 +4187,10 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 )
             else:
                 self.set_dash_pattern(dash_pattern[0], dash_pattern[1], dash_pattern[2])
+        if char_spacing is not None:
+            self.set_char_spacing(char_spacing)
+        if font_stretching is not None:
+            self.set_stretching(font_stretching)
 
     def _end_local_context(self) -> None:
         """
