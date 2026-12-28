@@ -633,6 +633,21 @@ def _from_16_bit_grayscale(img: "PILImage") -> "PILImage":
     return Image.merge("LA", (gray, ImageChops.lighter(above, below)))
 
 
+def _has_color_key(img: "PILImage") -> bool:
+    """
+    Whether this is a PNG image without alpha channel, but with a color key:
+    a tRNS chunk that makes all the pixels of one color transparent.
+    """
+    # Pillow also sets "transparency" on the result of convert("RGB"), that has no format
+    if img.format != "PNG" or img.mode not in ("1", "L", "RGB"):
+        return False
+    key: int | tuple[int, ...] | None = img.info.get("transparency")
+    if key is None:
+        return False
+    # The key of a 16-bit RGB image cannot be compared with the 8-bit pixels of Pillow
+    return (key if isinstance(key, int) else max(key)) <= 255
+
+
 def _reject_eps_image(img: "PILImage") -> None:
     if img.format == "EPS":
         assert PIL is not None
@@ -691,6 +706,9 @@ def get_img_info(
     # Before resizing, so that the tRNS color key is compared with the original values
     if is_16_bit_grayscale:
         img = _from_16_bit_grayscale(img)
+        img_altered = True
+    elif image_filter in ("AUTO", "FlateDecode") and _has_color_key(img):
+        img = img.convert("RGBA" if img.mode == "RGB" else "LA")
         img_altered = True
     if dims:
         img = img.resize(dims, resample=RESAMPLE)  # type: ignore[arg-type]

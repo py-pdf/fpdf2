@@ -219,6 +219,44 @@ def test_get_img_info_16_bit_grayscale_with_trns_and_dims():
     assert alpha(resized, 16) == expected
 
 
+@pytest.mark.parametrize(
+    "mode, pixels, key, alpha",
+    [
+        ("RGB", [(255, 0, 0), (0, 255, 0), (0, 255, 1)], (0, 255, 0), [255, 0, 255]),
+        ("L", [0, 5, 255], 5, [255, 0, 255]),
+        ("1", [0, 255, 0], 0, [0, 255, 0]),
+    ],
+)
+def test_get_img_info_png_with_color_key(mode, pixels, key, alpha):
+    img = Image.new(mode, (3, 1))
+    img.putdata(pixels)
+    png = BytesIO()
+    img.save(png, format="PNG", transparency=key)
+    info = fpdf.image_parsing.get_img_info(BytesIO(png.getvalue()))
+    # Each row starts with its PNG filter type
+    assert list(zlib.decompress(info["smask"])[1:]) == alpha
+    # JPEG has no transparency:
+    info = fpdf.image_parsing.get_img_info(BytesIO(png.getvalue()), None, "DCTDecode")
+    assert "smask" not in info
+
+
+def test_get_img_info_16_bit_rgb_with_color_key():
+    # Pillow only keeps the high byte of the pixels: they cannot be compared with the key
+    path = HERE / "png_test_suite" / "tbgn2c16.png"
+    info = fpdf.image_parsing.get_img_info(BytesIO(path.read_bytes()))
+    assert "smask" not in info
+
+
+def test_get_img_info_image_flattened_to_rgb():
+    # Pillow keeps the transparent color in the info of the RGB image
+    img = Image.new("P", (2, 1))
+    img.putpalette(bytes([255, 0, 0, 0, 255, 0]))
+    img.info["transparency"] = 0
+    img = img.convert("RGB")
+    assert img.info["transparency"] == (255, 0, 0)
+    assert "smask" not in fpdf.image_parsing.get_img_info("in-memory", img)
+
+
 def test_get_img_info_32_bit_integer_image():
     # Only 16-bit grayscale images are scaled down: other "I" images keep their values
     img = Image.new("I", (3, 1))
