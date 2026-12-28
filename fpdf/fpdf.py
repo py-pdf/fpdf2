@@ -2227,6 +2227,14 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             Corner.coerce(rc) for rc in round_corners
         )
 
+        # A rectangle without width or height has no corner to round
+        if w == 0 or h == 0:
+            self._out(
+                f"{x * self.k:.2f} {(self.h - y) * self.k:.2f} {w * self.k:.2f} "
+                f"{-h * self.k:.2f} re {style.operator}"
+            )
+            return
+
         # Update points based on which corners are rounded
         if Corner.TOP_LEFT in round_corners_list:
             point_1 = (x + r, y)
