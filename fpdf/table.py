@@ -437,7 +437,7 @@ class Table:
         style = self._initial_style
         assert style is not None
         is_filled_by_fill_mode = self._cell_fill_mode.should_fill_cell(i, j)
-        if is_filled_by_fill_mode and self._cell_fill_color:
+        if is_filled_by_fill_mode and self._cell_fill_color is not None:
             style = style.replace(fill_color=self._cell_fill_color)
         is_heading_row = i < self._num_heading_rows
         if is_heading_row:
