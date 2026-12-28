@@ -40,6 +40,7 @@ from .drawing import (
     PatternPaint,
     Text,
     TextRun,
+    points_transformed_by,
 )
 from .drawing_primitives import (
     Color,
@@ -2219,6 +2220,42 @@ def _parse_css_selector(
 
 
 @force_nodocument
+class _SVGClippingPath(ClippingPath):
+    """
+    A clipping path whose own transform, as in `<path transform="..."/>`, moves its
+    points but not what is drawn after it, as in SVG.
+    """
+
+    __slots__ = ()
+
+    def render(
+        self,
+        resource_registry: Any,
+        style: GraphicsStyle,
+        last_item: Any,
+        initial_point: Any,
+    ) -> tuple[str, Any, Any]:
+        transform = self._root_graphics_context.transform
+        if transform is None:
+            return super().render(resource_registry, style, last_item, initial_point)
+        if transform.a * transform.d == transform.b * transform.c:
+            # A transform that collapses the path leaves no area to clip with
+            empty = ClippingPath()
+            empty.rectangle(0, 0, 0, 0)
+            return empty.render(resource_registry, style, last_item, initial_point)
+        # The points are transformed here, instead of with a cm operator to undo
+        # afterwards: a matrix and its inverse, once rounded, may not cancel out
+        self._root_graphics_context.transform = None
+        try:
+            with points_transformed_by(transform):
+                return super().render(
+                    resource_registry, style, last_item, initial_point
+                )
+        finally:
+            self._root_graphics_context.transform = transform
+
+
+@force_nodocument
 class ShapeBuilder:
     """A namespace within which methods for converting basic shapes can be looked up."""
 
@@ -2229,7 +2266,7 @@ class ShapeBuilder:
         """Create a new path with the appropriate styles."""
         path = PaintedPath()
         if clipping_path:
-            path = ClippingPath()
+            path = _SVGClippingPath()
         apply_styles(path, tag, font_size=font_size)
         return path
 
@@ -3854,6 +3891,8 @@ class SVGObject:
             self.build_group(root_tag, base_group)
 
         self.base_group = base_group
+        # the transform of the <svg> itself, which the viewport transforms keep
+        self._root_transform: Optional[Transform] = base_group.transform
 
     def transform_to_page_viewport(
         self, pdf: "FPDF", align_viewbox: bool = True
@@ -3886,6 +3925,7 @@ class SVGObject:
         height: float | Percent,
         align_viewbox: bool = True,
         ignore_svg_top_attrs: bool = False,
+        points_per_unit: float = 1,
     ) -> tuple[float, float, GraphicsContext]:
         """
         Size the converted SVG paths to an arbitrarily sized viewport.
@@ -3904,6 +3944,9 @@ class SVGObject:
             ignore_svg_top_attrs (bool): ignore <svg> top attributes like "width", "height"
                 or "preserveAspectRatio" when figuring the image dimensions.
                 Require width & height to be provided as parameters.
+            points_per_unit (Number): the PDF points in a unit of the result, when the
+                viewport is given in document units with a `scale` of 1. The lengths
+                in the transform of the <svg> are converted with it.
 
         Returns:
             A tuple of (width, height, `fpdf.drawing.GraphicsContext`), where width and
@@ -3994,6 +4037,18 @@ class SVGObject:
                     x=vp_width / 2 - (vw / 2) * w_ratio,
                     y=vp_height / 2 - (vh / 2) * h_ratio,
                 )
+
+        # the transform of the <svg> applies outside of its viewBox
+        if self._root_transform is not None:
+            root = self._root_transform
+            transform = transform @ Transform(
+                root.a,
+                root.b,
+                root.c,
+                root.d,
+                root.e / points_per_unit,
+                root.f / points_per_unit,
+            )
 
         if scale != 1:
             # the transforms above are in user units, the unit of the document is last
@@ -4298,6 +4353,7 @@ class SVGObject:
                     ]
         if pattern_paints and isinstance(referenced, (GraphicsContext, PaintedPath)):
             self._bind_reference_patterns(referenced, pattern_paints)
+
         placement_transform = None
         if "x" in xref.attrib or "y" in xref.attrib:
             # Quoting the SVG spec - 5.6.2. Layout of re-used graphics:
@@ -4362,12 +4418,21 @@ class SVGObject:
                 placement_transform = symbol_transform
             else:
                 placement_transform = symbol_transform @ placement_transform
-        pdf_group.add_item(referenced, False)
-        if placement_transform:
-            if pdf_group.transform:
-                pdf_group.transform = placement_transform @ pdf_group.transform
-            else:
-                pdf_group.transform = placement_transform
+        self.apply_clipping_path(pdf_group, xref, style_map)
+        if placement_transform and pdf_group.clipping_path is not None:
+            # The clip is in the user space of the <use>, not in the translated and
+            # scaled one of what it draws
+            placed = GraphicsContext()
+            placed.transform = placement_transform
+            placed.add_item(referenced, False)
+            pdf_group.add_item(placed, False)
+        else:
+            pdf_group.add_item(referenced, False)
+            if placement_transform:
+                if pdf_group.transform:
+                    pdf_group.transform = placement_transform @ pdf_group.transform
+                else:
+                    pdf_group.transform = placement_transform
 
         # a <use> can itself be referenced, as Inkscape does for a clone of a clone
         self.update_xref(xref.attrib.get("id"), pdf_group)
@@ -4730,6 +4795,8 @@ class SVGObject:
             if key != "transform"
         }
         merged_style.update(local_style)
+        # the clip-path is not inherited either: the group applies it to its children
+        merged_style.pop("clip-path", None)
         _keep_own_stroke_width(group, local_style, merged_style)
         _resolve_relative_font_size(merged_style, inherited_style)
         _resolve_relative_letter_spacing(merged_style, inherited_style)
@@ -4769,6 +4836,7 @@ class SVGObject:
         for child in group:
             self._build_group_child(pdf_group, child, merged_style)
 
+        self.apply_clipping_path(pdf_group, group, local_style)
         self.update_xref(group.attrib.get("id"), pdf_group)
 
         return pdf_group
@@ -4962,6 +5030,7 @@ class SVGObject:
             if key != "transform"
         }
         merged_style.update(local_style)
+        merged_style.pop("clip-path", None)
         _keep_own_stroke_width(switch, local_style, merged_style)
         _resolve_relative_font_size(merged_style, inherited_style)
         _resolve_relative_letter_spacing(merged_style, inherited_style)
@@ -4994,6 +5063,7 @@ class SVGObject:
             self._build_group_child(pdf_group, child, merged_style)
             break
 
+        self.apply_clipping_path(pdf_group, switch, local_style)
         self.update_xref(switch.attrib.get("id"), pdf_group)
         return pdf_group
 
@@ -5143,7 +5213,7 @@ class SVGObject:
         elif shape.tag in xmlns_lookup("svg", "path"):
             self._record_resolved_elements(1)
             style_map = self._style_map_for(shape)
-            clipping_path_shape = ClippingPath()
+            clipping_path_shape = _SVGClippingPath()
             apply_styles(clipping_path_shape, shape, style_map)
             clipping_path_shape.paint_rule = PathPaintRule.DONT_PAINT
             svg_path = shape.attrib.get("d")
