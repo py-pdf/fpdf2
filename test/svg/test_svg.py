@@ -2230,6 +2230,24 @@ class TestSVGObject:
         output = bytes(pdf.output()).decode("latin-1")
         assert re.findall(r"1 0 0 -1 [\d.]+ ([\d.]+) Tm", output) == ["25.23"]
 
+    @pytest.mark.parametrize("baseline, y", [("auto", "20"), ("middle", "24.5")])
+    def test_svg_text_dominant_baseline_use_keeps_text_style(self, baseline, y):
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40" '
+            'font-family="times" font-size="20">'
+            '<g letter-spacing="0.2em" text-anchor="end">'
+            '<text id="t" x="50" y="20">ab</text></g>'
+            f'<use href="#t" dominant-baseline="{baseline}"/></svg>'
+        ).draw_to_page(pdf)
+        output = bytes(pdf.output()).decode("latin-1")
+        assert "/BaseFont /Times-Roman" in output
+        original, copy = re.findall(r"BT (.*?) ET", output)
+        assert "4 Tc" in original
+        assert copy == original.replace(" 20 Tm", f" {y} Tm")
+
     def test_svg_text_dominant_baseline_use_ignores_root_font_size(self):
         pdf = fpdf.FPDF()
         pdf.compress = False

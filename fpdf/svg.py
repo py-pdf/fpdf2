@@ -2452,8 +2452,6 @@ class SVGObject:
         self._context_paint_cache: dict["Element", bool] = {}
         self._em_lengths_cache: dict["Element", bool] = {}
         self._text_cache: dict["Element", bool] = {}
-        self._root = svg_tree
-        self._parents: Optional[dict["Element", "Element"]] = None
         # the gradients already parsed when a url() referenced them
         self._looked_up_gradients: set[str] = set()
         self._elements_by_id = {
@@ -3776,15 +3774,13 @@ class SVGObject:
             # that the <use> gives them, as its copy inherits from it, and a text
             # takes the dominant-baseline of the <use>
             _resolve_relative_font_size(use_style, inherited_style)
-            font_style = {}
             if takes_use_style:
-                size_style = use_style
+                font_style = {}
+                if "font-size" in use_style:
+                    font_style["font-size"] = use_style["font-size"]
             else:
-                # a copy made for the baseline of a text keeps the font size that
-                # the text has where it is defined
-                size_style = self._defined_style(element)
-            if "font-size" in size_style:
-                font_style["font-size"] = size_style["font-size"]
+                # A baseline-only rebuild must keep the original text layout.
+                font_style = self._defined_text_style(element)
             if use_baseline is not None:
                 font_style["dominant-baseline"] = use_baseline
             if use_hidden:
@@ -4031,28 +4027,40 @@ class SVGObject:
             cache[element] = found
         return cache[element]
 
-    def _defined_style(self, element: "Element") -> dict[str, Any]:
-        """The style, with its font size, that the ancestors of an element give it."""
-        parent = self._pattern_parents.get(element)
-        if (
-            element.tag in xmlns_lookup("svg", "text")
-            and parent is not None
-            and parent.tag in xmlns_lookup("svg", "defs")
-        ):
-            # handle_defs() does not build it: it has no font size of its ancestors
-            return {}
-        if self._parents is None:
-            self._parents = {
-                child: parent for parent in self._root.iter() for child in parent
-            }
+    def _defined_text_style(self, element: "Element") -> dict[str, Any]:
+        """Recover the inherited text properties used when building the reference."""
         ancestors: list["Element"] = []
-        while element in self._parents:
-            element = self._parents[element]
-            ancestors.append(element)
         style: dict[str, Any] = {}
+        parent = self._pattern_parents.get(element)
+        while parent is not None:
+            if parent.tag in xmlns_lookup("svg", "defs"):
+                # handle_defs() passes only the font size to groups and symbols.
+                # Direct text and use children start without inherited styles.
+                if element.tag not in (
+                    *xmlns_lookup("svg", "text"),
+                    *xmlns_lookup("svg", "use"),
+                ):
+                    style = self._ancestors_font_style(element)
+                break
+            ancestors.append(parent)
+            element = parent
+            parent = self._pattern_parents.get(element)
         for ancestor in reversed(ancestors):
-            merged = {**style, **self._style_map_for(ancestor)}
+            local = self._style_map_for(ancestor)
+            merged = style.copy()
+            for key in (
+                "font-family",
+                "font-size",
+                "font-style",
+                "font-weight",
+                "letter-spacing",
+                "text-anchor",
+                "white-space",
+            ):
+                if key in local:
+                    merged[key] = local[key]
             _resolve_relative_font_size(merged, style)
+            _resolve_relative_letter_spacing(merged, style)
             style = merged
         return style
 
