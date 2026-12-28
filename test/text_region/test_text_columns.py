@@ -801,5 +801,5 @@ def test_text_columns_zero_gutter():
     pdf.add_page()
     pdf.set_font("helvetica", size=12)
     with pdf.text_columns(ncols=2, gutter=0) as columns:
-        first, second = columns._cols  # pylint: disable=protected-access
-    assert first.right == second.left
+        cols = columns._cols  # pylint: disable=protected-access
+    assert cols[0].right == cols[1].left
