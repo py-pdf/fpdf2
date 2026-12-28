@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 from pytest import raises
 import qrcode
@@ -1786,3 +1787,17 @@ def test_flextemplate_with_no_elements():
 
     assert not templ.keys
     assert "a" not in templ
+
+
+@pytest.mark.parametrize("unit", ("pt", "cm", "in"))
+def test_flextemplate_write_position_does_not_depend_on_unit(unit):
+    origins = []
+    for document_unit in ("mm", unit):
+        pdf = FPDF(unit=document_unit)
+        pdf.add_page()
+        x1, y1 = 72 / pdf.k, 144 / pdf.k
+        element = {"name": "a", "type": "W", "x1": x1, "y1": y1, "x2": x1, "y2": y1}
+        FlexTemplate(pdf, [element | {"text": "hi", "size": 12}]).render()
+        content = pdf.pages[1].contents.decode("latin-1")
+        origins.append(re.search(r"([\d.]+) ([\d.]+) Td", content).groups())
+    assert origins[1] == origins[0]
