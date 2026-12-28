@@ -279,6 +279,131 @@ def test_svg_shape_conversion(shape, output, guard):
         assert output == path._root_graphics_context.path_items
 
 
+@pytest.mark.parametrize("shape, output", parameters.test_svg_shape_tags_with_viewport)
+def test_svg_shape_conversion_with_viewport(shape, output):
+    xml = parse_xml_str(shape)
+    converter = getattr(fpdf.svg.ShapeBuilder, xml.tag)
+    path = converter(xml, viewport=(200, 100))
+    assert output == path._root_graphics_context.path_items
+
+
+def test_svg_shape_percent_lengths_of_the_svg_size():
+    # as python-barcode writes it: without a viewBox, the size of the <svg>
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="25.28mm" height="23.764mm">'
+        '<rect width="100%" height="100%" style="fill:white"/></svg>'
+    )
+    rect = svg.base_group.path_items[0]._root_graphics_context.path_items[1]
+    assert (rect.size.x, rect.size.y) == (svg.width, svg.height)
+
+
+@pytest.mark.parametrize(
+    "svg, kwargs, rect_size",
+    [
+        # the viewport of the percentages of the shapes is the resolved size
+        pytest.param(
+            '<svg width="50%" height="50%"><rect width="100%" height="100%"/></svg>',
+            {},
+            (100, 40),
+            id="percentage-size",
+        ),
+        pytest.param(
+            '<svg><rect width="100%" height="50%"/></svg>',
+            {"ignore_svg_top_attrs": True},
+            (200, 40),
+            id="ignored-top-attributes",
+        ),
+        # unchanged with a size, as with a viewBox
+        pytest.param(
+            '<svg width="60" height="30"><rect width="100%" height="100%"/></svg>',
+            {},
+            (60, 30),
+            id="absolute-size",
+        ),
+        pytest.param(
+            '<svg width="50%" viewBox="0 0 20 10"><rect width="100%" height="50%"/></svg>',
+            {},
+            (20, 5),
+            id="viewbox",
+        ),
+    ],
+)
+def test_svg_shape_percentages_of_a_percentage_sized_svg(svg, kwargs, rect_size):
+    svg_obj = fpdf.svg.SVGObject(
+        svg.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"', 1)
+    )
+    _, _, group = svg_obj.transform_to_rect_viewport(1, 200, 80, **kwargs)
+    while not isinstance(group, fpdf.drawing.PaintedPath):
+        group = group.path_items[0]
+    rect = group._root_graphics_context.path_items[-1]
+    assert (rect.size.x, rect.size.y) == rect_size
+
+
+def test_svg_image_with_a_percentage_width_keeps_a_circle_round():
+    # FPDF.image() must not give the SVG a viewBox from a width that is a percentage:
+    # the percentage of the radius is of the size it is placed at
+    pdf = fpdf.FPDF(unit="pt")
+    pdf.compress = False
+    pdf.add_page()
+    pdf.image(
+        b'<svg xmlns="http://www.w3.org/2000/svg" width="50%" height="40">'
+        b'<circle cx="20" cy="20" r="10%"/></svg>',
+        x=0,
+        y=0,
+        w=200,
+        h=80,
+    )
+    output = bytes(pdf.output()).decode("latin-1")
+    # the curves of the circle: its extent is the same in both directions, twice the
+    # radius, a tenth of the diagonal of the size it is placed at
+    curves = re.findall(r"([-\d. ]+) c\b", output)
+    coordinates = [float(value) for curve in curves for value in curve.split()]
+    xs, ys = coordinates[0::2], coordinates[1::2]
+    diameter = 2 * 0.1 * ((200**2 + 80**2) / 2) ** 0.5
+    assert max(xs) - min(xs) == pytest.approx(diameter, abs=0.01)
+    assert max(ys) - min(ys) == pytest.approx(diameter, abs=0.01)
+
+
+def test_svg_shape_percent_lengths_in_a_symbol_are_of_its_viewbox():
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" '
+        'viewBox="0 0 200 100"><defs><symbol id="s" viewBox="0 0 20 10">'
+        '<rect width="100%" height="50%"/></symbol></defs>'
+        '<use href="#s" width="20" height="10"/></svg>'
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    # a rectangle of the viewBox of the symbol, not of the one of the <svg>
+    assert " 0 0 20 5 re" in output
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        '<use href="#g"/>',
+        '<g><use href="#g"/></g>',
+        '<use href="#r"/>',
+    ],
+)
+def test_svg_shape_percent_lengths_in_a_symbol_through_references(content):
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" '
+        'viewBox="0 0 200 100">'
+        '<defs><rect id="r" width="100%" height="50%"/>'
+        '<g id="g"><use href="#r"/></g>'
+        f'<symbol id="s" viewBox="0 0 20 10">{content}</symbol></defs>'
+        '<use href="#s" width="20" height="10"/></svg>'
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    assert " 0 0 20 5 re" in output
+    assert " 0 0 200 50 re" not in output
+
+
 @pytest.mark.parametrize("unit", ["pt", "mm", "cm", "in"])
 @pytest.mark.parametrize("viewbox", ["0 0 100 100", "-50 -50 100 100", "20 30 100 100"])
 def test_svg_viewbox_origin_in_the_units_of_the_document(unit, viewbox):
@@ -1652,6 +1777,243 @@ class TestSVGObject:
             assert path.style.stroke_join_style == join_style
 
     @pytest.mark.parametrize(
+        "body, stroke_first",
+        [
+            # as Inkscape writes it
+            (
+                (
+                    '<rect width="5" height="5" fill="red" stroke="blue" '
+                    'paint-order="markers stroke fill"/>'
+                ),
+                True,
+            ),
+            (
+                '<path d="M0 0h5v5z" fill="red" stroke="blue" style="paint-order: stroke"/>',
+                True,
+            ),
+            (
+                '<text y="9" fill="red" stroke="blue" paint-order="stroke">a</text>',
+                True,
+            ),
+            # inherited, unless the element sets its own
+            (
+                '<g paint-order="stroke"><circle r="5" fill="red" stroke="blue"/></g>',
+                True,
+            ),
+            (
+                (
+                    '<g paint-order="stroke"><circle r="5" fill="red" stroke="blue" '
+                    'paint-order="inherit"/></g>'
+                ),
+                True,
+            ),
+            (
+                (
+                    '<g paint-order="stroke"><circle r="5" fill="red" stroke="blue" '
+                    'paint-order="normal"/></g>'
+                ),
+                False,
+            ),
+            (
+                '<rect width="5" height="5" fill="red" paint-order="fill markers"/>',
+                False,
+            ),
+            # an invalid value is ignored, so that the cascade supplies the order
+            (
+                (
+                    '<g paint-order="stroke"><circle r="5" fill="red" stroke="blue" '
+                    'paint-order="stroke bogus"/></g>'
+                ),
+                True,
+            ),
+            (
+                '<rect width="5" height="5" fill="red" paint-order="stroke bogus"/>',
+                False,
+            ),
+            (
+                '<rect width="5" height="5" fill="red" paint-order="stroke stroke"/>',
+                False,
+            ),
+            (
+                (
+                    '<rect width="5" height="5" fill="red" stroke="blue" '
+                    'paint-order="stroke" style="paint-order: bogus"/>'
+                ),
+                True,
+            ),
+            # unset is inherit
+            (
+                (
+                    '<g paint-order="stroke"><circle r="5" fill="red" stroke="blue" '
+                    'paint-order="unset"/></g>'
+                ),
+                True,
+            ),
+        ],
+    )
+    def test_svg_paint_order(self, body, stroke_first):
+        svg = fpdf.svg.SVGObject(
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">{body}</svg>'
+        )
+        item = svg.base_group.path_items[0]
+        if body.startswith("<g"):
+            item = item.path_items[0]
+        if not stroke_first:
+            assert isinstance(item, fpdf.drawing.PaintedPath)
+            return
+        # a copy with only the stroke, then a copy with only the fill
+        stroke, fill = item.path_items
+        assert stroke.style.fill_color is None
+        assert stroke.style.stroke_color == fpdf.drawing.color_from_hex_string("#00f")
+        assert fill.style.fill_color == fpdf.drawing.color_from_hex_string("#f00")
+        assert fill.style.stroke_color is None
+
+    def test_svg_paint_order_of_a_use(self):
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs>'
+            '<rect id="r" width="5" height="5" fill="red" stroke="blue" '
+            'paint-order="stroke"/></defs><use href="#r"/></svg>'
+        )
+        stroke, fill = svg.base_group.path_items[0].path_items[0].path_items
+        assert stroke.style.fill_color is None
+        assert fill.style.stroke_color is None
+
+    @pytest.mark.parametrize(
+        "use",
+        [
+            '<use href="#r" paint-order="stroke"/>',
+            '<use href="#r" style="paint-order: stroke"/>',
+            '<g paint-order="stroke"><use href="#r"/></g>',
+        ],
+    )
+    def test_svg_paint_order_inherited_from_a_use(self, use):
+        # the same as the rect itself with paint-order="stroke"
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs>'
+            '<rect id="r" width="5" height="5" fill="red" stroke="blue"/></defs>'
+            f"{use}</svg>"
+        )
+        group = svg.base_group.path_items[0]
+        while not isinstance(group.path_items[0], fpdf.drawing.PaintedPath):
+            group = group.path_items[0]
+        stroke, fill = group.path_items
+        assert stroke.style.fill_color is None
+        assert stroke.style.stroke_color == fpdf.drawing.color_from_hex_string("#00f")
+        assert fill.style.fill_color == fpdf.drawing.color_from_hex_string("#f00")
+        assert fill.style.stroke_color is None
+
+    def test_svg_paint_order_invalid_on_a_use_is_ignored(self):
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs>'
+            '<rect id="r" width="5" height="5" fill="red" stroke="blue"/></defs>'
+            '<g paint-order="stroke"><use href="#r" paint-order="bogus"/></g></svg>'
+        )
+        group = svg.base_group.path_items[0]
+        while not isinstance(group.path_items[0], fpdf.drawing.PaintedPath):
+            group = group.path_items[0]
+        stroke, fill = group.path_items
+        assert stroke.style.fill_color is None
+        assert fill.style.stroke_color is None
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            '<text y="20" paint-order="stroke">Hello</text>',
+            '<g stroke="none"><text y="20" paint-order="stroke">Hello</text></g>',
+            '<g fill="none" stroke="blue"><text y="20" paint-order="stroke">Hello</text></g>',
+            '<text y="20" stroke="none" paint-order="stroke">Hello</text>',
+            '<text y="20" fill="none" stroke="blue" paint-order="stroke">Hello</text>',
+            (
+                '<text y="20" stroke="blue" paint-order="stroke">'
+                '<tspan paint-order="normal">Hello</tspan></text>'
+            ),
+            (
+                '<text y="20" paint-order="stroke">'
+                '<tspan stroke="none">Hello</tspan></text>'
+            ),
+        ],
+    )
+    def test_svg_paint_order_without_visual_effect_writes_text_once(self, text):
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        fpdf.svg.SVGObject(
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40">{text}</svg>'
+        ).draw_to_page(pdf)
+        assert bytes(pdf.output()).count(b"(Hello)") == 1
+
+    def test_svg_paint_order_of_text_with_styled_tspans(self):
+        # the tspan's own fill and stroke must not paint in both copies
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40">'
+            '<text y="20" paint-order="stroke">'
+            '<tspan fill="green" stroke="blue">a</tspan></text></svg>'
+        ).draw_to_page(pdf)
+        output = bytes(pdf.output()).decode("latin-1")
+        # stroke only, then fill only
+        assert re.findall(r"\d Tr", output) == ["1 Tr", "0 Tr"]
+
+    @pytest.mark.parametrize(
+        "text, render_modes",
+        [
+            (
+                '<g stroke="blue"><text y="20" paint-order="stroke">a</text></g>',
+                ["1 Tr", "0 Tr"],
+            ),
+            # a tspan with its own paint-order, in a text that has none: the stroke
+            # of the tspan first, the other runs as usual, then the fill of the tspan
+            (
+                (
+                    '<text y="20" fill="red" stroke="blue">a'
+                    '<tspan paint-order="stroke">b</tspan>c</text>'
+                ),
+                ["2 Tr", "1 Tr", "2 Tr", "0 Tr"],
+            ),
+            (
+                (
+                    '<text y="20" fill="red" stroke="blue">a'
+                    '<tspan fill="green" paint-order="stroke">b</tspan>c</text>'
+                ),
+                ["2 Tr", "1 Tr", "2 Tr", "0 Tr"],
+            ),
+            # a tspan with the normal order, in a text that paints its stroke first
+            (
+                (
+                    '<text y="20" fill="red" stroke="blue" paint-order="stroke">a'
+                    '<tspan paint-order="normal">b</tspan>c</text>'
+                ),
+                ["1 Tr", "2 Tr", "1 Tr", "0 Tr", "0 Tr"],
+            ),
+            # inherit is the paint-order of the text
+            (
+                (
+                    '<text y="20" fill="red" stroke="blue" paint-order="stroke">a'
+                    '<tspan paint-order="inherit">b</tspan>c</text>'
+                ),
+                ["1 Tr", "1 Tr", "1 Tr", "0 Tr", "0 Tr", "0 Tr"],
+            ),
+        ],
+    )
+    def test_svg_paint_order_of_a_tspan(self, text, render_modes):
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40" '
+            f'font-family="helvetica" font-size="20">{text}</svg>'
+        ).draw_to_page(pdf)
+        output = bytes(pdf.output()).decode("latin-1")
+        assert re.findall(r"\d Tr", output) == render_modes
+        # Only stroke-first runs are repeated, at their original positions.
+        positions = re.findall(r"1 0 0 -1 ([\d.]+) [\d.]+ Tm", output)
+        strokes = [pos for pos, mode in zip(positions, render_modes) if mode == "1 Tr"]
+        fills = [pos for pos, mode in zip(positions, render_modes) if mode == "0 Tr"]
+        assert strokes == fills
+
+    @pytest.mark.parametrize(
         "body, operators",
         [
             # the fallback of an undefined custom property, as Figma and VS Code write
@@ -2019,6 +2381,121 @@ class TestSVGObject:
         path = svg.base_group.path_items[0]
         assert path.style.stroke_join_style == fpdf.enums.StrokeJoinStyle.ROUND
         assert path.style.stroke_cap_style == fpdf.enums.StrokeCapStyle.BUTT
+
+    @pytest.mark.parametrize(
+        "css, fill",
+        [
+            # as Mermaid writes the style of a flowchart
+            ("#m .node rect { fill: red }", "#f00"),
+            ("#r { fill: red }", "#f00"),
+            ("rect#r.a { fill: red }", "#f00"),
+            (".node .a { fill: red }", "#f00"),
+            ("g.node > rect { fill: red }", "#f00"),
+            ("svg > rect { fill: red }", None),
+            ("#m .a.b { fill: red }", None),
+            # a rule with a selector that is not supported is ignored
+            ("rect:first-child { fill: red }", None),
+            ("rect[x] { fill: red }", None),
+            ("g + rect { fill: red }", None),
+            ("> rect { fill: red }", None),
+            ("rect > { fill: red }", None),
+            ("g > > rect { fill: red }", None),
+            ("g >> rect { fill: red }", None),
+            ("g " * 32 + "rect { fill: red }", None),
+            # the ancestors are looked up to the root
+            ("#m rect { fill: red }", "#f00"),
+            (".other rect { fill: red }", None),
+            ("g svg { fill: red }", None),
+            # by specificity, then in order
+            ("g rect { fill: red } .a { fill: blue }", "#00f"),
+            ("#m rect { fill: red } .node .a { fill: blue }", "#f00"),
+            ("g .a { fill: blue } svg .a { fill: red }", "#f00"),
+            ("#r { fill: red } rect { fill: blue !important }", "#00f"),
+            ("*.a { fill: red } .a { fill: blue }", "#00f"),
+            (".a { fill: blue } *.a { fill: red }", "#f00"),
+            ("* { fill: blue } rect { fill: red }", "#f00"),
+            # a repeated class counts each time
+            (".a.a { fill: red } *.a { fill: blue }", "#f00"),
+        ],
+    )
+    def test_svg_css_selectors_with_ids_and_combinators(self, css, fill):
+        svg = fpdf.svg.SVGObject(
+            f'<svg xmlns="http://www.w3.org/2000/svg" id="m"><style>{css}</style>'
+            '<g class="node"><rect id="r" class="a" width="10" height="10"/></g></svg>'
+        )
+        rect = svg.base_group.path_items[0].path_items[0]
+        expected = fpdf.drawing.color_from_hex_string(fill) if fill else None
+        assert rect.style.fill_color == (expected or fpdf.drawing.GraphicsStyle.INHERIT)
+
+    @pytest.mark.parametrize(
+        "css, pattern, lime",
+        [
+            # the contents of a <pattern> have the ancestors of the pattern too
+            ("pattern rect", '<rect width="5" height="5"/>', True),
+            ("#p rect", '<rect width="5" height="5"/>', True),
+            ("pattern > rect", '<rect width="5" height="5"/>', True),
+            ("g > rect", '<g><rect width="5" height="5"/></g>', True),
+            ("svg pattern > g rect", '<g><rect width="5" height="5"/></g>', True),
+            ("rect.a", '<rect class="a" width="5" height="5"/>', True),
+            # and only the ancestors that they have
+            ("g > rect", '<rect width="5" height="5"/>', False),
+            ("defs rect", '<rect width="5" height="5"/>', False),
+        ],
+    )
+    def test_svg_css_selectors_with_ancestors_in_a_pattern(self, css, pattern, lime):
+        pdf = fpdf.FPDF()
+        pdf.add_page()
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+            f"<style>{css} {{ fill: lime }}</style>"
+            f'<pattern id="p" width="10" height="10" patternUnits="userSpaceOnUse">'
+            f'{pattern}</pattern><rect width="10" height="10" fill="url(#p)"/></svg>'
+        ).draw_to_page(pdf)
+        streams = re.findall(
+            rb"/FlateDecode.*?stream\r?\n(.*?)\r?\nendstream", bytes(pdf.output()), re.S
+        )
+        tile = b"".join(zlib.decompress(stream) for stream in streams)
+        assert (b"0 1 0 rg" in tile) == lime
+
+    def test_svg_css_selectors_with_ancestors_in_a_pattern_with_href(self):
+        # the contents of a pattern that refers to another are those of the template
+        pdf = fpdf.FPDF()
+        pdf.add_page()
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" '
+            'xmlns:xlink="http://www.w3.org/1999/xlink" width="10" height="10">'
+            "<style>pattern rect { fill: lime }</style>"
+            '<pattern id="t" width="10" height="10" patternUnits="userSpaceOnUse">'
+            '<rect width="5" height="5"/></pattern>'
+            '<pattern id="p" xlink:href="#t"/>'
+            '<rect width="10" height="10" fill="url(#p)"/></svg>'
+        ).draw_to_page(pdf)
+        streams = re.findall(
+            rb"/FlateDecode.*?stream\r?\n(.*?)\r?\nendstream", bytes(pdf.output()), re.S
+        )
+        assert b"0 1 0 rg" in b"".join(zlib.decompress(stream) for stream in streams)
+
+    def test_svg_css_descendant_selectors_linear_time(self):
+        # what is known of each element is kept, so a long selector over deeply
+        # nested elements is matched quickly
+        depth = 100
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg"><style>'
+            f"{'g ' * 31}rect {{ fill: red }} {'g > ' * 31}rect {{ stroke: red }}"
+            "svg rect { stroke-width: 3 }"
+            "</style>"
+            + '<g class="x">' * depth
+            + '<rect width="1" height="1"/>' * 100
+            + "</g>" * depth
+            + "</svg>"
+        )
+        group = svg.base_group
+        while not isinstance(group.path_items[0], fpdf.drawing.PaintedPath):
+            group = group.path_items[0]
+        red = fpdf.drawing.color_from_hex_string("#f00")
+        assert all(rect.style.fill_color == red for rect in group.path_items)
+        assert all(rect.style.stroke_color == red for rect in group.path_items)
+        assert all(rect.style.stroke_width == 3 for rect in group.path_items)
 
     def test_svg_switch_uses_the_first_unconditional_child(self):
         svg_data = """
@@ -3355,6 +3832,114 @@ def test_svg_opacity_inherit(attributes):
     assert pdf_bytes.count(b"/CA 0.5") == 1
 
 
+@pytest.mark.parametrize("value", ["nan%", "inf%"])
+def test_svg_percentage_that_is_not_finite(value):
+    with pytest.raises(ValueError):
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+            f'<line x2="{value}" y2="10" stroke="black"/></svg>'
+        )
+
+
+@pytest.mark.parametrize(
+    "defs, use",
+    [
+        ('<rect id="r" width="100%" height="50%"/>', '<use href="#r"/>'),
+        (
+            '<clipPath id="c"><rect width="100%" height="50%"/></clipPath>',
+            '<rect width="30" height="30" clip-path="url(#c)"/>',
+        ),
+        (
+            (
+                '<clipPath id="c"><rect width="100%" height="50%"/></clipPath>'
+                '<g id="g"><rect width="30" height="30" clip-path="url(#c)"/></g>'
+            ),
+            '<use href="#g"/>',
+        ),
+        (
+            (
+                '<clipPath id="c"><rect width="100%" height="50%"/></clipPath>'
+                '<g id="g"><rect width="30" height="30" style="clip-path:url(#c)"/></g>'
+            ),
+            '<use href="#g"/>',
+        ),
+    ],
+)
+def test_svg_percentage_in_the_viewport_where_it_is_used(defs, use):
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">'
+        f'<defs>{defs}</defs><symbol id="s" viewBox="0 0 20 10">{use}</symbol>'
+        '<use href="#s" width="20" height="10"/></svg>'
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    assert "0 0 20 5 re" in output
+    assert "0 0 200 50 re" not in output
+
+
+def test_svg_percentage_without_root_size_in_millimeters():
+    pdf = fpdf.FPDF(unit="mm")
+    pdf.compress = False
+    pdf.add_page()
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg">'
+        '<rect width="100%" height="100%"/></svg>'
+    )
+    width, height, _ = svg.transform_to_page_viewport(pdf)
+    assert (width, height) == pytest.approx((pdf.epw, pdf.eph))
+    assert svg.pattern_viewport == pytest.approx((pdf.epw * pdf.k, pdf.eph * pdf.k))
+
+
+_BOX = '<rect width="5" height="5" fill="red" stroke="blue"'
+
+
+@pytest.mark.parametrize(
+    "content, stroke_first",
+    [
+        (f'<g paint-order="stroke"><g paint-order="inherit">{_BOX}/></g></g>', True),
+        (f'<g paint-order="stroke"><g paint-order="unset">{_BOX}/></g></g>', True),
+        (f'<g paint-order="stroke">{_BOX} id="r"/></g><use href="#r"/>', None),
+        (
+            "<style>rect { paint-order: stroke }</style>"
+            f'{_BOX} style="paint-order: bogus"/>',
+            True,
+        ),
+    ],
+)
+def test_svg_paint_order_cascade(content, stroke_first):
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+        f"{content}</svg>"
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    # the paint operators of the paths: S strokes, f fills and B does both
+    operators = re.findall(r"re (S|f|B)\b", output)
+    if stroke_first:
+        assert operators == ["S", "f"]
+    else:
+        # the shape where it is defined, then the copy of the <use>
+        assert operators == ["S", "f", "B"]
+
+
+@pytest.mark.parametrize("selector", ["defs rect", "#d > rect"])
+def test_svg_css_ancestor_selector_does_not_match_a_use_copy(selector):
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+        f"<style>{selector} {{ fill: red }}</style>"
+        '<defs id="d"><rect id="r" width="5" height="5"/></defs>'
+        '<use href="#r"/></svg>'
+    ).draw_to_page(pdf)
+    assert "1 0 0 rg" not in bytes(pdf.output()).decode("latin-1")
+
+
 def _clipped_content(body, root=""):
     pdf = fpdf.FPDF(unit="pt", format=(100, 100))
     pdf.compress = False
@@ -3972,6 +4557,28 @@ def test_svg_unset_renders_like_inherit(content):
         return bytes(pdf.output())
 
     assert render("unset") == render("inherit")
+
+
+@pytest.mark.parametrize(
+    "style, drawn",
+    [
+        ("defs rect { display: none }", True),
+        ("rect { display: none } defs rect { display: inline }", False),
+        ("#r { display: none } defs #r { display: inline }", False),
+        ("#r { display: none }", False),
+    ],
+)
+@pytest.mark.parametrize("rect", ['<rect id="r" {}/>', '<g id="r"><rect {}/></g>'])
+def test_svg_use_display_none_is_matched_in_the_copy(style, drawn, rect):
+    shape = rect.format('width="5" height="5" fill="red"')
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+        f'<style>{style}</style><defs>{shape}</defs><use href="#r"/></svg>'
+    ).draw_to_page(pdf)
+    assert (b"0 0 5 5 re" in bytes(pdf.output())) is drawn
 
 
 @pytest.mark.parametrize("unit", ["pt", "mm", "in"])

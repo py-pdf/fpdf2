@@ -2572,6 +2572,7 @@ class Text(NamedTuple):
     y: float
     text_runs: tuple[TextRun, ...]
     text_anchor: str = "start"  # "start" | "middle" | "end"
+    skip_unpainted_runs: bool = False
 
     @property
     def end_point(self) -> Point:
@@ -2752,6 +2753,10 @@ class Text(NamedTuple):
                 PathPaintRule.STROKE_FILL_EVENODD,
             ):
                 tr = 2
+            elif self.skip_unpainted_runs:
+                # Split SVG paint passes need every run for layout, but emitting
+                # invisible copies would duplicate the text during extraction.
+                continue
             else:  # PathPaintRule.DONT_PAINT:
                 tr = 3
 
