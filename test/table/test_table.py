@@ -1252,3 +1252,304 @@ def test_table_with_repeated_headings_and_row_too_high_for_them(tmp_path):
         HERE / "table_with_repeated_headings_and_row_too_high_for_them.pdf",
         tmp_path,
     )
+
+
+def test_table_with_rotated_headings(tmp_path):
+    "cf. https://github.com/py-pdf/fpdf2/issues/1140"
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Times", size=16)
+    with pdf.table(col_widths=(40, 10, 10, 10, 25), text_align="CENTER") as table:
+        row = table.row()
+        row.cell("Name", v_align="BOTTOM")
+        row.cell("Vegetarian menu", rotate=90, v_align="BOTTOM")
+        row.cell("Needs a parking space", rotate=90)
+        row.cell("Paid", rotate=-90, v_align="TOP")
+        row.cell("Number of\nnights", rotate=-90)
+        table.row(("Jules Smith", "x", "", "x", "2"))
+        table.row(("Mary Ramos", "", "x", "", "3"))
+    assert_pdf_equal(pdf, HERE / "table_with_rotated_headings.pdf", tmp_path)
+
+
+def test_table_with_rotated_cells_alignment(tmp_path):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=10)
+    for v_align in ("TOP", "MIDDLE", "BOTTOM"):
+        for rotate in (90, -90):
+            with pdf.table(
+                first_row_as_headings=False,
+                markdown=True,
+                min_row_height=36,
+                padding=(0, 2, 5, 0),
+                v_align=v_align,
+            ) as table:
+                row = table.row()
+                for align in ("LEFT", "CENTER", "RIGHT", "JUSTIFY"):
+                    row.cell(f"**{align}**\n{v_align}: {rotate}", align, rotate=rotate)
+                row.cell("Not rotated")
+            pdf.ln(3)
+    assert_pdf_equal(pdf, HERE / "table_with_rotated_cells_alignment.pdf", tmp_path)
+
+
+def test_table_with_rotated_cells_and_spans(tmp_path):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    with pdf.table(
+        col_widths=(10, 30, 30), gutter_height=2, gutter_width=2, num_heading_rows=1
+    ) as table:
+        table.row(("", "Item", "Price"))
+        row = table.row()
+        row.cell("Fruits and vegetables", rotate=90, rowspan=2, align="CENTER")
+        row.cell("Apple")
+        row.cell("1")
+        table.row(("Leek", "2"))
+        row = table.row()
+        row.cell("Two columns", rotate=-90, colspan=2, align="CENTER")
+        row.cell("3")
+    assert_pdf_equal(pdf, HERE / "table_with_rotated_cells_and_spans.pdf", tmp_path)
+
+
+def test_table_with_rotated_markdown_list(tmp_path):
+    "The markers must be next to their items, whatever the vertical alignment"
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=16)
+    with pdf.table(first_row_as_headings=False, markdown=True) as table:
+        for v_align in ("TOP", "MIDDLE", "BOTTOM"):
+            row = table.row(min_height=50, v_align=v_align)
+            row.cell("- one\n- __twenty-two__", rotate=90)
+            row.cell("- one\n- __twenty-two__", rotate=-90)
+    assert_pdf_equal(pdf, HERE / "table_with_rotated_markdown_list.pdf", tmp_path)
+
+
+@pytest.mark.parametrize("rotate", (90, -90))
+def test_table_with_rotated_cell_without_enough_width(rotate):
+    "The lines must fit in the width of the cell, but not the spacing around them"
+    pdf = FPDF(unit="pt")
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    pdf.c_margin = 1
+    # 3 lines with a line height of 24, and the margins: 2 * 24 + 12 + 2 * 1 = 62
+    with pdf.table(col_widths=(62, 63), width=125) as table:
+        table.row().cell("ABC\nDEF\nGHI", rotate=rotate)
+    position = (pdf.x, pdf.y, pdf.l_margin)
+    with pytest.raises(FPDFException) as error:
+        with pdf.table(col_widths=(61, 64), width=125) as table:
+            table.row().cell("ABC\nDEF\nGHI", rotate=rotate)
+    assert (
+        str(error.value)
+        == "Not enough horizontal space to render the lines of a rotated text"
+    )
+    # the position on the page and the margins are not altered by the error:
+    assert (pdf.x, pdf.y, pdf.l_margin) == position
+
+
+def test_table_with_rotated_cell_as_wide_as_its_lines():
+    "Rounding errors must not make the lines too wide for the cell"
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=11)
+    pdf.c_margin = 0
+    with pdf.table(width=5 * pdf.font_size, first_row_as_headings=False) as table:
+        table.row().cell("i\ni\ni", rotate=90)
+    assert pdf.pages[1].contents.count(b"(i) Tj") == 3
+
+
+@pytest.mark.parametrize("rotate", (90, -90))
+def test_table_with_negative_char_spacing_in_rotated_cell(rotate):
+    "The beginning of the text is longer than the whole text"
+    pdf = FPDF(unit="pt")
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=8)
+    pdf.set_char_spacing(-2)
+    with pdf.table(first_row_as_headings=False) as table:
+        table.row().cell("Wi", rotate=rotate)
+    assert b"(Wi) Tj" in pdf.pages[1].contents
+    pdf.set_char_spacing(-20)
+    with pdf.table(first_row_as_headings=False, padding=1) as table:
+        table.row().cell("Wi", rotate=rotate)
+        table.row().cell("Next")
+    y1, y2 = (y for _, y in table.row_positions)
+    assert y2 == y1 + 2
+
+
+@pytest.mark.parametrize("text", ("foo bar\u00ad", "Vegetar\u00adi", "Total\u00ad."))
+def test_table_with_soft_hyphen_in_rotated_cell(text):
+    "Soft hyphens are ignored, as the lines are never broken automatically"
+    documents = []
+    for cell_text in (text, text.replace("\u00ad", "")):
+        pdf = FPDF()
+        pdf.add_page()
+        pdf.set_font("Helvetica", size=12)
+        with pdf.table(first_row_as_headings=False) as table:
+            table.row().cell(cell_text, rotate=90)
+        documents.append(pdf.pages[1].contents)
+    assert documents[0] == documents[1]
+
+
+def test_table_with_rotated_cells_in_unbreakable_block():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    pdf.set_y(pdf.page_break_trigger - 60)
+    with pdf.unbreakable() as doc:
+        with doc.table(first_row_as_headings=False) as table:
+            for _ in range(2):
+                table.row().cell("A long rotated text", rotate=90)
+    assert pdf.pages_count == 2
+    assert b"Tj" not in pdf.pages[1].contents
+    assert pdf.pages[2].contents.count(b"Tj") == 2
+
+
+def test_table_with_rotated_cells_and_page_break():
+    "A row with rotated text is moved as a whole on the next page"
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    pdf.set_y(pdf.page_break_trigger - 40)
+    with pdf.table(first_row_as_headings=False) as table:
+        table.row(("A", "B"))
+        row = table.row()
+        # its lines are too many to fit on the 1st page if they were not rotated:
+        row.cell("\n".join("abcde"), rotate=90)
+        row.cell("C")
+        row = table.row()
+        row.cell("A text longer than the space left", rotate=90)
+        row.cell("D")
+    assert [page for page, _ in table.row_positions] == [1, 1, 2]
+    assert pdf.pages_count == 2
+
+
+@pytest.mark.parametrize("rotate", (90, -90))
+def test_table_with_text_shaping_in_rotated_cell(rotate):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.add_font(fname=HERE / "../fonts/DejaVuSans.ttf")
+    pdf.set_font("DejaVuSans", size=12)
+    pdf.set_text_shaping(True)
+    with pdf.table(first_row_as_headings=False) as table:
+        table.row().cell("Office AVATAR", rotate=rotate)
+        table.row().cell("Office", rotate=rotate)
+    y1, y2 = (y for _, y in table.row_positions)
+    expected_height = pdf.get_string_width("Office AVATAR") + 2 * pdf.c_margin
+    assert y2 - y1 == pytest.approx(expected_height, abs=0.001)
+
+
+def test_table_with_rotated_cell_too_high():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    with pytest.raises(ValueError) as error:
+        with pdf.table(first_row_as_headings=False) as table:
+            table.row().cell("Longer than the page " * 10, rotate=90)
+    assert (
+        str(error.value)
+        == "The row with index 0 is too high and cannot be rendered on a single page"
+    )
+
+
+@pytest.mark.parametrize("rotate", (90, -90))
+@pytest.mark.parametrize("v_align, y", (("TOP", 22), ("MIDDLE", 40), ("BOTTOM", 58)))
+def test_table_with_link_in_rotated_cell(rotate, v_align, y):
+    "The clickable area covers the text as it is displayed, and stays in the cell"
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    text = "fpdf2"
+    pdf.set_y(20)
+    # the line height is lower than the font size of the cell:
+    with pdf.table(
+        first_row_as_headings=False, line_height=8, padding=2, v_align=v_align
+    ) as table:
+        row = table.row(min_height=40)
+        row.cell(
+            text,
+            align="LEFT",
+            link="https://py-pdf.github.io",
+            rotate=rotate,
+            style=FontFace(size_pt=36),
+        )
+        row.cell("Not rotated")
+    pdf.set_font_size(36)
+    text_length = pdf.get_string_width(text)
+    top = {"TOP": y, "MIDDLE": y - text_length / 2, "BOTTOM": y - text_length}[v_align]
+    center = pdf.l_margin + 2 + 36 / pdf.k / 2
+    (link,) = pdf.pages[1].annots
+    rect = [float(value) for value in re.findall(r"[\d.]+", link.rect)]
+    assert rect == pytest.approx(
+        [
+            center * pdf.k - 18,
+            pdf.h_pt - (top + text_length) * pdf.k,
+            center * pdf.k + 18,
+            pdf.h_pt - top * pdf.k,
+        ],
+        abs=0.02,
+    )
+
+
+@pytest.mark.parametrize("rotate", (90, -90))
+def test_table_with_highlighted_rotated_cell(rotate):
+    "The areas highlighted cover the lines as they are displayed, after the rotation"
+    pdf = FPDF(unit="pt")
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    with pdf.highlight("Note", type="StrikeOut"):
+        with pdf.table(
+            first_row_as_headings=False, line_height=20, padding=5, v_align="TOP"
+        ) as table:
+            table.row(min_height=100).cell("Rotate\nme", align="LEFT", rotate=rotate)
+    (highlight,) = pdf.pages[1].annots
+    quad_points = [float(n) for n in re.findall(r"[\d.]+", highlight.quad_points)]
+    x, top = pdf.l_margin + 5, pdf.h - pdf.t_margin - 5
+    expected = []
+    for text, left in zip(
+        ("Rotate", "me"), (x, x + 20) if rotate == 90 else (x + 20, x)
+    ):
+        right, bottom = left + 12, top - pdf.get_string_width(text)
+        # corners in the direction of the text: top left, top right, bottom left, bottom right
+        if rotate == 90:
+            expected += [left, bottom, left, top, right, bottom, right, top]
+        else:
+            expected += [right, top, right, bottom, left, top, left, bottom]
+    assert quad_points == pytest.approx(expected, abs=0.02)
+
+
+@pytest.mark.parametrize("rotate", (90, -90))
+def test_table_with_soft_hyphen_in_link_of_rotated_cell(rotate):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    with pdf.table(first_row_as_headings=False, markdown=True) as table:
+        table.row().cell("[Label](https://example.com/a\u00adb)", rotate=rotate)
+    (link,) = pdf.pages[1].annots
+    assert "a\u00adb" in link.a.uri
+
+
+@pytest.mark.parametrize("rotate", (45, 180, 270))
+def test_table_with_unsupported_rotation(rotate):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    with pdf.table() as table:
+        row = table.row()
+        with pytest.raises(ValueError) as error:
+            row.cell("A", rotate=rotate)
+    assert (
+        str(error.value)
+        == f"Invalid value provided rotate={rotate}: only 0, 90 & -90 are supported"
+    )
+
+
+def test_table_with_rotated_image():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    with pdf.table() as table:
+        row = table.row()
+        with pytest.raises(NotImplementedError):
+            row.cell(
+                img=HERE / "../image/image_types/insert_images_insert_png.png",
+                rotate=90,
+            )

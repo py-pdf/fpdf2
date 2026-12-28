@@ -4789,20 +4789,26 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
 
         return page_break_triggered
 
-    def _add_quad_points(self, x: float, y: float, w: float, h: float) -> None:
+    def _add_quad_points(
+        self, x: float, y: float, w: float, h: float, rotate: int = 0
+    ) -> None:
+        """
+        Record a rectangular area of the page covered by text.
+        `rotate` is the direction of this text: 0, 90 or -90 degrees.
+        """
         if self._writing_disabled:
             return
+        left, right = x * self.k, (x + w) * self.k
+        top, bottom = (self.h - y) * self.k, (self.h - y - h) * self.k
+        # Order of the corners, relatively to the text: top left, top right, bottom left, bottom right
+        if rotate == 90:
+            quad_points = [left, bottom, left, top, right, bottom, right, top]
+        elif rotate == -90:
+            quad_points = [right, top, right, bottom, left, top, left, bottom]
+        else:
+            quad_points = [left, top, right, top, left, bottom, right, bottom]
         self._text_quad_points[(self.page, self._active_presentation_step)].extend(
-            [
-                x * self.k,
-                (self.h - y) * self.k,
-                (x + w) * self.k,
-                (self.h - y) * self.k,
-                x * self.k,
-                (self.h - y - h) * self.k,
-                (x + w) * self.k,
-                (self.h - y - h) * self.k,
-            ]
+            quad_points
         )
 
     def _preload_bidirectional_text(
@@ -5670,36 +5676,15 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         prev_underline = self.underline
         total_height: float = 0
 
-        text_lines: list[TextLine] = []
-        list_offsets: list[float] = []
-        list_bullets: list[bool] = []
-        if markdown and self.MARKDOWN_BULLET_REGEX.search(normalized_string):
-            text_lines, list_offsets, list_bullets = self._break_markdown_list(
-                normalized_string,
-                maximum_allowed_width,
-                clearance_margins,
-                align,
-                print_sh,
-                wrapmode,
-            )
-        else:
-            styled_text_fragments = (
-                self._preload_bidirectional_text(normalized_string, markdown)
-                if self.text_shaping
-                else self._preload_font_styles(normalized_string, markdown)
-            )
-            multi_line_break = MultiLineBreak(
-                styled_text_fragments,
-                maximum_allowed_width,
-                clearance_margins,
-                align=align,
-                print_sh=print_sh,
-                wrapmode=wrapmode,
-            )
-            text_line = multi_line_break.get_line()
-            while text_line is not None:
-                text_lines.append(text_line)
-                text_line = multi_line_break.get_line()
+        text_lines, list_offsets, list_bullets = self._break_text_into_lines(
+            normalized_string,
+            maximum_allowed_width,
+            clearance_margins,
+            align,
+            markdown,
+            print_sh,
+            wrapmode,
+        )
 
         if not text_lines:  # ensure we display at least one cell - cf. issue #349
             text_lines = [
@@ -5832,6 +5817,44 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         if len(return_value) == 1:
             return return_value[0]
         return return_value  # type: ignore[return-value]
+
+    def _break_text_into_lines(
+        self,
+        text: str,
+        width: float,
+        clearance_margins: list[float],
+        align: Align,
+        markdown: bool,
+        print_sh: bool,
+        wrapmode: WrapMode,
+    ) -> tuple[list[TextLine], list[float], list[bool]]:
+        """
+        Break a normalized text into lines, before rendering them.
+        The 2nd & 3rd values returned are empty if the text has no Markdown list.
+        """
+        if markdown and self.MARKDOWN_BULLET_REGEX.search(text):
+            return self._break_markdown_list(
+                text, width, clearance_margins, align, print_sh, wrapmode
+            )
+        styled_text_fragments = (
+            self._preload_bidirectional_text(text, markdown)
+            if self.text_shaping
+            else self._preload_font_styles(text, markdown)
+        )
+        multi_line_break = MultiLineBreak(
+            styled_text_fragments,
+            width,
+            clearance_margins,
+            align=align,
+            print_sh=print_sh,
+            wrapmode=wrapmode,
+        )
+        text_lines: list[TextLine] = []
+        text_line = multi_line_break.get_line()
+        while text_line is not None:
+            text_lines.append(text_line)
+            text_line = multi_line_break.get_line()
+        return text_lines, [], []
 
     def _break_markdown_list(
         self,
