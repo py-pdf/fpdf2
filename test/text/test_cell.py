@@ -354,7 +354,6 @@ def test_cell_deprecated_txt_arg():
     with pytest.warns(
         DeprecationWarning, match='The parameter "txt" has been renamed to "text"'
     ):
-        # pylint: disable=unexpected-keyword-arg
         pdf.cell(txt="Lorem ipsum Ut nostrud irure")
 
 

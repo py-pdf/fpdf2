@@ -211,6 +211,9 @@ def test_serialize_outline_without_hex_encoding():  # issue-458
                 dest=DestinationXYZ(page=1, top=0),
             ),
         )
+        title = (
+            b"\xfe\xff" + "Title with non-ASCCI letters: éêè".encode("utf-16-be")
+        ).decode("latin-1")
         assert _serialize_outline(sections, first_object_id=1) == f"""\
 1 0 obj
 <<
@@ -225,7 +228,7 @@ endobj
 /Count 0
 /Dest [3 0 R /XYZ 0 0 null]
 /Parent 1 0 R
-/Title ({'Title with non-ASCCI letters: éêè'.encode('UTF-16').decode('latin-1')})
+/Title ({title})
 >>
 endobj"""
     finally:

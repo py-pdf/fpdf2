@@ -14,6 +14,7 @@ import re
 
 # pylint: disable=protected-access
 from abc import ABC, abstractmethod
+from codecs import BOM_UTF16_BE
 from collections import OrderedDict, defaultdict
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -25,7 +26,13 @@ from fontTools import subset as ftsubset
 from .annotations import AnnotationDict, PDFAnnotation
 from .drawing import ImageSoftMask, PaintSoftMask
 from .drawing_primitives import Transform
-from .enums import OutputIntentSubType, PageLabelStyle, PDFResourceType, SignatureFlag
+from .enums import (
+    EncryptionMethod,
+    OutputIntentSubType,
+    PageLabelStyle,
+    PDFResourceType,
+    SignatureFlag,
+)
 from .errors import FPDFException
 from .font_type_3 import Type3Font
 from .fonts import CORE_FONTS, CoreFont, TTFFont
@@ -438,6 +445,27 @@ class PDFICCProfile(PDFContentStream):
         super().__init__(contents=contents, compress=True)
         self.n = n
         self.alternate = Name(alternate)
+
+
+def _name_tree_key(
+    name: str, security_handler: Optional["StandardSecurityHandler"]
+) -> bytes:
+    """
+    The bytes of `name` once decrypted by a reader:
+    the keys of a name tree must be sorted by them.
+    """
+    if name.isascii():
+        return name.encode("ascii")
+    if (
+        security_handler
+        and security_handler.encryption_method != EncryptionMethod.NO_ENCRYPTION
+    ):
+        # cf. StandardSecurityHandler.encrypt_string()
+        try:
+            return name.encode("latin-1")
+        except UnicodeEncodeError:
+            pass
+    return BOM_UTF16_BE + name.encode("utf-16-be")
 
 
 def _page_label_letters(n: int) -> str:
@@ -2319,7 +2347,15 @@ class OutputProducer:
             if fpdf.embedded_files:
                 file_spec_names = [
                     f"{PDFString(embedded_file.basename()).serialize()} {embedded_file.file_spec().ref}"
-                    for embedded_file in fpdf.embedded_files
+                    # the keys of a name tree must be sorted by their bytes
+                    for embedded_file in sorted(
+                        fpdf.embedded_files,
+                        key=lambda ef: (
+                            ef.basename().encode("ascii")
+                            if ef.basename().isascii()
+                            else BOM_UTF16_BE + ef.basename().encode("utf-16-be")
+                        ),
+                    )
                 ]
                 names_dict_entries["/EmbeddedFiles"] = pdf_dict(
                     {"/Names": pdf_list(file_spec_names)}
@@ -2335,7 +2371,10 @@ class OutputProducer:
             if fpdf.named_destinations:
                 # Create a list of name/destination pairs for the Dests name tree
                 dests_names: list[str] = []
-                for name, dest in fpdf.named_destinations.items():
+                for name, dest in sorted(
+                    fpdf.named_destinations.items(),
+                    key=lambda item: _name_tree_key(item[0], fpdf._security_handler),
+                ):
                     # Check if this is a placeholder destination (page 0)
                     if dest.page_number == 0:
                         raise FPDFException(
@@ -2356,7 +2395,7 @@ class OutputProducer:
 
                 if dests_names:
                     names_dict_entries["/Dests"] = pdf_dict(
-                        {"/Names": pdf_list(sorted(dests_names))}
+                        {"/Names": pdf_list(dests_names)}
                     )
 
             catalog_obj.names = pdf_dict(names_dict_entries)
