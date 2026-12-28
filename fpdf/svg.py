@@ -476,7 +476,7 @@ def parse_viewbox(viewbox: str) -> tuple[float, float, float, float]:
 @force_nodocument
 def resolve_angle(angle_str: str, default_unit: str = "deg") -> float:
     """Convert an angle value to our canonical angle unit, radians"""
-    m = unit_splitter.match(angle_str)
+    m = unit_splitter.fullmatch(angle_str.strip())
     if m is None:
         raise ValueError(f"Unable to parse '{angle_str}' as an angle")
     value, unit = m.groups()

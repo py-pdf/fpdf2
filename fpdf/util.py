@@ -78,7 +78,7 @@ absolute_length_units = {
 
 def resolve_length(length_str: str, default_unit: str = "pt") -> float:
     """Convert a length unit to our canonical length unit, pt."""
-    match = unit_splitter.match(length_str)
+    match = unit_splitter.fullmatch(length_str.strip())
     if match is None:
         raise ValueError(f"Unable to parse '{length_str}' as a length") from None
     value, unit = match.groups()
