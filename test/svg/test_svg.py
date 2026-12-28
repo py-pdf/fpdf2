@@ -1777,6 +1777,243 @@ class TestSVGObject:
             assert path.style.stroke_join_style == join_style
 
     @pytest.mark.parametrize(
+        "body, stroke_first",
+        [
+            # as Inkscape writes it
+            (
+                (
+                    '<rect width="5" height="5" fill="red" stroke="blue" '
+                    'paint-order="markers stroke fill"/>'
+                ),
+                True,
+            ),
+            (
+                '<path d="M0 0h5v5z" fill="red" stroke="blue" style="paint-order: stroke"/>',
+                True,
+            ),
+            (
+                '<text y="9" fill="red" stroke="blue" paint-order="stroke">a</text>',
+                True,
+            ),
+            # inherited, unless the element sets its own
+            (
+                '<g paint-order="stroke"><circle r="5" fill="red" stroke="blue"/></g>',
+                True,
+            ),
+            (
+                (
+                    '<g paint-order="stroke"><circle r="5" fill="red" stroke="blue" '
+                    'paint-order="inherit"/></g>'
+                ),
+                True,
+            ),
+            (
+                (
+                    '<g paint-order="stroke"><circle r="5" fill="red" stroke="blue" '
+                    'paint-order="normal"/></g>'
+                ),
+                False,
+            ),
+            (
+                '<rect width="5" height="5" fill="red" paint-order="fill markers"/>',
+                False,
+            ),
+            # an invalid value is ignored, so that the cascade supplies the order
+            (
+                (
+                    '<g paint-order="stroke"><circle r="5" fill="red" stroke="blue" '
+                    'paint-order="stroke bogus"/></g>'
+                ),
+                True,
+            ),
+            (
+                '<rect width="5" height="5" fill="red" paint-order="stroke bogus"/>',
+                False,
+            ),
+            (
+                '<rect width="5" height="5" fill="red" paint-order="stroke stroke"/>',
+                False,
+            ),
+            (
+                (
+                    '<rect width="5" height="5" fill="red" stroke="blue" '
+                    'paint-order="stroke" style="paint-order: bogus"/>'
+                ),
+                True,
+            ),
+            # unset is inherit
+            (
+                (
+                    '<g paint-order="stroke"><circle r="5" fill="red" stroke="blue" '
+                    'paint-order="unset"/></g>'
+                ),
+                True,
+            ),
+        ],
+    )
+    def test_svg_paint_order(self, body, stroke_first):
+        svg = fpdf.svg.SVGObject(
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">{body}</svg>'
+        )
+        item = svg.base_group.path_items[0]
+        if body.startswith("<g"):
+            item = item.path_items[0]
+        if not stroke_first:
+            assert isinstance(item, fpdf.drawing.PaintedPath)
+            return
+        # a copy with only the stroke, then a copy with only the fill
+        stroke, fill = item.path_items
+        assert stroke.style.fill_color is None
+        assert stroke.style.stroke_color == fpdf.drawing.color_from_hex_string("#00f")
+        assert fill.style.fill_color == fpdf.drawing.color_from_hex_string("#f00")
+        assert fill.style.stroke_color is None
+
+    def test_svg_paint_order_of_a_use(self):
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs>'
+            '<rect id="r" width="5" height="5" fill="red" stroke="blue" '
+            'paint-order="stroke"/></defs><use href="#r"/></svg>'
+        )
+        stroke, fill = svg.base_group.path_items[0].path_items[0].path_items
+        assert stroke.style.fill_color is None
+        assert fill.style.stroke_color is None
+
+    @pytest.mark.parametrize(
+        "use",
+        [
+            '<use href="#r" paint-order="stroke"/>',
+            '<use href="#r" style="paint-order: stroke"/>',
+            '<g paint-order="stroke"><use href="#r"/></g>',
+        ],
+    )
+    def test_svg_paint_order_inherited_from_a_use(self, use):
+        # the same as the rect itself with paint-order="stroke"
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs>'
+            '<rect id="r" width="5" height="5" fill="red" stroke="blue"/></defs>'
+            f"{use}</svg>"
+        )
+        group = svg.base_group.path_items[0]
+        while not isinstance(group.path_items[0], fpdf.drawing.PaintedPath):
+            group = group.path_items[0]
+        stroke, fill = group.path_items
+        assert stroke.style.fill_color is None
+        assert stroke.style.stroke_color == fpdf.drawing.color_from_hex_string("#00f")
+        assert fill.style.fill_color == fpdf.drawing.color_from_hex_string("#f00")
+        assert fill.style.stroke_color is None
+
+    def test_svg_paint_order_invalid_on_a_use_is_ignored(self):
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs>'
+            '<rect id="r" width="5" height="5" fill="red" stroke="blue"/></defs>'
+            '<g paint-order="stroke"><use href="#r" paint-order="bogus"/></g></svg>'
+        )
+        group = svg.base_group.path_items[0]
+        while not isinstance(group.path_items[0], fpdf.drawing.PaintedPath):
+            group = group.path_items[0]
+        stroke, fill = group.path_items
+        assert stroke.style.fill_color is None
+        assert fill.style.stroke_color is None
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            '<text y="20" paint-order="stroke">Hello</text>',
+            '<g stroke="none"><text y="20" paint-order="stroke">Hello</text></g>',
+            '<g fill="none" stroke="blue"><text y="20" paint-order="stroke">Hello</text></g>',
+            '<text y="20" stroke="none" paint-order="stroke">Hello</text>',
+            '<text y="20" fill="none" stroke="blue" paint-order="stroke">Hello</text>',
+            (
+                '<text y="20" stroke="blue" paint-order="stroke">'
+                '<tspan paint-order="normal">Hello</tspan></text>'
+            ),
+            (
+                '<text y="20" paint-order="stroke">'
+                '<tspan stroke="none">Hello</tspan></text>'
+            ),
+        ],
+    )
+    def test_svg_paint_order_without_visual_effect_writes_text_once(self, text):
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        fpdf.svg.SVGObject(
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40">{text}</svg>'
+        ).draw_to_page(pdf)
+        assert bytes(pdf.output()).count(b"(Hello)") == 1
+
+    def test_svg_paint_order_of_text_with_styled_tspans(self):
+        # the tspan's own fill and stroke must not paint in both copies
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40">'
+            '<text y="20" paint-order="stroke">'
+            '<tspan fill="green" stroke="blue">a</tspan></text></svg>'
+        ).draw_to_page(pdf)
+        output = bytes(pdf.output()).decode("latin-1")
+        # stroke only, then fill only
+        assert re.findall(r"\d Tr", output) == ["1 Tr", "0 Tr"]
+
+    @pytest.mark.parametrize(
+        "text, render_modes",
+        [
+            (
+                '<g stroke="blue"><text y="20" paint-order="stroke">a</text></g>',
+                ["1 Tr", "0 Tr"],
+            ),
+            # a tspan with its own paint-order, in a text that has none: the stroke
+            # of the tspan first, the other runs as usual, then the fill of the tspan
+            (
+                (
+                    '<text y="20" fill="red" stroke="blue">a'
+                    '<tspan paint-order="stroke">b</tspan>c</text>'
+                ),
+                ["2 Tr", "1 Tr", "2 Tr", "0 Tr"],
+            ),
+            (
+                (
+                    '<text y="20" fill="red" stroke="blue">a'
+                    '<tspan fill="green" paint-order="stroke">b</tspan>c</text>'
+                ),
+                ["2 Tr", "1 Tr", "2 Tr", "0 Tr"],
+            ),
+            # a tspan with the normal order, in a text that paints its stroke first
+            (
+                (
+                    '<text y="20" fill="red" stroke="blue" paint-order="stroke">a'
+                    '<tspan paint-order="normal">b</tspan>c</text>'
+                ),
+                ["1 Tr", "2 Tr", "1 Tr", "0 Tr", "0 Tr"],
+            ),
+            # inherit is the paint-order of the text
+            (
+                (
+                    '<text y="20" fill="red" stroke="blue" paint-order="stroke">a'
+                    '<tspan paint-order="inherit">b</tspan>c</text>'
+                ),
+                ["1 Tr", "1 Tr", "1 Tr", "0 Tr", "0 Tr", "0 Tr"],
+            ),
+        ],
+    )
+    def test_svg_paint_order_of_a_tspan(self, text, render_modes):
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40" '
+            f'font-family="helvetica" font-size="20">{text}</svg>'
+        ).draw_to_page(pdf)
+        output = bytes(pdf.output()).decode("latin-1")
+        assert re.findall(r"\d Tr", output) == render_modes
+        # Only stroke-first runs are repeated, at their original positions.
+        positions = re.findall(r"1 0 0 -1 ([\d.]+) [\d.]+ Tm", output)
+        strokes = [pos for pos, mode in zip(positions, render_modes) if mode == "1 Tr"]
+        fills = [pos for pos, mode in zip(positions, render_modes) if mode == "0 Tr"]
+        assert strokes == fills
+
+    @pytest.mark.parametrize(
         "body, operators",
         [
             # the fallback of an undefined custom property, as Figma and VS Code write
@@ -3498,6 +3735,40 @@ def test_svg_percentage_without_root_size_in_millimeters():
     width, height, _ = svg.transform_to_page_viewport(pdf)
     assert (width, height) == pytest.approx((pdf.epw, pdf.eph))
     assert svg.pattern_viewport == pytest.approx((pdf.epw * pdf.k, pdf.eph * pdf.k))
+
+
+_BOX = '<rect width="5" height="5" fill="red" stroke="blue"'
+
+
+@pytest.mark.parametrize(
+    "content, stroke_first",
+    [
+        (f'<g paint-order="stroke"><g paint-order="inherit">{_BOX}/></g></g>', True),
+        (f'<g paint-order="stroke"><g paint-order="unset">{_BOX}/></g></g>', True),
+        (f'<g paint-order="stroke">{_BOX} id="r"/></g><use href="#r"/>', None),
+        (
+            "<style>rect { paint-order: stroke }</style>"
+            f'{_BOX} style="paint-order: bogus"/>',
+            True,
+        ),
+    ],
+)
+def test_svg_paint_order_cascade(content, stroke_first):
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+        f"{content}</svg>"
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    # the paint operators of the paths: S strokes, f fills and B does both
+    operators = re.findall(r"re (S|f|B)\b", output)
+    if stroke_first:
+        assert operators == ["S", "f"]
+    else:
+        # the shape where it is defined, then the copy of the <use>
+        assert operators == ["S", "f", "B"]
 
 
 @pytest.mark.parametrize("selector", ["defs rect", "#d > rect"])
