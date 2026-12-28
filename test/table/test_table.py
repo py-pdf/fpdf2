@@ -1268,4 +1268,3 @@ def test_table_numeric_cell_text(value):
         return pdf.output()
 
     assert render(value) == render(str(value))
-
