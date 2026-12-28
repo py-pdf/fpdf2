@@ -238,3 +238,9 @@ def test_destination_trailing_zeros_preserve_rounding():
     dest = DestinationXYZ(page=1, top=123.456, left=10.0, zoom=1.0)
     dest.page_ref = "3 0 R"
     assert dest.serialize() == "[3 0 R /XYZ 10 123.46 1]"
+
+
+def test_destination_with_no_top_serializes_as_null():
+    dest = DestinationXYZ(page=1, top=None, left=10.0)
+    dest.page_ref = "3 0 R"
+    assert dest.serialize() == "[3 0 R /XYZ 10 null null]"
