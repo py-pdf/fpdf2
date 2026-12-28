@@ -1364,6 +1364,60 @@ def apply_svg_transform_to_user_space_gradients(
                             transform_paint(paint)
 
 
+def _without_paint(path: PaintedPath, paint: str) -> None:
+    """Remove the fill or stroke of a path, also from the runs of its text."""
+    attr = f"{paint}_color"
+    setattr(path.style, attr, None)
+    items = path.get_graphics_context().path_items
+    for index, item in enumerate(items):
+        if isinstance(item, Text):
+            items[index] = item._replace(skip_unpainted_runs=True)
+            for run in item.text_runs:
+                if (
+                    run.run_style is not None
+                    and getattr(run.run_style, attr) is not GraphicsStyle.INHERIT
+                ):
+                    setattr(run.run_style, attr, None)
+
+
+def _paints_fill_and_stroke(style: GraphicsStyle, run: Optional[TextRun]) -> bool:
+    """
+    Whether a path, or a run of a text, may paint both a fill and a stroke: their
+    order only shows then. A paint that is inherited counts as painted.
+    """
+    for attr in ("fill_color", "stroke_color"):
+        value = GraphicsStyle.INHERIT
+        if run is not None and run.run_style is not None:
+            value = getattr(run.run_style, attr)
+        if value is GraphicsStyle.INHERIT:
+            value = getattr(style, attr)
+        if value is None:
+            return False
+    return True
+
+
+def _without_run_paints(
+    path: PaintedPath,
+    run_orders: tuple[bool, ...],
+    stroke_first: bool,
+    paints: tuple[str, ...],
+) -> None:
+    """Remove paints from the runs of a text that have a paint-order of this kind."""
+    items = path.get_graphics_context().path_items
+    for item_index, item in enumerate(items):
+        if isinstance(item, Text):
+            runs = list(item.text_runs)
+            for index, run in enumerate(runs):
+                if run_orders[index] is stroke_first:
+                    style = deepcopy(run.run_style) or GraphicsStyle()
+                    for paint in paints:
+                        setattr(style, f"{paint}_color", None)
+                    runs[index] = run._replace(run_style=style)
+            items[item_index] = item._replace(
+                text_runs=tuple(runs), skip_unpainted_runs=True
+            )
+
+
 def _is_hidden_visibility(visibility: Any) -> bool:
     return str(visibility).strip().lower() in ("hidden", "collapse")
 
@@ -1896,6 +1950,52 @@ def _extract_css_rules(css_text: str) -> list[tuple[str, dict[str, Any]]]:
         for selector in selector_block.split(","):
             rules.append((selector.strip(), dict(normalized)))
     return rules
+
+
+# the paints of the paint-order property, in their usual order
+_PAINTS = ("fill", "stroke", "markers")
+
+
+def _is_valid_paint_order(value: str) -> bool:
+    """Whether a paint-order is normal, a CSS-wide keyword, or distinct paints."""
+    tokens = value.lower().split()
+    if len(tokens) == 1 and tokens[0] in ("normal", "inherit", "unset", "initial"):
+        return True
+    return (
+        0 < len(tokens) <= len(_PAINTS)
+        and all(token in _PAINTS for token in tokens)
+        and len(set(tokens)) == len(tokens)
+    )
+
+
+def _stroke_first(value: Optional[str]) -> Optional[bool]:
+    """
+    Whether a paint-order paints the stroke before the fill, as in
+    paint-order="markers stroke fill" of Inkscape; None for a value that is not set,
+    or that is inherit or unset, which the parent supplies.
+    """
+    if value is None or not _is_valid_paint_order(value):
+        return None
+    tokens = value.lower().split()
+    if tokens[0] in ("inherit", "unset"):
+        return None
+    # the paints that are not given follow in their usual order
+    order = [token for token in tokens if token in _PAINTS]
+    order += [paint for paint in _PAINTS if paint not in order]
+    return order.index("stroke") < order.index("fill")
+
+
+def _resolve_inherited_paint_order(
+    style: dict[str, Any], inherited_style: Optional[dict[str, Any]]
+) -> None:
+    """A paint-order of inherit or unset is the one of the parent."""
+    value = style.get("paint-order")
+    if isinstance(value, str) and value.strip().lower() in ("inherit", "unset"):
+        parent_value = (inherited_style or {}).get("paint-order")
+        if parent_value is None:
+            del style["paint-order"]
+        else:
+            style["paint-order"] = parent_value
 
 
 # A universal selector or an element name, such as "*" or "rect"
@@ -2461,6 +2561,8 @@ class SVGObject:
         self._context_paints: list[tuple["Element", dict[str, Optional[str]]]] = []
         self._context_paint_cache: dict["Element", bool] = {}
         self._em_lengths_cache: dict["Element", bool] = {}
+        # the paint-order of each run of the texts being built, by id of the path
+        self._text_run_orders: dict[int, tuple[bool, ...]] = {}
         # the gradients already parsed when a url() referenced them
         self._looked_up_gradients: set[str] = set()
         self._elements_by_id = {
@@ -2797,7 +2899,9 @@ class SVGObject:
         def apply_rules(rules: dict[str, Any]) -> None:
             for key, declared in rules.items():
                 value, is_important = _split_important(declared)
-                if key in important and not is_important:
+                if (key in important and not is_important) or (
+                    key == "paint-order" and not _is_valid_paint_order(value)
+                ):
                     continue
                 style_map[key] = value
                 if is_important:
@@ -2828,7 +2932,9 @@ class SVGObject:
         inline = _parse_css_declarations(tag.attrib.get("style", ""))
         for key, declared in inline.items():
             value, is_important = _split_important(declared)
-            if key in important and not is_important:
+            if (key in important and not is_important) or (
+                key == "paint-order" and not _is_valid_paint_order(value)
+            ):
                 continue
             norm_value = _normalize_css_value(value)
             if norm_value is not None:
@@ -2842,6 +2948,7 @@ class SVGObject:
             "font-style",
             "font-weight",
             "letter-spacing",
+            "paint-order",
             "text-anchor",
             "visibility",
             "white-space",
@@ -2862,6 +2969,11 @@ class SVGObject:
                 source = keywords.get(str(paint).strip().lower())
                 if source is not None and context[source] is not None:
                     style_map[attr] = context[source]
+        declared_order = style_map.get("paint-order")
+        if isinstance(declared_order, str) and not _is_valid_paint_order(
+            declared_order
+        ):
+            del style_map["paint-order"]  # an invalid attribute
         return style_map
 
     def _custom_properties(self, tag: "Element") -> dict[str, Optional[str]]:
@@ -3385,6 +3497,7 @@ class SVGObject:
                 _resolve_relative_letter_spacing(inherited, parent_style)
                 _resolve_relative_stroke_width(inherited)
                 _resolve_inherited_color(inherited, parent_style)
+                _resolve_inherited_paint_order(inherited, parent_style)
             empty = copy(element)
             empty.attrib = {}
             apply_styles(group, empty, inherited)
@@ -3761,13 +3874,17 @@ class SVGObject:
                 )
                 self.build_group(child, None, self._ancestors_font_style(child))
             elif child.tag in xmlns_lookup("svg", "path"):
-                self.build_path(child)
+                self._apply_paint_order(self.build_path(child), child, None)
                 self._hide_reference_if_hidden(child)
             elif child.tag in xmlns_lookup("svg", "image"):
                 self.build_image(child)
                 self._hide_reference_if_hidden(child)
             elif child.tag in shape_tags:
-                self.build_shape(child, self._ancestors_font_style(child))
+                self._apply_paint_order(
+                    self.build_shape(child, self._ancestors_font_style(child)),
+                    child,
+                    None,
+                )
                 self._hide_reference_if_hidden(child)
             elif child.tag in xmlns_lookup("svg", "use"):
                 self.build_xref(child)
@@ -3874,6 +3991,14 @@ class SVGObject:
             self.update_xref(xref.attrib.get("id"), pdf_group)
             return pdf_group
         self._record_resolved_elements(1 + referenced_cost)
+        use_paint_order = _get_attr_or_style(xref, "paint-order", style_map)
+        if use_paint_order is not None and not _is_valid_paint_order(use_paint_order):
+            use_paint_order = None
+        if use_paint_order is None or use_paint_order.lower() in ("inherit", "unset"):
+            use_paint_order = (inherited_style or {}).get("paint-order")
+        if use_paint_order is None and element is not None:
+            if self._ancestor_sets_paint_order(element):
+                use_paint_order = "normal"
         uses_context_paint = element is not None and self._uses_context_paint(element)
         # the referenced content inherits the visibility of the <use>, and draws
         # whatever it declares itself
@@ -3881,7 +4006,9 @@ class SVGObject:
             style_map.get("visibility", (inherited_style or {}).get("visibility"))
         )
         takes_use_style = element is not None and (
-            use_hidden or self._shadow_tree_differs(element)
+            use_hidden
+            or use_paint_order is not None
+            or self._shadow_tree_differs(element)
         )
         if element is not None and (
             uses_context_paint
@@ -3889,8 +4016,9 @@ class SVGObject:
             or self._has_em_lengths(element)
             or self._is_hidden_by_ancestors(element)
         ):
-            # the em and ex of the referenced shapes are relative to the font size
-            # that the <use> gives them, as its copy inherits from it
+            # the referenced shapes inherit the font size and the paint-order of the
+            # <use>: their em and ex are relative to that font size, as its copy
+            # inherits from it
             use_style = {**(inherited_style or {}), **style_map}
             _resolve_relative_font_size(use_style, inherited_style)
             font_style = {}
@@ -3905,6 +4033,8 @@ class SVGObject:
                         font_style["font-size"] = size
                         break
                     ancestor = self._pattern_parents.get(ancestor)
+            if use_paint_order is not None:
+                font_style["paint-order"] = use_paint_order
             if use_hidden:
                 font_style["visibility"] = "hidden"
             if uses_context_paint and "color" in use_style:
@@ -4014,6 +4144,15 @@ class SVGObject:
         # a <use> can itself be referenced, as Inkscape does for a clone of a clone
         self.update_xref(xref.attrib.get("id"), pdf_group)
         return pdf_group
+
+    def _ancestor_sets_paint_order(self, element: "Element") -> bool:
+        """Whether an ancestor of an element gives it a paint-order."""
+        ancestor = self._pattern_parents.get(element)
+        while ancestor is not None:
+            if "paint-order" in self._style_map_for(ancestor):
+                return True
+            ancestor = self._pattern_parents.get(ancestor)
+        return False
 
     def _uses_context_paint(self, element: "Element") -> bool:
         """
@@ -4211,6 +4350,7 @@ class SVGObject:
         _resolve_relative_letter_spacing(merged_style, inherited_style)
         _resolve_relative_stroke_width(merged_style)
         _resolve_inherited_color(merged_style, inherited_style)
+        _resolve_inherited_paint_order(merged_style, inherited_style)
         if pdf_group is None:
             pdf_group = GraphicsContext()
         self._record_resolved_elements(1)
@@ -4289,11 +4429,15 @@ class SVGObject:
         elif child.tag in xmlns_lookup("svg", "path"):
             path = self.build_path(child, inherited_style)
             self._apply_inherited_pattern(path, child, inherited_style)
-            pdf_group.add_item(path, False)
+            pdf_group.add_item(
+                self._apply_paint_order(path, child, inherited_style), False
+            )
         elif child.tag in shape_tags:
             path = self.build_shape(child, inherited_style)
             self._apply_inherited_pattern(path, child, inherited_style)
-            pdf_group.add_item(path, False)
+            pdf_group.add_item(
+                self._apply_paint_order(path, child, inherited_style), False
+            )
         elif child.tag in xmlns_lookup("svg", "use"):
             pdf_group.add_item(self.build_xref(child, inherited_style), False)
         elif child.tag in xmlns_lookup("svg", "image"):
@@ -4301,7 +4445,9 @@ class SVGObject:
         elif child.tag in xmlns_lookup("svg", "text"):
             text_path = self.build_text(child, inherited_style)
             if text_path:
-                pdf_group.add_item(text_path, False)
+                pdf_group.add_item(
+                    self._apply_paint_order(text_path, child, inherited_style), False
+                )
         else:
             LOGGER.warning(
                 "Ignoring unsupported SVG tag: <%s> (contributions are welcome to add support for it)",
@@ -4323,6 +4469,57 @@ class SVGObject:
             or paint_id not in self._gradient_elements
             and paint_id not in self._pattern_elements
         )
+
+    def _apply_paint_order(
+        self,
+        path: PaintedPath,
+        element: "Element",
+        inherited_style: Optional[dict[str, Any]],
+    ) -> PaintedPath | GraphicsContext:
+        """
+        A path or a text whose paint-order paints its stroke before its fill, as in the
+        paint-order="markers stroke fill" of Inkscape, as a group of a copy with only
+        its stroke, then a copy with only its fill. A text with runs of both orders is
+        two copies in which each run is painted once, or not at all, so that they
+        keep the layout of the text.
+        """
+        run_orders = self._text_run_orders.pop(id(path), None)
+        value = _get_attr_or_style(element, "paint-order", self._style_map_for(element))
+        stroke_first = _stroke_first(value)
+        if stroke_first is None:
+            stroke_first = _stroke_first((inherited_style or {}).get("paint-order"))
+        runs = [
+            run
+            for item in path.get_graphics_context().path_items
+            if isinstance(item, Text)
+            for run in item.text_runs
+        ]
+        if run_orders:
+            # the order of a run without both paints does not show
+            run_orders = tuple(
+                order and _paints_fill_and_stroke(path.style, run)
+                for order, run in zip(run_orders, runs)
+            )
+            flags = set(run_orders)
+        else:
+            run_orders = ()
+            flags = {bool(stroke_first) and _paints_fill_and_stroke(path.style, None)}
+        if flags == {False}:
+            return path
+        stroke = deepcopy(path)
+        fill = deepcopy(path)
+        if flags == {True}:
+            _without_paint(stroke, "fill")
+            _without_paint(fill, "stroke")
+        else:
+            _without_run_paints(stroke, run_orders, True, ("fill",))
+            _without_run_paints(fill, run_orders, True, ("stroke",))
+            _without_run_paints(fill, run_orders, False, ("fill", "stroke"))
+        group = GraphicsContext()
+        group.add_item(stroke, False)
+        group.add_item(fill, False)
+        self.update_xref(element.attrib.get("id"), group)
+        return group
 
     def _merge_inherited_paints(
         self,
@@ -4379,6 +4576,7 @@ class SVGObject:
         _resolve_relative_letter_spacing(merged_style, inherited_style)
         _resolve_relative_stroke_width(merged_style)
         _resolve_inherited_color(merged_style, inherited_style)
+        _resolve_inherited_paint_order(merged_style, inherited_style)
         self._merge_inherited_paints(switch, local_style, inherited_style, merged_style)
         pdf_group = GraphicsContext()
         self._record_resolved_elements(1)
@@ -4713,6 +4911,7 @@ class SVGObject:
         _resolve_relative_letter_spacing(effective_style, inherited_style)
         _resolve_relative_stroke_width(effective_style)
         _resolve_inherited_color(effective_style, inherited_style)
+        _resolve_inherited_paint_order(effective_style, inherited_style)
         for attr in ("fill", "stroke"):
             value = _own_paint(text_tag, attr, local_style)
             inherited_value = (inherited_style or {}).get(attr)
@@ -4758,6 +4957,7 @@ class SVGObject:
         anchor_y = base_y + base_dy
 
         text_runs: list[TextRun] = []
+        run_orders: list[bool] = []
         pending_dx = 0.0
         pending_dy = 0.0
 
@@ -4802,6 +5002,7 @@ class SVGObject:
             style_tag: Optional["Element"] = None,
             style_map_for_tag: Optional[dict[str, Any]] = None,
             letter_spacing: float = 0.0,
+            paint_order: Optional[str] = None,
             hidden: bool = False,
         ) -> None:
             nonlocal pending_dx, pending_dy
@@ -4835,6 +5036,10 @@ class SVGObject:
             pending_dx = 0.0
             pending_dy = 0.0
             run_style = _style_for_run(style_tag, style_map_for_tag)
+            run_stroke_first = _stroke_first(paint_order)
+            if run_stroke_first is None:
+                run_stroke_first = _stroke_first(effective_style.get("paint-order"))
+            run_orders.append(bool(run_stroke_first))
             if hidden:
                 # a hidden run still takes its room, but is not painted
                 if run_style is None:
@@ -4879,6 +5084,7 @@ class SVGObject:
                 child_effective_style.update(child_local_style)
                 _resolve_relative_font_size(child_effective_style, effective_style)
                 _resolve_relative_letter_spacing(child_effective_style, effective_style)
+                _resolve_inherited_paint_order(child_effective_style, effective_style)
                 _resolve_relative_stroke_width(child_effective_style)
                 fam, emph, size, _anchor = _parse_font_attrs(
                     child, child_effective_style
@@ -4920,6 +5126,7 @@ class SVGObject:
                         style_tag=child,
                         style_map_for_tag=child_local_style,
                         letter_spacing=_letter_spacing(child_effective_style),
+                        paint_order=child_effective_style.get("paint-order"),
                         hidden=_is_hidden_visibility(
                             child_effective_style.get("visibility")
                         ),
@@ -4951,6 +5158,7 @@ class SVGObject:
                 ),
                 clone=False,
             )
+            self._text_run_orders[id(path)] = tuple(run_orders)
 
         self.update_xref(text_tag.attrib.get("id"), path)
         return path
