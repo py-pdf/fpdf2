@@ -545,7 +545,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         self,
         owner_password: str,
         user_password: Optional[str] = None,
-        encryption_method: EncryptionMethod = EncryptionMethod.RC4,
+        encryption_method: EncryptionMethod | str = EncryptionMethod.RC4,
         permissions: int = AccessPermission.all(),
         encrypt_metadata: bool = False,
     ) -> None:
@@ -6335,7 +6335,11 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 x = box_x
 
         _, _, path = svg.transform_to_rect_viewport(
-            scale=1, width=w, height=h, ignore_svg_top_attrs=True
+            scale=1,
+            width=w,
+            height=h,
+            ignore_svg_top_attrs=True,
+            points_per_unit=self.k,
         )
         assert path.transform is not None
         path.transform = path.transform @ Transform.translation(x, y)
@@ -6395,9 +6399,10 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                     factor,
                 )
             elif self.oversized_images.lower() == "downscale":
+                # a very thin image, such as a separator line, keeps at least 1 pixel
                 dims = (
-                    round(width_in_pt * self.oversized_images_ratio),
-                    round(height_in_pt * self.oversized_images_ratio),
+                    max(1, round(width_in_pt * self.oversized_images_ratio)),
+                    max(1, round(height_in_pt * self.oversized_images_ratio)),
                 )
                 info["usages"] -= 1  # type: ignore[operator] # no need to embed highres version
                 if info["usages"] == 0:

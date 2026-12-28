@@ -385,7 +385,8 @@ class FlexTemplate:
             style += "B"
         if element.get("italic"):
             style += "I"
-        family = (element["font"] or "").strip().lower()
+        # an element without a font or a size is rendered with those of _text()
+        family = (element.get("font", "helvetica") or "").strip().lower()
         fontkey = family + style
         if fontkey not in self.splitting_pdf.fonts:
             font = self.pdf.fonts.get(fontkey)
@@ -394,7 +395,7 @@ class FlexTemplate:
                 self.splitting_pdf.fonts[fontkey] = deepcopy(font)
         if element.get("underline"):
             style += "U"
-        self.splitting_pdf.set_font(family, style, element["size"])
+        self.splitting_pdf.set_font(family, style, element.get("size", 10))
         # Without w (resp. h), a cursor-relative element's size depends on the
         # cursor position at render time, so it cannot be determined here.
         if "w" in element:
