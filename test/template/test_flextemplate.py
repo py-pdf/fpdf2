@@ -1786,3 +1786,13 @@ def test_flextemplate_with_no_elements():
 
     assert not templ.keys
     assert "a" not in templ
+
+
+def test_split_multicell_default_font_and_size():
+    text = "The quick brown fox jumps over the lazy dog"
+    element = {"name": "a", "type": "T", "x1": 10, "y1": 10, "x2": 40, "y2": 15}
+    pdf = FPDF()
+    lines = FlexTemplate(pdf, [dict(element)]).split_multicell(text, "a")
+    explicit = FlexTemplate(pdf, [dict(element, font="helvetica", size=10)])
+    assert lines == explicit.split_multicell(text, "a")
+    assert len(lines) > 1
