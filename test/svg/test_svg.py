@@ -3896,6 +3896,8 @@ def test_svg_unset_renders_like_inherit(content):
     "style, drawn",
     [
         ("defs rect { display: none }", True),
+        ("rect { display: none } defs rect { display: inline }", False),
+        ("#r { display: none } defs #r { display: inline }", False),
         ("#r { display: none }", False),
     ],
 )

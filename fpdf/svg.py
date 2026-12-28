@@ -2479,12 +2479,7 @@ class SVGObject:
             else (float(self.width or 300), float(self.height or 150))
         )
         self._check_svg_limits(svg_tree)
-        # A <use> of an element that is itself hidden draws nothing.
-        self._hidden_references = {
-            "#" + element.attrib["id"]
-            for element in svg_tree.iter()
-            if element.attrib.get("id") and self._is_display_none(element)
-        }
+        self._reference_display_none: dict[str, bool] = {}
         self.convert_graphics(svg_tree)
 
     @force_nodocument
@@ -3869,17 +3864,16 @@ class SVGObject:
             LOGGER.warning("Ignoring <use> of nonexistent ref id %s", ref)
             self.update_xref(xref.attrib.get("id"), pdf_group)
             return pdf_group
-        is_hidden_reference = ref in self._hidden_references
-        if is_hidden_reference and ref in self._elements_by_id:
-            # a selector such as "defs rect" does not match the copy that is drawn
-            with self._in_shadow_tree(self._elements_by_id[ref]):
-                is_hidden_reference = self._is_display_none(self._elements_by_id[ref])
-        if is_hidden_reference:
+        element = self._elements_by_id.get(ref)
+        if element is not None and ref not in self._reference_display_none:
+            # Removing the original ancestors can either hide or reveal the copy.
+            with self._in_shadow_tree(element):
+                self._reference_display_none[ref] = self._is_display_none(element)
+        if self._reference_display_none.get(ref):
             # a <use> of this <use> draws nothing either
             self.update_xref(xref.attrib.get("id"), pdf_group)
             return pdf_group
         self._record_resolved_elements(1 + referenced_cost)
-        element = self._elements_by_id.get(ref)
         uses_context_paint = element is not None and self._uses_context_paint(element)
         # the referenced content inherits the visibility of the <use>, and draws
         # whatever it declares itself
