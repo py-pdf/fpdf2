@@ -151,14 +151,14 @@ class StandardSecurityHandler:
         owner_password: str,
         user_password: Optional[str] = None,
         permission: int | AccessPermission = AccessPermission.all(),
-        encryption_method: EncryptionMethod = EncryptionMethod.RC4,
+        encryption_method: EncryptionMethod | str = EncryptionMethod.RC4,
         encrypt_metadata: bool = False,
     ):
         self.fpdf = fpdf
         self.access_permission = 0b11111111111111111111000011000000 | permission
         self.owner_password = owner_password
         self.user_password = user_password if user_password else ""
-        self.encryption_method = encryption_method
+        self.encryption_method = EncryptionMethod.coerce(encryption_method)
         self.cf = None
         self.key_length = 128
 

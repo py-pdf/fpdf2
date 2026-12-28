@@ -1712,7 +1712,7 @@ class AccessPermission(IntFlag):
         return 0
 
 
-class EncryptionMethod(Enum):
+class EncryptionMethod(CoerciveEnum):
     "Algorithm to be used to encrypt the document"
 
     NO_ENCRYPTION = 0

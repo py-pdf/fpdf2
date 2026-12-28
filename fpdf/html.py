@@ -905,10 +905,10 @@ class HTML2FPDF(HTMLParser):
                     # like browsers, and like <p>, ignore a value such as "middle",
                     # keeping the default: <th> cells are centered
                     align = Align.C if self.td_th.get("tag") == "th" else None
-            bgcolor_str = _without_transparent(self.td_th.get("bgcolor"))
-            if bgcolor_str is None and self.tr is not None:
-                bgcolor_str = _without_transparent(self.tr.get("bgcolor"))
-            bgcolor = color_as_decimal(bgcolor_str)
+            bgcolor = _css_color(_without_transparent(self.td_th.get("bgcolor")))
+            if bgcolor is None and self.tr is not None:
+                # like for a missing one, the color of the row is used
+                bgcolor = _css_color(_without_transparent(self.tr.get("bgcolor")))
             colspan = _parse_html_span(self.td_th.get("colspan"))
             rowspan = _parse_html_span(self.td_th.get("rowspan"))
             emphasis = 0
@@ -1137,12 +1137,15 @@ class HTML2FPDF(HTMLParser):
                 indent=l_margin,
             )
             css_color = _css_color(css_style.get("color"))
-            if css_color is not None:
-                self.font_color = css_color
-            elif _without_transparent(attrs_dict.get("color")) is not None:
+            attr_color = None
+            if css_color is None:
                 # "color" attributes are not valid in HTML,
                 # but we support it for backward compatibility:
-                self.font_color = color_as_decimal(attrs_dict["color"])
+                attr_color = _css_color(_without_transparent(attrs_dict.get("color")))
+            if css_color is not None:
+                self.font_color = css_color
+            elif attr_color is not None:
+                self.font_color = attr_color
             elif tag_style.color is not None and tag_style.color != self.font_color:
                 self.font_color = tag_style.color
             if tag_style.family is not None and tag_style.family != self.font_family:
@@ -1336,8 +1339,9 @@ class HTML2FPDF(HTMLParser):
                     color=self.font_color,
                 )
             )
-            if _without_transparent(attrs_dict.get("color")) is not None:
-                self.font_color = color_as_decimal(attrs_dict["color"])
+            font_color = _css_color(_without_transparent(attrs_dict.get("color")))
+            if font_color is not None:
+                self.font_color = font_color
             if "font-size" in css_style:
                 font_size_str = css_style.get("font-size") or ""
                 try:
@@ -1766,10 +1770,9 @@ class HTML2FPDF(HTMLParser):
             and self.table_row is not None
         ):
             # handle_data() was not called => we call it to produce an empty cell:
-            bgcolor = color_as_decimal(
-                _without_transparent(self.td_th.get("bgcolor"))
-                or _without_transparent(self.tr.get("bgcolor", None))
-            )
+            bgcolor = _css_color(_without_transparent(self.td_th.get("bgcolor")))
+            if bgcolor is None:
+                bgcolor = _css_color(_without_transparent(self.tr.get("bgcolor")))
             style = FontFace(fill_color=bgcolor) if bgcolor else None
             colspan = _parse_html_span(self.td_th.get("colspan"))
             rowspan = _parse_html_span(self.td_th.get("rowspan"))
@@ -1843,7 +1846,12 @@ def _scale_units(
                     if isinstance(tag_style.l_margin, (int, float))
                     else tag_style.l_margin
                 ),
-                b_margin=tag_style.b_margin * conversion_factor,
+                # the b_margin of a heading is a multiple of its font size, not a length
+                b_margin=(
+                    tag_style.b_margin
+                    if tag_name in HEADING_TAGS
+                    else tag_style.b_margin * conversion_factor
+                ),
             )
         else:
             out_tag_styles[tag_name] = tag_style

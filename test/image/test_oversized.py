@@ -2,10 +2,11 @@ import logging
 from io import BytesIO
 from pathlib import Path
 
+import pytest
+from PIL import Image
+
 from fpdf import FPDF
 from test.conftest import assert_pdf_equal, ensure_rss_memory_below
-
-from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 IMAGE_PATH = HERE / "png_images/6c853ed9dacd5716bc54eb59cec30889.png"
@@ -122,3 +123,19 @@ def test_oversized_images_downscale_biggest_2nd(caplog, tmp_path):
 
 def _in_use_img_names(pdf):
     return [name for name, img in pdf.image_cache.images.items() if img["usages"]]
+
+
+@pytest.mark.parametrize("size", ((3000, 10), (10, 3000)))
+def test_oversized_images_downscale_thin_image(size):
+    pdf = FPDF()
+    pdf.oversized_images = "DOWNSCALE"
+    pdf.add_page()
+    pdf.image(Image.new("RGB", size), w=size[0] / 300, h=size[1] / 300)
+    lowres = [
+        info
+        for info in pdf.image_cache.images.values()
+        if info["usages"]  # the full size image is not embedded
+    ]
+    assert len(lowres) == 1
+    assert min(lowres[0]["w"], lowres[0]["h"]) == 1
+    assert pdf.output()
