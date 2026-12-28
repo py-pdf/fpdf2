@@ -66,3 +66,42 @@ pdf.output("transitions.pdf")
 ```
 
 It can also be configured globally through the `page_transition` FPDF property.
+
+## Revealing content one step at a time
+
+Use `FPDF.presentation_step()` to reveal part of a page on each forward
+navigation in a presentation. Content outside the blocks stays visible.
+A single step can contain several drawing operations.
+
+```python
+from fpdf import FPDF
+
+pdf = FPDF(orientation="landscape")
+pdf.add_page()
+pdf.set_font("Helvetica", size=24)
+pdf.text(25, 35, "Where did the time go?")
+
+with pdf.presentation_step("Measurements"):
+    pdf.set_font_size(18)
+    pdf.text(25, 65, "Database queries: 320 ms")
+    pdf.text(25, 80, "Rendering: 80 ms")
+
+with pdf.presentation_step("Conclusion"):
+    pdf.text(25, 115, "Queries took 80% of the total time.")
+
+pdf.output("steps.pdf")
+```
+
+In a viewer that supports PDF sub-page navigation, enter presentation mode.
+Moving forward reveals the measurements and then the conclusion.
+Moving back hides them in reverse order. Returning from the following page
+shows the complete slide. The optional label names the layer in the viewer.
+
+Viewer support varies. The PDF shows all steps by default, including in print
+and in readers that ignore sub-page navigation. Use separate pages if the
+audience must see the steps in order on every device.
+
+Each step must fit on one page. Steps cannot be nested. Links and annotations
+added to the current page inside a step share that step's optional content
+group so they stay hidden until the step is revealed. This feature uses PDF 1.5
+and is unavailable when enforcing PDF/A compliance.

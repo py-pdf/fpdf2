@@ -250,6 +250,18 @@ def test_toc_with_thai_headings(tmp_path):  # issue-458
     assert_pdf_equal(pdf, HERE / "toc_with_thai_headings.pdf", tmp_path)
 
 
+def test_toc_with_dots_without_width():
+    pdf = FPDF()
+    pdf.add_font(fname="test/fonts/TwitterEmoji.ttf")
+    pdf.set_font("TwitterEmoji")
+    assert pdf.get_string_width(".") == 0
+    pdf.add_page()
+    pdf.insert_toc_placeholder(TableOfContents().render_toc)
+    pdf.start_section("\N{SMILING FACE WITH SMILING EYES}")
+    pdf.output()  # this must not add dots forever
+    assert pdf.pages_count == 2
+
+
 def test_toc_without_font_style(tmp_path):  # issue-676
     pdf = FPDF()
     pdf.set_font("helvetica")

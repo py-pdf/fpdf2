@@ -113,6 +113,29 @@ def test_link_rejects_invalid_zoom(zoom):
     assert not pdf.named_destinations
 
 
+@pytest.mark.parametrize(
+    "x,y",
+    [(float("nan"), 20), (float("inf"), 20), (10, float("nan")), (10, float("-inf"))],
+)
+def test_link_rejects_non_finite_coordinates(x, y):
+    pdf = FPDF()
+    pdf.add_page()
+    link = pdf.add_link(x=10, y=20, zoom=1.5)
+    destination = pdf.links[link]
+    original = destination.replace()
+
+    with pytest.raises(ValueError, match="must be a finite number"):
+        pdf.add_link(x=x, y=y, name="new")
+    with pytest.raises(ValueError, match="must be a finite number"):
+        pdf.set_link(name="named", x=x, y=y)
+    with pytest.raises(ValueError, match="must be a finite number"):
+        pdf.set_link(link, page=2, x=x, y=y, zoom=2)
+
+    assert pdf.links == {link: original}
+    assert pdf.links[link] is destination
+    assert not pdf.named_destinations
+
+
 def test_link_border(tmp_path):
     "Acrobat renders this border it but not Sumatra"
     pdf = FPDF()
