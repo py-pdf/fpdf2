@@ -10,15 +10,18 @@ Usage documentation at: <https://py-pdf.github.io/fpdf2/LineBreaks.html>
 """
 
 import warnings
+from itertools import takewhile
 from typing import (
     TYPE_CHECKING,
     Any,
     Callable,
     NamedTuple,
     Optional,
+    Protocol,
     Sequence,
     cast,
 )
+from unicodedata import category
 from uuid import uuid4
 
 from fpdf.drawing_primitives import DeviceCMYK, DeviceGray, DeviceRGB
@@ -30,6 +33,13 @@ from .graphics_state import GraphicsState
 from .util import FloatTolerance, escape_parens
 
 StateStackType = GraphicsState
+
+
+class PageNumberTarget(Protocol):
+    def index(self) -> int: ...  # pragma: no cover  # pragma: no branch
+
+    def get_label(self) -> str: ...  # pragma: no cover  # pragma: no branch
+
 
 SOFT_HYPHEN = "\u00ad"
 HYPHEN = "\u002d"
@@ -55,6 +65,7 @@ BREAKING_SPACE_SYMBOLS_STR = "".join(BREAKING_SPACE_SYMBOLS)
 NBSP = "\u00a0"
 NEWLINE = "\n"
 FORM_FEED = "\u000c"
+WORD_END_SYMBOLS_STR = BREAKING_SPACE_SYMBOLS_STR + SOFT_HYPHEN + NEWLINE + FORM_FEED
 # A running sum of character widths differs from the measured width of the
 # whole text only by float rounding, far below this.
 SUMMED_WIDTH_MARGIN = 1e-6
@@ -277,7 +288,8 @@ class Fragment:
         if self.font_stretching != 100:
             w *= self.font_stretching * 0.01
             char_spacing *= self.font_stretching * 0.01
-        if self.char_spacing != 0:
+        # char_len is 0 if all the characters are missing from the font
+        if self.char_spacing != 0 and char_len > 0:
             # initial_cs must be False if the fragment is located at the
             # beginning of a text object, because the first char won't get spaced.
             if initial_cs:
@@ -451,9 +463,15 @@ class TotalPagesSubstitutionFragment(Fragment):
         **kwargs: Any,
     ) -> None:
         super().__init__(*args, **kwargs)
+        self._placeholder_string = self.string
         self.uuid = uuid4()
+        self.occurrence_id = object()
         self.dummy_width_string = dummy_width_string
         self.align = Align.coerce(align) if align is not None else Align.L
+        self._substitution_description = "total page count"
+        self._overflow_guidance = (
+            "Use a longer alias with alias_nb_pages() to reserve more space."
+        )
         # Use dummy_width_string for layout phase width calculation if characters are not empty (non-cloned)
         # and text shaping is active.
         if self.characters and self.graphics_state.text_shaping:
@@ -466,9 +484,20 @@ class TotalPagesSubstitutionFragment(Fragment):
             TotalPagesSubstitutionFragment,
             super().clone(characters=characters, link=link),
         )
+        clone_obj.occurrence_id = self.occurrence_id
         clone_obj.dummy_width_string = self.dummy_width_string
         clone_obj.align = self.align
         return clone_obj
+
+    def has_same_style(self, other: Fragment) -> bool:
+        # With text shaping, the alias is a single character. Two of them must not be
+        # joined: each one needs its own width and its own placeholder.
+        return (
+            not self.graphics_state.text_shaping
+            and super().has_same_style(other)
+            and isinstance(other, TotalPagesSubstitutionFragment)
+            and self.occurrence_id is other.occurrence_id
+        )
 
     def get_width(
         self,
@@ -477,7 +506,7 @@ class TotalPagesSubstitutionFragment(Fragment):
         chars: Optional[str] = None,
         initial_cs: bool = True,
     ) -> float:
-        if chars is None:
+        if chars is None or chars == self._placeholder_string:
             chars = self.dummy_width_string
         return super().get_width(start, end, chars, initial_cs)
 
@@ -535,10 +564,7 @@ class TotalPagesSubstitutionFragment(Fragment):
 
         if replacement_width > dummy_width:
             warnings.warn(
-                f"The total page count '{replacement_text}' is wider than the reserved "
-                f"alias width for '{alias_name}'. Use a longer alias with "
-                "alias_nb_pages() to reserve more space.",
-                UserWarning,
+                self._get_overflow_warning(replacement_text, alias_name), UserWarning
             )
 
         shift = self._get_alias_shift(dummy_width - replacement_width)
@@ -575,6 +601,54 @@ class TotalPagesSubstitutionFragment(Fragment):
                 )
 
         return super().render_pdf_text(*self._render_args, **self._render_kwargs)
+
+    def _get_overflow_warning(self, replacement_text: str, alias_name: str) -> str:
+        return (
+            f"The {self._substitution_description} '{replacement_text}' is wider "
+            f"than the reserved alias width for '{alias_name}'. "
+            f"{self._overflow_guidance}"
+        )
+
+
+class PageNumberSubstitutionFragment(TotalPagesSubstitutionFragment):
+    """A text fragment resolved against a page after ToC insertion is complete."""
+
+    def __init__(
+        self,
+        *args: Any,
+        target_page: PageNumberTarget,
+        page_label: bool = False,
+        **kwargs: Any,
+    ) -> None:
+        super().__init__(*args, **kwargs)
+        self.target_page = target_page
+        self.page_label = page_label
+        self._substitution_description = "page label" if page_label else "page number"
+        self._overflow_guidance = (
+            "Pass a longer dummy_width_string to the page number placeholder "
+            "to reserve more space."
+        )
+
+    def clone(
+        self, characters: list[str] | str = "", link: Optional[int | str] = None
+    ) -> "PageNumberSubstitutionFragment":
+        clone_obj = PageNumberSubstitutionFragment(
+            characters=characters,
+            graphics_state=self.graphics_state,
+            k=self.k,
+            link=link,
+            dummy_width_string=self.dummy_width_string,
+            align=self.align,
+            target_page=self.target_page,
+            page_label=self.page_label,
+        )
+        clone_obj.occurrence_id = self.occurrence_id
+        return clone_obj
+
+    def get_replacement_text(self) -> str:
+        if self.page_label:
+            return self.target_page.get_label()
+        return str(self.target_page.index())
 
 
 class TextLine(NamedTuple):
@@ -679,6 +753,21 @@ class CurrentLine:
             width += fragment.get_width(initial_cs=i > 0)
         return width
 
+    def width_with(self, fragment: Fragment, characters: list[str]) -> float:
+        """
+        Width of the line with these characters from this fragment added to it, all
+        shaped together, because adjacent characters can change each other's width.
+        """
+        fragments = self.fragments[:]
+        if (
+            fragments
+            and fragment.has_same_style(fragments[-1])
+            and fragment.link == fragments[-1].link
+        ):
+            characters = fragments.pop().characters + characters
+        fragments.append(fragment.clone(characters))
+        return sum(f.get_width(initial_cs=i > 0) for i, f in enumerate(fragments))
+
     def add_character(
         self,
         character: str,
@@ -764,15 +853,16 @@ class CurrentLine:
         if not self.fragments:
             return
         last_frag = self.fragments[-1]
-        last_char = last_frag.characters[-1]
-        while last_char == " ":
+        last_char = last_frag.characters[-1:]
+        # A fragment has no characters yet if it started with a soft hyphen.
+        while last_char in ([], [" "]):
             last_frag.trim(-1)
             if not last_frag.characters:
                 del self.fragments[-1]
             if not self.fragments:
                 return
             last_frag = self.fragments[-1]
-            last_char = last_frag.characters[-1]
+            last_char = last_frag.characters[-1:]
 
     def _apply_automatic_hint(self, break_hint: SpaceHint | HyphenHint) -> None:
         """
@@ -907,6 +997,28 @@ class MultiLineBreak:
         ]
         return line._replace(anchors=tuple(anchors)) if anchors else line
 
+    def _fits_once_shaped(self, line: CurrentLine, max_width: float) -> bool:
+        """
+        Whether the next character fits when it is shaped together with the line: most
+        Arabic letters, for example, are narrower next to other letters than alone.
+        """
+        fragment = self.fragments[self.fragment_index]
+        start = self.character_index
+        following = fragment.characters[start : start + 20]
+        # The letter must fit with its marks: with character spacing, they take room.
+        marks = takewhile(lambda c: category(c)[0] == "M", following[1:])
+        if not FloatTolerance.greater_than(
+            line.width_with(fragment, [following[0], *marks]), max_width
+        ):
+            return True
+        # Also try the rest of the word: a letter is often wider at the end of a word
+        # than inside it, so the first letters alone can be wider than the whole word.
+        # A few more letters settle that, so looking 20 characters ahead is enough.
+        word = list(takewhile(lambda c: c not in WORD_END_SYMBOLS_STR, following))
+        return not FloatTolerance.greater_than(
+            line.width_with(fragment, word), max_width
+        )
+
     # pylint: disable=too-many-return-statements
     def _get_line(self) -> Optional[TextLine]:
         first_char = True  # "Tw" ignores the first character in a text object.
@@ -969,9 +1081,17 @@ class MultiLineBreak:
                     max_width -= self.first_line_indent
 
             character = current_fragment.characters[self.character_index]
-            character_width = current_fragment.get_character_width(
-                character, self.print_sh, initial_cs=not first_char
+            shaped = (
+                bool(current_fragment.text_shaping_parameters)
+                and character not in WORD_END_SYMBOLS_STR
             )
+            # Shaped letters change each other's width, so they are measured in place.
+            in_place = shaped and bool(current_line.fragments)
+            character_width: float = 0
+            if not in_place:
+                character_width = current_fragment.get_character_width(
+                    character, self.print_sh, initial_cs=not first_char
+                )
             first_char = False
 
             if character in (NEWLINE, FORM_FEED):
@@ -989,14 +1109,20 @@ class MultiLineBreak:
                     trailing_nl=character == NEWLINE,
                     trailing_form_feed=character == FORM_FEED,
                 )
-            line_width = current_line.summed_width
-            if (
-                line_width is None
-                or line_width + character_width > max_width - SUMMED_WIDTH_MARGIN
-            ):
-                # Near the limit, the exact width decides.
-                line_width = current_line.width
-            if FloatTolerance.greater_than(line_width + character_width, max_width):
+            if in_place:
+                fits = self._fits_once_shaped(current_line, max_width)
+            else:
+                line_width = current_line.summed_width
+                if (
+                    line_width is None
+                    or line_width + character_width > max_width - SUMMED_WIDTH_MARGIN
+                ):
+                    # Near the limit, the exact width decides.
+                    line_width = current_line.width
+                fits = not FloatTolerance.greater_than(
+                    line_width + character_width, max_width
+                ) or (shaped and self._fits_once_shaped(current_line, max_width))
+            if not fits:
                 self._is_first_line = False
                 if (
                     character in BREAKING_SPACE_SYMBOLS_STR

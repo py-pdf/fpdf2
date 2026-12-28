@@ -1,8 +1,12 @@
+from io import BytesIO
 from pathlib import Path
+from test.conftest import assert_pdf_equal
+from typing import cast
 
 import pytest
+from pypdf import PageObject, PdfReader
+
 import fpdf
-from test.conftest import assert_pdf_equal
 
 HERE = Path(__file__).resolve().parent
 
@@ -157,6 +161,18 @@ def test_alias_in_middle_with_shaping(tmp_path):
     assert_pdf_equal(pdf, HERE / "alias_in_middle_with_shaping.pdf", tmp_path)
 
 
+def test_adjacent_aliases_with_shaping():
+    """Both page counts are printed, whether they fit on the same line or not."""
+    pdf = fpdf.FPDF()
+    pdf.add_font("Quicksand", style="", fname=HERE / "fonts" / "Quicksand-Regular.otf")
+    pdf.add_page()
+    pdf.set_font("Quicksand", size=24)
+    pdf.set_text_shaping(True)
+    for width in (pdf.epw, pdf.get_string_width("{nb}") + 2 * pdf.c_margin):
+        pdf.multi_cell(w=width, text="{nb}{nb}", new_x="LMARGIN", new_y="NEXT")
+    assert pdf.pages[1].contents.count(b"::placeholder:") == 4
+
+
 def test_alias_in_middle_with_shaping_many_pages(tmp_path):
     pdf = fpdf.FPDF()
     pdf.add_font("Quicksand", style="", fname=HERE / "fonts" / "Quicksand-Regular.otf")
@@ -207,6 +223,41 @@ def test_alias_in_rtl_text(tmp_path):  # issue #1925
         pdf.cell(text="אבג {nb} דהו")
 
     assert_pdf_equal(pdf, HERE / "alias_in_rtl_text.pdf", tmp_path)
+
+
+def test_page_number_placeholders_in_rtl_text_shaping():
+    pdf = fpdf.FPDF()
+    pdf.add_font("SBL_Hbrw", fname=HERE / "text_shaping" / "SBL_Hbrw.ttf")
+    pdf.set_font("SBL_Hbrw", size=18)
+    pdf.set_text_shaping(True, direction="rtl")
+    for _ in range(12):
+        pdf.add_page()
+        pdf.cell(
+            text=(
+                f"עמוד {pdf.page_no_placeholder(dummy_width_string='00')} / "
+                f"{pdf.page_label_placeholder(dummy_width_string='00')} סוף"
+            )
+        )
+
+    reader = PdfReader(BytesIO(pdf.output()))
+    assert len(reader.pages) == 12
+    for page_number, page in enumerate(reader.pages, start=1):
+        page_text = page.extract_text()
+        assert str(page_number) in page_text
+        assert "::page-number-placeholder:" not in page_text
+
+
+def test_page_number_placeholder_after_ltr_text_shaping():
+    pdf = fpdf.FPDF()
+    pdf.add_font("Quicksand", fname=HERE / "fonts" / "Quicksand-Regular.otf")
+    pdf.set_font("Quicksand", size=18)
+    pdf.set_text_shaping(True)
+    pdf.add_page()
+    pdf.cell(text=f"Page {pdf.page_no_placeholder()}")
+
+    page = cast(PageObject, PdfReader(BytesIO(pdf.output())).pages[0])
+    page_text = page.extract_text()  # pylint: disable=no-member
+    assert "Page1" in page_text.replace("\x00", "").replace(" ", "")
 
 
 def test_alias_in_rtl_text_custom_alias(tmp_path):  # issue #1925

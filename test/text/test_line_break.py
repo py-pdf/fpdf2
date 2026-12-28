@@ -607,7 +607,11 @@ def test_two_words_two_lines_break_by_space_justify():
     }
     for char in text:
         alphabet["normal"][char] = char_width
-    fragments = [FxFragment(text, _gs_normal, 1, None, alphabet)]
+    fragments = [
+        FxFragment(
+            text, gs_with_font(_gs_normal, alphabet["normal"]), 1, None, alphabet
+        )
+    ]
     multi_line_break = MultiLineBreak(fragments, test_width, [0, 0])
 
     res = multi_line_break.get_line()
@@ -657,7 +661,11 @@ def test_four_words_two_lines_break_by_space():
     }
     for char in text:
         alphabet["normal"][char] = char_width
-    fragments = [FxFragment(text, _gs_normal, 1, None, alphabet)]
+    fragments = [
+        FxFragment(
+            text, gs_with_font(_gs_normal, alphabet["normal"]), 1, None, alphabet
+        )
+    ]
     multi_line_break = MultiLineBreak(fragments, test_width_A, [0, 0])
     res = multi_line_break.get_line()
     exp = TextLine(
@@ -708,7 +716,11 @@ def test_four_words_two_lines_break_by_space_justify():
     }
     for char in text:
         alphabet["normal"][char] = char_width
-    fragments = [FxFragment(text, _gs_normal, 1, None, alphabet)]
+    fragments = [
+        FxFragment(
+            text, gs_with_font(_gs_normal, alphabet["normal"]), 1, None, alphabet
+        )
+    ]
     multi_line_break = MultiLineBreak(fragments, test_width_A, [0, 0], align=Align.J)
     res = multi_line_break.get_line()
     exp = TextLine(
@@ -1435,7 +1447,11 @@ def test_line_break_no_initial_newline():  # issue-847
     text = "X" * 50
     alphabet = {"normal": {}}
     alphabet["normal"]["X"] = 4.7
-    fragments = [FxFragment(text, _gs_normal, 1, None, alphabet)]
+    fragments = [
+        FxFragment(
+            text, gs_with_font(_gs_normal, alphabet["normal"]), 1, None, alphabet
+        )
+    ]
     multi_line_break = MultiLineBreak(fragments, 188, [0, 0])
     text_line = multi_line_break.get_line()
     assert text_line.fragments
@@ -1552,6 +1568,22 @@ def test_character_wider_than_line_raises_in_char_wrapmode():
             if multi_line_break.get_line() is None:
                 break
     assert "Not enough horizontal space" in str(error.value)
+
+
+def test_char_wrapmode_breaks_after_soft_hyphen_in_new_fragment():
+    """Only the hyphen fits, and it is not printed: this raised an IndexError."""
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    lines = pdf.multi_cell(
+        w=pdf.get_string_width("one -") + 2 * pdf.c_margin,
+        text="one **\u00adsix**",
+        markdown=True,
+        wrapmode="CHAR",
+        dry_run=True,
+        output="LINES",
+    )
+    assert lines == ["one", "**six**"]
 
 
 def test_write_char_wrapmode_wraps_when_remaining_width_is_narrow():
