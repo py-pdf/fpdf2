@@ -52,7 +52,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/9d423111251edfdd67dfdbe75c08c944e334dcfd/fpdf/table.py#L1007-L1064" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e71d10a0f17a859edaa10ee0db3cedb88c80bb90/fpdf/table.py#L1209-L1266" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def draw_box_borders(
     pdf: &#34;FPDF&#34;,
@@ -125,13 +125,13 @@ compatible with get_border(i,k)</p>
 <dl>
 <dt id="fpdf.table.Cell"><code class="flex name class">
 <span>class <span class="ident">Cell</span></span>
-<span>(</span><span>text: str,<br>align: str | <a title="fpdf.enums.Align" href="enums.html#fpdf.enums.Align">Align</a> | None,<br>v_align: str | <a title="fpdf.enums.VAlign" href="enums.html#fpdf.enums.VAlign">VAlign</a> | None,<br>style: <a title="fpdf.fonts.FontFace" href="fonts.html#fpdf.fonts.FontFace">FontFace</a> | None,<br>img: str | bytes | <class 'BinaryIO'> | PILImage | pathlib.Path | None,<br>img_fill_width: bool,<br>colspan: int,<br>rowspan: int,<br>padding: float | Sequence[float] | <a title="fpdf.util.Padding" href="util.html#fpdf.util.Padding">Padding</a> | None,<br>link: str | int | None,<br>border: <a title="fpdf.enums.CellBordersLayout" href="enums.html#fpdf.enums.CellBordersLayout">CellBordersLayout</a>)</span>
+<span>(</span><span>text: str,<br>align: str | <a title="fpdf.enums.Align" href="enums.html#fpdf.enums.Align">Align</a> | None,<br>v_align: str | <a title="fpdf.enums.VAlign" href="enums.html#fpdf.enums.VAlign">VAlign</a> | None,<br>style: <a title="fpdf.fonts.FontFace" href="fonts.html#fpdf.fonts.FontFace">FontFace</a> | None,<br>img: str | bytes | <class 'BinaryIO'> | PILImage | pathlib.Path | None,<br>img_fill_width: bool,<br>colspan: int,<br>rowspan: int,<br>padding: float | Sequence[float] | <a title="fpdf.util.Padding" href="util.html#fpdf.util.Padding">Padding</a> | None,<br>link: str | int | None,<br>border: <a title="fpdf.enums.CellBordersLayout" href="enums.html#fpdf.enums.CellBordersLayout">CellBordersLayout</a>,<br>rotate: int)</span>
 </code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/9d423111251edfdd67dfdbe75c08c944e334dcfd/fpdf/table.py#L953-L983" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e71d10a0f17a859edaa10ee0db3cedb88c80bb90/fpdf/table.py#L1153-L1185" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class Cell:
@@ -149,6 +149,7 @@ class Cell:
         &#34;padding&#34;,
         &#34;link&#34;,
         &#34;border&#34;,
+        &#34;rotate&#34;,
     )
     text: str
     align: Optional[str | Align]
@@ -161,6 +162,7 @@ class Cell:
     padding: Optional[float | Sequence[float] | Padding]
     link: Optional[str | int]
     border: CellBordersLayout
+    rotate: int
 
     def write(self, text: str, align: Optional[Align | str] = None) -&gt; None:
         raise NotImplementedError(&#34;Not implemented yet&#34;)</code></pre>
@@ -173,7 +175,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/9d423111251edfdd67dfdbe75c08c944e334dcfd/fpdf/table.py#L953-L983" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e71d10a0f17a859edaa10ee0db3cedb88c80bb90/fpdf/table.py#L1153-L1185" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class Cell:
@@ -191,6 +193,7 @@ class Cell:
         &#34;padding&#34;,
         &#34;link&#34;,
         &#34;border&#34;,
+        &#34;rotate&#34;,
     )
     text: str
     align: Optional[str | Align]
@@ -203,6 +206,7 @@ class Cell:
     padding: Optional[float | Sequence[float] | Padding]
     link: Optional[str | int]
     border: CellBordersLayout
+    rotate: int
 
     def write(self, text: str, align: Optional[Align | str] = None) -&gt; None:
         raise NotImplementedError(&#34;Not implemented yet&#34;)</code></pre>
@@ -214,7 +218,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/9d423111251edfdd67dfdbe75c08c944e334dcfd/fpdf/table.py#L953-L983" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e71d10a0f17a859edaa10ee0db3cedb88c80bb90/fpdf/table.py#L1153-L1185" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class Cell:
@@ -232,6 +236,7 @@ class Cell:
         &#34;padding&#34;,
         &#34;link&#34;,
         &#34;border&#34;,
+        &#34;rotate&#34;,
     )
     text: str
     align: Optional[str | Align]
@@ -244,6 +249,7 @@ class Cell:
     padding: Optional[float | Sequence[float] | Padding]
     link: Optional[str | int]
     border: CellBordersLayout
+    rotate: int
 
     def write(self, text: str, align: Optional[Align | str] = None) -&gt; None:
         raise NotImplementedError(&#34;Not implemented yet&#34;)</code></pre>
@@ -255,7 +261,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/9d423111251edfdd67dfdbe75c08c944e334dcfd/fpdf/table.py#L953-L983" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e71d10a0f17a859edaa10ee0db3cedb88c80bb90/fpdf/table.py#L1153-L1185" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class Cell:
@@ -273,6 +279,7 @@ class Cell:
         &#34;padding&#34;,
         &#34;link&#34;,
         &#34;border&#34;,
+        &#34;rotate&#34;,
     )
     text: str
     align: Optional[str | Align]
@@ -285,6 +292,7 @@ class Cell:
     padding: Optional[float | Sequence[float] | Padding]
     link: Optional[str | int]
     border: CellBordersLayout
+    rotate: int
 
     def write(self, text: str, align: Optional[Align | str] = None) -&gt; None:
         raise NotImplementedError(&#34;Not implemented yet&#34;)</code></pre>
@@ -296,7 +304,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/9d423111251edfdd67dfdbe75c08c944e334dcfd/fpdf/table.py#L953-L983" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e71d10a0f17a859edaa10ee0db3cedb88c80bb90/fpdf/table.py#L1153-L1185" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class Cell:
@@ -314,6 +322,7 @@ class Cell:
         &#34;padding&#34;,
         &#34;link&#34;,
         &#34;border&#34;,
+        &#34;rotate&#34;,
     )
     text: str
     align: Optional[str | Align]
@@ -326,6 +335,7 @@ class Cell:
     padding: Optional[float | Sequence[float] | Padding]
     link: Optional[str | int]
     border: CellBordersLayout
+    rotate: int
 
     def write(self, text: str, align: Optional[Align | str] = None) -&gt; None:
         raise NotImplementedError(&#34;Not implemented yet&#34;)</code></pre>
@@ -337,7 +347,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/9d423111251edfdd67dfdbe75c08c944e334dcfd/fpdf/table.py#L953-L983" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e71d10a0f17a859edaa10ee0db3cedb88c80bb90/fpdf/table.py#L1153-L1185" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class Cell:
@@ -355,6 +365,7 @@ class Cell:
         &#34;padding&#34;,
         &#34;link&#34;,
         &#34;border&#34;,
+        &#34;rotate&#34;,
     )
     text: str
     align: Optional[str | Align]
@@ -367,6 +378,7 @@ class Cell:
     padding: Optional[float | Sequence[float] | Padding]
     link: Optional[str | int]
     border: CellBordersLayout
+    rotate: int
 
     def write(self, text: str, align: Optional[Align | str] = None) -&gt; None:
         raise NotImplementedError(&#34;Not implemented yet&#34;)</code></pre>
@@ -378,7 +390,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/9d423111251edfdd67dfdbe75c08c944e334dcfd/fpdf/table.py#L953-L983" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e71d10a0f17a859edaa10ee0db3cedb88c80bb90/fpdf/table.py#L1153-L1185" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class Cell:
@@ -396,6 +408,7 @@ class Cell:
         &#34;padding&#34;,
         &#34;link&#34;,
         &#34;border&#34;,
+        &#34;rotate&#34;,
     )
     text: str
     align: Optional[str | Align]
@@ -408,6 +421,7 @@ class Cell:
     padding: Optional[float | Sequence[float] | Padding]
     link: Optional[str | int]
     border: CellBordersLayout
+    rotate: int
 
     def write(self, text: str, align: Optional[Align | str] = None) -&gt; None:
         raise NotImplementedError(&#34;Not implemented yet&#34;)</code></pre>
@@ -419,7 +433,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/9d423111251edfdd67dfdbe75c08c944e334dcfd/fpdf/table.py#L953-L983" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e71d10a0f17a859edaa10ee0db3cedb88c80bb90/fpdf/table.py#L1153-L1185" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class Cell:
@@ -437,6 +451,7 @@ class Cell:
         &#34;padding&#34;,
         &#34;link&#34;,
         &#34;border&#34;,
+        &#34;rotate&#34;,
     )
     text: str
     align: Optional[str | Align]
@@ -449,6 +464,50 @@ class Cell:
     padding: Optional[float | Sequence[float] | Padding]
     link: Optional[str | int]
     border: CellBordersLayout
+    rotate: int
+
+    def write(self, text: str, align: Optional[Align | str] = None) -&gt; None:
+        raise NotImplementedError(&#34;Not implemented yet&#34;)</code></pre>
+</details>
+<div class="desc"></div>
+</dd>
+<dt id="fpdf.table.Cell.rotate"><code class="name">var <span class="ident">rotate</span></code></dt>
+<dd>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+<a href="https://github.com/py-pdf/fpdf2/blob/e71d10a0f17a859edaa10ee0db3cedb88c80bb90/fpdf/table.py#L1153-L1185" class="git-link" target="_blank">Browse git</a>
+</summary>
+<pre><code class="python">@dataclass(frozen=True)
+class Cell:
+    &#34;Internal representation of a table cell&#34;
+
+    __slots__ = (  # RAM usage optimization
+        &#34;text&#34;,
+        &#34;align&#34;,
+        &#34;v_align&#34;,
+        &#34;style&#34;,
+        &#34;img&#34;,
+        &#34;img_fill_width&#34;,
+        &#34;colspan&#34;,
+        &#34;rowspan&#34;,
+        &#34;padding&#34;,
+        &#34;link&#34;,
+        &#34;border&#34;,
+        &#34;rotate&#34;,
+    )
+    text: str
+    align: Optional[str | Align]
+    v_align: Optional[str | VAlign]
+    style: Optional[FontFace]
+    img: Optional[ImageType]
+    img_fill_width: bool
+    colspan: int
+    rowspan: int
+    padding: Optional[float | Sequence[float] | Padding]
+    link: Optional[str | int]
+    border: CellBordersLayout
+    rotate: int
 
     def write(self, text: str, align: Optional[Align | str] = None) -&gt; None:
         raise NotImplementedError(&#34;Not implemented yet&#34;)</code></pre>
@@ -460,7 +519,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/9d423111251edfdd67dfdbe75c08c944e334dcfd/fpdf/table.py#L953-L983" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e71d10a0f17a859edaa10ee0db3cedb88c80bb90/fpdf/table.py#L1153-L1185" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class Cell:
@@ -478,6 +537,7 @@ class Cell:
         &#34;padding&#34;,
         &#34;link&#34;,
         &#34;border&#34;,
+        &#34;rotate&#34;,
     )
     text: str
     align: Optional[str | Align]
@@ -490,6 +550,7 @@ class Cell:
     padding: Optional[float | Sequence[float] | Padding]
     link: Optional[str | int]
     border: CellBordersLayout
+    rotate: int
 
     def write(self, text: str, align: Optional[Align | str] = None) -&gt; None:
         raise NotImplementedError(&#34;Not implemented yet&#34;)</code></pre>
@@ -501,7 +562,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/9d423111251edfdd67dfdbe75c08c944e334dcfd/fpdf/table.py#L953-L983" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e71d10a0f17a859edaa10ee0db3cedb88c80bb90/fpdf/table.py#L1153-L1185" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class Cell:
@@ -519,6 +580,7 @@ class Cell:
         &#34;padding&#34;,
         &#34;link&#34;,
         &#34;border&#34;,
+        &#34;rotate&#34;,
     )
     text: str
     align: Optional[str | Align]
@@ -531,6 +593,7 @@ class Cell:
     padding: Optional[float | Sequence[float] | Padding]
     link: Optional[str | int]
     border: CellBordersLayout
+    rotate: int
 
     def write(self, text: str, align: Optional[Align | str] = None) -&gt; None:
         raise NotImplementedError(&#34;Not implemented yet&#34;)</code></pre>
@@ -542,7 +605,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/9d423111251edfdd67dfdbe75c08c944e334dcfd/fpdf/table.py#L953-L983" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e71d10a0f17a859edaa10ee0db3cedb88c80bb90/fpdf/table.py#L1153-L1185" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class Cell:
@@ -560,6 +623,7 @@ class Cell:
         &#34;padding&#34;,
         &#34;link&#34;,
         &#34;border&#34;,
+        &#34;rotate&#34;,
     )
     text: str
     align: Optional[str | Align]
@@ -572,6 +636,7 @@ class Cell:
     padding: Optional[float | Sequence[float] | Padding]
     link: Optional[str | int]
     border: CellBordersLayout
+    rotate: int
 
     def write(self, text: str, align: Optional[Align | str] = None) -&gt; None:
         raise NotImplementedError(&#34;Not implemented yet&#34;)</code></pre>
@@ -583,7 +648,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/9d423111251edfdd67dfdbe75c08c944e334dcfd/fpdf/table.py#L953-L983" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e71d10a0f17a859edaa10ee0db3cedb88c80bb90/fpdf/table.py#L1153-L1185" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class Cell:
@@ -601,6 +666,7 @@ class Cell:
         &#34;padding&#34;,
         &#34;link&#34;,
         &#34;border&#34;,
+        &#34;rotate&#34;,
     )
     text: str
     align: Optional[str | Align]
@@ -613,6 +679,7 @@ class Cell:
     padding: Optional[float | Sequence[float] | Padding]
     link: Optional[str | int]
     border: CellBordersLayout
+    rotate: int
 
     def write(self, text: str, align: Optional[Align | str] = None) -&gt; None:
         raise NotImplementedError(&#34;Not implemented yet&#34;)</code></pre>
@@ -629,7 +696,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/9d423111251edfdd67dfdbe75c08c944e334dcfd/fpdf/table.py#L982-L983" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e71d10a0f17a859edaa10ee0db3cedb88c80bb90/fpdf/table.py#L1184-L1185" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def write(self, text: str, align: Optional[Align | str] = None) -&gt; None:
     raise NotImplementedError(&#34;Not implemented yet&#34;)</code></pre>
@@ -646,7 +713,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/9d423111251edfdd67dfdbe75c08c944e334dcfd/fpdf/table.py#L809-L950" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e71d10a0f17a859edaa10ee0db3cedb88c80bb90/fpdf/table.py#L996-L1150" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Row:
     &#34;Object that `Table.row()` yields, used to build a row in a table&#34;
@@ -729,6 +796,7 @@ class Cell:
         padding: Optional[float | tuple[float, ...]] = None,
         link: Optional[str | int] = None,
         border: CellBordersLayout = CellBordersLayout.INHERIT,
+        rotate: int = 0,
     ) -&gt; &#34;Cell | TableSpan&#34;:
         &#34;&#34;&#34;
         Adds a cell to the row.
@@ -749,8 +817,19 @@ class Cell:
                 If omitted, the cell inherits the table padding.
             link (str, int): optional link, either an URL or an integer returned by `FPDF.add_link`, defining an internal link to a page
             border (fpdf.enums.CellBordersLayout): optional cell borders, defaults to `CellBordersLayout.INHERIT`
+            rotate (int): optional rotation of the text, in degrees: `90` to read it from bottom to top,
+                `-90` from top to bottom. The row height grows with the length of the text,
+                that is only broken into several lines on explicit newlines. Defaults to 0.
 
         &#34;&#34;&#34;
+        if rotate not in (0, 90, -90):
+            raise ValueError(
+                f&#34;Invalid value provided rotate={rotate}: only 0, 90 &amp; -90 are supported&#34;
+            )
+        if rotate and img:
+            raise NotImplementedError(
+                &#34;fpdf2 currently does not support rotating the image of a table cell&#34;
+            )
         if text and img:
             raise NotImplementedError(
                 &#34;fpdf2 currently does not support inserting text with an image in the same table cell.&#34;
@@ -787,6 +866,7 @@ class Cell:
             padding,
             link,
             CellBordersLayout.coerce(border),
+            rotate,
         )
         self.cells.append(cell)
         return cell</code></pre>
@@ -799,7 +879,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/9d423111251edfdd67dfdbe75c08c944e334dcfd/fpdf/table.py#L825-L827" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e71d10a0f17a859edaa10ee0db3cedb88c80bb90/fpdf/table.py#L1012-L1014" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def cols_count(self) -&gt; int:
@@ -812,7 +892,7 @@ def cols_count(self) -&gt; int:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/9d423111251edfdd67dfdbe75c08c944e334dcfd/fpdf/table.py#L829-L832" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e71d10a0f17a859edaa10ee0db3cedb88c80bb90/fpdf/table.py#L1016-L1019" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def max_rowspan(self) -&gt; int:
@@ -825,13 +905,13 @@ def max_rowspan(self) -&gt; int:
 <h3>Methods</h3>
 <dl>
 <dt id="fpdf.table.Row.cell"><code class="name flex">
-<span>def <span class="ident">cell</span></span>(<span>self,<br>text: str = '',<br>align: str | <a title="fpdf.enums.Align" href="enums.html#fpdf.enums.Align">Align</a> | None = None,<br>v_align: str | <a title="fpdf.enums.VAlign" href="enums.html#fpdf.enums.VAlign">VAlign</a> | None = None,<br>style: <a title="fpdf.fonts.FontFace" href="fonts.html#fpdf.fonts.FontFace">FontFace</a> | None = None,<br>img: str | bytes | <class 'BinaryIO'> | PILImage | pathlib.Path | None = None,<br>img_fill_width: bool = False,<br>colspan: int = 1,<br>rowspan: int = 1,<br>padding: float | tuple[float, ...] | None = None,<br>link: str | int | None = None,<br>border: <a title="fpdf.enums.CellBordersLayout" href="enums.html#fpdf.enums.CellBordersLayout">CellBordersLayout</a> = NONE) ‑> <a title="fpdf.table.Cell" href="#fpdf.table.Cell">Cell</a> | TableSpan</span>
+<span>def <span class="ident">cell</span></span>(<span>self,<br>text: str = '',<br>align: str | <a title="fpdf.enums.Align" href="enums.html#fpdf.enums.Align">Align</a> | None = None,<br>v_align: str | <a title="fpdf.enums.VAlign" href="enums.html#fpdf.enums.VAlign">VAlign</a> | None = None,<br>style: <a title="fpdf.fonts.FontFace" href="fonts.html#fpdf.fonts.FontFace">FontFace</a> | None = None,<br>img: str | bytes | <class 'BinaryIO'> | PILImage | pathlib.Path | None = None,<br>img_fill_width: bool = False,<br>colspan: int = 1,<br>rowspan: int = 1,<br>padding: float | tuple[float, ...] | None = None,<br>link: str | int | None = None,<br>border: <a title="fpdf.enums.CellBordersLayout" href="enums.html#fpdf.enums.CellBordersLayout">CellBordersLayout</a> = NONE,<br>rotate: int = 0) ‑> <a title="fpdf.table.Cell" href="#fpdf.table.Cell">Cell</a> | TableSpan</span>
 </code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/9d423111251edfdd67dfdbe75c08c944e334dcfd/fpdf/table.py#L877-L950" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e71d10a0f17a859edaa10ee0db3cedb88c80bb90/fpdf/table.py#L1064-L1150" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def cell(
     self,
@@ -846,6 +926,7 @@ def max_rowspan(self) -&gt; int:
     padding: Optional[float | tuple[float, ...]] = None,
     link: Optional[str | int] = None,
     border: CellBordersLayout = CellBordersLayout.INHERIT,
+    rotate: int = 0,
 ) -&gt; &#34;Cell | TableSpan&#34;:
     &#34;&#34;&#34;
     Adds a cell to the row.
@@ -866,8 +947,19 @@ def max_rowspan(self) -&gt; int:
             If omitted, the cell inherits the table padding.
         link (str, int): optional link, either an URL or an integer returned by `FPDF.add_link`, defining an internal link to a page
         border (fpdf.enums.CellBordersLayout): optional cell borders, defaults to `CellBordersLayout.INHERIT`
+        rotate (int): optional rotation of the text, in degrees: `90` to read it from bottom to top,
+            `-90` from top to bottom. The row height grows with the length of the text,
+            that is only broken into several lines on explicit newlines. Defaults to 0.
 
     &#34;&#34;&#34;
+    if rotate not in (0, 90, -90):
+        raise ValueError(
+            f&#34;Invalid value provided rotate={rotate}: only 0, 90 &amp; -90 are supported&#34;
+        )
+    if rotate and img:
+        raise NotImplementedError(
+            &#34;fpdf2 currently does not support rotating the image of a table cell&#34;
+        )
     if text and img:
         raise NotImplementedError(
             &#34;fpdf2 currently does not support inserting text with an image in the same table cell.&#34;
@@ -904,6 +996,7 @@ def max_rowspan(self) -&gt; int:
         padding,
         link,
         CellBordersLayout.coerce(border),
+        rotate,
     )
     self.cells.append(cell)
     return cell</code></pre>
@@ -938,6 +1031,10 @@ If omitted, the cell inherits the table padding.</dd>
 <dd>optional link, either an URL or an integer returned by <code>FPDF.add_link</code>, defining an internal link to a page</dd>
 <dt><strong><code>border</code></strong> :&ensp;<code><a title="fpdf.enums.CellBordersLayout" href="enums.html#fpdf.enums.CellBordersLayout">CellBordersLayout</a></code></dt>
 <dd>optional cell borders, defaults to <code>CellBordersLayout.INHERIT</code></dd>
+<dt><strong><code>rotate</code></strong> :&ensp;<code>int</code></dt>
+<dd>optional rotation of the text, in degrees: <code>90</code> to read it from bottom to top,
+<code>-90</code> from top to bottom. The row height grows with the length of the text,
+that is only broken into several lines on explicit newlines. Defaults to 0.</dd>
 </dl></div>
 </dd>
 <dt id="fpdf.table.Row.convert_spans"><code class="name flex">
@@ -947,7 +1044,7 @@ If omitted, the cell inherits the table padding.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/9d423111251edfdd67dfdbe75c08c944e334dcfd/fpdf/table.py#L834-L875" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e71d10a0f17a859edaa10ee0db3cedb88c80bb90/fpdf/table.py#L1021-L1062" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def convert_spans(
     self, active_rowspans: dict[int, int]
@@ -1004,7 +1101,7 @@ If omitted, the cell inherits the table padding.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/9d423111251edfdd67dfdbe75c08c944e334dcfd/fpdf/table.py#L986-L993" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e71d10a0f17a859edaa10ee0db3cedb88c80bb90/fpdf/table.py#L1188-L1195" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class RowLayoutInfo:
@@ -1044,7 +1141,7 @@ class RowLayoutInfo:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/9d423111251edfdd67dfdbe75c08c944e334dcfd/fpdf/table.py#L996-L1004" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e71d10a0f17a859edaa10ee0db3cedb88c80bb90/fpdf/table.py#L1198-L1206" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class RowSpanLayoutInfo:
@@ -1085,7 +1182,7 @@ class RowSpanLayoutInfo:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/9d423111251edfdd67dfdbe75c08c944e334dcfd/fpdf/table.py#L1003-L1004" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e71d10a0f17a859edaa10ee0db3cedb88c80bb90/fpdf/table.py#L1205-L1206" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def row_range(self) -&gt; range:
     return range(self.start, self.start + self.length)</code></pre>
@@ -1102,7 +1199,7 @@ class RowSpanLayoutInfo:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/9d423111251edfdd67dfdbe75c08c944e334dcfd/fpdf/table.py#L38-L806" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e71d10a0f17a859edaa10ee0db3cedb88c80bb90/fpdf/table.py#L38-L993" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Table:
     &#34;&#34;&#34;
@@ -1357,7 +1454,13 @@ class RowSpanLayoutInfo:
                 cell_x_positions.append(xx)
 
         # Process any rowspans
-        rows_info = list(self._compute_rows_info())
+        try:
+            rows_info = list(self._compute_rows_info())
+        except FPDFException:
+            # Restoring original position on page:
+            self._fpdf.x, self._fpdf.y = prev_x, prev_y
+            self._fpdf.l_margin = prev_l_margin
+            raise
 
         # actually render the cells
         repeat_headings = (
@@ -1644,7 +1747,19 @@ class RowSpanLayoutInfo:
 
         # render text
 
-        if cell.text:
+        if cell.text and cell.rotate:
+            assert style is not None
+            cell_height = self._render_rotated_text(
+                cell,
+                style=style,
+                align=Align.coerce(text_align),
+                v_align=VAlign.coerce(v_align),
+                padding=padding,
+                line_height=row_height,
+                col_width=col_width,
+                cell_height=cell_height,
+            )
+        elif cell.text:
             dy: float = 0
 
             if cell_height is not None:
@@ -1686,6 +1801,175 @@ class RowSpanLayoutInfo:
         do_pagebreak: bool = page_break_text or page_break_image
         assert cell_height is not None
         return do_pagebreak, img_height, cell_height
+
+    def _render_rotated_text(
+        self,
+        cell: &#34;Cell&#34;,
+        *,
+        style: FontFace,
+        align: Align,
+        v_align: VAlign,
+        padding: Padding,
+        line_height: float,
+        col_width: float,
+        cell_height: Optional[float],
+    ) -&gt; float:
+        &#34;&#34;&#34;
+        Render the text of a cell rotated by 90 or -90 degrees, from the current position,
+        that must be the top-left corner of the cell.
+        If `cell_height` is `None`, nothing is rendered.
+
+        Returns: the height required by the cell, including its padding.
+        &#34;&#34;&#34;
+        pdf = self._fpdf
+        x, y = pdf.x, pdf.y
+        # pylint: disable=protected-access
+        with pdf.use_font_face(style):
+            # The lines of text follow the height of the cell, and are only broken on &#34;\n&#34;:
+            # it is the length of the longest one that defines the height required.
+            prev_font, prev_font_style = pdf.current_font, pdf.font_style
+            prev_underline = pdf.underline
+            text_lines, offsets, bullets = (
+                pdf._break_text_into_lines(  # pyright: ignore[reportPrivateUsage]
+                    pdf.normalize_text(cell.text).replace(&#34;\r&#34;, &#34;&#34;),
+                    width=math.inf,
+                    clearance_margins=[],
+                    align=Align.L,
+                    markdown=self._markdown,
+                    print_sh=False,
+                    wrapmode=self._wrapmode,
+                )
+            )
+            if self._markdown:
+                pdf._set_font_style(  # pyright: ignore[reportPrivateUsage]
+                    prev_font_style
+                )
+                pdf.current_font = prev_font
+                pdf.underline = prev_underline
+            line_lengths = [
+                line.text_width + (offsets[k] if offsets else 0)
+                for k, line in enumerate(text_lines)
+            ]
+            # It can be negative, with a negative .char_spacing:
+            text_length = max(line_lengths + [0])
+            # Same rule as in FPDF.multi_cell(), but on the 4 sides:
+            # .c_margin only applies without padding
+            top = padding.top or pdf.c_margin
+            right = padding.right or pdf.c_margin
+            bottom = padding.bottom or pdf.c_margin
+            left = padding.left or pdf.c_margin
+            required_height = top + text_length + bottom
+
+            # Horizontal position of the block of text, whose lines are stacked
+            # from left to right, or from right to left:
+            text_width = (len(text_lines) - 1) * line_height + pdf.font_size
+            free_width = col_width - left - right - text_width
+            if FloatTolerance.less_than(free_width, 0):
+                raise FPDFException(
+                    &#34;Not enough horizontal space to render the lines of a rotated text&#34;
+                )
+            if cell_height is None:
+                return required_height
+            text_x = x + left
+            if align in (Align.C, Align.X):
+                text_x += free_width / 2
+            elif align == Align.R:
+                text_x += free_width
+            # A line can be higher than its text, which is centered in it:
+            block_x = text_x - (line_height - pdf.font_size) / 2
+            block_width = len(text_lines) * line_height
+
+            # Vertical position of the block of text:
+            free_height = cell_height - required_height
+            block_y = y + top
+            if v_align == VAlign.M:
+                block_y += free_height / 2
+            elif v_align == VAlign.B:
+                block_y += free_height
+
+            if cell.link:
+                # Clickable areas are not affected by FPDF.rotation()
+                pdf.link(
+                    text_x,
+                    block_y,
+                    text_width,
+                    text_length,
+                    cell.link,
+                )
+
+            # In the rotated frame, the text starts at the bottom of the block for 90 degrees,
+            # and at its top for -90 degrees, so .v_align defines the alignment of the lines:
+            if cell.rotate &gt; 0:
+                origin_x, origin_y = block_x, block_y + text_length
+                aligned_at_start, aligned_at_end = VAlign.B, VAlign.T
+            else:
+                origin_x, origin_y = block_x + block_width, block_y
+                aligned_at_start, aligned_at_end = VAlign.T, VAlign.B
+            # The row is already known to fit on the page, but not the text before its rotation:
+            prev_page_break_trigger = pdf.page_break_trigger
+            pdf.page_break_trigger = math.inf
+            # Local contexts are safe here in an unbreakable() block,
+            # as it only replays Table.render():
+            prev_in_unbreakable = (
+                pdf._in_unbreakable  # pyright: ignore[reportPrivateUsage]
+            )
+            pdf._in_unbreakable = False  # pyright: ignore[reportPrivateUsage]
+            record_quad_points = (
+                pdf._record_text_quad_points  # pyright: ignore[reportPrivateUsage]
+            )
+            pdf._record_text_quad_points = False  # pyright: ignore[reportPrivateUsage]
+            try:
+                with pdf.rotation(cell.rotate, x=origin_x, y=origin_y):
+                    for k, text_line in enumerate(text_lines):
+                        line_x = origin_x
+                        # Markdown lists are not aligned, to keep the bullets next to their items:
+                        if v_align == aligned_at_end and not offsets:
+                            line_x += text_length - line_lengths[k]
+                        elif v_align != aligned_at_start and not offsets:
+                            line_x += (text_length - line_lengths[k]) / 2
+                        if record_quad_points:
+                            # The areas highlighted are not affected by FPDF.rotation() either:
+                            line_y = origin_y + line_x - origin_x
+                            line_center = origin_x + (k + 0.5) * line_height
+                            if cell.rotate &gt; 0:
+                                line_y = origin_y - (line_x - origin_x)
+                                line_y -= line_lengths[k]
+                            else:
+                                line_center = origin_x - (k + 0.5) * line_height
+                            pdf._add_quad_points(  # pyright: ignore[reportPrivateUsage]
+                                line_center - pdf.font_size / 2,
+                                line_y,
+                                pdf.font_size,
+                                line_lengths[k],
+                                rotate=cell.rotate,
+                            )
+                        # .c_margin is added when rendering the marker &amp; the line of text.
+                        # Not using .set_xy(), as negative values would have another meaning:
+                        line_x -= pdf.c_margin
+                        pdf.x, pdf.y = line_x, origin_y + k * line_height
+                        if offsets:
+                            if bullets[k]:
+                                pdf.cell(
+                                    w=offsets[k],
+                                    h=line_height,
+                                    text=&#34; • &#34; if pdf.is_ttf_font else &#34; - &#34;,
+                                )
+                            pdf.x = line_x + offsets[k]
+                        pdf._render_styled_text_line(  # pyright: ignore[reportPrivateUsage]
+                            text_line._replace(max_width=text_line.text_width),
+                            h=line_height,
+                            prevent_font_change=self._markdown,
+                        )
+            finally:
+                pdf.page_break_trigger = prev_page_break_trigger
+                pdf._record_text_quad_points = (  # pyright: ignore[reportPrivateUsage]
+                    record_quad_points
+                )
+                pdf._in_unbreakable = (  # pyright: ignore[reportPrivateUsage]
+                    prev_in_unbreakable
+                )
+        pdf.set_xy(x, y)
+        return required_height
 
     def _get_col_width(self, i: int, j: int, colspan: int = 1) -&gt; float:
         &#34;&#34;&#34;Gets width of a column in a table, this excludes the outer gutter (outside the table) but includes the inner gutter
@@ -1943,7 +2227,7 @@ first_row_as_headings is used in case num_heading_rows is 1.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/9d423111251edfdd67dfdbe75c08c944e334dcfd/fpdf/table.py#L206-L362" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e71d10a0f17a859edaa10ee0db3cedb88c80bb90/fpdf/table.py#L206-L368" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render(self) -&gt; None:
     &#34;This is an internal method called by `fpdf.FPDF.table()` once the table is finished&#34;
@@ -2030,7 +2314,13 @@ first_row_as_headings is used in case num_heading_rows is 1.</dd>
             cell_x_positions.append(xx)
 
     # Process any rowspans
-    rows_info = list(self._compute_rows_info())
+    try:
+        rows_info = list(self._compute_rows_info())
+    except FPDFException:
+        # Restoring original position on page:
+        self._fpdf.x, self._fpdf.y = prev_x, prev_y
+        self._fpdf.l_margin = prev_l_margin
+        raise
 
     # actually render the cells
     repeat_headings = (
@@ -2112,7 +2402,7 @@ first_row_as_headings is used in case num_heading_rows is 1.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/9d423111251edfdd67dfdbe75c08c944e334dcfd/fpdf/table.py#L187-L204" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e71d10a0f17a859edaa10ee0db3cedb88c80bb90/fpdf/table.py#L187-L204" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def row(
     self,
@@ -2167,6 +2457,7 @@ first_row_as_headings is used in case num_heading_rows is 1.</dd>
 <li><code><a title="fpdf.table.Cell.img_fill_width" href="#fpdf.table.Cell.img_fill_width">img_fill_width</a></code></li>
 <li><code><a title="fpdf.table.Cell.link" href="#fpdf.table.Cell.link">link</a></code></li>
 <li><code><a title="fpdf.table.Cell.padding" href="#fpdf.table.Cell.padding">padding</a></code></li>
+<li><code><a title="fpdf.table.Cell.rotate" href="#fpdf.table.Cell.rotate">rotate</a></code></li>
 <li><code><a title="fpdf.table.Cell.rowspan" href="#fpdf.table.Cell.rowspan">rowspan</a></code></li>
 <li><code><a title="fpdf.table.Cell.style" href="#fpdf.table.Cell.style">style</a></code></li>
 <li><code><a title="fpdf.table.Cell.text" href="#fpdf.table.Cell.text">text</a></code></li>
