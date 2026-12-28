@@ -191,6 +191,16 @@ def test_table_padding_per_cell(tmp_path):
     assert_pdf_equal(pdf, HERE / "table_padding_per_cell.pdf", tmp_path)
 
 
+def test_zero_cell_padding_overrides_table_padding():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Times", size=12)
+    start_y = pdf.get_y()
+    with pdf.table(first_row_as_headings=False, line_height=10, padding=2) as table:
+        table.row().cell("No padding", padding=0)
+    assert pdf.get_y() - start_y == pytest.approx(10)
+
+
 def test_table_valign_per_row(tmp_path):
     pdf = FPDF()
     pdf.add_page()
