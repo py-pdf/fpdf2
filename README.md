@@ -442,6 +442,7 @@ This library could only exist thanks to the dedication of many volunteers around
     <tr>
       <td align="center" valign="top" width="14.28%"><a href="http://temanbatin.com"><img src="https://avatars.githubusercontent.com/u/28510304?v=4&size=100" width="100px" height="100px" alt="Nusa Ardi Wiranata"/><br /><sub><b>Nusa Ardi Wiranata</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=nusaardi" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/baimocn"><img src="https://avatars.githubusercontent.com/u/268815273?v=4&size=100" width="100px" height="100px" alt="baimo"/><br /><sub><b>baimo</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=baimocn" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/yuanyuanyuan430"><img src="https://avatars.githubusercontent.com/u/212212071?v=4&size=100" width="100px" height="100px" alt="cliff"/><br /><sub><b>cliff</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=yuanyuanyuan430" title="Code">💻</a></td>
     </tr>
   </tbody>
 </table>
