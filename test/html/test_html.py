@@ -2235,3 +2235,22 @@ def test_html_invalid_color_attribute_is_ignored(caplog, html, plain):
         outputs.append(bytes(pdf.output()))
     assert "Ignoring invalid CSS color" in caplog.text
     assert outputs[0] == outputs[1]
+
+
+@pytest.mark.parametrize(
+    "html, expected",
+    [
+        ("I love R&D", "I love R&D"),
+        ("<p>Terms</p>Q&A", "Terms\nQ&A"),
+        ("<b>AT&T", "AT&T"),
+        ("Fish &", "Fish &"),
+        ("2026 &copy", "2026 ©"),
+    ],
+)
+def test_html_ampersand_in_last_word(html, expected):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica")
+    pdf.write_html(html)
+    page = PdfReader(BytesIO(pdf.output())).pages[0]
+    assert page.extract_text() == expected  # pylint: disable=no-member
