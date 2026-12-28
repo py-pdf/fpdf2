@@ -207,6 +207,21 @@ def test_html_strikethrough(tmp_path):
     assert_pdf_equal(pdf, HERE / "html_strikethrough.pdf", tmp_path)
 
 
+def test_html_strikethrough_ends_with_del_end_tag(tmp_path):
+    "<del> is rendered like <s>: the text after its end tag is not struck through"
+    html = (
+        "<{tag}>old</{tag}> price"
+        "<p>some <b><{tag}>old</{tag}> bold</b> text</p>"
+        "<ul><li><{tag}>done</{tag}> item</li></ul>"
+        "last line"
+    )
+    pdf_del, pdf_s = FPDF(), FPDF()
+    for pdf, tag in ((pdf_del, "del"), (pdf_s, "s")):
+        pdf.add_page()
+        pdf.write_html(html.format(tag=tag))
+    assert_pdf_equal(pdf_del, pdf_s, tmp_path)
+
+
 def test_html_text_decoration_with_several_font_sizes(tmp_path):
     "Underlines, strikethroughs & link areas follow the size of their own text"
     pdf = FPDF()

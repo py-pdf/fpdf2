@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from fpdf import FPDF, FPDFException
-from fpdf.enums import MethodReturnValue, YPos
+from fpdf.enums import MethodReturnValue, XPos, YPos
 
 from test.conftest import assert_pdf_equal, LOREM_IPSUM, assert_same_file
 
@@ -401,6 +401,35 @@ def test_multi_cell_trailing_nl(tmp_path):  # issue #455
     pdf.multi_cell(200, text="".join(lines))
     pdf.cell(text="end_mc")
     assert_pdf_equal(pdf, HERE / "multi_cell_trailing_nl.pdf", tmp_path)
+
+
+@pytest.mark.parametrize("new_y", ["NEXT", "LAST"])
+@pytest.mark.parametrize("padding", [0, (1, 2, 3, 4)])
+@pytest.mark.parametrize("new_x", [x for x in XPos if x != XPos.RIGHT])
+def test_multi_cell_trailing_nl_keeps_new_x(new_x, padding, new_y):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Times", size=16)
+    pdf.set_xy(60, 40)
+    pdf.multi_cell(50, 7, "Hello", padding=padding, new_x=new_x, new_y=new_y)
+    expected_x, expected_y = pdf.x, pdf.y + 7
+    pdf.set_xy(60, 40)
+    pdf.multi_cell(50, 7, "Hello\n", padding=padding, new_x=new_x, new_y=new_y)
+    assert pdf.x == pytest.approx(expected_x)
+    assert pdf.y == pytest.approx(expected_y)
+
+
+@pytest.mark.parametrize(
+    "text", ["Hello", "Hello\n", "Hello\n\n", "Hello\nworld\n", "\n"]
+)
+def test_multi_cell_height_includes_trailing_nl(text):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Times", size=16)
+    expected_height = pdf.multi_cell(50, 7, text, dry_run=True, output="HEIGHT")
+    assert pdf.y == pdf.t_margin
+    assert pdf.multi_cell(50, 7, text, output="HEIGHT") == expected_height
+    assert pdf.y - pdf.t_margin == pytest.approx(expected_height)
 
 
 def test_multi_cell_font_stretching(tmp_path):  # issue #478

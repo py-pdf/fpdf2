@@ -31,6 +31,7 @@ from .util import trim_trailing_zeros
 
 if TYPE_CHECKING:
     from .encryption import StandardSecurityHandler
+    from .output import PDFOptionalContentGroup
 
 # cf. https://docs.verapdf.org/validation/pdfa-part1/#rule-653-2
 DEFAULT_ANNOT_FLAGS = (AnnotationFlag.PRINT,)
@@ -118,6 +119,16 @@ class AnnotationMixin:
         self.a_p = None
         self._appearance_stream = appearance_stream
         self._appearance_bbox = (width, height)
+        # Optional Content Group (/OC <ref>): filled in at output time when the
+        # annotation was created inside a presentation_step() context.
+        self.o_c: Optional["PDFOptionalContentGroup"] = None
+        self._ocg_name: Optional[str] = None
+
+    def optional_content_group(self) -> Optional[str]:
+        return self._ocg_name
+
+    def set_optional_content_group(self, name: Optional[str]) -> None:
+        self._ocg_name = name
 
 
 class PDFAnnotation(AnnotationMixin, PDFObject):
@@ -152,6 +163,8 @@ class AnnotationDict(AnnotationMixin):
         "a_p",
         "_appearance_stream",
         "_appearance_bbox",
+        "o_c",
+        "_ocg_name",
     )
 
     def serialize(
