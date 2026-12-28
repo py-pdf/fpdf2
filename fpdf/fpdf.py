@@ -545,7 +545,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         self,
         owner_password: str,
         user_password: Optional[str] = None,
-        encryption_method: EncryptionMethod = EncryptionMethod.RC4,
+        encryption_method: EncryptionMethod | str = EncryptionMethod.RC4,
         permissions: int = AccessPermission.all(),
         encrypt_metadata: bool = False,
     ) -> None:
@@ -6335,7 +6335,11 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 x = box_x
 
         _, _, path = svg.transform_to_rect_viewport(
-            scale=1, width=w, height=h, ignore_svg_top_attrs=True
+            scale=1,
+            width=w,
+            height=h,
+            ignore_svg_top_attrs=True,
+            points_per_unit=self.k,
         )
         assert path.transform is not None
         path.transform = path.transform @ Transform.translation(x, y)
