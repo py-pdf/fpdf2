@@ -326,6 +326,15 @@ def test_bidi_sentinel_exhaustion_without_alias_in_text(alias):
     assert paragraph.get_reordered_string() == text
 
 
+def test_bidi_long_neutral_run():
+    # A long run of neutral characters used to overflow the stack in
+    # resolve_neutral_types() (issue #2322).
+    text = "a" + " " * 3000 + "b"
+    paragraph = BidiParagraph(text=text)
+    assert paragraph.get_bidi_fragments() == ((text, TextDirection.LTR),)
+    assert paragraph.get_reordered_string() == text
+
+
 def test_bidi_alias_with_one_unused_sentinel():
     existing = "".join(BidiParagraph.SENTINEL_CANDIDATES[:-1])
     paragraph = BidiParagraph(text=f"אבג 10/{{nb}} {existing} דהו", alias="{nb}")
