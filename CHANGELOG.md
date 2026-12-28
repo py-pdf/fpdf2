@@ -202,6 +202,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * text is now filled again after setting [`FPDF.text_mode`](https://py-pdf.github.io/fpdf2/TextStyling.html#text_mode) back to `FILL`, instead of being drawn with the previous text mode
 * [`FPDF.local_context()`](https://py-pdf.github.io/fpdf2/fpdf/fpdf.html#fpdf.fpdf.FPDF.local_context) now applies the `char_spacing` and `font_stretching` settings, that it accepted but ignored. Both are also kept in a local context after an automatic page break
 ### Changed
+* `TableOfContents` renders about three times faster: the dots between a title and its page number are no longer added and measured one by one. It also no longer hangs with a font whose dot has no width - thanks to @ItsLimitlezz
 * `FPDF.multi_cell()`, `FPDF.write()`, `FPDF.write_html()` and text regions lay out text faster (about twice as fast for plain paragraphs): line breaking no longer measures the whole current line again for every character it adds, unless text shaping is enabled - thanks to @felipe1fan
 * `FPDF.write_html()` is a lot faster for long documents, 2 s instead of 30 s for 4000 paragraphs: it no longer goes through all the previous paragraphs again for every new one - thanks to @ItsLimitlezz
 
