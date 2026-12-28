@@ -794,3 +794,12 @@ def test_tcols_text_decoration_next_to_another_font_size(style, other_size):
         return float(y) - baseline, float(thickness)
 
     assert decoration(other_size) == pytest.approx(decoration(12), abs=0.02)
+
+
+def test_text_columns_zero_gutter():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica", size=12)
+    with pdf.text_columns(ncols=2, gutter=0) as columns:
+        first, second = columns._cols  # pylint: disable=protected-access
+    assert first.right == second.left
