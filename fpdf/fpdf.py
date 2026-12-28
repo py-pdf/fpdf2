@@ -6050,7 +6050,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             img=img,
             img_fill_width=img_fill_width,
             ncols=ncols,
-            gutter=gutter or 10,
+            gutter=10 if gutter is None else gutter,
             balance=balance,
             text_align=text_align,
             line_height=line_height,
