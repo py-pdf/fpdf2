@@ -1846,7 +1846,12 @@ def _scale_units(
                     if isinstance(tag_style.l_margin, (int, float))
                     else tag_style.l_margin
                 ),
-                b_margin=tag_style.b_margin * conversion_factor,
+                # the b_margin of a heading is a multiple of its font size, not a length
+                b_margin=(
+                    tag_style.b_margin
+                    if tag_name in HEADING_TAGS
+                    else tag_style.b_margin * conversion_factor
+                ),
             )
         else:
             out_tag_styles[tag_name] = tag_style
