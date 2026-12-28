@@ -15,7 +15,7 @@ pdf.output("code39.pdf")
 
 Output preview:
 
-![](code39.png)
+![Code 39 barcode encoding "*fpdf2*"](code39.png)
 
 
 ## Interleaved 2 of 5 ##
@@ -33,7 +33,7 @@ pdf.output("interleaved2of5.pdf")
 
 Output preview:
 
-![](interleaved2of5.png)
+![Interleaved 2 of 5 barcode encoding "1337"](interleaved2of5.png)
 
 
 ## PDF-417 ##
@@ -54,7 +54,7 @@ pdf.output("pdf417.pdf")
 
 Output preview:
 
-![](pdf417.png)
+![PDF-417 barcode encoding a Lorem ipsum paragraph](pdf417.png)
 
 ## QRCode ##
 
@@ -91,7 +91,7 @@ Output preview:
 {% include "../tutorial/datamatrix_demo.py" %}
 ```
 
-![](datamatrix.png)
+![DataMatrix barcode encoding the placeholder text "Text to be converted to a datamatrix barcode"](datamatrix.png)
 
 ### Extend FPDF with a datamatrix() method ###
 
@@ -126,4 +126,4 @@ that can be installed by running `pip install python-barcode`:
 
 Output Preview:
 
-![](code128_barcode.png)
+![Code 128 barcode encoding "100000902922"](code128_barcode.png)

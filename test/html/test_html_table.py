@@ -1,11 +1,13 @@
+from io import BytesIO
 from pathlib import Path
 
 import pytest
+from pypdf import PdfReader
 
 from fpdf import FPDF, FPDFException, HTML2FPDF, TextStyle
 from fpdf.actions import URIAction
 from fpdf.table import Table
-from test.conftest import assert_pdf_equal
+from test.conftest import EPOCH, assert_pdf_equal
 from test.table.test_table import MULTILINE_TABLE_DATA
 
 HERE = Path(__file__).resolve().parent
@@ -752,3 +754,250 @@ def test_html_table_widths_do_not_shrink_with_cellspacing(monkeypatch):
     )
     assert widths[0] * pdf.k == pytest.approx(200)
     assert sum(widths.values()) + 30 == pytest.approx(pdf.epw)
+
+
+def _cell_texts(monkeypatch, html):
+    "The text of the cells of the single row of a write_html() table"
+    rows = []
+    original_row = Table.row
+
+    def row(self, *args, **kwargs):
+        rows.append(original_row(self, *args, **kwargs))
+        return rows[-1]
+
+    monkeypatch.setattr(Table, "row", row)
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(f"<table><tr>{html}</tr></table>")
+    assert len(rows) == 1
+    return [cell.text for cell in rows[0].cells if hasattr(cell, "text")]
+
+
+@pytest.mark.parametrize(
+    "html, texts",
+    [
+        ("<td>a<br>b</td><td>c</td>", ["a\nb", "c"]),
+        ("<td>a<br/>b<br />c</td>", ["a\nb\nc"]),
+        ("<td>a<br><br>b</td>", ["a\n\nb"]),
+        ("<td><br>a</td>", ["\na"]),
+        ("<td>a<br></td>", ["a"]),
+        ("<th>a<br>b</th>", ["a\nb"]),
+        ("<td><b>a<br>b</b></td>", ["a\nb"]),
+        ('<td colspan="2">a<br>b</td>', ["a\nb"]),
+    ],
+)
+def test_html_table_cell_with_br(monkeypatch, html, texts):
+    "Like browsers, a <br> in a table cell starts a new line of the cell."
+    assert _cell_texts(monkeypatch, html)[: len(texts)] == texts
+
+
+def test_html_table_cell_with_br_renders():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html("<table><tr><td>a<br>b</td></tr></table>")
+    page = PdfReader(BytesIO(pdf.output())).pages[0]
+    text = page.extract_text()  # pylint: disable=no-member
+    assert ["a", "b"] == text.split()
+
+
+@pytest.mark.parametrize(
+    "html, tag",
+    [
+        ("<td><b>a</b><br>b</td>", "br"),
+        ("<td>a<br><b>b</b></td>", "b"),
+    ],
+)
+def test_html_table_cell_with_br_and_another_style(html, tag):
+    "A cell has a single style: text after a <br> with another style is still unsupported."
+    pdf = FPDF()
+    pdf.add_page()
+    with pytest.raises(NotImplementedError) as error:
+        pdf.write_html(f"<table><tr>{html}</tr></table>")
+    assert str(error.value) == (
+        f"Unsupported nested HTML tags inside <td> element: <{tag}>"
+    )
+
+
+@pytest.mark.parametrize(
+    "html, tag",
+    [
+        (
+            '<td><a href="/first">First</a><br><a href="/second">Second</a></td>',
+            "a",
+        ),
+        (
+            '<td><font size="10">First</font><br><font size="20">Second</font></td>',
+            "font",
+        ),
+        (
+            '<td><font color="red">First</font><br><font color="blue">Second</font></td>',
+            "font",
+        ),
+    ],
+)
+def test_html_table_cell_with_br_and_another_link_or_font(html, tag):
+    """
+    A cell has a single link and a single style: text after a <br> in the same tags,
+    but with another link or font, is still unsupported.
+    """
+    pdf = FPDF()
+    pdf.add_page()
+    with pytest.raises(NotImplementedError) as error:
+        pdf.write_html(f"<table><tr>{html}</tr></table>")
+    assert str(error.value) == (
+        f"Unsupported nested HTML tags inside <td> element: <{tag}>"
+    )
+
+
+@pytest.mark.parametrize(
+    "html, texts",
+    [
+        (
+            '<td><a href="/first">First</a><br><a href="/first">Second</a></td>',
+            ["First\nSecond"],
+        ),
+        (
+            '<td><font size="10">First</font><br><font size="10">Second</font></td>',
+            ["First\nSecond"],
+        ),
+    ],
+)
+def test_html_table_cell_with_br_and_the_same_link_or_font(monkeypatch, html, texts):
+    "Text after a <br> with the same link and style goes on in the same cell."
+    assert _cell_texts(monkeypatch, html)[: len(texts)] == texts
+
+
+@pytest.mark.parametrize(
+    ("html", "text"),
+    [
+        ("<td>a<!-- note -->b</td>", "<td>ab</td>"),
+        ("<td>a <!-- note --> b</td>", "<td>a  b</td>"),
+        ("<td> a<!-- x --> <!-- y -->b <!-- z --></td>", "<td>a b</td>"),
+        ("<th>Total<!-- 2026 --> (EUR)</th>", "<th>Total (EUR)</th>"),
+        ("<td>A\n<!-- note -->B</td>", "<td>A\nB</td>"),
+        ("<td>A<!-- note -->\nB</td>", "<td>A\nB</td>"),
+        ("<td>A<!-- x -->\n<!-- y -->B</td>", "<td>A\nB</td>"),
+    ],
+)
+def test_html_table_cell_text_split_by_a_comment(html, text, tmp_path):
+    "Like browsers, a comment in the text of a cell is not shown and the text goes on."
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(f"<table><tr>{html}<td>next</td></tr></table>")
+    expected = FPDF()
+    expected.add_page()
+    expected.write_html(f"<table><tr>{text}<td>next</td></tr></table>")
+    assert_pdf_equal(pdf, expected, tmp_path)
+
+
+@pytest.mark.parametrize(
+    "html_without_cell_end_tags",
+    (
+        "<table><tr><th>A<th>B</tr><tr><td><td>d</tr></table><p>after</p>",
+        "<table><tr><th>A<th>B<tr><td><td>d</table><p>after</p>",
+        "<table><tr><th>A</th><th>B</tr><tr><td></td><td>d</table><p>after</p>",
+    ),
+)
+def test_html_table_without_cell_end_tags(html_without_cell_end_tags, caplog):
+    # like in browsers, the end tag of a <td> or <th> is optional: a cell ends at the
+    # start of the next cell or row, or at the end of its row or table. An empty cell
+    # without its end tag was dropped, and text after the table failed with IndexError.
+    def render(html_text):
+        pdf = FPDF()
+        pdf.set_creation_date(EPOCH)
+        pdf.add_page()
+        pdf.write_html(html_text)
+        return bytes(pdf.output())
+
+    assert render(html_without_cell_end_tags) == render(
+        "<table><tr><th>A</th><th>B</th></tr><tr><td></td><td>d</td></tr></table>"
+        "<p>after</p>"
+    )
+    assert "end tag" not in caplog.text
+
+
+def test_html_table_thead_with_two_rows_and_rowspan(tmp_path):
+    "Like browsers, every row of a <thead> is a heading row, repeated on each page."
+    rows = "".join(
+        f"<tr><td>Region {i}</td><td>{i}</td><td>{2 * i}</td></tr>" for i in range(60)
+    )
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(f"""<table border="1">
+  <thead>
+    <tr><th rowspan="2">Region</th><th colspan="2">2026</th></tr>
+    <tr><th>Q1</th><th>Q2</th></tr>
+  </thead>
+  <tbody>{rows}</tbody>
+</table>""")
+    assert pdf.pages_count == 2
+    assert_pdf_equal(pdf, HERE / "html_table_thead_with_two_rows.pdf", tmp_path)
+
+
+def test_html_table_thead_with_one_row_is_unchanged(tmp_path):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(
+        "<table><thead><tr><th>a</th><th>b</th></tr></thead>"
+        "<tbody><tr><td>1</td><td>2</td></tr></tbody></table>"
+    )
+    expected = FPDF()
+    expected.add_page()
+    expected.write_html(
+        "<table><tr><th>a</th><th>b</th></tr><tr><td>1</td><td>2</td></tr></table>"
+    )
+    assert_pdf_equal(pdf, expected, tmp_path)
+
+
+def test_html_table_thead_starting_with_a_td_keeps_its_heading_rows(tmp_path):
+    "An explicit <thead> sets the heading rows, even if its first cell is a <td>."
+    rows = "".join(f"<tr><td>Region {i}</td><td>{i}</td></tr>" for i in range(60))
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(f"""<table border="1">
+  <thead>
+    <tr><td>Sales</td><th>2026</th></tr>
+    <tr><th>Region</th><th>Q1</th></tr>
+  </thead>
+  <tbody>{rows}</tbody>
+</table>""")
+    assert pdf.pages_count == 2
+    assert_pdf_equal(pdf, HERE / "html_table_thead_starting_with_a_td.pdf", tmp_path)
+
+
+def test_html_table_thead_with_cellspacing_on_several_pages(tmp_path):
+    "Repeated heading rows keep the same cellspacing between them as on the 1st page."
+    rows = "".join(
+        f"<tr><td>Region {i}</td><td>{i}</td><td>{2 * i}</td></tr>" for i in range(25)
+    )
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(f"""<table border="1" cellspacing="12">
+  <thead>
+    <tr><th rowspan="2">Region</th><th colspan="2">2026</th></tr>
+    <tr><th>Q1</th><th>Q2</th></tr>
+  </thead>
+  <tbody>{rows}</tbody>
+</table>""")
+    assert pdf.pages_count == 2
+    assert_pdf_equal(
+        pdf, HERE / "html_table_thead_with_cellspacing_on_several_pages.pdf", tmp_path
+    )
+
+
+@pytest.mark.parametrize("next_section", ["tbody", "tfoot"])
+def test_html_table_thead_without_end_tag(next_section, tmp_path):
+    "</thead> can be omitted before <tbody> or <tfoot>: only the <thead> rows repeat."
+    rows = "".join(f"<tr><td>Region {i}</td><td>{i}</td></tr>" for i in range(60))
+    html = (
+        "<table><thead><tr><th>Region</th><th>Value</th></tr>{}"
+        f"<{next_section}>{rows}</{next_section}></table>"
+    )
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(html.format(""))
+    assert pdf.pages_count == 2
+    expected = FPDF()
+    expected.add_page()
+    expected.write_html(html.format("</thead>"))
+    assert_pdf_equal(pdf, expected, tmp_path)

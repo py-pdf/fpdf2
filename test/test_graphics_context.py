@@ -393,3 +393,22 @@ def test_local_context_font_size_and_header_footer(tmp_path):  # issue 1204
     assert_pdf_equal(
         pdf, HERE / "local_context_font_size_and_header_footer.pdf", tmp_path
     )
+
+
+@pytest.mark.parametrize(
+    "setting, value, operator",
+    [("char_spacing", 3, "3.00 Tc"), ("font_stretching", 50, "50.00 Tz")],
+)
+def test_local_context_text_spacing(setting, value, operator):
+    pdf = FPDF()
+    pdf.set_font("helvetica", size=12)
+    pdf.add_page()
+    with pdf.local_context(**{setting: value}):
+        pdf.multi_cell(w=0, text="\n".join(f"Line {i + 1}" for i in range(100)))
+    pdf.cell(text="After")
+    assert pdf.pages_count == 2
+    for page in pdf.pages.values():
+        # The setting must also be restored after a page break
+        context = page.contents.decode().partition("q\n")[2].partition("Q\n")[0]
+        assert operator in context.partition("(Line")[0]
+    assert getattr(pdf, setting) == getattr(FPDF(), setting)

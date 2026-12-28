@@ -96,6 +96,21 @@ TRANSFORM_GETTER = re.compile(
     r"(matrix|rotate|scale|scaleX|scaleY|skew|skewX|skewY|translate|translateX|translateY)\(([^()]*)\)"
 )
 
+# Two numbers of a transform need nothing between them before a sign or a second
+# decimal point, as in "translate(10-5)" or "scale(.5.6.7)". A number is matched
+# whole, with its exponent and unit. A sign that follows it is taken to separate the
+# two; a decimal point is only looked at, because it starts the next number.
+_ADJACENT_NUMBERS_RE = re.compile(
+    r"([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?(?:[a-z]+|%)?)(?:([+-])|(?=(\.)))?",
+    re.IGNORECASE,
+)
+
+
+def _separate_numbers(match: re.Match[str]) -> str:
+    number, sign, point = match.groups()
+    return f"{number} {sign or ''}" if sign or point else number
+
+
 # One coordinate of a points attribute, with the whitespace and comma that may follow it
 COORDINATE_RE = re.compile(r"\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*,?")
 CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
@@ -347,6 +362,20 @@ def _overrides(earlier: str, later: str) -> bool:
     return not (_split_important(earlier)[1] and not _split_important(later)[1])
 
 
+_CLIP_RULE_VALUES = ("nonzero", "evenodd", "inherit", "initial", "unset", "revert")
+
+
+def _is_invalid_declaration(key: str, value: str) -> bool:
+    """
+    Whether a declaration is discarded as CSS does with an invalid value, so that it
+    does not replace an earlier one. Only clip-rule is checked here.
+    """
+    if key != "clip-rule":
+        return False
+    value = _split_important(value)[0].strip().lower()
+    return value not in _CLIP_RULE_VALUES and "var(" not in value
+
+
 def _parse_css_declarations(style: str) -> dict[str, str]:
     """
     The declarations of a style attribute or CSS rule, with their "!important" flags.
@@ -356,6 +385,8 @@ def _parse_css_declarations(style: str) -> dict[str, str]:
     declarations: dict[str, str] = {}
     for declaration in style.split(";"):
         for key, value in html.parse_css_style(declaration).items():
+            if _is_invalid_declaration(key, value):
+                continue
             if key not in declarations or _overrides(declarations[key], value):
                 declarations[key] = value
     return declarations
@@ -425,6 +456,8 @@ class SymbolInfo(NamedTuple):
     viewbox: tuple[float, float, float, float]
     width: Optional[float]
     height: Optional[float]
+    preserve_aspect_ratio: str = "xMidYMid meet"
+    overflow: str = "hidden"
 
 
 @force_nodocument
@@ -453,13 +486,11 @@ def parse_viewbox(viewbox: str) -> tuple[float, float, float, float]:
 def resolve_angle(angle_str: str, default_unit: str = "deg") -> float:
     """Convert an angle value to our canonical angle unit, radians"""
     m = unit_splitter.match(angle_str)
-    value: str | float
-    if m is not None:
-        value, unit = m.groups()
-    else:
-        value = angle_str
-    if not unit:  # pyright: ignore[reportPossiblyUnboundVariable]
-        unit = default_unit
+    if m is None:
+        raise ValueError(f"Unable to parse '{angle_str}' as an angle")
+    value, unit = m.groups()
+    # units are ASCII case-insensitive in CSS: 45DEG is 45deg
+    unit = (unit or default_unit).lower()
 
     try:
         return float(value) * angle_units[unit]
@@ -541,9 +572,12 @@ def _comma_rgb_color(lowered: str) -> DeviceRGB | DeviceGray:
     if len(channels) == 4 and not re.fullmatch(r"[+-]?\d+", channels[3].strip()):
         return _css_rgb_color(lowered)
     # and its R, G and B are integers or percentages: other numbers, such as
-    # rgb(0.8, 127.5, 14.2), are those of CSS Color 4
+    # rgb(0.8, 127.5, 14.2), are those of CSS Color 4, and so are the values
+    # that are out of range, rgb(300, 0, 0), which CSS clamps
     if any(
-        not re.fullmatch(r"[+-]?\d+%?", channel.strip()) for channel in channels[:3]
+        not re.fullmatch(r"[+-]?\d+%?", channel.strip())
+        or not 0 <= int(channel.strip().rstrip("%")) <= (100 if "%" in channel else 255)
+        for channel in channels[:3]
     ):
         if len(channels) not in (3, 4) or not re.fullmatch(
             r"rgba?\([^()]*\)", re.sub(r"\s+", "", lowered)
@@ -825,6 +859,19 @@ def svg_paint(colorstr: Optional[str]) -> Any:
     return optional(colorstr, svgcolor)
 
 
+# the reference can be quoted, and then it can hold a ")", as in url('a(1).svg#x')
+_URL_PAINT_RE = re.compile(
+    r"""\s*url\(\s*(?:"[^"]*"|'[^']*'|[^)]*)\s*\)\s*(?P<fallback>\S.*)?$""",
+    re.DOTALL,
+)
+
+
+def _url_paint_fallback(value: str) -> Optional[str]:
+    """The fallback paint after a url() reference, such as the blue in "url(#id) blue"."""
+    match = _URL_PAINT_RE.match(value)
+    return match.group("fallback") if match else None
+
+
 @force_nodocument
 def svg_opacity(opacitystr: str) -> Any:
     """A fill-opacity or stroke-opacity, which can be that of the context element."""
@@ -865,6 +912,37 @@ def svg_line_join(joinstr: str) -> str:
     if joinstr.strip().lower() in ("miter-clip", "arcs"):
         return "miter"
     return joinstr
+
+
+# the initial values of the properties of svg_attr_map, which the CSS-wide keyword
+# initial stands for
+_INITIAL_STYLE_VALUES = {
+    "fill": "black",
+    "fill-rule": "nonzero",
+    "fill-opacity": "1",
+    "stroke": "none",
+    "stroke-width": "1",
+    "stroke-dasharray": "none",
+    "stroke-dashoffset": "0",
+    "stroke-linecap": "butt",
+    "stroke-linejoin": "miter",
+    "stroke-miterlimit": "4",
+    "stroke-opacity": "1",
+}
+
+
+def _css_wide_keyword(name: str, value: str) -> str:
+    """
+    The value of a property that the CSS-wide keyword stands for: unset is inherit for
+    the properties of svg_attr_map, which are all inherited, and initial is the
+    initial value of the property. Another value is unchanged.
+    """
+    keyword = value.strip().lower()
+    if keyword == "unset":
+        return "inherit"
+    if keyword == "initial":
+        return _INITIAL_STYLE_VALUES.get(name, value)
+    return value
 
 
 # this is mostly SVG 1.1 stuff. SVG 2 changed some of this and the documentation is much
@@ -946,6 +1024,22 @@ def _resolve_inherited_color(
             style["color"] = parent_color
 
 
+def _own_paint(
+    svg_element: "Element", attr: str, style_map: dict[str, Any]
+) -> Optional[str]:
+    """A paint property set on an element, with unset and initial resolved."""
+    own = _get_attr_or_style(svg_element, attr, style_map)
+    return None if own is None else _css_wide_keyword(attr, own)
+
+
+def _own_paint_is_inherited(
+    svg_element: "Element", attr: str, style_map: dict[str, Any]
+) -> bool:
+    """Whether the fill or stroke of an element is not set, or inherit or unset."""
+    own = _own_paint(svg_element, attr, style_map)
+    return own is None or own.strip().lower() == "inherit"
+
+
 def _with_inherited_current_color(
     style_map: dict[str, Any],
     svg_element: "Element",
@@ -961,7 +1055,7 @@ def _with_inherited_current_color(
         attr: "currentColor"
         for attr in ("fill", "stroke")
         if _is_current_color(inherited_style.get(attr))
-        and _get_attr_or_style(svg_element, attr, style_map) in (None, "inherit")
+        and _own_paint_is_inherited(svg_element, attr, style_map)
     }
     return {**style_map, **inherited_paints} if inherited_paints else style_map
 
@@ -972,11 +1066,14 @@ def apply_styles(
     computed_style: Optional[dict[str, Any]] = None,
     allow_fill_and_stroke: bool = True,
     current_color: Optional[str] = None,
+    font_size: Optional[float] = None,
 ) -> None:
     """
     Apply the known styles from `svg_element` to the pdf path/group `stylable`.
     A fill or stroke of currentColor takes `current_color`, the color property, when
     the SVG sets one; otherwise it is inherited, as from the color set on the FPDF.
+    A stroke-width in em or ex is relative to `font_size` in pt; it is not applied
+    without one.
     """
     if computed_style is not None:
         style = computed_style
@@ -1006,6 +1103,8 @@ def apply_styles(
             if attr_name == "fill-rule" and isinstance(stylable, ClippingPath):
                 continue
             attr_value = declared(attr_name)
+            if isinstance(attr_value, str):
+                attr_value = _css_wide_keyword(attr_name, attr_value)
             if (
                 current_color is not None
                 and attr_name in ("fill", "stroke")
@@ -1013,13 +1112,24 @@ def apply_styles(
                 and attr_value.lower() == "currentcolor"
             ):
                 attr_value = current_color
+            if attr_name == "stroke-width" and isinstance(attr_value, str):
+                width_unit = unit_splitter.fullmatch(attr_value.strip())
+                if width_unit and width_unit.group("unit") in ("em", "ex"):
+                    if font_size is None:
+                        continue
+                    attr_value = f"{_em_length(font_size)(attr_value.strip())}pt"
             if attr_value is not None:
                 setattr(stylable.style, *converter(attr_value))
 
     # handle this separately for now
     opacity_str = declared("opacity")
-    # "inherit" keeps the opacity of the parent, as when the property is not set
-    if opacity_str is not None and opacity_str.strip().lower() != "inherit":
+    # opacity is not inherited, but a child cannot undo the opacity of its parent: so
+    # inherit, unset and initial leave the opacities as when the property is not set
+    if opacity_str is not None and opacity_str.strip().lower() not in (
+        "inherit",
+        "unset",
+        "initial",
+    ):
         # out-of-range values are clamped, as for fill-opacity and stroke-opacity
         opacity = clamp_float(0.0, 1.0)(opacity_str)
         stylable.style.fill_opacity = opacity
@@ -1272,6 +1382,10 @@ def apply_svg_transform_to_user_space_gradients(
                             transform_paint(paint)
 
 
+def _is_hidden_visibility(visibility: Any) -> bool:
+    return str(visibility).strip().lower() in ("hidden", "collapse")
+
+
 def _preserve_ws(style_map: dict[str, Any], tag: "Element") -> bool:
     # CSS ‘white-space’ wins; otherwise XML’s xml:space
     ws = (style_map.get("white-space") or "").strip()
@@ -1392,8 +1506,8 @@ def _resolve_relative_font_size(
     match = unit_splitter.fullmatch(value.strip())
     if keyword in _RELATIVE_FONT_SIZE_KEYWORDS:
         factor, number = _RELATIVE_FONT_SIZE_KEYWORDS[keyword], 1.0
-    elif match is not None and match.group("unit") in ("em", "ex", "%"):
-        factor = {"em": 1.0, "ex": 0.5, "%": 0.01}[match.group("unit")]
+    elif match is not None and match.group("unit").lower() in ("em", "ex", "%"):
+        factor = {"em": 1.0, "ex": 0.5, "%": 0.01}[match.group("unit").lower()]
         number = float(match.group("value"))
     else:
         return
@@ -1421,12 +1535,43 @@ def _resolve_relative_letter_spacing(
             style_map["letter-spacing"] = parent_value
         return
     match = unit_splitter.fullmatch(value.strip())
-    if match is None or match.group("unit") not in ("em", "ex"):
+    if match is None or match.group("unit").lower() not in ("em", "ex"):
         return
-    factor = 0.5 if match.group("unit") == "ex" else 1.0
+    factor = 0.5 if match.group("unit").lower() == "ex" else 1.0
     font_size = style_map.get("font-size")
     size = resolve_length(font_size) if font_size else resolve_length("16px")
     style_map["letter-spacing"] = f"{float(match.group('value')) * factor * size}pt"
+
+
+def _keep_own_stroke_width(
+    element: "Element", local_style: dict[str, Any], style_map: dict[str, Any]
+) -> None:
+    """The stroke-width attribute of an element wins over an inherited width."""
+    value = _normalize_css_value(element.attrib.get("stroke-width"))
+    if (
+        value is not None
+        # only an inherited width can hide the attribute
+        and "stroke-width" in style_map
+        and "stroke-width" not in local_style
+        and value.strip().lower() != "inherit"
+    ):
+        style_map["stroke-width"] = value
+
+
+def _resolve_relative_stroke_width(style_map: dict[str, Any]) -> None:
+    """
+    Make a stroke-width in em or ex absolute, against the font size of the element
+    that sets it, so that descendants inherit the computed width, as in CSS.
+    Call it after _resolve_relative_font_size().
+    """
+    value = style_map.get("stroke-width")
+    if not isinstance(value, str):
+        return
+    match = unit_splitter.fullmatch(value.strip())
+    if match is None or match.group("unit") not in ("em", "ex"):
+        return
+    font_size = _font_size_pt(style_map.get("font-size"))
+    style_map["stroke-width"] = f"{_em_length(font_size)(value.strip())}pt"
 
 
 def _letter_spacing(style: dict[str, Any]) -> float:
@@ -1457,7 +1602,7 @@ def _resolve_root_length(length_str: str, root_tag: "Element") -> float:
 
 def _is_em_length(value: str) -> bool:
     match = unit_splitter.fullmatch(value.strip())
-    return match is not None and match.group("unit") in ("em", "ex")
+    return match is not None and match.group("unit").lower() in ("em", "ex")
 
 
 def _font_size_pt(font_size: Optional[str]) -> float:
@@ -1475,7 +1620,7 @@ def _em_length(font_size_pt: Optional[float] = None) -> Callable[[str], float]:
 
     def resolve(length_str: str) -> float:
         match = unit_splitter.fullmatch(length_str)
-        unit = match.group("unit") if match else None
+        unit = match.group("unit").lower() if match else None
         if match is None or unit not in ("em", "ex"):
             return resolve_length(length_str)
         return float(match.group("value")) * font_size_pt * (0.5 if unit == "ex" else 1)
@@ -1792,12 +1937,14 @@ class ShapeBuilder:
     """A namespace within which methods for converting basic shapes can be looked up."""
 
     @staticmethod
-    def new_path(tag: "Element", clipping_path: bool = False) -> PaintedPath:
+    def new_path(
+        tag: "Element", clipping_path: bool = False, font_size: Optional[float] = None
+    ) -> PaintedPath:
         """Create a new path with the appropriate styles."""
         path = PaintedPath()
         if clipping_path:
             path = ClippingPath()
-        apply_styles(path, tag)
+        apply_styles(path, tag, font_size=font_size)
         return path
 
     @classmethod
@@ -1854,7 +2001,7 @@ class ShapeBuilder:
         if ry > (height / 2):
             ry = height / 2
 
-        path = cls.new_path(tag, clipping_path)
+        path = cls.new_path(tag, clipping_path, font_size)
         path.rectangle(x, y, width, height, rx, ry)
         return path
 
@@ -1871,7 +2018,7 @@ class ShapeBuilder:
         cy = length(tag.attrib.get("cy", "0"))
         r = length(tag.attrib.get("r", "0"))
 
-        path = cls.new_path(tag, clipping_path)
+        path = cls.new_path(tag, clipping_path, font_size)
         if r == 0:
             # 0, the initial value, disables rendering, as for an <ellipse>
             return path
@@ -1893,7 +2040,7 @@ class ShapeBuilder:
         rx_str = tag.attrib.get("rx") or "auto"
         ry_str = tag.attrib.get("ry") or "auto"
 
-        path = cls.new_path(tag, clipping_path)
+        path = cls.new_path(tag, clipping_path, font_size)
 
         if (rx_str == ry_str == "auto") or (rx_str == "0") or (ry_str == "0"):
             return path
@@ -1926,7 +2073,7 @@ class ShapeBuilder:
         x2 = length(tag.attrib.get("x2", "0"))
         y2 = length(tag.attrib.get("y2", "0"))
 
-        path = cls.new_path(tag, clipping_path)
+        path = cls.new_path(tag, clipping_path, font_size)
         path.move_to(x1, y1)
         path.line_to(x2, y2)
         return path
@@ -1988,7 +2135,7 @@ def convert_transforms(tfstr: str) -> Transform:
     # pylint: disable=redefined-loop-name
     transform = Transform.identity()
     for tf_type, args in parsed:
-        args = args.strip()
+        args = _ADJACENT_NUMBERS_RE.sub(_separate_numbers, args.strip())
         if tf_type == "matrix":
             a, b, c, d, e, f = tuple(float(n) for n in NUMBER_SPLIT.split(args))
             transform = Transform(a, b, c, d, e, f) @ transform
@@ -2084,6 +2231,10 @@ def _reads_as_path(svg_path: str) -> bool:
         return False
     return bool(pen.first_is_move)
 
+
+_STOP_OFFSET_RE = re.compile(
+    r"([-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?)(%)?"
+)
 
 # The numbers and arc flags of path data, read as fontTools reads them
 _PATH_NUMBER_RE = re.compile(
@@ -2449,6 +2600,27 @@ class SVGObject:
                             if key not in existing or _overrides(existing[key], value):
                                 existing[key] = value
 
+    def _is_hidden(self, tag: "Element", inherited_style: dict[str, Any]) -> bool:
+        """
+        Whether a shape or an image is not drawn, by its visibility. A <text> and a
+        <use> are not drawn as a whole: their text runs and the content they reference
+        have each their own visibility.
+        """
+        if tag.tag not in (xmlns_lookup("svg", "path", "image") | shape_tags):
+            return False
+        visibility = self._style_map_for(tag).get(
+            "visibility", inherited_style.get("visibility")
+        )
+        return _is_hidden_visibility(visibility)
+
+    def _hide_reference_if_hidden(self, tag: "Element") -> None:
+        """
+        A <use> of an element with a visibility of its own that hides it draws nothing,
+        whatever the visibility of the <use>.
+        """
+        if tag.attrib.get("id") and self._is_hidden(tag, {}):
+            self.update_xref(tag.attrib["id"], GraphicsContext())
+
     def _is_display_none(self, tag: "Element") -> bool:
         display = _get_attr_or_style(tag, "display", self._style_map_for(tag))
         return display is not None and display.strip().lower() == "none"
@@ -2502,6 +2674,7 @@ class SVGObject:
             "font-weight",
             "letter-spacing",
             "text-anchor",
+            "visibility",
             "white-space",
         )
         for attr in inheritable_attrs:
@@ -2509,6 +2682,8 @@ class SVGObject:
                 norm_value = _normalize_css_value(tag.attrib.get(attr))
                 if norm_value is not None:
                     style_map.setdefault(attr, norm_value)
+        if str(style_map.get("visibility", "")).strip().lower() == "inherit":
+            style_map.pop("visibility")
         if substitute_vars:
             self._substitute_css_vars(tag, style_map)
         if resolve_context and self._context_paints:
@@ -2611,10 +2786,12 @@ class SVGObject:
     def _parse_gradient_stops(
         gradient_element: "Element",
         style_map_for: Optional[Callable[["Element"], dict[str, Any]]] = None,
+        color_for: Optional[Callable[["Element"], Optional[str]]] = None,
     ) -> list[tuple[float, DeviceRGB | DeviceGray]]:
         """
         Parse <stop> children of a gradient element. With style_map_for, the styles
         of a stop come from the stylesheets and its style, with each var() replaced.
+        With color_for, a stop-color of currentColor is the color of the stop.
         """
         stops: list[tuple[float, DeviceRGB | DeviceGray]] = []
         opacity_converter = clamp_float(0.0, 1.0)
@@ -2625,11 +2802,16 @@ class SVGObject:
                 continue
 
             # The initial value of offset is 0
-            offset_str = stop_element.attrib.get("offset", "0").strip()
-            if offset_str.endswith("%"):
-                offset = float(offset_str[:-1]) / 100.0
-            else:
-                offset = float(offset_str)
+            # An offset that is not a number or a percentage is invalid, so it keeps
+            # the initial value
+            offset_match = _STOP_OFFSET_RE.fullmatch(
+                stop_element.attrib.get("offset", "0").strip()
+            )
+            offset = 0.0
+            if offset_match:
+                offset = float(offset_match.group(1))
+                if offset_match.group(2):
+                    offset /= 100.0
 
             offset = max(0.0, min(1.0, offset))
 
@@ -2659,6 +2841,8 @@ class SVGObject:
 
             if stop_color is None:
                 stop_color = stop_element.attrib.get("stop-color", "black")
+            if _is_current_color(stop_color):
+                stop_color = (color_for(stop_element) if color_for else None) or "black"
 
             try:
                 color_obj = svgcolor(_light_color(stop_color))
@@ -2679,6 +2863,22 @@ class SVGObject:
                 continue
 
         return stops
+
+    @force_nodocument
+    def _inherited_color(self, element: "Element") -> Optional[str]:
+        """The color property of an element, or of its nearest ancestor that sets one."""
+        node: Optional["Element"] = element
+        while node is not None:
+            # the declaration that wins, as an inline one wins over an attribute; the
+            # parent is asked only when that declaration is inherit or currentColor
+            color = _get_attr_or_style(node, "color", self._style_map_for(node))
+            if color is not None and color.strip().lower() not in (
+                "currentcolor",
+                "inherit",
+            ):
+                return color
+            node = self._pattern_parents.get(node)
+        return None
 
     @force_nodocument
     @staticmethod
@@ -2793,7 +2993,9 @@ class SVGObject:
                 LOGGER.warning("Could not parse gradientTransform: %s", e)
 
         stops = (
-            self._parse_gradient_stops(stops_element, self._style_map_for)
+            self._parse_gradient_stops(
+                stops_element, self._style_map_for, self._inherited_color
+            )
             if stops_element is not None
             else []
         )
@@ -2801,6 +3003,9 @@ class SVGObject:
         if not stops:
             LOGGER.warning("Linear gradient '%s' has no valid stops, skipping", grad_id)
             return
+        if (x1_val, y1_val) == (x2_val, y2_val):
+            # the area is painted with the color of the last stop
+            stops = stops[-1:]
 
         gradient = shape_linear_gradient(
             x1=x1_val,
@@ -2848,7 +3053,7 @@ class SVGObject:
         fy_val = self._convert_gradient_coordinate(fy, str(cy_val))
         fr_val = self._convert_gradient_coordinate(fr, "0")
 
-        if r_val <= 0:
+        if r_val < 0:
             LOGGER.warning(
                 "Radial gradient '%s' has invalid radius %s, skipping", grad_id, r_val
             )
@@ -2876,13 +3081,21 @@ class SVGObject:
                 LOGGER.warning("Could not parse gradientTransform: %s", e)
 
         stops = (
-            self._parse_gradient_stops(stops_element, self._style_map_for)
+            self._parse_gradient_stops(
+                stops_element, self._style_map_for, self._inherited_color
+            )
             if stops_element is not None
             else []
         )
         if not stops:
             LOGGER.warning("Radial gradient '%s' has no valid stops, skipping", grad_id)
             return
+        if r_val == 0:
+            # the area is painted with the color of the last stop
+            stops = stops[-1:]
+            r_val = 1.0
+            # the focal circle goes too, or the replacement may not cover the shape
+            fx_val, fy_val, fr_val = cx_val, cy_val, 0.0
 
         gradient = shape_radial_gradient(
             cx=cx_val,
@@ -2994,11 +3207,17 @@ class SVGObject:
                         inherited[attr] = value
                 _resolve_relative_font_size(inherited, parent_style)
                 _resolve_relative_letter_spacing(inherited, parent_style)
+                _resolve_relative_stroke_width(inherited)
                 _resolve_inherited_color(inherited, parent_style)
             empty = copy(element)
             empty.attrib = {}
             apply_styles(group, empty, inherited)
-            self._apply_gradient_paint(group, empty, inherited)
+            self._apply_gradient_paint(
+                group,
+                empty,
+                inherited,
+                current_color=_current_color(inherited, None),
+            )
             self.build_group(
                 element,
                 group,
@@ -3045,6 +3264,7 @@ class SVGObject:
         stylable: PaintedPath | GraphicsContext,
         svg_element: "Element",
         style_map: Optional[dict[str, Any]] = None,
+        current_color: Optional[str] = None,
     ) -> None:
         """Apply gradient paint to fill or stroke if a url(#gradientId) reference is found."""
         fill_value = _get_attr_or_style(svg_element, "fill", style_map)
@@ -3076,6 +3296,16 @@ class SVGObject:
                 else:
                     paint = self._get_pattern_paint(pattern_id)
                     setattr(stylable.style, attr + "_color", paint)
+            elif value and (
+                pattern_id is None or pattern_id not in self._gradient_elements
+            ):
+                # the paint server does not exist: the fallback paint, as in
+                # fill="url(#missing) blue", is used instead
+                fallback = _url_paint_fallback(value)
+                if fallback and _is_current_color(fallback) and current_color:
+                    fallback = current_color
+                if fallback:
+                    setattr(stylable.style, attr + "_color", svg_paint(fallback))
 
     def _apply_inherited_pattern(
         self, path: PaintedPath, element: "Element", inherited: dict[str, Any]
@@ -3083,7 +3313,7 @@ class SVGObject:
         """Bind inherited pattern URLs at the actual painted shape, not its group."""
         local_style = self._style_map_for(element)
         for attr in ("fill", "stroke"):
-            local_value = _get_attr_or_style(element, attr, local_style)
+            local_value = _own_paint(element, attr, local_style)
             if local_value not in (None, "inherit"):
                 continue
             value = inherited.get(attr)
@@ -3356,10 +3586,13 @@ class SVGObject:
                 self.build_group(child, None, self._ancestors_font_style(child))
             elif child.tag in xmlns_lookup("svg", "path"):
                 self.build_path(child)
+                self._hide_reference_if_hidden(child)
             elif child.tag in xmlns_lookup("svg", "image"):
                 self.build_image(child)
+                self._hide_reference_if_hidden(child)
             elif child.tag in shape_tags:
                 self.build_shape(child, self._ancestors_font_style(child))
+                self._hide_reference_if_hidden(child)
             elif child.tag in xmlns_lookup("svg", "use"):
                 self.build_xref(child)
             elif child.tag in xmlns_lookup("svg", "linearGradient"):
@@ -3405,6 +3638,17 @@ class SVGObject:
                     viewbox=(vx, vy, vw, vh),
                     width=resolve_optional_length(symbol.attrib.get("width")),
                     height=resolve_optional_length(symbol.attrib.get("height")),
+                    preserve_aspect_ratio=symbol.attrib.get(
+                        "preserveAspectRatio", "xMidYMid meet"
+                    ),
+                    overflow=(
+                        _get_attr_or_style(
+                            symbol, "overflow", self._style_map_for(symbol)
+                        )
+                        or "hidden"
+                    )
+                    .strip()
+                    .lower(),
                 )
         return group
 
@@ -3420,6 +3664,7 @@ class SVGObject:
             xref,
             _with_inherited_current_color(style_map, xref, inherited_style),
             current_color=_current_color(style_map, inherited_style),
+            font_size=self._shape_font_size(style_map, inherited_style),
         )
 
         for candidate in xmlns_lookup("xlink", "href", "id"):
@@ -3450,8 +3695,16 @@ class SVGObject:
         self._record_resolved_elements(1 + referenced_cost)
         element = self._elements_by_id.get(ref)
         uses_context_paint = element is not None and self._uses_context_paint(element)
+        # the referenced content inherits the visibility of the <use>, and draws
+        # whatever it declares itself
+        use_hidden = _is_hidden_visibility(
+            style_map.get("visibility", (inherited_style or {}).get("visibility"))
+        )
         if element is not None and (
-            uses_context_paint or self._has_em_lengths(element)
+            uses_context_paint
+            or use_hidden
+            or self._has_em_lengths(element)
+            or self._is_hidden_by_ancestors(element)
         ):
             # the em and ex of the referenced shapes are relative to the font size
             # that the <use> gives them, as its copy inherits from it
@@ -3460,6 +3713,8 @@ class SVGObject:
             font_style = {}
             if "font-size" in use_style:
                 font_style["font-size"] = use_style["font-size"]
+            if use_hidden:
+                font_style["visibility"] = "hidden"
             if uses_context_paint and "color" in use_style:
                 # for a currentColor of a <use> drawn by this one
                 font_style["color"] = use_style["color"]
@@ -3469,11 +3724,13 @@ class SVGObject:
                 else None
             )
             referenced = self._rebuild_for_use(ref, element, font_style, context)
+            if self._is_hidden(element, font_style):
+                referenced = GraphicsContext()
         else:
             referenced = deepcopy(referenced)
         pattern_paints: dict[str, Optional[SVGPatternPaint | GradientPaint]] = {}
         for attr in ("fill", "stroke"):
-            own_value = _get_attr_or_style(xref, attr, style_map)
+            own_value = _own_paint(xref, attr, style_map)
             value = own_value
             if value in (None, "inherit"):
                 value = (inherited_style or {}).get(attr)
@@ -3490,8 +3747,6 @@ class SVGObject:
                     ]
         if pattern_paints and isinstance(referenced, (GraphicsContext, PaintedPath)):
             self._bind_reference_patterns(referenced, pattern_paints)
-        pdf_group.add_item(referenced, False)
-
         placement_transform = None
         if "x" in xref.attrib or "y" in xref.attrib:
             # Quoting the SVG spec - 5.6.2. Layout of re-used graphics:
@@ -3513,11 +3768,50 @@ class SVGObject:
                 or symbol_info.height
                 or vh
             )
-            symbol_transform = Transform.scaling(x=width, y=height)
+            # The viewBox of the symbol, a unit square in the group, is fitted in
+            # the width and height of the <use> with the preserveAspectRatio of the
+            # symbol: not stretched, and aligned, by default
+            scale_x, scale_y, offset_x, offset_y = width, height, 0.0, 0.0
+            preserve = symbol_info.preserve_aspect_ratio.split()
+            if preserve and preserve[0] == "defer":
+                preserve = preserve[1:]
+            alignment = preserve[0] if preserve else "xMidYMid"
+            if alignment != "none" and vw > 0 and vh > 0:
+                ratio = (
+                    max(width / vw, height / vh)
+                    if "slice" in preserve
+                    else min(width / vw, height / vh)
+                )
+                scale_x, scale_y = vw * ratio, vh * ratio
+                offset_x = (width - scale_x) * (
+                    0 if "xMin" in alignment else 1 if "xMax" in alignment else 0.5
+                )
+                offset_y = (height - scale_y) * (
+                    0 if "YMin" in alignment else 1 if "YMax" in alignment else 0.5
+                )
+            if symbol_info.overflow not in ("visible", "auto") and scale_x and scale_y:
+                # The symbol is clipped to its viewport, the width and height of the
+                # <use>, unless its overflow says otherwise: in the unit square of
+                # the group, the viewport is not the whole square
+                viewport = ClippingPath()
+                viewport.rectangle(
+                    -offset_x / scale_x,
+                    -offset_y / scale_y,
+                    width / scale_x,
+                    height / scale_y,
+                )
+                clipped = GraphicsContext()
+                clipped.clipping_path = viewport
+                clipped.add_item(referenced, False)
+                referenced = clipped
+            symbol_transform = Transform.scaling(
+                x=scale_x, y=scale_y
+            ) @ Transform.translation(x=offset_x, y=offset_y)
             if placement_transform is None:
                 placement_transform = symbol_transform
             else:
                 placement_transform = symbol_transform @ placement_transform
+        pdf_group.add_item(referenced, False)
         if placement_transform:
             if pdf_group.transform:
                 pdf_group.transform = placement_transform @ pdf_group.transform
@@ -3580,7 +3874,7 @@ class SVGObject:
         )
         context: dict[str, Optional[str]] = {}
         for attr in ("fill", "stroke", "fill-opacity", "stroke-opacity"):
-            value = _get_attr_or_style(xref, attr, style_map)
+            value = _own_paint(xref, attr, style_map)
             # else inherited, also as a presentation attribute of an ancestor
             node: Optional["Element"] = xref
             while _is_inherit(value) and node is not None:
@@ -3589,7 +3883,7 @@ class SVGObject:
                     break
                 node = self._pattern_parents.get(node)
                 if node is not None:
-                    value = _get_attr_or_style(node, attr, self._style_map_for(node))
+                    value = _own_paint(node, attr, self._style_map_for(node))
             if _is_inherit(value):
                 value = (inherited_style or {}).get(attr)
             if value is None or _is_inherit(value):
@@ -3618,6 +3912,13 @@ class SVGObject:
                 for descendant in node.iter():
                     if descendant.tag in shape_tags and any(
                         _is_em_length(value) for value in descendant.attrib.values()
+                    ):
+                        found = True
+                        break
+                    # of a shape, or of a group that passes it to its shapes
+                    if _is_em_length(
+                        self._style_map_for(descendant).get("stroke-width")
+                        or descendant.attrib.get("stroke-width", "")
                     ):
                         found = True
                         break
@@ -3712,8 +4013,10 @@ class SVGObject:
             if key != "transform"
         }
         merged_style.update(local_style)
+        _keep_own_stroke_width(group, local_style, merged_style)
         _resolve_relative_font_size(merged_style, inherited_style)
         _resolve_relative_letter_spacing(merged_style, inherited_style)
+        _resolve_relative_stroke_width(merged_style)
         _resolve_inherited_color(merged_style, inherited_style)
         if pdf_group is None:
             pdf_group = GraphicsContext()
@@ -3724,6 +4027,7 @@ class SVGObject:
             group,
             merged_style,
             current_color=_current_color(merged_style, None),
+            font_size=_font_size_pt(merged_style.get("font-size")),
         )
 
         # handle defs before anything else
@@ -3731,7 +4035,12 @@ class SVGObject:
             child for child in group if child.tag in xmlns_lookup("svg", "defs")
         ]:
             self.handle_defs(child)
-        self._apply_gradient_paint(pdf_group, group, merged_style)
+        self._apply_gradient_paint(
+            pdf_group,
+            group,
+            merged_style,
+            current_color=_current_color(merged_style, None),
+        )
 
         for child in group:
             self._build_group_child(pdf_group, child, merged_style)
@@ -3748,10 +4057,16 @@ class SVGObject:
         inherited_style: dict[str, Any],
     ) -> None:
         """Convert one graphics child while preserving its parent's style."""
+        hidden_by_itself = False
         if self._is_display_none(child):
             # The element and its children are not drawn, as for a hidden Inkscape
             # layer. It is still built, so that ids inside it can be referenced.
             pdf_group = GraphicsContext()
+        elif self._is_hidden(child, inherited_style):
+            # A shape or image with visibility hidden is not drawn, while a child of a
+            # hidden group may be visible
+            pdf_group = GraphicsContext()
+            hidden_by_itself = self._is_hidden(child, {})
         if child.tag in xmlns_lookup("svg", "defs"):
             self.handle_defs(child)
         elif child.tag in xmlns_lookup(
@@ -3799,6 +4114,22 @@ class SVGObject:
                 "Ignoring unsupported SVG tag: <%s> (contributions are welcome to add support for it)",
                 without_ns(child.tag),
             )
+        if hidden_by_itself:
+            self._hide_reference_if_hidden(child)
+
+    def _is_missing_url_with_current_color(self, value: Any) -> bool:
+        """Whether a paint is a url() of no paint server, with currentColor as fallback."""
+        if not isinstance(value, str):
+            return False
+        fallback = _url_paint_fallback(value)
+        if not fallback or not _is_current_color(fallback):
+            return False
+        paint_id = self._extract_gradient_id(value)
+        return (
+            paint_id is None
+            or paint_id not in self._gradient_elements
+            and paint_id not in self._pattern_elements
+        )
 
     def _merge_inherited_paints(
         self,
@@ -3813,15 +4144,17 @@ class SVGObject:
         color, as in CSS.
         """
         for attr in ("fill", "stroke"):
-            local_value = _get_attr_or_style(element, attr, local_style)
+            local_value = _own_paint(element, attr, local_style)
             inherited_value = (inherited_style or {}).get(attr)
             if (
                 local_value == "inherit"
                 and self._extract_gradient_id(inherited_value) in self._pattern_elements
             ):
                 merged_style[attr] = inherited_value
-            elif _is_current_color(local_value) or (
-                local_value == "inherit" and _is_current_color(inherited_value)
+            elif (
+                _is_current_color(local_value)
+                or (local_value == "inherit" and _is_current_color(inherited_value))
+                or self._is_missing_url_with_current_color(local_value)
             ):
                 merged_style[attr] = "currentColor"
             elif local_value is not None and (
@@ -3848,8 +4181,10 @@ class SVGObject:
             if key != "transform"
         }
         merged_style.update(local_style)
+        _keep_own_stroke_width(switch, local_style, merged_style)
         _resolve_relative_font_size(merged_style, inherited_style)
         _resolve_relative_letter_spacing(merged_style, inherited_style)
+        _resolve_relative_stroke_width(merged_style)
         _resolve_inherited_color(merged_style, inherited_style)
         self._merge_inherited_paints(switch, local_style, inherited_style, merged_style)
         pdf_group = GraphicsContext()
@@ -3859,6 +4194,7 @@ class SVGObject:
             switch,
             merged_style,
             current_color=_current_color(merged_style, None),
+            font_size=_font_size_pt(merged_style.get("font-size")),
         )
 
         for child in switch:
@@ -3886,8 +4222,14 @@ class SVGObject:
             path,
             _with_inherited_current_color(style_map, path, inherited_style),
             current_color=_current_color(style_map, inherited_style),
+            font_size=self._shape_font_size(style_map, inherited_style),
         )
-        self._apply_gradient_paint(pdf_path, path, style_map)
+        self._apply_gradient_paint(
+            pdf_path,
+            path,
+            style_map,
+            current_color=_current_color(style_map, inherited_style),
+        )
         self.apply_clipping_path(pdf_path, path, style_map)
         svg_path = path.attrib.get("d")
         if svg_path is not None:
@@ -3935,6 +4277,19 @@ class SVGObject:
         # the element takes the rule of its parent
         return None
 
+    def _is_hidden_by_ancestors(self, element: "Element") -> bool:
+        """
+        Whether the visibility that the ancestors of an element give it hides it, as
+        when it was built with them. A <use> draws it with its own visibility instead.
+        """
+        parent = self._pattern_parents.get(element)
+        while parent is not None:
+            visibility = self._style_map_for(parent).get("visibility")
+            if visibility is not None and visibility != "inherit":
+                return _is_hidden_visibility(visibility)
+            parent = self._pattern_parents.get(parent)
+        return False
+
     def _ancestors_font_style(self, element: "Element") -> dict[str, Any]:
         """
         The font size that the ancestors of an element give it, for an element that is
@@ -3962,10 +4317,10 @@ class SVGObject:
         self._record_resolved_elements(1)
         style_map = self._style_map_for(shape)
         shape_builder = getattr(ShapeBuilder, shape_tags[shape.tag])
+        font_size = self._shape_font_size(style_map, inherited_style)
         if shape_tags[shape.tag] in ("polyline", "polygon"):
             shape_path = shape_builder(shape)
         else:
-            font_size = self._shape_font_size(style_map, inherited_style)
             shape_path = shape_builder(shape, font_size=font_size)
         assert isinstance(shape_path, PaintedPath)
         apply_styles(
@@ -3973,8 +4328,14 @@ class SVGObject:
             shape,
             _with_inherited_current_color(style_map, shape, inherited_style),
             current_color=_current_color(style_map, inherited_style),
+            font_size=font_size,
         )
-        self._apply_gradient_paint(shape_path, shape, style_map)
+        self._apply_gradient_paint(
+            shape_path,
+            shape,
+            style_map,
+            current_color=_current_color(style_map, inherited_style),
+        )
         self.apply_clipping_path(shape_path, shape, style_map)
         self.update_xref(shape.attrib.get("id"), shape_path)
         return shape_path
@@ -4211,9 +4572,10 @@ class SVGObject:
         effective_style.update(local_style)
         _resolve_relative_font_size(effective_style, inherited_style)
         _resolve_relative_letter_spacing(effective_style, inherited_style)
+        _resolve_relative_stroke_width(effective_style)
         _resolve_inherited_color(effective_style, inherited_style)
         for attr in ("fill", "stroke"):
-            value = _get_attr_or_style(text_tag, attr, local_style)
+            value = _own_paint(text_tag, attr, local_style)
             inherited_value = (inherited_style or {}).get(attr)
             if (
                 value == "inherit"
@@ -4230,8 +4592,14 @@ class SVGObject:
             text_tag,
             _with_inherited_current_color(local_style, text_tag, inherited_style),
             current_color=_current_color(effective_style, None),
+            font_size=_font_size_pt(effective_style.get("font-size")),
         )
-        self._apply_gradient_paint(path, text_tag, effective_style)
+        self._apply_gradient_paint(
+            path,
+            text_tag,
+            effective_style,
+            current_color=_current_color(effective_style, None),
+        )
         self.apply_clipping_path(path, text_tag, effective_style)
 
         preserve_parent = _preserve_ws(effective_style, text_tag)
@@ -4265,8 +4633,14 @@ class SVGObject:
                 tag,
                 _with_inherited_current_color(style_map_for_tag, tag, effective_style),
                 current_color=_current_color(style_map_for_tag, effective_style),
+                font_size=self._shape_font_size(style_map_for_tag, effective_style),
             )
-            self._apply_gradient_paint(context, tag, style_map_for_tag)
+            self._apply_gradient_paint(
+                context,
+                tag,
+                style_map_for_tag,
+                current_color=_current_color(style_map_for_tag, effective_style),
+            )
             context.style.auto_close = GraphicsStyle.INHERIT
             overrides = any(
                 getattr(context.style, prop) is not GraphicsStyle.INHERIT
@@ -4289,6 +4663,7 @@ class SVGObject:
             style_tag: Optional["Element"] = None,
             style_map_for_tag: Optional[dict[str, Any]] = None,
             letter_spacing: float = 0.0,
+            hidden: bool = False,
         ) -> None:
             nonlocal pending_dx, pending_dy
             raw = raw_text or ""
@@ -4321,6 +4696,11 @@ class SVGObject:
             pending_dx = 0.0
             pending_dy = 0.0
             run_style = _style_for_run(style_tag, style_map_for_tag)
+            if hidden:
+                # a hidden run still takes its room, but is not painted
+                if run_style is None:
+                    run_style = GraphicsStyle()
+                run_style.paint_rule = PathPaintRule.DONT_PAINT
 
             text_runs.append(
                 TextRun(
@@ -4338,6 +4718,8 @@ class SVGObject:
             )
 
         base_spacing = _letter_spacing(effective_style)
+        # each run has the visibility of the text or <tspan> it is in
+        base_hidden = _is_hidden_visibility(effective_style.get("visibility"))
         # Leading text (before child <tspan>)
         _add_run(
             text_tag.text or "",
@@ -4348,6 +4730,7 @@ class SVGObject:
             style_tag=None,
             style_map_for_tag=None,
             letter_spacing=base_spacing,
+            hidden=base_hidden,
         )
 
         for child in text_tag:
@@ -4357,6 +4740,7 @@ class SVGObject:
                 child_effective_style.update(child_local_style)
                 _resolve_relative_font_size(child_effective_style, effective_style)
                 _resolve_relative_letter_spacing(child_effective_style, effective_style)
+                _resolve_relative_stroke_width(child_effective_style)
                 fam, emph, size, _anchor = _parse_font_attrs(
                     child, child_effective_style
                 )
@@ -4397,6 +4781,9 @@ class SVGObject:
                         style_tag=child,
                         style_map_for_tag=child_local_style,
                         letter_spacing=_letter_spacing(child_effective_style),
+                        hidden=_is_hidden_visibility(
+                            child_effective_style.get("visibility")
+                        ),
                     )
 
                 # Text between tspans inherits parent style
@@ -4409,6 +4796,7 @@ class SVGObject:
                     style_tag=None,
                     style_map_for_tag=None,
                     letter_spacing=base_spacing,
+                    hidden=base_hidden,
                 )
             else:
                 # other child tags are ignored (already logged elsewhere)

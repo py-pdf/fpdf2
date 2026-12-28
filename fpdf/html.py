@@ -361,7 +361,12 @@ def parse_css_style(style_attr: str) -> dict[str, str]:
         pair = element.split(":")
         if len(pair) == 2 and pair[0] and pair[1]:
             attr, value = pair
-            style[attr.strip()] = value.strip()
+            attr = attr.strip()
+            # Like browsers, property names are case-insensitive: COLOR is color.
+            # Custom properties such as --Main are case-sensitive, so they are kept.
+            if not attr.startswith("--"):
+                attr = attr.lower()
+            style[attr] = value.strip()
     return style
 
 
@@ -451,6 +456,7 @@ class HTML2FPDF(HTMLParser):
         "meta",
         "source",
         "td",
+        "th",
         "tr",
         "track",
         "wbr",
@@ -571,7 +577,17 @@ class HTML2FPDF(HTMLParser):
         self.td_th: Optional[dict[str, Any]] = (
             None  # becomes a dict of attributes when processing <td>/<th> tags
         )
+        # whether the parser is inside the <thead> of the current table,
+        # and how many <tr> rows that <thead> has: they are the heading rows
+        self.in_thead = False
+        self.thead_rows = 0
         #                    "inserted" is a special attribute indicating that a cell has be inserted in self.table_row
+        # the text cell inserted for the current <td>/<th>, the open tags, link and style
+        # when it was inserted, and the number of <br> met since its last text:
+        self._td_th_cell: Optional[Cell] = None
+        self._td_th_cell_tags: tuple[str, ...] = ()
+        self._td_th_cell_format: Optional[tuple[object, ...]] = None
+        self._td_th_line_breaks = 0
 
         self.tag_styles = _scale_units(pdf, DEFAULT_TAG_STYLES)
         for tag, tag_style in (tag_styles or {}).items():
@@ -828,10 +844,47 @@ class HTML2FPDF(HTMLParser):
             if not self.render_title_tag:
                 return
         if self.td_th is not None:
+            raw_data = data
             data = data.strip()
+            if self.td_th.get("text_continues"):
+                # the text of the cell was only split by a comment (or a processing
+                # instruction or declaration), which is not displayed: like browsers,
+                # it goes on in the same cell, keeping the whitespace between the
+                # chunks of text, such as a line break: only the whole text is trimmed
+                assert self.table_row is not None
+                self.td_th["raw_text"] += raw_data
+                index: int = self.td_th["cell_index"]
+                cell = self.table_row.cells[index]
+                assert isinstance(cell, Cell)
+                self.table_row.cells[index] = replace(
+                    cell, text=self.td_th["raw_text"].strip()
+                )
+                return
             if not data:
                 return
             if "inserted" in self.td_th:
+                cell = self._td_th_cell
+                if (
+                    self._td_th_line_breaks
+                    and cell is not None
+                    and cell.img is None
+                    and self._open_tags() == self._td_th_cell_tags
+                    and self._td_th_format() == self._td_th_cell_format
+                ):
+                    # like browsers, a <br> starts a new line of the cell; the text
+                    # after it must have the same style and link, as the cell has
+                    # a single one of each
+                    assert self.table_row is not None
+                    index = next(
+                        i for i, c in enumerate(self.table_row.cells) if c is cell
+                    )
+                    cell = replace(
+                        cell, text=cell.text + "\n" * self._td_th_line_breaks + data
+                    )
+                    self.table_row.cells[index] = cell
+                    self._td_th_cell = cell
+                    self._td_th_line_breaks = 0
+                    return
                 td_th_tag = self.td_th["tag"]
                 raise NotImplementedError(
                     f"Unsupported nested HTML tags inside <{td_th_tag}> element: <{self._tags_stack[-1]}>"
@@ -883,7 +936,10 @@ class HTML2FPDF(HTMLParser):
                     fill_color=bgcolor,
                 )
             assert self.table_row is not None
-            self.table_row.cell(
+            # <br> before the first text of the cell: empty lines at its top
+            data = "\n" * self._td_th_line_breaks + data
+            self._td_th_line_breaks = 0
+            new_cell = self.table_row.cell(
                 text=data,
                 align=align,
                 link=self.href or None,
@@ -891,7 +947,13 @@ class HTML2FPDF(HTMLParser):
                 colspan=colspan,
                 rowspan=rowspan,
             )
+            self._td_th_cell = new_cell if isinstance(new_cell, Cell) else None
+            self._td_th_cell_tags = self._open_tags()
+            self._td_th_cell_format = self._td_th_format()
             self.td_th["inserted"] = True
+            self.td_th["cell_index"] = len(self.table_row.cells) - 1
+            self.td_th["text_continues"] = True
+            self.td_th["raw_text"] = raw_data
         elif self.table is not None:
             # ignore anything else than td inside a table
             pass
@@ -930,6 +992,8 @@ class HTML2FPDF(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self._pre_started = False
+        if self.td_th is not None:
+            self.td_th["text_continues"] = False
         attrs_dict: dict[str, str | None] = dict(attrs)
         del attrs
         css_style = parse_css_style(attrs_dict.get("style") or "")
@@ -969,7 +1033,10 @@ class HTML2FPDF(HTMLParser):
                 except ValueError:
                     pass
         if tag == "br":
-            self._write_paragraph("\n")
+            if self.td_th is not None:
+                self._td_th_line_breaks += 1
+            else:
+                self._write_paragraph("\n")
         if tag == "hr":
             self._end_paragraph()
             width_str = css_style.get("width", attrs_dict.get("width"))
@@ -1377,6 +1444,8 @@ class HTML2FPDF(HTMLParser):
             else:
                 spacing = 0.0
             self.first_row_widths = []
+            self.in_thead = False
+            self.thead_rows = 0
             self.table = Table(
                 self.pdf,
                 align=align,
@@ -1388,22 +1457,39 @@ class HTML2FPDF(HTMLParser):
                 gutter_height=spacing,
             )
             self._ln()
+        if tag == "thead" and self.table is not None and not self.table.rows:
+            self.in_thead = True
+        if tag in ("tbody", "tfoot"):
+            # the </thead> end tag can be omitted before <tbody> or <tfoot>
+            self.in_thead = False
         if tag == "tr":
             if not self.table:
                 raise FPDFException("Invalid HTML: <tr> used outside any <table>")
+            self._end_table_cell()
             self.tr = {k.lower(): v for k, v in attrs_dict.items()}
             self.table_row = self.table.row()
+            if self.in_thead:
+                self.thead_rows += 1
         if tag in ("td", "th"):
             if not self.table or not self.table_row:
                 raise FPDFException(f"Invalid HTML: <{tag}> used outside any <tr>")
+            self._end_table_cell()
             self.td_th = {k.lower(): v for k, v in attrs_dict.items()}
             self.td_th["tag"] = tag
+            self._td_th_cell = None
+            self._td_th_cell_tags = ()
+            self._td_th_cell_format = None
+            self._td_th_line_breaks = 0
             if tag == "th":
                 if "align" not in self.td_th:
                     self.td_th["align"] = "CENTER"
                 self.td_th["b"] = True
-            elif len(self.table.rows) == 1 and not self.table_row.cells:
-                # => we are in the 1st <tr>, and the 1st cell is a <td>
+            elif (
+                len(self.table.rows) == 1
+                and not self.table_row.cells
+                and not self.in_thead
+            ):
+                # => we are in the 1st <tr>, outside any <thead>, and the 1st cell is a <td>
                 # => we do not treat the first row as a header
                 # pylint: disable=protected-access
                 self.table._first_row_as_headings = (
@@ -1505,6 +1591,8 @@ class HTML2FPDF(HTMLParser):
                 self._page_break_after_paragraph = True
 
     def handle_endtag(self, tag: str) -> None:
+        if self.td_th is not None:
+            self.td_th["text_continues"] = False
         while (
             self._tags_stack
             and tag != self._tags_stack[-1]
@@ -1579,12 +1667,21 @@ class HTML2FPDF(HTMLParser):
             self.bullet.pop()
         if tag == "table":
             assert self.table is not None
+            self._end_table_cell()
             # like browsers, a rowspan that goes past the last row stops at the last row
             rows = self.table.rows
             for i, row in enumerate(rows):
                 for j, cell in enumerate(row.cells):
                     if isinstance(cell, Cell) and cell.rowspan > len(rows) - i:
                         row.cells[j] = replace(cell, rowspan=len(rows) - i)
+            # like browsers, the rows of an explicit <thead> are the heading rows,
+            # whatever their cells are, so that a <th rowspan> inside the <thead>
+            # stays within the heading; tables without one keep the first-cell rule
+            # pylint: disable=protected-access
+            if self.thead_rows:
+                self.table._first_row_as_headings = True
+                self.table._num_heading_rows = self.thead_rows
+            self.in_thead = False
             if None in self.first_row_widths and any(self.first_row_widths):
                 # some cells of the first row have no width: they share the rest
                 # pylint: disable=protected-access
@@ -1608,7 +1705,10 @@ class HTML2FPDF(HTMLParser):
             self._table_anchors.clear()
             self.table = None
             self._ln()
+        if tag == "thead":
+            self.in_thead = False
         if tag == "tr":
+            self._end_table_cell()
             self.tr = None
             self.table_row = None
         if tag in ("td", "th"):
@@ -1617,19 +1717,7 @@ class HTML2FPDF(HTMLParser):
                 and self.tr is not None
                 and self.table_row is not None
             )
-            if "inserted" not in self.td_th:
-                # handle_data() was not called => we call it to produce an empty cell:
-                bgcolor = color_as_decimal(
-                    _without_transparent(self.td_th.get("bgcolor"))
-                    or _without_transparent(self.tr.get("bgcolor", None))
-                )
-                style = FontFace(fill_color=bgcolor) if bgcolor else None
-                colspan = _parse_html_span(self.td_th.get("colspan"))
-                rowspan = _parse_html_span(self.td_th.get("rowspan"))
-                self.table_row.cell(
-                    text="", style=style, colspan=colspan, rowspan=rowspan
-                )
-            self.td_th = None
+            self._end_table_cell()
         if tag == "font":
             if self.style_stack:
                 font_face = self.style_stack.pop()
@@ -1645,6 +1733,47 @@ class HTML2FPDF(HTMLParser):
             self._in_title = False
         if tag in ("style", "script"):
             self._in_style_or_script = False
+
+    def _td_th_format(self) -> tuple[object, ...]:
+        "What gives the text of a table cell its link and style"
+        assert self.td_th is not None
+        return (
+            self.href,
+            self.font_family,
+            self.font_size_pt,
+            self.font_color,
+            self.td_th.get("b"),
+            self.td_th.get("i"),
+            self.td_th.get("U"),
+        )
+
+    def _open_tags(self) -> tuple[str, ...]:
+        "The open tags, without the ones that are never closed, such as <br>"
+        return tuple(t for t in self._tags_stack if t not in self.HTML_UNCLOSED_TAGS)
+
+    def _end_table_cell(self) -> None:
+        """
+        End the current <td> or <th>, if any. Its end tag is optional: like in browsers,
+        a cell also ends at the start of the next cell or row, and at the end of its
+        row or table.
+        """
+        if self.td_th is None:
+            return
+        if (
+            "inserted" not in self.td_th
+            and self.tr is not None
+            and self.table_row is not None
+        ):
+            # handle_data() was not called => we call it to produce an empty cell:
+            bgcolor = color_as_decimal(
+                _without_transparent(self.td_th.get("bgcolor"))
+                or _without_transparent(self.tr.get("bgcolor", None))
+            )
+            style = FontFace(fill_color=bgcolor) if bgcolor else None
+            colspan = _parse_html_span(self.td_th.get("colspan"))
+            rowspan = _parse_html_span(self.td_th.get("rowspan"))
+            self.table_row.cell(text="", style=style, colspan=colspan, rowspan=rowspan)
+        self.td_th = None
 
     def feed(self, data: str) -> None:
         super().feed(data)
@@ -1747,10 +1876,12 @@ def ol_prefix(ol_type: str, index: int) -> int | str:
             return index
         letters = int_to_letters(index - 1)
         return letters.lower() if ol_type == "a" else letters
-    if ol_type == "I":
-        return int2roman(index)
-    if ol_type == "i":
-        return int2roman(index).lower()
+    if ol_type in ("i", "I"):
+        # CSS Roman counters fall back to decimal outside this range.
+        if not 1 <= index <= 3999:
+            return index
+        roman = int2roman(index)
+        return roman.lower() if ol_type == "i" else roman
     raise NotImplementedError(f"Unsupported type: {ol_type}")
 
 
