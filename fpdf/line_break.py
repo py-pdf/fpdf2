@@ -288,7 +288,8 @@ class Fragment:
         if self.font_stretching != 100:
             w *= self.font_stretching * 0.01
             char_spacing *= self.font_stretching * 0.01
-        if self.char_spacing != 0:
+        # char_len is 0 if all the characters are missing from the font
+        if self.char_spacing != 0 and char_len > 0:
             # initial_cs must be False if the fragment is located at the
             # beginning of a text object, because the first char won't get spaced.
             if initial_cs:
