@@ -6399,9 +6399,10 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                     factor,
                 )
             elif self.oversized_images.lower() == "downscale":
+                # a very thin image, such as a separator line, keeps at least 1 pixel
                 dims = (
-                    round(width_in_pt * self.oversized_images_ratio),
-                    round(height_in_pt * self.oversized_images_ratio),
+                    max(1, round(width_in_pt * self.oversized_images_ratio)),
+                    max(1, round(height_in_pt * self.oversized_images_ratio)),
                 )
                 info["usages"] -= 1  # type: ignore[operator] # no need to embed highres version
                 if info["usages"] == 0:
