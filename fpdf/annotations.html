@@ -49,13 +49,13 @@ el.replaceWith(d);
 <dl>
 <dt id="fpdf.annotations.AnnotationDict"><code class="flex name class">
 <span>class <span class="ident">AnnotationDict</span></span>
-<span>(</span><span>subtype: str,<br>x: float,<br>y: float,<br>width: float,<br>height: float,<br>flags: tuple[<a title="fpdf.enums.AnnotationFlag" href="enums.html#fpdf.enums.AnnotationFlag">AnnotationFlag</a> | str, ...] = (&lt;AnnotationFlag.PRINT: 4&gt;,),<br>contents: str | None = None,<br>dest: <a title="fpdf.syntax.Destination" href="syntax.html#fpdf.syntax.Destination">Destination</a> | <a title="fpdf.syntax.PDFString" href="syntax.html#fpdf.syntax.PDFString">PDFString</a> | None = None,<br>action: <a title="fpdf.actions.Action" href="actions.html#fpdf.actions.Action">Action</a> | None = None,<br>color: tuple[float, float, float] | None = None,<br>modification_time: datetime.datetime | None = None,<br>title: str | None = None,<br>quad_points: Sequence[float] | None = None,<br>border_width: float = 0,<br>name: <a title="fpdf.enums.AnnotationName" href="enums.html#fpdf.enums.AnnotationName">AnnotationName</a> | <a title="fpdf.enums.FileAttachmentAnnotationName" href="enums.html#fpdf.enums.FileAttachmentAnnotationName">FileAttachmentAnnotationName</a> | None = None,<br>ink_list: tuple[float, ...] | None = None,<br>file_spec: <a title="fpdf.annotations.FileSpec" href="#fpdf.annotations.FileSpec">FileSpec</a> | str | None = None,<br>field_type: str | None = None,<br>value: str | None = None,<br>default_appearance: str | None = None,<br>appearance_stream: bytes | None = None)</span>
+<span>(</span><span>subtype: str,<br>x: float,<br>y: float,<br>width: float,<br>height: float,<br>flags: tuple[<a title="fpdf.enums.AnnotationFlag" href="enums.html#fpdf.enums.AnnotationFlag">AnnotationFlag</a> | str, ...] = (&lt;AnnotationFlag.PRINT: 4&gt;,),<br>contents: str | None = None,<br>dest: <a title="fpdf.syntax.Destination" href="syntax.html#fpdf.syntax.Destination">Destination</a> | <a title="fpdf.syntax.PDFString" href="syntax.html#fpdf.syntax.PDFString">PDFString</a> | None = None,<br>action: <a title="fpdf.actions.Action" href="actions.html#fpdf.actions.Action">Action</a> | None = None,<br>color: tuple[float, float, float] | str | <a title="fpdf.drawing_primitives.DeviceRGB" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceRGB">DeviceRGB</a> | <a title="fpdf.drawing_primitives.DeviceGray" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceGray">DeviceGray</a> | <a title="fpdf.drawing_primitives.DeviceCMYK" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceCMYK">DeviceCMYK</a> | None = None,<br>modification_time: datetime.datetime | None = None,<br>title: str | None = None,<br>quad_points: Sequence[float] | None = None,<br>border_width: float = 0,<br>name: <a title="fpdf.enums.AnnotationName" href="enums.html#fpdf.enums.AnnotationName">AnnotationName</a> | <a title="fpdf.enums.FileAttachmentAnnotationName" href="enums.html#fpdf.enums.FileAttachmentAnnotationName">FileAttachmentAnnotationName</a> | None = None,<br>ink_list: tuple[float, ...] | None = None,<br>file_spec: <a title="fpdf.annotations.FileSpec" href="#fpdf.annotations.FileSpec">FileSpec</a> | str | None = None,<br>field_type: str | None = None,<br>value: str | None = None,<br>default_appearance: str | None = None,<br>appearance_stream: bytes | None = None)</span>
 </code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L141-L186" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L154-L199" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class AnnotationDict(AnnotationMixin):
     &#34;A PDF annotation that get serialized as an inline &lt;&lt;dictionary&gt;&gt;&#34;
@@ -116,7 +116,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L141-L186" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L154-L199" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class AnnotationDict(AnnotationMixin):
     &#34;A PDF annotation that get serialized as an inline &lt;&lt;dictionary&gt;&gt;&#34;
@@ -172,7 +172,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L141-L186" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L154-L199" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class AnnotationDict(AnnotationMixin):
     &#34;A PDF annotation that get serialized as an inline &lt;&lt;dictionary&gt;&gt;&#34;
@@ -228,7 +228,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L141-L186" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L154-L199" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class AnnotationDict(AnnotationMixin):
     &#34;A PDF annotation that get serialized as an inline &lt;&lt;dictionary&gt;&gt;&#34;
@@ -284,7 +284,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L141-L186" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L154-L199" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class AnnotationDict(AnnotationMixin):
     &#34;A PDF annotation that get serialized as an inline &lt;&lt;dictionary&gt;&gt;&#34;
@@ -340,7 +340,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L141-L186" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L154-L199" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class AnnotationDict(AnnotationMixin):
     &#34;A PDF annotation that get serialized as an inline &lt;&lt;dictionary&gt;&gt;&#34;
@@ -396,7 +396,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L141-L186" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L154-L199" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class AnnotationDict(AnnotationMixin):
     &#34;A PDF annotation that get serialized as an inline &lt;&lt;dictionary&gt;&gt;&#34;
@@ -452,7 +452,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L141-L186" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L154-L199" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class AnnotationDict(AnnotationMixin):
     &#34;A PDF annotation that get serialized as an inline &lt;&lt;dictionary&gt;&gt;&#34;
@@ -508,7 +508,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L141-L186" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L154-L199" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class AnnotationDict(AnnotationMixin):
     &#34;A PDF annotation that get serialized as an inline &lt;&lt;dictionary&gt;&gt;&#34;
@@ -564,7 +564,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L141-L186" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L154-L199" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class AnnotationDict(AnnotationMixin):
     &#34;A PDF annotation that get serialized as an inline &lt;&lt;dictionary&gt;&gt;&#34;
@@ -620,7 +620,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L141-L186" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L154-L199" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class AnnotationDict(AnnotationMixin):
     &#34;A PDF annotation that get serialized as an inline &lt;&lt;dictionary&gt;&gt;&#34;
@@ -676,7 +676,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L141-L186" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L154-L199" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class AnnotationDict(AnnotationMixin):
     &#34;A PDF annotation that get serialized as an inline &lt;&lt;dictionary&gt;&gt;&#34;
@@ -732,7 +732,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L141-L186" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L154-L199" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class AnnotationDict(AnnotationMixin):
     &#34;A PDF annotation that get serialized as an inline &lt;&lt;dictionary&gt;&gt;&#34;
@@ -788,7 +788,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L141-L186" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L154-L199" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class AnnotationDict(AnnotationMixin):
     &#34;A PDF annotation that get serialized as an inline &lt;&lt;dictionary&gt;&gt;&#34;
@@ -844,7 +844,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L141-L186" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L154-L199" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class AnnotationDict(AnnotationMixin):
     &#34;A PDF annotation that get serialized as an inline &lt;&lt;dictionary&gt;&gt;&#34;
@@ -900,7 +900,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L141-L186" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L154-L199" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class AnnotationDict(AnnotationMixin):
     &#34;A PDF annotation that get serialized as an inline &lt;&lt;dictionary&gt;&gt;&#34;
@@ -956,7 +956,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L141-L186" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L154-L199" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class AnnotationDict(AnnotationMixin):
     &#34;A PDF annotation that get serialized as an inline &lt;&lt;dictionary&gt;&gt;&#34;
@@ -1012,7 +1012,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L141-L186" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L154-L199" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class AnnotationDict(AnnotationMixin):
     &#34;A PDF annotation that get serialized as an inline &lt;&lt;dictionary&gt;&gt;&#34;
@@ -1068,7 +1068,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L141-L186" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L154-L199" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class AnnotationDict(AnnotationMixin):
     &#34;A PDF annotation that get serialized as an inline &lt;&lt;dictionary&gt;&gt;&#34;
@@ -1124,7 +1124,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L141-L186" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L154-L199" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class AnnotationDict(AnnotationMixin):
     &#34;A PDF annotation that get serialized as an inline &lt;&lt;dictionary&gt;&gt;&#34;
@@ -1180,7 +1180,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L141-L186" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L154-L199" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class AnnotationDict(AnnotationMixin):
     &#34;A PDF annotation that get serialized as an inline &lt;&lt;dictionary&gt;&gt;&#34;
@@ -1241,7 +1241,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L170-L180" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L183-L193" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def serialize(
     self,
@@ -1261,13 +1261,13 @@ el.replaceWith(d);
 </dd>
 <dt id="fpdf.annotations.AnnotationMixin"><code class="flex name class">
 <span>class <span class="ident">AnnotationMixin</span></span>
-<span>(</span><span>subtype: str,<br>x: float,<br>y: float,<br>width: float,<br>height: float,<br>flags: tuple[<a title="fpdf.enums.AnnotationFlag" href="enums.html#fpdf.enums.AnnotationFlag">AnnotationFlag</a> | str, ...] = (&lt;AnnotationFlag.PRINT: 4&gt;,),<br>contents: str | None = None,<br>dest: <a title="fpdf.syntax.Destination" href="syntax.html#fpdf.syntax.Destination">Destination</a> | <a title="fpdf.syntax.PDFString" href="syntax.html#fpdf.syntax.PDFString">PDFString</a> | None = None,<br>action: <a title="fpdf.actions.Action" href="actions.html#fpdf.actions.Action">Action</a> | None = None,<br>color: tuple[float, float, float] | None = None,<br>modification_time: datetime.datetime | None = None,<br>title: str | None = None,<br>quad_points: Sequence[float] | None = None,<br>border_width: float = 0,<br>name: <a title="fpdf.enums.AnnotationName" href="enums.html#fpdf.enums.AnnotationName">AnnotationName</a> | <a title="fpdf.enums.FileAttachmentAnnotationName" href="enums.html#fpdf.enums.FileAttachmentAnnotationName">FileAttachmentAnnotationName</a> | None = None,<br>ink_list: tuple[float, ...] | None = None,<br>file_spec: <a title="fpdf.annotations.FileSpec" href="#fpdf.annotations.FileSpec">FileSpec</a> | str | None = None,<br>field_type: str | None = None,<br>value: str | None = None,<br>default_appearance: str | None = None,<br>appearance_stream: bytes | None = None)</span>
+<span>(</span><span>subtype: str,<br>x: float,<br>y: float,<br>width: float,<br>height: float,<br>flags: tuple[<a title="fpdf.enums.AnnotationFlag" href="enums.html#fpdf.enums.AnnotationFlag">AnnotationFlag</a> | str, ...] = (&lt;AnnotationFlag.PRINT: 4&gt;,),<br>contents: str | None = None,<br>dest: <a title="fpdf.syntax.Destination" href="syntax.html#fpdf.syntax.Destination">Destination</a> | <a title="fpdf.syntax.PDFString" href="syntax.html#fpdf.syntax.PDFString">PDFString</a> | None = None,<br>action: <a title="fpdf.actions.Action" href="actions.html#fpdf.actions.Action">Action</a> | None = None,<br>color: tuple[float, float, float] | str | <a title="fpdf.drawing_primitives.DeviceRGB" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceRGB">DeviceRGB</a> | <a title="fpdf.drawing_primitives.DeviceGray" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceGray">DeviceGray</a> | <a title="fpdf.drawing_primitives.DeviceCMYK" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceCMYK">DeviceCMYK</a> | None = None,<br>modification_time: datetime.datetime | None = None,<br>title: str | None = None,<br>quad_points: Sequence[float] | None = None,<br>border_width: float = 0,<br>name: <a title="fpdf.enums.AnnotationName" href="enums.html#fpdf.enums.AnnotationName">AnnotationName</a> | <a title="fpdf.enums.FileAttachmentAnnotationName" href="enums.html#fpdf.enums.FileAttachmentAnnotationName">FileAttachmentAnnotationName</a> | None = None,<br>ink_list: tuple[float, ...] | None = None,<br>file_spec: <a title="fpdf.annotations.FileSpec" href="#fpdf.annotations.FileSpec">FileSpec</a> | str | None = None,<br>field_type: str | None = None,<br>value: str | None = None,<br>default_appearance: str | None = None,<br>appearance_stream: bytes | None = None)</span>
 </code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L40-L131" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L46-L144" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class AnnotationMixin:
     def __init__(
@@ -1281,7 +1281,9 @@ el.replaceWith(d);
         contents: Optional[str] = None,
         dest: Optional[Destination | PDFString] = None,
         action: Optional[Action] = None,
-        color: Optional[tuple[float, float, float]] = None,
+        color: Optional[
+            tuple[float, float, float] | str | DeviceRGB | DeviceGray | DeviceCMYK
+        ] = None,
         modification_time: Optional[datetime] = None,
         title: Optional[str] = None,
         quad_points: Optional[Sequence[float]] = None,
@@ -1320,7 +1322,12 @@ el.replaceWith(d);
         self.contents = PDFString(contents, encrypt=True) if contents else None
         self.a = action
         self.dest = dest
-        self.c = PDFArray(color).serialize() if color else None
+        self.c: Optional[str]
+        if isinstance(color, (str, DeviceRGB, DeviceGray, DeviceCMYK)):
+            # a hex string would otherwise be written one character at a time
+            self.c = PDFArray(convert_to_device_color(color).colors).serialize()
+        else:
+            self.c = PDFArray(color).serialize() if color else None
         self.t = PDFString(title, encrypt=True) if title else None
         self.m = PDFDate(modification_time, encrypt=True) if modification_time else None
         self.quad_points = (
@@ -1377,7 +1384,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L127-L128" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L140-L141" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def optional_content_group(self) -&gt; Optional[str]:
     return self._ocg_name</code></pre>
@@ -1391,7 +1398,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L130-L131" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L143-L144" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_optional_content_group(self, name: Optional[str]) -&gt; None:
     self._ocg_name = name</code></pre>
@@ -1408,7 +1415,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L240-L261" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L253-L274" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class FileSpec(PDFObject):
 
@@ -1445,7 +1452,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L259-L261" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L272-L274" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def e_f(self) -&gt; str:
@@ -1486,7 +1493,7 @@ def e_f(self) -&gt; str:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L134-L138" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L147-L151" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class PDFAnnotation(AnnotationMixin, PDFObject):
     &#34;A PDF annotation that get serialized as an obj&lt;&lt;/&gt;&gt;endobj block&#34;
@@ -1532,7 +1539,7 @@ def e_f(self) -&gt; str:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L189-L237" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L202-L250" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class PDFEmbeddedFile(PDFContentStream):
     def __init__(
@@ -1599,7 +1606,7 @@ def e_f(self) -&gt; str:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L229-L230" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L242-L243" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def basename(self) -&gt; str:
     return self._basename</code></pre>
@@ -1623,7 +1630,7 @@ def e_f(self) -&gt; str:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L232-L237" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L245-L250" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def file_spec(self) -&gt; &#34;FileSpec&#34;:
     if not self._file_spec:
@@ -1641,7 +1648,7 @@ def e_f(self) -&gt; str:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L223-L224" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L236-L237" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def globally_enclosed(self) -&gt; bool:
     return self._globally_enclosed</code></pre>
@@ -1665,7 +1672,7 @@ def e_f(self) -&gt; str:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ac2913287f0d5f125d04f9423ce38134109dba33/fpdf/annotations.py#L226-L227" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/c57e3d1a5b06eecab22111b16102cbda6c9ced1b/fpdf/annotations.py#L239-L240" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_globally_enclosed(self, value: bool) -&gt; None:
     self._globally_enclosed = value</code></pre>
