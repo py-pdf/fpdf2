@@ -4894,15 +4894,19 @@ def test_svg_gradient_stops_at_the_same_offset_keep_the_first_and_last_colors(of
     assert all(abs(position - offset) < 1e-5 for position, _ in parsed)
 
 
-def test_svg_gradient_stops_close_to_a_hard_edge_keep_their_colors():
-    # the red stop is closer to the hard edge than the usual nudge of 1e-6
-    gradient = parse_xml_str(
-        "<linearGradient>"
-        '<stop offset="0.499999" stop-color="red"/>'
-        '<stop offset="0.5" stop-color="lime"/>'
-        '<stop offset="0.5" stop-color="blue"/>'
-        "</linearGradient>"
+@pytest.mark.parametrize(
+    "positions",
+    [
+        ("0.499999", "0.5", "0.5"),  # nudge backward
+        ("0", "0", "0.0000005"),  # nudge forward
+    ],
+)
+def test_svg_gradient_stops_close_to_a_hard_edge_keep_their_colors(positions):
+    stops = "".join(
+        f'<stop offset="{offset}" stop-color="{color}"/>'
+        for offset, color in zip(positions, ("red", "lime", "blue"))
     )
+    gradient = parse_xml_str(f"<linearGradient>{stops}</linearGradient>")
     parsed = fpdf.svg.SVGObject._parse_gradient_stops(gradient)
     assert [(color.r, color.g, color.b) for _, color in parsed] == [
         (1, 0, 0),

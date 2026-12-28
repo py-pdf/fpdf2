@@ -214,7 +214,7 @@ def merge_near_duplicates(
             group_size = 1
 
     out: list[tuple[float, Color | str]] = []
-    for u, col in grouped:
+    for index, (u, col) in enumerate(grouped):
         if out and FloatTolerance.equal(out[-1][0], u):
             prev_u, prev_col = out[-1]
             if prev_col == col:
@@ -231,6 +231,9 @@ def merge_near_duplicates(
                 out[-1] = (nudged_prev, prev_col)
                 out.append((u, col))
             else:
+                if index + 1 < len(grouped):
+                    # A forward nudge must stay below the next distinct stop.
+                    step = min(step, (grouped[index + 1][0] - u) / 2)
                 nudged = u + step
                 if nudged > 1.0:
                     nudged = 1.0
