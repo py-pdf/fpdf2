@@ -191,6 +191,6 @@ def test_embed_file_date_without_timezone(key):
     data = bytes(pdf.output())
     offset = f"{date.astimezone():%z}"
     expected = f"(D:20240102030405{offset[:-2]}'{offset[-2:]}')"
-    if offset == "+0000" and date.astimezone().tzname() == "UTC":
-        expected = "(D:20240102030405"
+    if offset == "+0000":
+        expected = "(D:20240102030405Z)"
     assert expected.encode() in data
