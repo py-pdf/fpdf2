@@ -22,6 +22,7 @@ from .enums import WrapMode, XPos, YPos
 from .errors import FPDFException
 from .fonts import TTFFont
 from .fpdf import FPDF
+from .util import get_scale_factor
 
 
 def _skip_bom(encoding: str) -> str:
@@ -384,7 +385,8 @@ class FlexTemplate:
             style += "B"
         if element.get("italic"):
             style += "I"
-        family = (element["font"] or "").strip().lower()
+        # an element without a font or a size is rendered with those of _text()
+        family = (element.get("font", "helvetica") or "").strip().lower()
         fontkey = family + style
         if fontkey not in self.splitting_pdf.fonts:
             font = self.pdf.fonts.get(fontkey)
@@ -393,7 +395,7 @@ class FlexTemplate:
                 self.splitting_pdf.fonts[fontkey] = deepcopy(font)
         if element.get("underline"):
             style += "U"
-        self.splitting_pdf.set_font(family, style, element["size"])
+        self.splitting_pdf.set_font(family, style, element.get("size", 10))
         # Without w (resp. h), a cursor-relative element's size depends on the
         # cursor position at render time, so it cannot be determined here.
         if "w" in element:
@@ -810,7 +812,8 @@ class FlexTemplate:
             style += "U"
         pdf.set_font(font, style, size * scale)
         pdf.set_xy(x1, y1)
-        pdf.write(5, text, link)
+        line_height = 5 * get_scale_factor("mm") / pdf.k  # 5 mm in any unit
+        pdf.write(line_height, text, link)
 
     def render(
         self,
