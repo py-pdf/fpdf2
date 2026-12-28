@@ -3561,6 +3561,20 @@ def test_svg_clip_rule_of_a_use(use_attrs, star_attrs, clip_attrs, rule):
             "", 'clip-rule="evenodd"', 'clip-rule="inherit"', "W*", id="inherit"
         ),
         pytest.param("", 'clip-rule="evenodd"', 'clip-rule="unset"', "W*", id="unset"),
+        pytest.param(
+            "",
+            "",
+            'clip-rule="evenodd" style="clip-rule:revert"',
+            "W",
+            id="revert-ignores-attribute",
+        ),
+        pytest.param(
+            "",
+            'clip-rule="evenodd"',
+            'clip-rule="nonzero" style="clip-rule:revert"',
+            "W*",
+            id="revert-inherits-parent",
+        ),
         # initial is the initial value, nonzero, not the rule of the parent
         pytest.param(
             "", 'clip-rule="evenodd"', 'clip-rule="initial"', "W", id="initial"

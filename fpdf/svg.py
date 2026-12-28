@@ -4800,7 +4800,7 @@ class SVGObject:
                 return value
             if value == "initial":
                 return "nonzero"
-            if value in ("inherit", "unset"):
+            if value in ("inherit", "unset", "revert"):
                 break
         # the element takes the rule of its parent
         return None
