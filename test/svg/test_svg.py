@@ -3337,3 +3337,73 @@ def test_stroke_dashoffset_pattern_content_viewport():
     assert symbol_pattern.group.path_items[0].style.stroke_dash_phase == (
         pytest.approx(2.4)
     )
+
+
+def _painted_dash_phases(group):
+    phases = []
+    for item in group.path_items:
+        if isinstance(item, fpdf.drawing.PaintedPath):
+            phases.append(item.style.stroke_dash_phase)
+        elif isinstance(item, fpdf.drawing.GraphicsContext):
+            phases.extend(_painted_dash_phases(item))
+    return phases
+
+
+@pytest.mark.parametrize(
+    "offset",
+    [
+        'stroke-dashoffset="10%"',
+        'style="stroke-dashoffset: 10%"',
+    ],
+)
+def test_stroke_dashoffset_use_in_symbol(offset):
+    # A <use> in a <symbol> that references a path defined outside it resolves the
+    # percentage against the viewport of the symbol, without changing the path.
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100pt" height="100pt" '
+        'viewBox="0 0 100 100"><defs>'
+        '<path id="p" d="M2 12H22" fill="none" stroke="black" '
+        f'stroke-dasharray="8 6" {offset}/>'
+        '<symbol id="s" viewBox="0 0 24 24"><use href="#p"/></symbol></defs>'
+        '<use href="#p"/>'
+        '<use href="#s" x="40" width="24" height="24"/></svg>'
+    )
+    # The definition keeps the offset of the root viewport: 10% of 100.
+    definition = svg.cross_references["#p"]
+    assert definition.style.stroke_dash_phase == pytest.approx(10)
+    # Each instance resolves the percentage in its own viewport: 10% of 100, and
+    # 10% of the 24 x 24 viewBox of the symbol.
+    root_use, symbol_use = svg.base_group.path_items
+    symbol_content = svg.cross_references["#s"].path_items[0].path_items[0]
+    assert symbol_content is not definition
+    assert _painted_dash_phases(root_use) == pytest.approx([10])
+    assert symbol_content.style.stroke_dash_phase == pytest.approx(2.4)
+    assert _painted_dash_phases(symbol_use) == pytest.approx([2.4])
+    # The emitted dash phases match the resolved offsets.
+    pdf = fpdf.FPDF(unit="pt")
+    pdf.add_page(format=(100, 100))
+    svg.draw_to_page(pdf)
+    assert b"[8 6] 10 d" in pdf.pages[1].contents
+    assert b"[8 6] 2.4 d" in pdf.pages[1].contents
+
+
+@pytest.mark.parametrize(
+    "width, height, root_phase",
+    [(140, 20, 25), (280, 40, 50)],
+)
+def test_stroke_dashoffset_use_in_symbol_resized_viewport(width, height, root_phase):
+    # Without a viewBox, the root instance follows the viewport it is drawn in, while
+    # the symbol content keeps the percentage of its own viewBox.
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">'
+        '<defs><path id="p" d="M0 0H80" stroke="black" stroke-dashoffset="25%"/>'
+        '<symbol id="s" viewBox="0 0 24 24"><use href="#p"/></symbol></defs>'
+        '<use href="#p"/><use href="#s" width="24" height="24"/></svg>'
+    )
+    _, _, group = svg.transform_to_rect_viewport(1, width, height)
+    assert _painted_dash_phases(group) == pytest.approx([root_phase, 6])
+    # The definition and the symbol content are not recomputed for the root viewport.
+    assert svg.cross_references["#p"].style.stroke_dash_phase == pytest.approx(
+        root_phase
+    )
+    assert _painted_dash_phases(svg.cross_references["#s"]) == pytest.approx([6])

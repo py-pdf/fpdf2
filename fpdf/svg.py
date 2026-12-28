@@ -2291,6 +2291,12 @@ class SVGObject:
         self.resource_access_policy = resource_access_policy
         self.svg_limits = svg_limits or SVGLimits()
         self._relative_dash_offsets: dict[int, tuple[GraphicsStyle, float]] = {}
+        # The percentage dash offsets of each style, and the viewBox of the <symbol>
+        # they were resolved for (None for the viewport of the document), kept to
+        # resolve them again when a <use> copies the style into another viewport.
+        self._dash_offset_fractions: dict[
+            int, tuple[GraphicsStyle, float, Optional[tuple[float, float]]]
+        ] = {}
         # The viewport that percentage dash offsets resolve against, when it is not
         # the root one: the viewBox of a <symbol> being built.
         self._dash_offset_viewport: Optional[tuple[float, float]] = None
@@ -3264,19 +3270,37 @@ class SVGObject:
     def set_dash_offset(self, style: GraphicsStyle, fraction: float) -> None:
         """Resolve a percentage against the normalized diagonal in SVG user units."""
         style.stroke_dash_phase = fraction * self._normalized_diagonal()
+        self._dash_offset_fractions[id(style)] = (
+            style,
+            fraction,
+            self._dash_offset_viewport,
+        )
         if not self.viewbox and self._dash_offset_viewport is None:
             # The embedding document may supply or change the viewport later.
             self._relative_dash_offsets[id(style)] = (style, fraction)
 
     def _track_dash_offset_copies(self, memo: dict[int, Any]) -> None:
         """
-        Keep the viewport-relative dash offset of the styles a deepcopy() produced,
-        as a <use> or a <tspan> has its own copies of the styles of the definition.
+        Resolve again, for the viewport the copy is drawn in, the percentage dash
+        offsets of the styles a deepcopy() produced, as a <use> or a <tspan> has its
+        own copies of the styles of the definition. The offsets of the content of a
+        <symbol> are relative to its viewBox, which the copy keeps.
         """
         for original_id, clone in memo.items():
-            offset = self._relative_dash_offsets.get(original_id)
-            if offset is not None:
-                self._relative_dash_offsets[id(clone)] = (clone, offset[1])
+            offset = self._dash_offset_fractions.get(original_id)
+            if offset is None:
+                continue
+            fraction, viewport = offset[1], offset[2]
+            if viewport is not None:
+                # Resolved for a <symbol> viewBox, which the copy keeps as it is.
+                self._dash_offset_fractions[id(clone)] = (clone, fraction, viewport)
+                continue
+            clone.stroke_dash_phase = fraction * self._normalized_diagonal()
+            target = self._dash_offset_viewport
+            self._dash_offset_fractions[id(clone)] = (clone, fraction, target)
+            if target is None and not self.viewbox:
+                # The embedding document may supply or change the viewport later.
+                self._relative_dash_offsets[id(clone)] = (clone, fraction)
 
     def transform_to_page_viewport(
         self, pdf: "FPDF", align_viewbox: bool = True
@@ -4433,6 +4457,7 @@ class SVGObject:
             self._track_dash_offset_copies(memo)
             # Only the copy of the style that is kept needs to follow the viewport.
             self._relative_dash_offsets.pop(id(context.style), None)
+            self._dash_offset_fractions.pop(id(context.style), None)
             return run_style
 
         def _add_run(
