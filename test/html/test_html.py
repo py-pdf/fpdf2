@@ -9,6 +9,7 @@ from fpdf import FPDF, FontFace, HTMLMixin, TextStyle, TitleStyle
 from fpdf.drawing import DeviceRGB
 from fpdf.errors import FPDFException, PDFAComplianceError
 from fpdf.html import ol_prefix, ul_prefix
+from fpdf.text_region import Paragraph
 from fpdf.util import int_to_letters
 from test.conftest import assert_pdf_equal, LOREM_IPSUM, assert_same_file
 
@@ -204,6 +205,21 @@ def test_html_strikethrough(tmp_path):
     pdf.write_html("<s>strikethrough</s>")
     pdf.write_html('<font face="DejaVuSans"><s>strikethrough</s></font>')
     assert_pdf_equal(pdf, HERE / "html_strikethrough.pdf", tmp_path)
+
+
+def test_html_text_decoration_with_several_font_sizes(tmp_path):
+    "Underlines, strikethroughs & link areas follow the size of their own text"
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(
+        '<p><font size="40">Total</font> <u>underlined</u> <s>struck</s>'
+        ' <a href="https://py-pdf.github.io/fpdf2/">link</a></p>'
+        '<p><u>small</u> <font size="40"><u>big</u> <s>big</s>'
+        ' <a href="https://py-pdf.github.io/fpdf2/">link</a></font></p>'
+    )
+    assert_pdf_equal(
+        pdf, HERE / "html_text_decoration_with_several_font_sizes.pdf", tmp_path
+    )
 
 
 def test_html_customize_ul(tmp_path):
@@ -900,6 +916,31 @@ def test_html_invalid_css_color_is_ignored(caplog, tmp_path, html, plain):
     assert_pdf_equal(pdf, expected, tmp_path)
 
 
+@pytest.mark.parametrize(
+    "html, lowercase",
+    [
+        ('<h1 style="COLOR: #ff0000">a</h1>', '<h1 style="color: #ff0000">a</h1>'),
+        (
+            '<font style="Font-Size: 14pt">text</font>',
+            '<font style="font-size: 14pt">text</font>',
+        ),
+        (
+            '<p style="LINE-HEIGHT: 2">a<br>b</p>',
+            '<p style="line-height: 2">a<br>b</p>',
+        ),
+    ],
+)
+def test_html_css_property_names_are_case_insensitive(tmp_path, html, lowercase):
+    "Like browsers, CSS property names are read without regard to case."
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(html)
+    expected = FPDF()
+    expected.add_page()
+    expected.write_html(lowercase)
+    assert_pdf_equal(pdf, expected, tmp_path)
+
+
 def test_html_preserve_initial_text_color(tmp_path):  # issue 846
     pdf = FPDF()
     pdf.add_page()
@@ -1318,6 +1359,15 @@ def test_html_anchor_without_href(tmp_path):
 def test_html_ol_letters_past_z(ol_type, index, expected):
     "Lettered list items continue past z like browsers do: aa, ab, ..."
     assert ol_prefix(ol_type, index) == expected
+
+
+@pytest.mark.parametrize("ol_type", ["i", "I"])
+def test_html_ol_roman_range(ol_type):
+    assert ol_prefix(ol_type, -1) == -1
+    assert ol_prefix(ol_type, 0) == 0
+    assert ol_prefix(ol_type, 1) == ol_type
+    assert ol_prefix(ol_type, 3999) == ("mmmcmxcix" if ol_type == "i" else "MMMCMXCIX")
+    assert ol_prefix(ol_type, 4000) == 4000
 
 
 @pytest.mark.parametrize(
@@ -2107,3 +2157,19 @@ def test_html_scientific_dimensions_match_decimals(
         pdf.write_html(template.format(value=value, image=image))
         pdfs.append(pdf)
     assert_pdf_equal(pdfs[0], pdfs[1], tmp_path)
+
+
+def test_html_does_not_go_through_previous_paragraphs_again(monkeypatch):
+    laid_out = []
+    build_lines = Paragraph.build_lines
+
+    def record(paragraph, *args, **kwargs):
+        laid_out.append(paragraph)
+        return build_lines(paragraph, *args, **kwargs)
+
+    monkeypatch.setattr(Paragraph, "build_lines", record)
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html("<p>Hello</p>" * 100)
+    # Only the last paragraph is checked again for more text:
+    assert len(laid_out) <= 2 * len(set(laid_out))
