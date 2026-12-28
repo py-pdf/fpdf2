@@ -484,6 +484,39 @@ class DestinationXYZ(Destination):
         self.page_ref: Optional[str] = None
 
     @property
+    def top(self) -> Optional[float]:
+        return self._top
+
+    @top.setter
+    def top(self, value: Optional[float]) -> None:
+        self._top = self._validate_coordinate("top", value, allow_none=True)
+
+    @property
+    def left(self) -> float:
+        return self._left
+
+    @left.setter
+    def left(self, value: float) -> None:
+        validated = self._validate_coordinate("left", value, allow_none=False)
+        assert validated is not None  # allow_none=False never returns None
+        self._left = validated
+
+    @staticmethod
+    def _validate_coordinate(
+        name: str, value: Optional[float], *, allow_none: bool
+    ) -> Optional[float]:
+        # Store only built-in values so serialization cannot use a custom __str__.
+        if value is None and allow_none:
+            return None
+        if isinstance(value, int) and not isinstance(value, bool):
+            return int.__int__(value)
+        if isinstance(value, float) and math.isfinite(value):
+            return float.__float__(value)
+        if allow_none:
+            raise ValueError(f"{name} must be a finite number or None")
+        raise ValueError(f"{name} must be a finite number")
+
+    @property
     def zoom(self) -> str | float:
         return self._zoom
 
@@ -525,7 +558,7 @@ class DestinationXYZ(Destination):
         assert self.page_ref
         return (
             f"[{self.page_ref} /XYZ {_format_pdf_number(left)} "
-            f"{_format_pdf_number(top)} "
+            f"{'null' if top is None else _format_pdf_number(top)} "
             f"{_format_pdf_number(self.zoom)}]"
         )
 

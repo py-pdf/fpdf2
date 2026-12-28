@@ -445,7 +445,7 @@ class Table:
         style = FontFace.combine(style, row.style)
         style = FontFace.combine(style, cell.style)
 
-        padding = Padding.new(cell.padding) if cell.padding else self._padding
+        padding = self._padding if cell.padding is None else Padding.new(cell.padding)
 
         v_align = cell.v_align
         if not v_align:
@@ -884,7 +884,7 @@ class Row:
         img_fill_width: bool = False,
         colspan: int = 1,
         rowspan: int = 1,
-        padding: Optional[tuple[float, ...]] = None,
+        padding: Optional[float | tuple[float, ...]] = None,
         link: Optional[str | int] = None,
         border: CellBordersLayout = CellBordersLayout.INHERIT,
     ) -> "Cell | TableSpan":
@@ -903,7 +903,8 @@ class Row:
                 using the full width of the current table column.
             colspan (int): optional number of columns this cell should span.
             rowspan (int): optional number of rows this cell should span.
-            padding (tuple): optional padding (left, top, right, bottom) for the cell.
+            padding (float, tuple): cell padding, in the same format as the table padding.
+                If omitted, the cell inherits the table padding.
             link (str, int): optional link, either an URL or an integer returned by `FPDF.add_link`, defining an internal link to a page
             border (fpdf.enums.CellBordersLayout): optional cell borders, defaults to `CellBordersLayout.INHERIT`
 

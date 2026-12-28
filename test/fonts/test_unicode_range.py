@@ -146,6 +146,26 @@ def test_invalid_tuple_length():
     assert "exactly 2 elements" in str(error.value)
 
 
+@pytest.mark.parametrize(
+    "unicode_range",
+    [
+        "-1",
+        [(-1, 1)],
+        [0x110000],
+        "U+110000",
+        "U+10FFFF-110000",
+        [(0x10FFFF, 0x110000)],
+    ],
+)
+def test_out_of_bounds_codepoint(unicode_range):
+    with pytest.raises(ValueError, match="Invalid codepoint"):
+        get_parsed_unicode_range(unicode_range)
+
+
+def test_unicode_range_boundaries():
+    assert get_parsed_unicode_range("U+0000, U+10FFFF") == {0, 0x10FFFF}
+
+
 def test_negative_codepoint():
     """Test error for negative codepoint"""
 
