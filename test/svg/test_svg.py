@@ -1793,6 +1793,9 @@ class TestSVGObject:
     @pytest.mark.parametrize(
         "text",
         [
+            '<text y="20" paint-order="stroke">Hello</text>',
+            '<g stroke="none"><text y="20" paint-order="stroke">Hello</text></g>',
+            '<g fill="none" stroke="blue"><text y="20" paint-order="stroke">Hello</text></g>',
             '<text y="20" stroke="none" paint-order="stroke">Hello</text>',
             '<text y="20" fill="none" stroke="blue" paint-order="stroke">Hello</text>',
             (
@@ -1831,6 +1834,10 @@ class TestSVGObject:
     @pytest.mark.parametrize(
         "text, render_modes",
         [
+            (
+                '<g stroke="blue"><text y="20" paint-order="stroke">a</text></g>',
+                ["1 Tr", "0 Tr"],
+            ),
             # a tspan with its own paint-order, in a text that has none: the stroke
             # of the tspan first, the other runs as usual, then the fill of the tspan
             (
@@ -1838,14 +1845,14 @@ class TestSVGObject:
                     '<text y="20" fill="red" stroke="blue">a'
                     '<tspan paint-order="stroke">b</tspan>c</text>'
                 ),
-                ["2 Tr", "1 Tr", "2 Tr", "3 Tr", "0 Tr", "3 Tr"],
+                ["2 Tr", "1 Tr", "2 Tr", "0 Tr"],
             ),
             (
                 (
                     '<text y="20" fill="red" stroke="blue">a'
                     '<tspan fill="green" paint-order="stroke">b</tspan>c</text>'
                 ),
-                ["2 Tr", "1 Tr", "2 Tr", "3 Tr", "0 Tr", "3 Tr"],
+                ["2 Tr", "1 Tr", "2 Tr", "0 Tr"],
             ),
             # a tspan with the normal order, in a text that paints its stroke first
             (
@@ -1853,7 +1860,7 @@ class TestSVGObject:
                     '<text y="20" fill="red" stroke="blue" paint-order="stroke">a'
                     '<tspan paint-order="normal">b</tspan>c</text>'
                 ),
-                ["1 Tr", "2 Tr", "1 Tr", "0 Tr", "3 Tr", "0 Tr"],
+                ["1 Tr", "2 Tr", "1 Tr", "0 Tr", "0 Tr"],
             ),
             # inherit is the paint-order of the text
             (
@@ -1875,10 +1882,11 @@ class TestSVGObject:
         ).draw_to_page(pdf)
         output = bytes(pdf.output()).decode("latin-1")
         assert re.findall(r"\d Tr", output) == render_modes
-        # both copies have the layout of the text
+        # Only stroke-first runs are repeated, at their original positions.
         positions = re.findall(r"1 0 0 -1 ([\d.]+) [\d.]+ Tm", output)
-        half = len(positions) // 2
-        assert positions[:half] == positions[half:]
+        strokes = [pos for pos, mode in zip(positions, render_modes) if mode == "1 Tr"]
+        fills = [pos for pos, mode in zip(positions, render_modes) if mode == "0 Tr"]
+        assert strokes == fills
 
     @pytest.mark.parametrize(
         "body, operators",

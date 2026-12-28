@@ -1367,8 +1367,10 @@ def _without_paint(path: PaintedPath, paint: str) -> None:
     """Remove the fill or stroke of a path, also from the runs of its text."""
     attr = f"{paint}_color"
     setattr(path.style, attr, None)
-    for item in path.get_graphics_context().path_items:
+    items = path.get_graphics_context().path_items
+    for index, item in enumerate(items):
         if isinstance(item, Text):
+            items[index] = item._replace(skip_unpainted_runs=True)
             for run in item.text_runs:
                 if (
                     run.run_style is not None
@@ -1410,7 +1412,9 @@ def _without_run_paints(
                     for paint in paints:
                         setattr(style, f"{paint}_color", None)
                     runs[index] = run._replace(run_style=style)
-            items[item_index] = item._replace(text_runs=tuple(runs))
+            items[item_index] = item._replace(
+                text_runs=tuple(runs), skip_unpainted_runs=True
+            )
 
 
 def _is_hidden_visibility(visibility: Any) -> bool:
