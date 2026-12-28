@@ -3805,6 +3805,227 @@ def test_svg_image_opacity_with_fill_opacity_override(attributes):
     assert b"/ca 0\n" not in pdf_bytes and b"/ca 0.0" not in pdf_bytes
 
 
+_STAR = 'points="50,5 20,95 95,35 5,35 80,95"'
+
+
+@pytest.mark.parametrize(
+    ("svg_body", "rule"),
+    [
+        pytest.param(f"<polygon {_STAR}/>", "W", id="initial-value"),
+        pytest.param(f'<polygon clip-rule="evenodd" {_STAR}/>', "W*", id="attribute"),
+        pytest.param(
+            f'<polygon clip-rule="nonzero" {_STAR}/>', "W", id="attribute-nonzero"
+        ),
+        pytest.param(
+            f'<polygon style="clip-rule: evenodd" {_STAR}/>', "W*", id="style"
+        ),
+        pytest.param(
+            f'<polygon clip-rule="nonzero" style="clip-rule:evenodd" {_STAR}/>',
+            "W*",
+            id="style-over-attribute",
+        ),
+        pytest.param(
+            f'<style>.e{{clip-rule:evenodd}}</style><polygon class="e" {_STAR}/>',
+            "W*",
+            id="class-rule",
+        ),
+        pytest.param(
+            '<path clip-rule="evenodd" d="M50 5L20 95L95 35L5 35L80 95Z"/>',
+            "W*",
+            id="path",
+        ),
+        pytest.param(f'<polygon clip-rule="bogus" {_STAR}/>', "W", id="invalid-value"),
+        pytest.param(
+            f'<polygon clip-rule="inherit" {_STAR}/>', "W", id="inherit-without-parent"
+        ),
+        pytest.param(
+            f'<polygon fill-rule="evenodd" {_STAR}/>', "W", id="fill-rule-is-ignored"
+        ),
+        pytest.param(
+            f'<polygon clip-rule="evenodd" style="clip-rule:bogus" {_STAR}/>',
+            "W*",
+            id="invalid-style-keeps-attribute",
+        ),
+        pytest.param(
+            f'<polygon clip-rule="evenodd" fill-rule="bogus" {_STAR}/>',
+            "W*",
+            id="invalid-fill-rule",
+        ),
+        pytest.param(
+            '<path style="clip-rule:evenodd;fill-rule:bogus" d="M50 5L20 95H80Z"/>',
+            "W*",
+            id="invalid-fill-rule-of-a-path",
+        ),
+        pytest.param(
+            f'<polygon clip-rule="evenodd" fill-rule="nonzero" {_STAR}/>',
+            "W*",
+            id="clip-rule-and-fill-rule",
+        ),
+    ],
+)
+def test_svg_clip_rule(svg_body, rule):
+    """The shapes of a <clipPath> clip with their clip-rule, not their fill-rule."""
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">'
+        f'<clipPath id="c">{svg_body}</clipPath>'
+        '<rect width="100" height="100" fill="green" clip-path="url(#c)"/></svg>'
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    assert re.search(rf" {re.escape(rule)} n 0 0 m 0 0 100 100 re f", output)
+
+
+@pytest.mark.parametrize(
+    "style_element, shape_attrs",
+    [
+        (".e { clip-rule: evenodd }", 'class="e" style="clip-rule:bogus"'),
+        ("", 'style="clip-rule:evenodd;clip-rule:bogus"'),
+        (".e { clip-rule: evenodd; clip-rule: bogus }", 'class="e"'),
+    ],
+)
+def test_svg_clip_rule_invalid_declaration_is_discarded(style_element, shape_attrs):
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">'
+        f"<style>{style_element}</style>"
+        f'<clipPath id="c"><polygon {shape_attrs} {_STAR}/></clipPath>'
+        '<rect width="100" height="100" fill="green" clip-path="url(#c)"/></svg>'
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    assert re.search(r" W\* n 0 0 m 0 0 100 100 re f", output)
+
+
+@pytest.mark.parametrize(
+    ("defs_attrs", "use_attrs", "rule"),
+    [
+        # the shape is a child of the <use>, not of the <defs> it is written in
+        pytest.param('clip-rule="evenodd"', 'clip-rule="nonzero"', "W", id="use-wins"),
+        pytest.param('clip-rule="evenodd"', "", "W", id="defs-is-not-a-parent"),
+        pytest.param('clip-rule="nonzero"', 'clip-rule="evenodd"', "W*", id="use-sets"),
+    ],
+)
+def test_svg_clip_rule_of_a_use_is_not_the_one_of_the_defs(defs_attrs, use_attrs, rule):
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">'
+        f'<defs {defs_attrs}><polygon id="star" {_STAR}/></defs>'
+        f'<clipPath id="c"><use href="#star" {use_attrs}/></clipPath>'
+        '<rect width="100" height="100" fill="green" clip-path="url(#c)"/></svg>'
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    assert re.search(rf" {re.escape(rule)} n 0 0 m 0 0 100 100 re f", output)
+
+
+@pytest.mark.parametrize(
+    ("use_attrs", "star_attrs", "clip_attrs", "rule"),
+    [
+        pytest.param('clip-rule="evenodd"', "", "", "W*", id="use-sets-it"),
+        pytest.param("", 'clip-rule="evenodd"', "", "W*", id="target-sets-it"),
+        pytest.param(
+            'clip-rule="evenodd"', 'clip-rule="nonzero"', "", "W", id="target-wins"
+        ),
+        pytest.param("", "", 'clip-rule="evenodd"', "W*", id="clip-path-sets-it"),
+        pytest.param(
+            'clip-rule="nonzero"', "", 'clip-rule="evenodd"', "W", id="use-wins"
+        ),
+        pytest.param("", 'fill-rule="evenodd"', "", "W", id="fill-rule-is-ignored"),
+    ],
+)
+def test_svg_clip_rule_of_a_use(use_attrs, star_attrs, clip_attrs, rule):
+    """A shape drawn by a <use> in a <clipPath> inherits the clip-rule of the <use>."""
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">'
+        f'<defs><polygon id="star" {star_attrs} {_STAR}/></defs>'
+        f'<clipPath id="c" {clip_attrs}><use href="#star" {use_attrs}/></clipPath>'
+        '<rect width="100" height="100" fill="green" clip-path="url(#c)"/></svg>'
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    assert re.search(rf" {re.escape(rule)} n 0 0 m 0 0 100 100 re f", output)
+
+
+@pytest.mark.parametrize(
+    ("svg_attrs", "clip_attrs", "shape_attrs", "rule"),
+    [
+        pytest.param("", 'clip-rule="evenodd"', "", "W*", id="on-the-clip-path"),
+        pytest.param(
+            "", 'style="clip-rule:evenodd"', "", "W*", id="style-on-the-clip-path"
+        ),
+        pytest.param(
+            "", 'clip-rule="evenodd"', 'clip-rule="nonzero"', "W", id="shape-wins"
+        ),
+        pytest.param(
+            "", 'clip-rule="evenodd"', 'clip-rule="inherit"', "W*", id="inherit"
+        ),
+        pytest.param("", 'clip-rule="evenodd"', 'clip-rule="unset"', "W*", id="unset"),
+        pytest.param(
+            "",
+            "",
+            'clip-rule="evenodd" style="clip-rule:revert"',
+            "W",
+            id="revert-ignores-attribute",
+        ),
+        pytest.param(
+            "",
+            'clip-rule="evenodd"',
+            'clip-rule="nonzero" style="clip-rule:revert"',
+            "W*",
+            id="revert-inherits-parent",
+        ),
+        # initial is the initial value, nonzero, not the rule of the parent
+        pytest.param(
+            "", 'clip-rule="evenodd"', 'clip-rule="initial"', "W", id="initial"
+        ),
+        pytest.param(
+            "",
+            'clip-rule="evenodd"',
+            'style="clip-rule: initial"',
+            "W",
+            id="initial-in-a-style",
+        ),
+        pytest.param('clip-rule="evenodd"', "", "", "W*", id="on-the-svg"),
+        pytest.param(
+            "", "", 'fill-rule="evenodd"', "W", id="fill-rule-of-the-clip-path-shape"
+        ),
+    ],
+)
+def test_svg_clip_rule_inherited(svg_attrs, clip_attrs, shape_attrs, rule):
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" {svg_attrs}>'
+        f'<clipPath id="c" {clip_attrs}><polygon {shape_attrs} {_STAR}/></clipPath>'
+        '<rect width="100" height="100" fill="green" clip-path="url(#c)"/></svg>'
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    assert re.search(rf" {re.escape(rule)} n 0 0 m 0 0 100 100 re f", output)
+
+
+def test_svg_clip_rule_of_the_clipped_shape_is_not_used():
+    """The fill-rule of the clipped shape does not change how the clipping path clips."""
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">'
+        f'<clipPath id="c"><polygon {_STAR}/></clipPath>'
+        '<rect width="100" height="100" fill="green" fill-rule="evenodd" '
+        'clip-path="url(#c)"/></svg>'
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    assert " W n " in output
+    assert " W* n " not in output
+
+
 @pytest.mark.parametrize(
     "clip_path",
     [
@@ -4619,6 +4840,81 @@ def test_svg_css_var_gradient_stops(stop, color):
         '</linearGradient><rect width="5" height="5" fill="url(#g)"/></svg>'
     ).draw_to_page(pdf)
     assert f"/C0 [{color}]" in bytes(pdf.output()).decode("latin-1")
+
+
+@pytest.mark.parametrize(
+    "offsets, bounds",
+    [
+        # two stops at the same offset make a hard edge
+        ((0.5, 0.5), "/Bounds [0.499999 0.5]"),
+        ((1, 1), "/Bounds [0.999999]"),
+        # an offset above 1 is 1
+        ((2, 3), "/Bounds [0.999999]"),
+        # an offset below that of the previous stop is that of the previous stop
+        ((1, 0), "/Bounds [0.999999]"),
+        ((0.6, 0.2, 0.9), "/Bounds [0.599999 0.6 0.9]"),
+        # offsets in order are left alone
+        ((0, 1), None),
+        ((0.25, 0.75), "/Bounds [0.25 0.75]"),
+    ],
+)
+def test_svg_gradient_stop_offsets(offsets, bounds):
+    stops = "".join(
+        f'<stop offset="{offset}" stop-color="{color}"/>'
+        for offset, color in zip(offsets, ("red", "lime", "blue"))
+    )
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+        f'<linearGradient id="g">{stops}</linearGradient>'
+        '<rect width="5" height="5" fill="url(#g)"/></svg>'
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    if bounds is None:
+        assert "/Bounds" not in output
+    else:
+        assert bounds in output
+
+
+@pytest.mark.parametrize("offset", [0, 0.5, 1])
+def test_svg_gradient_stops_at_the_same_offset_keep_the_first_and_last_colors(offset):
+    # three stops at one offset make a hard edge from red to blue: the lime has no width
+    stops = "".join(
+        f'<stop offset="{offset}" stop-color="{color}"/>'
+        for color in ("red", "lime", "blue")
+    )
+    gradient = parse_xml_str(f"<linearGradient>{stops}</linearGradient>")
+    parsed = fpdf.svg.SVGObject._parse_gradient_stops(gradient)
+    assert [(color.r, color.g, color.b) for _, color in parsed] == [
+        (1, 0, 0),
+        (0, 0, 1),
+    ]
+    assert all(abs(position - offset) < 1e-5 for position, _ in parsed)
+
+
+@pytest.mark.parametrize(
+    "positions",
+    [
+        ("0.499999", "0.5", "0.5"),  # nudge backward
+        ("0", "0", "0.0000005"),  # nudge forward
+    ],
+)
+def test_svg_gradient_stops_close_to_a_hard_edge_keep_their_colors(positions):
+    stops = "".join(
+        f'<stop offset="{offset}" stop-color="{color}"/>'
+        for offset, color in zip(positions, ("red", "lime", "blue"))
+    )
+    gradient = parse_xml_str(f"<linearGradient>{stops}</linearGradient>")
+    parsed = fpdf.svg.SVGObject._parse_gradient_stops(gradient)
+    assert [(color.r, color.g, color.b) for _, color in parsed] == [
+        (1, 0, 0),
+        (0, 1, 0),
+        (0, 0, 1),
+    ]
+    offsets = [position for position, _ in parsed]
+    assert offsets == sorted(set(offsets))
 
 
 @pytest.mark.parametrize(

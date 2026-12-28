@@ -2191,6 +2191,19 @@ def test_html_does_not_go_through_previous_paragraphs_again(monkeypatch):
     assert len(laid_out) <= 2 * len(set(laid_out))
 
 
+@pytest.mark.parametrize("tag", ("h1", "h6"))
+@pytest.mark.parametrize("unit", ("pt", "cm", "in"))
+def test_html_heading_spacing_does_not_depend_on_unit(unit, tag):
+    positions = []
+    for document_unit in ("mm", unit):
+        pdf = FPDF(unit=document_unit)
+        pdf.add_page()
+        pdf.set_font("helvetica")
+        pdf.write_html(f"<{tag}>Title</{tag}><p>Text</p>")
+        positions.append(pdf.y * pdf.k)
+    assert positions[1] == pytest.approx(positions[0])
+
+
 @pytest.mark.parametrize(
     "html, plain",
     [

@@ -1,10 +1,11 @@
+import re
 from pathlib import Path
 from pytest import raises
 import qrcode
 from fpdf.errors import FPDFException
 from fpdf.fpdf import FPDF
 from fpdf.template import FlexTemplate
-from ..conftest import assert_pdf_equal
+from ..conftest import assert_pdf_equal, EPOCH
 from test.template.charwrap_test_elements import elements as charwrap_elements
 import pytest
 
@@ -1786,3 +1787,54 @@ def test_flextemplate_with_no_elements():
 
     assert not templ.keys
     assert "a" not in templ
+
+
+@pytest.mark.parametrize("element_type", ["T", "W", "BC", "C39"])
+@pytest.mark.parametrize("value", [0, 42])
+def test_flextemplate_numeric_value(element_type, value):
+    def render(text):
+        pdf = FPDF()
+        pdf.set_creation_date(EPOCH)
+        pdf.add_page()
+        template = FlexTemplate(
+            pdf,
+            [
+                {
+                    "name": "field",
+                    "type": element_type,
+                    "x1": 10,
+                    "y1": 10,
+                    "x2": 100,
+                    "y2": 20,
+                }
+            ],
+        )
+        template["field"] = text
+        template.render()
+        return pdf.output()
+
+    assert render(value) == render(str(value))
+
+
+@pytest.mark.parametrize("unit", ("pt", "cm", "in"))
+def test_flextemplate_write_position_does_not_depend_on_unit(unit):
+    origins = []
+    for document_unit in ("mm", unit):
+        pdf = FPDF(unit=document_unit)
+        pdf.add_page()
+        x1, y1 = 72 / pdf.k, 144 / pdf.k
+        element = {"name": "a", "type": "W", "x1": x1, "y1": y1, "x2": x1, "y2": y1}
+        FlexTemplate(pdf, [element | {"text": "hi", "size": 12}]).render()
+        content = pdf.pages[1].contents.decode("latin-1")
+        origins.append(re.search(r"([\d.]+) ([\d.]+) Td", content).groups())
+    assert origins[1] == origins[0]
+
+
+def test_split_multicell_default_font_and_size():
+    text = "The quick brown fox jumps over the lazy dog"
+    element = {"name": "a", "type": "T", "x1": 10, "y1": 10, "x2": 40, "y2": 15}
+    pdf = FPDF()
+    lines = FlexTemplate(pdf, [dict(element)]).split_multicell(text, "a")
+    explicit = FlexTemplate(pdf, [dict(element, font="helvetica", size=10)])
+    assert lines == explicit.split_multicell(text, "a")
+    assert len(lines) > 1
