@@ -1153,8 +1153,10 @@ class OutputProducer:
             self._add_pdf_obj(embedded_file, "embedded_files")
             self._add_pdf_obj(embedded_file.file_spec(), "file_spec")
         self._add_optional_content_groups(catalog_obj)
-        for page, steps in fpdf._presentation_steps.items():
-            self._add_presentation_steps(page, steps)
+        for page in page_objs:
+            steps = fpdf._presentation_steps.get(page)
+            if steps:
+                self._add_presentation_steps(page, steps)
         self._insert_resources(page_objs)
         struct_tree_root_obj = self._add_structure_tree()
         outline_dict_obj, outline_items = self._add_document_outline()
@@ -1198,6 +1200,9 @@ class OutputProducer:
                             f"Invalid reference to non-existing page {dest.page_number} present on page {page_obj.index()}: "
                         )
                 dests.extend(page_dests)
+                ocg_name = annot.optional_content_group()
+                if ocg_name is not None:
+                    annot.o_c = self._ocg_objs_per_name[ocg_name]
             if not page_obj.annots:
                 # Avoid serializing an empty PDFArray:
                 page_obj.annots = None

@@ -16,7 +16,6 @@ import mimetypes
 import os
 import re
 import sys
-import types
 import warnings
 from collections import defaultdict
 from contextlib import contextmanager
@@ -400,6 +399,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         # indicates that we are inside an .unbreakable() code block:
         self._in_unbreakable = False
         self._in_presentation_step = False
+        self._active_presentation_step: Optional[str] = None
+        self._writing_disabled = False
         self._lasth: float = 0  # height of last cell printed
         self.alias_nb_pages()  # enable alias by default
 
@@ -512,8 +513,10 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         self._record_text_quad_points = False
         self._resource_catalog: ResourceCatalog = ResourceCatalog()
 
-        # page number -> array of 8 × n numbers:
-        self._text_quad_points: dict[int, list[float]] = defaultdict(list)
+        # (page number, optional content group name) -> array of 8 × n numbers:
+        self._text_quad_points: dict[tuple[int, Optional[str]], list[float]] = (
+            defaultdict(list)
+        )
 
         # final buffer holding the PDF document in-memory - defined only after calling output():
         self.buffer: Optional[bytearray] = None
@@ -3258,13 +3261,23 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             dest=dest,
             **kwargs,
         )
-        self.pages[self.page].add_annotation(link_annot)
+        self._add_annotation(link_annot)
         if alt_text is not None:
             # Note: the spec indicates that a /StructParent could be added **inside* this /Annot,
             # but tests with Adobe Acrobat Reader reveal that the page /StructParents inserted below
             # is enough to link the marked content in the hierarchy tree with this annotation link.
             self._add_marked_content(struct_type="/Link", alt_text=alt_text)
         return link_annot
+
+    def _add_annotation(
+        self,
+        annotation: AnnotationDict | PDFAnnotation,
+        page: Optional[int] = None,
+    ) -> None:
+        target_page = self.page if page is None else page
+        if self._active_presentation_step and target_page == self.page:
+            annotation.set_optional_content_group(self._active_presentation_step)
+        self.pages[target_page].add_annotation(annotation)
 
     def embed_file(
         self,
@@ -3425,7 +3438,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             flags=flags,
             appearance_stream=b"" if hide_icon else None,
         )
-        self.pages[self.page].add_annotation(annotation)
+        self._add_annotation(annotation)
         return annotation
 
     @check_page
@@ -3463,7 +3476,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             name=AnnotationName.coerce(name) if name else None,
             **kwargs,
         )
-        self.pages[self.page].add_annotation(annotation)
+        self._add_annotation(annotation)
         return annotation
 
     @check_page
@@ -3517,7 +3530,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             default_appearance=f"({self.draw_color.serialize()} /F{self.current_font.i} {self.font_size_pt:.2f} Tf)",
             **kwargs,
         )
-        self.pages[self.page].add_annotation(annotation)
+        self._add_annotation(annotation)
         return annotation
 
     @check_page
@@ -3546,7 +3559,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             action=action,
             **kwargs,
         )
-        self.pages[self.page].add_annotation(annotation)
+        self._add_annotation(annotation)
         return annotation
 
     @contextmanager
@@ -3575,8 +3588,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             raise FPDFException("highlight() cannot be nested")
         self._record_text_quad_points = True
         yield
-        for page, quad_points in self._text_quad_points.items():
-            self.add_text_markup_annotation(
+        for (page, ocg_name), quad_points in self._text_quad_points.items():
+            annotation = self.add_text_markup_annotation(
                 type,
                 text,
                 quad_points=quad_points,
@@ -3585,6 +3598,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 color=color,
                 **kwargs,
             )
+            annotation.set_optional_content_group(ocg_name)
         self._text_quad_points = defaultdict(list)
         self._record_text_quad_points = False
 
@@ -3648,7 +3662,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             color=color,
             **kwargs,
         )
-        self.pages[page].add_annotation(annotation)
+        self._add_annotation(annotation, page=page)
         return annotation
 
     @check_page
@@ -3694,7 +3708,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             color=color,
             **kwargs,
         )
-        self.pages[self.page].add_annotation(annotation)
+        self._add_annotation(annotation)
         return annotation
 
     @check_page
@@ -4653,7 +4667,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         return page_break_triggered
 
     def _add_quad_points(self, x: float, y: float, w: float, h: float) -> None:
-        self._text_quad_points[self.page].extend(
+        if self._writing_disabled:
+            return
+        self._text_quad_points[(self.page, self._active_presentation_step)].extend(
             [
                 x * self.k,
                 (self.h - y) * self.k,
@@ -5142,11 +5158,11 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
 
     @contextmanager
     def _disable_writing(self) -> Generator[None, None, None]:
-        if not isinstance(self._out, types.MethodType):
-            # This mean that self._out has already been redefined.
+        if self._writing_disabled:
             # This is the case of a nested call to this method: we do nothing
             yield
             return
+        self._writing_disabled = True
         self._out = lambda *args, **kwargs: None  # type: ignore[method-assign]
         prev_page, prev_pages_count, prev_x, prev_y, prev_toc_inserted_pages = (
             self.page,
@@ -5171,6 +5187,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             self._toc_inserted_pages = prev_toc_inserted_pages
             # restore writing function:
             del self._out
+            self._writing_disabled = False
 
     def _join_text_lines(
         self,
@@ -6297,6 +6314,10 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         presentation mode. Going back hides the most recently revealed step.
         Viewers that do not support sub-page navigation show all steps.
 
+        Links and annotations added to the current page inside the block are
+        associated with the same optional content group so they stay hidden
+        until the step is revealed.
+
         Steps cannot be nested or span multiple pages.
 
         Args:
@@ -6308,6 +6329,13 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             )
         if self._in_presentation_step:
             raise FPDFException("Presentation steps cannot be nested")
+        if self._writing_disabled:
+            self._in_presentation_step = True
+            try:
+                yield
+            finally:
+                self._in_presentation_step = False
+            return
         self._set_min_pdf_version("1.5")
         name = self._resource_catalog.add_optional_content_group(
             on_view=True, on_print=True, label=label, page_number=self.page, reuse=False
@@ -6315,9 +6343,11 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         self._presentation_steps[self.pages[self.page]].append(name)
         self._out(f"/OC /{name} BDC")
         self._in_presentation_step = True
+        self._active_presentation_step = name
         try:
             yield
         finally:
+            self._active_presentation_step = None
             self._in_presentation_step = False
             self._out("EMC")
 

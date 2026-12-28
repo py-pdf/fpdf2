@@ -101,5 +101,7 @@ Viewer support varies. The PDF shows all steps by default, including in print
 and in readers that ignore sub-page navigation. Use separate pages if the
 audience must see the steps in order on every device.
 
-Each step must fit on one page. Steps cannot be nested. This feature uses
-PDF 1.5 and is unavailable when enforcing PDF/A compliance.
+Each step must fit on one page. Steps cannot be nested. Links and annotations
+added to the current page inside a step share that step's optional content
+group so they stay hidden until the step is revealed. This feature uses PDF 1.5
+and is unavailable when enforcing PDF/A compliance.
