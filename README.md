@@ -439,6 +439,9 @@ This library could only exist thanks to the dedication of many volunteers around
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/AnuragTummapudi"><img src="https://avatars.githubusercontent.com/u/180643822?v=4&size=100" width="100px" height="100px" alt="Anurag Tummapudi"/><br /><sub><b>Anurag Tummapudi</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=AnuragTummapudi" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/himavanthkar"><img src="https://avatars.githubusercontent.com/u/68898044?v=4&size=100" width="100px" height="100px" alt="Himavanth-Karpurapu"/><br /><sub><b>Himavanth-Karpurapu</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=himavanthkar" title="Code">💻</a></td>
     </tr>
+    <tr>
+      <td align="center" valign="top" width="14.28%"><a href="http://temanbatin.com"><img src="https://avatars.githubusercontent.com/u/28510304?v=4&size=100" width="100px" height="100px" alt="Nusa Ardi Wiranata"/><br /><sub><b>Nusa Ardi Wiranata</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=nusaardi" title="Code">💻</a></td>
+    </tr>
   </tbody>
 </table>
 
