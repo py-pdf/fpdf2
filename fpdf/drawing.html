@@ -56,7 +56,7 @@ in non-backward-compatible ways.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4638-L4670" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4679-L4711" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def clone_structure(
     node: GraphicsContext | PaintedPath,
@@ -94,6 +94,31 @@ in non-backward-compatible ways.</p>
 </details>
 <div class="desc"></div>
 </dd>
+<dt id="fpdf.drawing.points_transformed_by"><code class="name flex">
+<span>def <span class="ident">points_transformed_by</span></span>(<span>transform: <a title="fpdf.drawing_primitives.Transform" href="drawing_primitives.html#fpdf.drawing_primitives.Transform">Transform</a>) ‑> Generator[None, None, None]</span>
+</code></dt>
+<dd>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1254-L1265" class="git-link" target="_blank">Browse git</a>
+</summary>
+<pre><code class="python">@force_nodocument
+@contextmanager
+def points_transformed_by(transform: Transform) -&gt; Generator[None, None, None]:
+    &#34;&#34;&#34;
+    Apply a transform to the points of the paths rendered in this context, before they
+    are rounded, so that no cm operator is needed.
+    &#34;&#34;&#34;
+    token = _POINT_TRANSFORM.set(transform)
+    try:
+        yield
+    finally:
+        _POINT_TRANSFORM.reset(token)</code></pre>
+</details>
+<div class="desc"><p>Apply a transform to the points of the paths rendered in this context, before they
+are rounded, so that no cm operator is needed.</p></div>
+</dd>
 </dl>
 </section>
 <section>
@@ -107,7 +132,7 @@ in non-backward-compatible ways.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1963-L2176" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1992-L2205" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Arc(NamedTuple):
     &#34;&#34;&#34;
@@ -341,7 +366,7 @@ using a number of parameters to determine how it is constructed.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1991-L2038" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2020-L2067" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@staticmethod
 @force_nodocument
@@ -421,7 +446,7 @@ at the origin.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1963-L2176" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1992-L2205" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Arc(NamedTuple):
     &#34;&#34;&#34;
@@ -645,7 +670,7 @@ at the origin.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1986-L1989" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2015-L2018" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def end_point(self) -&gt; Point:
@@ -659,7 +684,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1963-L2176" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1992-L2205" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Arc(NamedTuple):
     &#34;&#34;&#34;
@@ -883,7 +908,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1963-L2176" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1992-L2205" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Arc(NamedTuple):
     &#34;&#34;&#34;
@@ -1107,7 +1132,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1963-L2176" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1992-L2205" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Arc(NamedTuple):
     &#34;&#34;&#34;
@@ -1331,7 +1356,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1963-L2176" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1992-L2205" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Arc(NamedTuple):
     &#34;&#34;&#34;
@@ -1560,7 +1585,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2125-L2138" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2154-L2167" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def bounding_box(self, start: Point) -&gt; tuple[BoundingBox, Point]:
     &#34;&#34;&#34;
@@ -1587,7 +1612,7 @@ Bezier curves and aggregating their bounding boxes.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2140-L2176" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2169-L2205" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def render(
@@ -1656,7 +1681,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1684-L1744" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1713-L1773" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class BezierCurve(NamedTuple):
     &#34;&#34;&#34;
@@ -1735,7 +1760,7 @@ element, two off-curve control points, and an end point.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1684-L1744" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1713-L1773" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class BezierCurve(NamedTuple):
     &#34;&#34;&#34;
@@ -1806,7 +1831,7 @@ element, two off-curve control points, and an end point.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1684-L1744" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1713-L1773" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class BezierCurve(NamedTuple):
     &#34;&#34;&#34;
@@ -1877,7 +1902,7 @@ element, two off-curve control points, and an end point.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1684-L1744" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1713-L1773" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class BezierCurve(NamedTuple):
     &#34;&#34;&#34;
@@ -1948,7 +1973,7 @@ element, two off-curve control points, and an end point.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1701-L1704" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1730-L1733" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def end_point(self) -&gt; Point:
@@ -1967,7 +1992,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1706-L1720" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1735-L1749" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def bounding_box(self, start: Point) -&gt; tuple[BoundingBox, Point]:
     &#34;&#34;&#34;Compute the bounding box of this cubic Bézier curve.&#34;&#34;&#34;
@@ -1994,7 +2019,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1722-L1744" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1751-L1773" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def render(
@@ -2048,7 +2073,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4778-L4876" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4819-L4917" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class BlendGroup:
     __slots__ = (&#34;context&#34;, &#34;base_style&#34;, &#34;resources&#34;)
@@ -2158,7 +2183,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4778-L4876" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4819-L4917" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class BlendGroup:
     __slots__ = (&#34;context&#34;, &#34;base_style&#34;, &#34;resources&#34;)
@@ -2267,7 +2292,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4778-L4876" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4819-L4917" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class BlendGroup:
     __slots__ = (&#34;context&#34;, &#34;base_style&#34;, &#34;resources&#34;)
@@ -2376,7 +2401,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4778-L4876" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4819-L4917" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class BlendGroup:
     __slots__ = (&#34;context&#34;, &#34;base_style&#34;, &#34;resources&#34;)
@@ -2490,7 +2515,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4796-L4802" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4837-L4843" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_bounding_box(self) -&gt; tuple[float, float, float, float]:
     bbox, _ = self.context.bounding_box(
@@ -2509,7 +2534,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4804-L4876" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4845-L4917" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_resource_dictionary(
     self,
@@ -2594,7 +2619,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4786-L4794" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4827-L4835" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render(self, resource_registry: &#34;ResourceCatalog&#34;) -&gt; str:
     stream, _, _ = self.context.render(
@@ -2618,7 +2643,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L506-L676" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L507-L677" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class BoundingBox(NamedTuple):
     &#34;&#34;&#34;Represents a bounding box, with utility methods for creating and manipulating them.&#34;&#34;&#34;
@@ -2819,7 +2844,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L649-L652" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L650-L653" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def height(self) -&gt; float:
@@ -2833,7 +2858,7 @@ def height(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L644-L647" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L645-L648" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def width(self) -&gt; float:
@@ -2847,7 +2872,7 @@ def width(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L506-L676" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L507-L677" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class BoundingBox(NamedTuple):
     &#34;&#34;&#34;Represents a bounding box, with utility methods for creating and manipulating them.&#34;&#34;&#34;
@@ -3028,7 +3053,7 @@ def width(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L506-L676" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L507-L677" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class BoundingBox(NamedTuple):
     &#34;&#34;&#34;Represents a bounding box, with utility methods for creating and manipulating them.&#34;&#34;&#34;
@@ -3209,7 +3234,7 @@ def width(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L506-L676" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L507-L677" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class BoundingBox(NamedTuple):
     &#34;&#34;&#34;Represents a bounding box, with utility methods for creating and manipulating them.&#34;&#34;&#34;
@@ -3390,7 +3415,7 @@ def width(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L506-L676" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L507-L677" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class BoundingBox(NamedTuple):
     &#34;&#34;&#34;Represents a bounding box, with utility methods for creating and manipulating them.&#34;&#34;&#34;
@@ -3576,7 +3601,7 @@ def width(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L604-L618" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L605-L619" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def corners(
     self,
@@ -3603,7 +3628,7 @@ def width(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L558-L562" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L559-L563" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def expanded(self, dx: float, dy: Optional[float] = None) -&gt; &#34;BoundingBox&#34;:
     &#34;&#34;&#34;Return a new bounding box expanded by the given amounts in each direction.&#34;&#34;&#34;
@@ -3620,7 +3645,7 @@ def width(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L564-L594" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L565-L595" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def expanded_to_stroke(
     self, style: &#34;GraphicsStyle&#34;, row_norms: tuple[float, float] = (1.0, 1.0)
@@ -3663,7 +3688,7 @@ def width(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L521-L523" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L522-L524" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def is_valid(self) -&gt; bool:
     &#34;&#34;&#34;Return True if the bounding box is not empty.&#34;&#34;&#34;
@@ -3678,7 +3703,7 @@ def width(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L640-L642" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L641-L643" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def max_distance_to_point(self, cx: float, cy: float) -&gt; float:
     &#34;&#34;&#34;Max Euclidean distance from (cx,cy) to any bbox corner.&#34;&#34;&#34;
@@ -3693,7 +3718,7 @@ def width(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L532-L543" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L533-L544" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def merge(self, other: &#34;BoundingBox&#34;) -&gt; &#34;BoundingBox&#34;:
     &#34;&#34;&#34;Expand this bounding box to include another one.&#34;&#34;&#34;
@@ -3717,7 +3742,7 @@ def width(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L620-L638" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L621-L639" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def project_interval_on_axis(
     self, x1: float, y1: float, x2: float, y2: float
@@ -3751,7 +3776,7 @@ Returns (tmin, tmax, L) where:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L600-L602" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L601-L603" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def to_pdf_array(self) -&gt; str:
     &#34;&#34;&#34;Convert bounding box to a PDF array string.&#34;&#34;&#34;
@@ -3766,7 +3791,7 @@ Returns (tmin, tmax, L) where:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L596-L598" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L597-L599" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def to_tuple(self) -&gt; tuple[float, float, float, float]:
     &#34;&#34;&#34;Convert bounding box to a 4-tuple.&#34;&#34;&#34;
@@ -3781,7 +3806,7 @@ Returns (tmin, tmax, L) where:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L545-L556" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L546-L557" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def transformed(self, tf: Transform) -&gt; &#34;BoundingBox&#34;:
     &#34;&#34;&#34;
@@ -3808,7 +3833,7 @@ Returns (tmin, tmax, L) where:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3810-L3885" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3851-L3926" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class ClippingPath(PaintedPath):
     &#34;&#34;&#34;
@@ -3904,6 +3929,10 @@ this warning is here.</p>
 <h3>Ancestors</h3>
 <ul class="hlist">
 <li><a title="fpdf.drawing.PaintedPath" href="#fpdf.drawing.PaintedPath">PaintedPath</a></li>
+</ul>
+<h3>Subclasses</h3>
+<ul class="hlist">
+<li>fpdf.svg._SVGClippingPath</li>
 </ul>
 <h3>Instance variables</h3>
 <dl>
@@ -4143,7 +4172,7 @@ previous path element …</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3844-L3885" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3885-L3926" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render(
     self,
@@ -4242,7 +4271,7 @@ retrieved from the end point of the previous path element …</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2918-L2962" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2959-L3003" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Close(NamedTuple):
     &#34;&#34;&#34;
@@ -4305,7 +4334,7 @@ to the start of the current path.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2928-L2931" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2969-L2972" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def end_point(self) -&gt; Point:
@@ -4324,7 +4353,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2934-L2936" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2975-L2977" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def bounding_box(self, start: Point) -&gt; tuple[BoundingBox, Point]:
     &#34;&#34;&#34;Return an empty bounding box; Close does not affect the geometry.&#34;&#34;&#34;
@@ -4339,7 +4368,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2939-L2962" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2980-L3003" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def render(
@@ -4394,7 +4423,7 @@ last_item was.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3007-L3149" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3048-L3190" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class DrawingContext:
     &#34;&#34;&#34;
@@ -4551,7 +4580,7 @@ is correctly scaled).</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3021-L3026" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3062-L3067" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def items(
@@ -4572,7 +4601,7 @@ def items(
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3028-L3050" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3069-L3091" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def add_item(
     self,
@@ -4618,7 +4647,7 @@ caution.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3072-L3149" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3113-L3190" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render(
     self,
@@ -4735,7 +4764,7 @@ this context (an empty string is returned if there are no paths or groups)</p></
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2419-L2504" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2460-L2545" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Ellipse(NamedTuple):
     &#34;&#34;&#34;
@@ -4837,7 +4866,7 @@ this context (an empty string is returned if there are no paths or groups)</p></
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2419-L2504" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2460-L2545" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Ellipse(NamedTuple):
     &#34;&#34;&#34;
@@ -4933,7 +4962,7 @@ this context (an empty string is returned if there are no paths or groups)</p></
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2431-L2433" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2472-L2474" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def end_point(self) -&gt; Point:
@@ -4946,7 +4975,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2419-L2504" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2460-L2545" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Ellipse(NamedTuple):
     &#34;&#34;&#34;
@@ -5047,7 +5076,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2456-L2468" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2497-L2509" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def bounding_box(self, start: Point) -&gt; tuple[BoundingBox, Point]:
     &#34;&#34;&#34;
@@ -5073,7 +5102,7 @@ of its components.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2470-L2504" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2511-L2545" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def render(
@@ -5140,7 +5169,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L5004-L5013" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L5045-L5054" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class GlyphPathPen(PathPen):
     &#34;&#34;&#34;A pen that can be used to draw glyphs into a `PaintedPath`.&#34;&#34;&#34;
@@ -5179,7 +5208,7 @@ override the homonymous class attribute for a given pen instance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L278-L467" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L279-L468" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class GradientPaint:
     &#34;&#34;&#34;Fill/stroke paint using a gradient&#34;&#34;&#34;
@@ -5384,7 +5413,7 @@ override the homonymous class attribute for a given pen instance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L278-L467" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L279-L468" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class GradientPaint:
     &#34;&#34;&#34;Fill/stroke paint using a gradient&#34;&#34;&#34;
@@ -5584,7 +5613,7 @@ override the homonymous class attribute for a given pen instance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L278-L467" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L279-L468" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class GradientPaint:
     &#34;&#34;&#34;Fill/stroke paint using a gradient&#34;&#34;&#34;
@@ -5784,7 +5813,7 @@ override the homonymous class attribute for a given pen instance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L278-L467" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L279-L468" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class GradientPaint:
     &#34;&#34;&#34;Fill/stroke paint using a gradient&#34;&#34;&#34;
@@ -5984,7 +6013,7 @@ override the homonymous class attribute for a given pen instance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L278-L467" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L279-L468" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class GradientPaint:
     &#34;&#34;&#34;Fill/stroke paint using a gradient&#34;&#34;&#34;
@@ -6184,7 +6213,7 @@ override the homonymous class attribute for a given pen instance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L278-L467" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L279-L468" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class GradientPaint:
     &#34;&#34;&#34;Fill/stroke paint using a gradient&#34;&#34;&#34;
@@ -6384,7 +6413,7 @@ override the homonymous class attribute for a given pen instance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L278-L467" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L279-L468" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class GradientPaint:
     &#34;&#34;&#34;Fill/stroke paint using a gradient&#34;&#34;&#34;
@@ -6584,7 +6613,7 @@ override the homonymous class attribute for a given pen instance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L278-L467" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L279-L468" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class GradientPaint:
     &#34;&#34;&#34;Fill/stroke paint using a gradient&#34;&#34;&#34;
@@ -6784,7 +6813,7 @@ override the homonymous class attribute for a given pen instance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L278-L467" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L279-L468" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class GradientPaint:
     &#34;&#34;&#34;Fill/stroke paint using a gradient&#34;&#34;&#34;
@@ -6989,7 +7018,7 @@ override the homonymous class attribute for a given pen instance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L342-L353" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L343-L354" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def emit_fill(
     self, resource_catalog: &#34;ResourceCatalog&#34;, bbox: Optional[&#34;BoundingBox&#34;]
@@ -7013,7 +7042,7 @@ override the homonymous class attribute for a given pen instance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L355-L366" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L356-L367" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def emit_stroke(
     self, resource_catalog: &#34;ResourceCatalog&#34;, bbox: Optional[&#34;BoundingBox&#34;]
@@ -7037,7 +7066,7 @@ override the homonymous class attribute for a given pen instance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L368-L369" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L369-L370" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def has_alpha(self) -&gt; bool:
     return self.gradient.has_alpha() and not self.skip_alpha</code></pre>
@@ -7053,7 +7082,7 @@ override the homonymous class attribute for a given pen instance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3891-L4277" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3932-L4318" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class GraphicsContext:
     &#34;&#34;&#34;
@@ -7459,7 +7488,7 @@ avoid later mutations affecting the emitted stream.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3938-L3941" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3979-L3982" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def clipping_path(self) -&gt; Optional[ClippingPath]:
@@ -7473,7 +7502,7 @@ def clipping_path(self) -&gt; Optional[ClippingPath]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3891-L4277" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3932-L4318" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class GraphicsContext:
     &#34;&#34;&#34;
@@ -7870,7 +7899,7 @@ def clipping_path(self) -&gt; Optional[ClippingPath]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3891-L4277" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3932-L4318" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class GraphicsContext:
     &#34;&#34;&#34;
@@ -8267,7 +8296,7 @@ def clipping_path(self) -&gt; Optional[ClippingPath]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3930-L3932" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3971-L3973" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def transform(self) -&gt; Optional[Transform]:
@@ -8285,7 +8314,7 @@ def transform(self) -&gt; Optional[Transform]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3947-L3966" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3988-L4007" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def add_item(
     self,
@@ -8329,7 +8358,7 @@ caution.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4194-L4259" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4235-L4300" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def bounding_box(
     self,
@@ -8410,7 +8439,7 @@ caution.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3975-L4192" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4016-L4233" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def build_render_list(
@@ -8664,7 +8693,7 @@ this <code><a title="fpdf.drawing.GraphicsContext" href="#fpdf.drawing.GraphicsC
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3971-L3973" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4012-L4014" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def merge(self, other_context: &#34;GraphicsContext&#34;) -&gt; None:
     &#34;&#34;&#34;Copy another `GraphicsContext`&#39;s path items into this one.&#34;&#34;&#34;
@@ -8679,7 +8708,7 @@ this <code><a title="fpdf.drawing.GraphicsContext" href="#fpdf.drawing.GraphicsC
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3968-L3969" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4009-L4010" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def remove_last_item(self) -&gt; None:
     del self.path_items[-1]</code></pre>
@@ -8693,7 +8722,7 @@ this <code><a title="fpdf.drawing.GraphicsContext" href="#fpdf.drawing.GraphicsC
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4261-L4277" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4302-L4318" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render(
     self,
@@ -8724,7 +8753,7 @@ this <code><a title="fpdf.drawing.GraphicsContext" href="#fpdf.drawing.GraphicsC
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L682-L1223" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L683-L1224" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class GraphicsStyle:
     &#34;&#34;&#34;
@@ -9313,7 +9342,7 @@ inherit a given property, that property will preserve the inherit value.</p></di
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L682-L1223" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L683-L1224" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class GraphicsStyle:
     &#34;&#34;&#34;
@@ -9865,7 +9894,7 @@ inherit a given property, that property will preserve the inherit value.</p></di
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L682-L1223" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L683-L1224" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class GraphicsStyle:
     &#34;&#34;&#34;
@@ -10417,7 +10446,7 @@ inherit a given property, that property will preserve the inherit value.</p></di
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L682-L1223" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L683-L1224" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class GraphicsStyle:
     &#34;&#34;&#34;
@@ -10969,7 +10998,7 @@ inherit a given property, that property will preserve the inherit value.</p></di
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L682-L1223" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L683-L1224" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class GraphicsStyle:
     &#34;&#34;&#34;
@@ -11521,7 +11550,7 @@ inherit a given property, that property will preserve the inherit value.</p></di
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L682-L1223" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L683-L1224" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class GraphicsStyle:
     &#34;&#34;&#34;
@@ -12073,7 +12102,7 @@ inherit a given property, that property will preserve the inherit value.</p></di
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L682-L1223" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L683-L1224" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class GraphicsStyle:
     &#34;&#34;&#34;
@@ -12625,7 +12654,7 @@ inherit a given property, that property will preserve the inherit value.</p></di
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L682-L1223" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L683-L1224" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class GraphicsStyle:
     &#34;&#34;&#34;
@@ -13177,7 +13206,7 @@ inherit a given property, that property will preserve the inherit value.</p></di
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L682-L1223" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L683-L1224" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class GraphicsStyle:
     &#34;&#34;&#34;
@@ -13729,7 +13758,7 @@ inherit a given property, that property will preserve the inherit value.</p></di
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L805-L810" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L806-L811" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def allow_transparency(self) -&gt; bool | InheritType:
@@ -13745,7 +13774,7 @@ def allow_transparency(self) -&gt; bool | InheritType:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L836-L842" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L837-L843" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def auto_close(self) -&gt; bool | InheritType:
@@ -13762,7 +13791,7 @@ def auto_close(self) -&gt; bool | InheritType:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L980-L986" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L981-L987" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def blend_mode(self) -&gt; BlendMode | InheritType:
@@ -13779,7 +13808,7 @@ def blend_mode(self) -&gt; BlendMode | InheritType:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L682-L1223" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L683-L1224" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class GraphicsStyle:
     &#34;&#34;&#34;
@@ -14331,7 +14360,7 @@ def blend_mode(self) -&gt; BlendMode | InheritType:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L866-L882" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L867-L883" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def fill_color(
@@ -14360,7 +14389,7 @@ be used to set the fill_opacity property as well.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L907-L913" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L908-L914" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def fill_opacity(self) -&gt; float | InheritType | None:
@@ -14377,7 +14406,7 @@ def fill_opacity(self) -&gt; float | InheritType | None:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L850-L856" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L851-L857" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def intersection_rule(self) -&gt; IntersectionRule | InheritType:
@@ -14394,7 +14423,7 @@ def intersection_rule(self) -&gt; IntersectionRule | InheritType:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L819-L825" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L820-L826" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def paint_rule(self) -&gt; PathPaintRule | InheritType | None:
@@ -14411,7 +14440,7 @@ def paint_rule(self) -&gt; PathPaintRule | InheritType | None:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1127-L1132" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1128-L1133" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def soft_mask(self) -&gt; &#34;InheritType | PaintSoftMask | ImageSoftMask&#34;:
@@ -14427,7 +14456,7 @@ def soft_mask(self) -&gt; &#34;InheritType | PaintSoftMask | ImageSoftMask&#34;:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1012-L1020" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1013-L1021" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def stroke_cap_style(self) -&gt; StrokeCapStyle | InheritType:
@@ -14446,7 +14475,7 @@ def stroke_cap_style(self) -&gt; StrokeCapStyle | InheritType:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L922-L937" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L923-L938" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def stroke_color(self) -&gt; Color | GradientPaint | PatternPaint | InheritType | None:
@@ -14474,7 +14503,7 @@ be used to set the fill_opacity property as well.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1068-L1074" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1069-L1075" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def stroke_dash_pattern(self) -&gt; Optional[InheritType | tuple[float, ...]]:
@@ -14491,7 +14520,7 @@ def stroke_dash_pattern(self) -&gt; Optional[InheritType | tuple[float, ...]]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1109-L1116" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1110-L1117" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def stroke_dash_phase(self) -&gt; InheritType | float:
@@ -14509,7 +14538,7 @@ def stroke_dash_phase(self) -&gt; InheritType | float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1031-L1039" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1032-L1040" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def stroke_join_style(self) -&gt; StrokeJoinStyle | InheritType:
@@ -14528,7 +14557,7 @@ def stroke_join_style(self) -&gt; StrokeJoinStyle | InheritType:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1050-L1059" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1051-L1060" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def stroke_miter_limit(self) -&gt; float | InheritType:
@@ -14548,7 +14577,7 @@ def stroke_miter_limit(self) -&gt; float | InheritType:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L964-L971" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L965-L972" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def stroke_opacity(self) -&gt; float | InheritType | None:
@@ -14566,7 +14595,7 @@ def stroke_opacity(self) -&gt; float | InheritType | None:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L997-L1004" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L998-L1005" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def stroke_width(self) -&gt; float | InheritType | None:
@@ -14589,7 +14618,7 @@ def stroke_width(self) -&gt; float | InheritType | None:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1184-L1223" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1185-L1224" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def resolve_paint_rule(self) -&gt; PathPaintRule:
@@ -14644,7 +14673,7 @@ the resolved <code>PathPaintRule</code>.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1142-L1182" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1143-L1183" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def serialize(self) -&gt; Optional[Raw]:
     &#34;&#34;&#34;
@@ -14701,7 +14730,7 @@ the resolved <code>PathPaintRule</code>.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1449-L1492" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1478-L1521" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class HorizontalLine(NamedTuple):
     &#34;&#34;&#34;
@@ -14761,7 +14790,7 @@ the resolved <code>PathPaintRule</code>.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1459-L1461" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1488-L1490" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def end_point(self) -&gt; Point:
@@ -14774,7 +14803,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1449-L1492" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1478-L1521" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class HorizontalLine(NamedTuple):
     &#34;&#34;&#34;
@@ -14833,7 +14862,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1463-L1466" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1492-L1495" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def bounding_box(self, start: Point) -&gt; tuple[BoundingBox, Point]:
     &#34;&#34;&#34;Compute the bounding box of a horizontal line from the start point to the new x.&#34;&#34;&#34;
@@ -14849,7 +14878,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1468-L1492" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1497-L1521" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def render(
@@ -14906,7 +14935,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4553-L4606" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4594-L4647" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class ImageSoftMask:
     &#34;&#34;&#34;
@@ -14973,7 +15002,7 @@ is used as the mask values.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4553-L4606" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4594-L4647" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class ImageSoftMask:
     &#34;&#34;&#34;
@@ -15037,7 +15066,7 @@ is used as the mask values.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4553-L4606" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4594-L4647" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class ImageSoftMask:
     &#34;&#34;&#34;
@@ -15101,7 +15130,7 @@ is used as the mask values.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4553-L4606" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4594-L4647" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class ImageSoftMask:
     &#34;&#34;&#34;
@@ -15165,7 +15194,7 @@ is used as the mask values.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4553-L4606" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4594-L4647" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class ImageSoftMask:
     &#34;&#34;&#34;
@@ -15234,7 +15263,7 @@ is used as the mask values.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4577-L4578" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4618-L4619" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_bounding_box(self) -&gt; tuple[float, float, float, float]:
     return self.bbox</code></pre>
@@ -15248,7 +15277,7 @@ is used as the mask values.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4590-L4606" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4631-L4647" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_resource_dictionary(
     self,
@@ -15277,7 +15306,7 @@ is used as the mask values.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4580-L4588" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4621-L4629" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render(self, _resource_registry: &#34;ResourceCatalog&#34;) -&gt; str:
     m = self.matrix
@@ -15298,7 +15327,7 @@ is used as the mask values.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4574-L4575" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4615-L4616" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def serialize(self) -&gt; str:
     return f&#34;&lt;&lt;/S /Luminosity /G {self.object_id} 0 R&gt;&gt;&#34;</code></pre>
@@ -15314,7 +15343,7 @@ is used as the mask values.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2873-L2915" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2914-L2956" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class ImplicitClose(NamedTuple):
     &#34;&#34;&#34;
@@ -15373,7 +15402,7 @@ is used as the mask values.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2879-L2881" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2920-L2922" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def end_point(self) -&gt; Point:
@@ -15391,7 +15420,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2884-L2886" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2925-L2927" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def bounding_box(self, start: Point) -&gt; tuple[BoundingBox, Point]:
     &#34;&#34;&#34;Return an empty bounding box; Close does not affect the geometry.&#34;&#34;&#34;
@@ -15406,7 +15435,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2889-L2915" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2930-L2956" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def render(
@@ -15465,7 +15494,7 @@ last_item was.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1353-L1397" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1382-L1426" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Line(NamedTuple):
     &#34;&#34;&#34;
@@ -15528,7 +15557,7 @@ point specified by <code>pt</code>.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1366-L1369" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1395-L1398" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def end_point(self) -&gt; Point:
@@ -15542,7 +15571,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1353-L1397" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1382-L1426" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Line(NamedTuple):
     &#34;&#34;&#34;
@@ -15602,7 +15631,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1371-L1373" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1400-L1402" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def bounding_box(self, start: Point) -&gt; tuple[BoundingBox, Point]:
     &#34;&#34;&#34;Compute the bounding box of a line from the start point to the end point.&#34;&#34;&#34;
@@ -15617,7 +15646,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1375-L1397" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1404-L1426" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def render(
@@ -15671,7 +15700,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1259-L1302" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1288-L1331" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Move(NamedTuple):
     &#34;&#34;&#34;
@@ -15732,7 +15761,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1271-L1274" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1300-L1303" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def end_point(self) -&gt; Point:
@@ -15746,7 +15775,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1259-L1302" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1288-L1331" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Move(NamedTuple):
     &#34;&#34;&#34;
@@ -15805,7 +15834,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1277-L1279" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1306-L1308" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def bounding_box(self, start: Point) -&gt; tuple[BoundingBox, Point]:
     bbox = BoundingBox.empty()
@@ -15820,7 +15849,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1281-L1302" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1310-L1331" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def render(
@@ -15873,7 +15902,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4879-L4929" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4920-L4970" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class PaintBlendComposite:
     __slots__ = (&#34;backdrop&#34;, &#34;source&#34;, &#34;blend_mode&#34;, &#34;_form_index&#34;)
@@ -15935,7 +15964,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4879-L4929" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4920-L4970" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class PaintBlendComposite:
     __slots__ = (&#34;backdrop&#34;, &#34;source&#34;, &#34;blend_mode&#34;, &#34;_form_index&#34;)
@@ -15996,7 +16025,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4879-L4929" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4920-L4970" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class PaintBlendComposite:
     __slots__ = (&#34;backdrop&#34;, &#34;source&#34;, &#34;blend_mode&#34;, &#34;_form_index&#34;)
@@ -16057,7 +16086,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4879-L4929" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4920-L4970" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class PaintBlendComposite:
     __slots__ = (&#34;backdrop&#34;, &#34;source&#34;, &#34;blend_mode&#34;, &#34;_form_index&#34;)
@@ -16123,7 +16152,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4920-L4929" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4961-L4970" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render(
     self,
@@ -16148,7 +16177,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4673-L4775" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4714-L4816" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class PaintComposite:
 
@@ -16264,7 +16293,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4753-L4775" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4794-L4816" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render(
     self,
@@ -16302,7 +16331,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4280-L4550" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4321-L4591" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class PaintSoftMask:
     &#34;&#34;&#34;
@@ -16592,7 +16621,7 @@ referenced from an ExtGState.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4435-L4484" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4476-L4525" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@staticmethod
 def alpha_layers_from(
@@ -16659,7 +16688,7 @@ combine multiplicatively.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4390-L4433" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4431-L4474" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@staticmethod
 def coverage_white(
@@ -16747,7 +16776,7 @@ when <code>invert = True</code></p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4280-L4550" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4321-L4591" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class PaintSoftMask:
     &#34;&#34;&#34;
@@ -17028,7 +17057,7 @@ when <code>invert = True</code></p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4280-L4550" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4321-L4591" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class PaintSoftMask:
     &#34;&#34;&#34;
@@ -17309,7 +17338,7 @@ when <code>invert = True</code></p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4280-L4550" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4321-L4591" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class PaintSoftMask:
     &#34;&#34;&#34;
@@ -17590,7 +17619,7 @@ when <code>invert = True</code></p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4280-L4550" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4321-L4591" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class PaintSoftMask:
     &#34;&#34;&#34;
@@ -17871,7 +17900,7 @@ when <code>invert = True</code></p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4280-L4550" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4321-L4591" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class PaintSoftMask:
     &#34;&#34;&#34;
@@ -18152,7 +18181,7 @@ when <code>invert = True</code></p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4280-L4550" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4321-L4591" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class PaintSoftMask:
     &#34;&#34;&#34;
@@ -18438,7 +18467,7 @@ when <code>invert = True</code></p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4330-L4332" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4371-L4373" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_bounding_box(self) -&gt; tuple[float, float, float, float]:
     bounding_box, _ = self.mask_path.bounding_box(Point(0, 0))
@@ -18453,7 +18482,7 @@ when <code>invert = True</code></p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4334-L4378" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4375-L4419" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_resource_dictionary(
     self,
@@ -18510,7 +18539,7 @@ when <code>invert = True</code></p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4380-L4388" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4421-L4429" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render(self, resource_registry: &#34;ResourceCatalog&#34;) -&gt; str:
     stream, _, _ = self.mask_path.render(
@@ -18531,7 +18560,7 @@ when <code>invert = True</code></p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4321-L4328" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4362-L4369" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def serialize(self) -&gt; str:
     tr = (
@@ -18554,7 +18583,7 @@ when <code>invert = True</code></p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3155-L3807" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3196-L3848" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class PaintedPath:
     &#34;&#34;&#34;
@@ -19226,7 +19255,7 @@ primitive path elements and <code><a title="fpdf.drawing.GraphicsContext" href="
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3211-L3214" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3252-L3255" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def auto_close(self) -&gt; bool | InheritType:
@@ -19240,7 +19269,7 @@ def auto_close(self) -&gt; bool | InheritType:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3229-L3232" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3270-L3273" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def clipping_path(self) -&gt; Optional[&#34;ClippingPath&#34;]:
@@ -19254,7 +19283,7 @@ def clipping_path(self) -&gt; Optional[&#34;ClippingPath&#34;]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3220-L3223" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3261-L3264" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def paint_rule(self) -&gt; PathPaintRule | InheritType | None:
@@ -19268,7 +19297,7 @@ def paint_rule(self) -&gt; PathPaintRule | InheritType | None:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3197-L3200" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3238-L3241" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def style(self) -&gt; GraphicsStyle:
@@ -19282,7 +19311,7 @@ def style(self) -&gt; GraphicsStyle:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3202-L3205" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3243-L3246" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def transform(self) -&gt; Optional[Transform]:
@@ -19301,7 +19330,7 @@ def transform(self) -&gt; Optional[Transform]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3266-L3283" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3307-L3324" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def add_path_element(self, item: Renderable, clone: bool = True) -&gt; None:
     &#34;&#34;&#34;
@@ -19342,7 +19371,7 @@ caution.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3666-L3723" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3707-L3764" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def arc_relative(
     self,
@@ -19451,7 +19480,7 @@ the previous path element.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3608-L3664" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3649-L3705" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def arc_to(
     self,
@@ -19557,7 +19586,7 @@ angle.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3780-L3786" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3821-L3827" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def bounding_box(
     self, start: Point, expand_for_stroke: bool = True
@@ -19576,7 +19605,7 @@ angle.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3327-L3339" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3368-L3380" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def circle(self, cx: Number, cy: Number, r: Number) -&gt; &#34;PaintedPath&#34;:
     &#34;&#34;&#34;
@@ -19614,7 +19643,7 @@ The path, to allow chaining method calls.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3766-L3772" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3807-L3813" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def close(self) -&gt; None:
     &#34;&#34;&#34;
@@ -19633,7 +19662,7 @@ The path, to allow chaining method calls.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3522-L3562" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3563-L3603" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def curve_relative(
     self,
@@ -19715,7 +19744,7 @@ The path, to allow chaining method calls.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3498-L3520" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3539-L3561" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def curve_to(
     self, x1: Number, y1: Number, x2: Number, y2: Number, x3: Number, y3: Number
@@ -19769,7 +19798,7 @@ The path, to allow chaining method calls.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3341-L3362" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3382-L3403" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def ellipse(self, cx: Number, cy: Number, rx: Number, ry: Number) -&gt; &#34;PaintedPath&#34;:
     &#34;&#34;&#34;
@@ -19818,7 +19847,7 @@ The path, to allow chaining method calls.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3238-L3239" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3279-L3280" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_graphics_context(self) -&gt; &#34;GraphicsContext&#34;:
     return self._graphics_context</code></pre>
@@ -19832,7 +19861,7 @@ The path, to allow chaining method calls.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3452-L3466" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3493-L3507" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def horizontal_line_relative(self, dx: Number) -&gt; &#34;PaintedPath&#34;:
     &#34;&#34;&#34;
@@ -19871,7 +19900,7 @@ The path, to allow chaining method calls.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3438-L3450" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3479-L3491" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def horizontal_line_to(self, x: Number) -&gt; &#34;PaintedPath&#34;:
     &#34;&#34;&#34;
@@ -19906,7 +19935,7 @@ The path, to allow chaining method calls.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3421-L3436" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3462-L3477" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def line_relative(self, dx: Number, dy: Number) -&gt; &#34;PaintedPath&#34;:
     &#34;&#34;&#34;
@@ -19948,7 +19977,7 @@ The path, to allow chaining method calls.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3407-L3419" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3448-L3460" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def line_to(self, x: Number, y: Number) -&gt; &#34;PaintedPath&#34;:
     &#34;&#34;&#34;
@@ -19984,7 +20013,7 @@ The path, to allow chaining method calls.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3383-L3405" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3424-L3446" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def move_relative(self, x: Number, y: Number) -&gt; &#34;PaintedPath&#34;:
     &#34;&#34;&#34;
@@ -20033,7 +20062,7 @@ the path is being rendered, or from 0, 0 if it is the first item.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3364-L3381" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3405-L3422" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def move_to(self, x: Number, y: Number) -&gt; &#34;PaintedPath&#34;:
     &#34;&#34;&#34;
@@ -20077,7 +20106,7 @@ The path, to allow chaining method calls.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3584-L3606" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3625-L3647" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def quadratic_curve_relative(
     self, dx1: Number, dy1: Number, dx2: Number, dy2: Number
@@ -20131,7 +20160,7 @@ The path, to allow chaining method calls.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3564-L3582" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3605-L3623" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def quadratic_curve_to(
     self, x1: Number, y1: Number, x2: Number, y2: Number
@@ -20177,7 +20206,7 @@ The path, to allow chaining method calls.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3288-L3325" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3329-L3366" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def rectangle(
     self, x: Number, y: Number, w: Number, h: Number, rx: Number = 0, ry: Number = 0
@@ -20252,7 +20281,7 @@ The path, to allow chaining method calls.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3285-L3286" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3326-L3327" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def remove_last_path_element(self) -&gt; None:
     self._graphics_context.remove_last_item()</code></pre>
@@ -20266,7 +20295,7 @@ The path, to allow chaining method calls.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3788-L3807" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3829-L3848" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render(
     self,
@@ -20298,7 +20327,7 @@ The path, to allow chaining method calls.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3725-L3764" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3766-L3805" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def text(
     self,
@@ -20356,7 +20385,7 @@ self (to allow chaining)</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3255-L3264" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3296-L3305" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@contextmanager
 def transform_group(
@@ -20378,7 +20407,7 @@ def transform_group(
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3482-L3496" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3523-L3537" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def vertical_line_relative(self, dy: Number) -&gt; &#34;PaintedPath&#34;:
     &#34;&#34;&#34;
@@ -20417,7 +20446,7 @@ The path, to allow chaining method calls.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L3468-L3480" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L3509-L3521" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def vertical_line_to(self, y: Number) -&gt; &#34;PaintedPath&#34;:
     &#34;&#34;&#34;
@@ -20455,7 +20484,7 @@ The path, to allow chaining method calls.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4932-L5001" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L4973-L5042" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class PathPen(BasePen):  # type: ignore[misc]
     def __init__(
@@ -20560,7 +20589,7 @@ override the homonymous class attribute for a given pen instance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L4974-L4994" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L5015-L5035" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def arcTo(
     self,
@@ -20596,7 +20625,7 @@ override the homonymous class attribute for a given pen instance.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L86-L275" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L87-L276" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class PatternPaint:
     &#34;&#34;&#34;Reusable colored or uncolored tile built from drawing API items.
@@ -20805,7 +20834,7 @@ when the create_pattern context exits successfully.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L120-L128" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L121-L129" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def add_item(
     self,
@@ -20826,7 +20855,7 @@ when the create_pattern context exits successfully.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L236-L265" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L237-L266" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def emit(
     self,
@@ -20868,7 +20897,7 @@ when the create_pattern context exits successfully.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L267-L270" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L268-L271" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def emit_fill(
     self, catalog: &#34;ResourceCatalog&#34;, _bbox: Optional[&#34;BoundingBox&#34;] = None
@@ -20884,7 +20913,7 @@ when the create_pattern context exits successfully.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L272-L275" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L273-L276" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def emit_stroke(
     self, catalog: &#34;ResourceCatalog&#34;, _bbox: Optional[&#34;BoundingBox&#34;] = None
@@ -20900,7 +20929,7 @@ when the create_pattern context exits successfully.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L171-L213" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L172-L214" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def finalize(self, style: &#34;GraphicsStyle&#34;) -&gt; None:
     before = set(self._catalog.get_items(PDFResourceType.PATTERN))
@@ -20955,7 +20984,7 @@ when the create_pattern context exits successfully.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L130-L139" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L131-L140" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def with_color(self, color: ColorInput) -&gt; &#34;PatternPaint&#34;:
     &#34;&#34;&#34;Bind an uncolored tile to a color without changing the original tile.&#34;&#34;&#34;
@@ -20980,7 +21009,7 @@ when the create_pattern context exits successfully.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1839-L1906" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1868-L1935" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class QuadraticBezierCurve(NamedTuple):
     &#34;&#34;&#34;
@@ -21066,7 +21095,7 @@ element, one off-curve control point, and an end point.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1839-L1906" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1868-L1935" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class QuadraticBezierCurve(NamedTuple):
     &#34;&#34;&#34;
@@ -21144,7 +21173,7 @@ element, one off-curve control point, and an end point.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1839-L1906" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1868-L1935" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class QuadraticBezierCurve(NamedTuple):
     &#34;&#34;&#34;
@@ -21222,7 +21251,7 @@ element, one off-curve control point, and an end point.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1854-L1857" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1883-L1886" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def end_point(self) -&gt; Point:
@@ -21241,7 +21270,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1874-L1877" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1903-L1906" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def bounding_box(self, start: Point) -&gt; tuple[BoundingBox, Point]:
     &#34;&#34;&#34;Compute the bounding box of this quadratic Bézier curve by converting it to a cubic Bézier.&#34;&#34;&#34;
@@ -21257,7 +21286,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1879-L1906" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1908-L1935" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def render(
@@ -21313,7 +21342,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1859-L1872" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1888-L1901" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def to_cubic_curve(self, start_point: Point) -&gt; BezierCurve:
     ctrl = self.ctrl
@@ -21342,7 +21371,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2249-L2306" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2278-L2347" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Rectangle(NamedTuple):
     &#34;&#34;&#34;A pdf primitive rectangle.&#34;&#34;&#34;
@@ -21397,8 +21426,20 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
             the rectangle&#39;s origin.
         &#34;&#34;&#34;
 
+        rendered = f&#34;{self.org.render()} {self.size.render()} re&#34;
+        if _POINT_TRANSFORM.get() is not None:
+            # a transformed rectangle is not always a rectangle
+            x, y, width, height = self.org.x, self.org.y, self.size.x, self.size.y
+            corners = [
+                Point(x + width, y),
+                Point(x + width, y + height),
+                Point(x, y + height),
+            ]
+            rendered = &#34; &#34;.join(
+                [_render_move(self.org), *[_render_line(c) for c in corners], &#34;h&#34;]
+            )
         return (
-            f&#34;{self.org.render()} {self.size.render()} re&#34;,
+            rendered,
             Line(self.org),
             initial_point,
         )</code></pre>
@@ -21415,7 +21456,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2257-L2260" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2286-L2289" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def end_point(self) -&gt; Point:
@@ -21429,7 +21470,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2249-L2306" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2278-L2347" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Rectangle(NamedTuple):
     &#34;&#34;&#34;A pdf primitive rectangle.&#34;&#34;&#34;
@@ -21484,8 +21525,20 @@ def end_point(self) -&gt; Point:
             the rectangle&#39;s origin.
         &#34;&#34;&#34;
 
+        rendered = f&#34;{self.org.render()} {self.size.render()} re&#34;
+        if _POINT_TRANSFORM.get() is not None:
+            # a transformed rectangle is not always a rectangle
+            x, y, width, height = self.org.x, self.org.y, self.size.x, self.size.y
+            corners = [
+                Point(x + width, y),
+                Point(x + width, y + height),
+                Point(x, y + height),
+            ]
+            rendered = &#34; &#34;.join(
+                [_render_move(self.org), *[_render_line(c) for c in corners], &#34;h&#34;]
+            )
         return (
-            f&#34;{self.org.render()} {self.size.render()} re&#34;,
+            rendered,
             Line(self.org),
             initial_point,
         )</code></pre>
@@ -21497,7 +21550,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2249-L2306" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2278-L2347" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Rectangle(NamedTuple):
     &#34;&#34;&#34;A pdf primitive rectangle.&#34;&#34;&#34;
@@ -21552,8 +21605,20 @@ def end_point(self) -&gt; Point:
             the rectangle&#39;s origin.
         &#34;&#34;&#34;
 
+        rendered = f&#34;{self.org.render()} {self.size.render()} re&#34;
+        if _POINT_TRANSFORM.get() is not None:
+            # a transformed rectangle is not always a rectangle
+            x, y, width, height = self.org.x, self.org.y, self.size.x, self.size.y
+            corners = [
+                Point(x + width, y),
+                Point(x + width, y + height),
+                Point(x, y + height),
+            ]
+            rendered = &#34; &#34;.join(
+                [_render_move(self.org), *[_render_line(c) for c in corners], &#34;h&#34;]
+            )
         return (
-            f&#34;{self.org.render()} {self.size.render()} re&#34;,
+            rendered,
             Line(self.org),
             initial_point,
         )</code></pre>
@@ -21570,7 +21635,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2263-L2277" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2292-L2306" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def bounding_box(self, start: Point) -&gt; tuple[BoundingBox, Point]:
     &#34;&#34;&#34;Compute the bounding box of this rectangle.&#34;&#34;&#34;
@@ -21597,7 +21662,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2279-L2306" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2308-L2347" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def render(
@@ -21622,8 +21687,20 @@ def render(
         the rectangle&#39;s origin.
     &#34;&#34;&#34;
 
+    rendered = f&#34;{self.org.render()} {self.size.render()} re&#34;
+    if _POINT_TRANSFORM.get() is not None:
+        # a transformed rectangle is not always a rectangle
+        x, y, width, height = self.org.x, self.org.y, self.size.x, self.size.y
+        corners = [
+            Point(x + width, y),
+            Point(x + width, y + height),
+            Point(x, y + height),
+        ]
+        rendered = &#34; &#34;.join(
+            [_render_move(self.org), *[_render_line(c) for c in corners], &#34;h&#34;]
+        )
     return (
-        f&#34;{self.org.render()} {self.size.render()} re&#34;,
+        rendered,
         Line(self.org),
         initial_point,
     )</code></pre>
@@ -21657,7 +21734,7 @@ the rectangle's origin.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2179-L2246" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2208-L2275" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class RelativeArc(NamedTuple):
     &#34;&#34;&#34;
@@ -21743,7 +21820,7 @@ using a number of parameters to determine how it is constructed.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2179-L2246" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2208-L2275" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class RelativeArc(NamedTuple):
     &#34;&#34;&#34;
@@ -21821,7 +21898,7 @@ using a number of parameters to determine how it is constructed.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2202-L2204" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2231-L2233" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def end_point(self) -&gt; Point:
@@ -21834,7 +21911,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2179-L2246" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2208-L2275" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class RelativeArc(NamedTuple):
     &#34;&#34;&#34;
@@ -21912,7 +21989,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2179-L2246" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2208-L2275" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class RelativeArc(NamedTuple):
     &#34;&#34;&#34;
@@ -21990,7 +22067,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2179-L2246" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2208-L2275" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class RelativeArc(NamedTuple):
     &#34;&#34;&#34;
@@ -22068,7 +22145,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2179-L2246" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2208-L2275" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class RelativeArc(NamedTuple):
     &#34;&#34;&#34;
@@ -22151,7 +22228,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2206-L2216" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2235-L2245" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def bounding_box(self, start: Point) -&gt; tuple[BoundingBox, Point]:
     &#34;&#34;&#34;Compute the bounding box of the resolved arc from the given start point.&#34;&#34;&#34;
@@ -22174,7 +22251,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2218-L2246" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2247-L2275" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def render(
@@ -22235,7 +22312,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1747-L1836" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1776-L1865" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class RelativeBezierCurve(NamedTuple):
     &#34;&#34;&#34;
@@ -22342,7 +22419,7 @@ point of the previous path element.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1747-L1836" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1776-L1865" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class RelativeBezierCurve(NamedTuple):
     &#34;&#34;&#34;
@@ -22442,7 +22519,7 @@ point of the previous path element.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1747-L1836" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1776-L1865" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class RelativeBezierCurve(NamedTuple):
     &#34;&#34;&#34;
@@ -22542,7 +22619,7 @@ point of the previous path element.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1747-L1836" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1776-L1865" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class RelativeBezierCurve(NamedTuple):
     &#34;&#34;&#34;
@@ -22642,7 +22719,7 @@ point of the previous path element.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1766-L1768" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1795-L1797" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def end_point(self) -&gt; Point:
@@ -22660,7 +22737,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1770-L1801" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1799-L1830" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def bounding_box(self, start: Point) -&gt; tuple[BoundingBox, Point]:
     &#34;&#34;&#34;
@@ -22715,7 +22792,7 @@ A tuple containing:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1803-L1836" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1832-L1865" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def render(
@@ -22781,7 +22858,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1495-L1545" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1524-L1574" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class RelativeHorizontalLine(NamedTuple):
     &#34;&#34;&#34;
@@ -22849,7 +22926,7 @@ computes its abscissa offset from the end of that element.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1509-L1511" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1538-L1540" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def end_point(self) -&gt; Point:
@@ -22862,7 +22939,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1495-L1545" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1524-L1574" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class RelativeHorizontalLine(NamedTuple):
     &#34;&#34;&#34;
@@ -22929,7 +23006,7 @@ previous path element.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1513-L1517" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1542-L1546" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def bounding_box(self, start: Point) -&gt; tuple[BoundingBox, Point]:
     &#34;&#34;&#34;Compute the bounding box of a relative horizontal line.&#34;&#34;&#34;
@@ -22946,7 +23023,7 @@ previous path element.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1519-L1545" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1548-L1574" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def render(
@@ -23005,7 +23082,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1400-L1446" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1429-L1475" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class RelativeLine(NamedTuple):
     &#34;&#34;&#34;
@@ -23071,7 +23148,7 @@ point are resolved during the rendering process.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1414-L1416" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1443-L1445" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def end_point(self) -&gt; Point:
@@ -23084,7 +23161,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1400-L1446" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1429-L1475" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class RelativeLine(NamedTuple):
     &#34;&#34;&#34;
@@ -23146,7 +23223,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1418-L1420" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1447-L1449" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def bounding_box(self, start: Point) -&gt; tuple[BoundingBox, Point]:
     &#34;&#34;&#34;Compute the bounding box of a relative line from the start point to the new end point.&#34;&#34;&#34;
@@ -23161,7 +23238,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1422-L1446" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1451-L1475" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def render(
@@ -23218,7 +23295,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1305-L1350" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1334-L1379" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class RelativeMove(NamedTuple):
     &#34;&#34;&#34;
@@ -23282,7 +23359,7 @@ element.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1318-L1320" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1347-L1349" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def end_point(self) -&gt; Point:
@@ -23295,7 +23372,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1305-L1350" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1334-L1379" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class RelativeMove(NamedTuple):
     &#34;&#34;&#34;
@@ -23356,7 +23433,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1322-L1324" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1351-L1353" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def bounding_box(self, start: Point) -&gt; tuple[BoundingBox, Point]:
     &#34;&#34;&#34;RelativeMove doesn&#39;t draw anything, so it has no bounding box.&#34;&#34;&#34;
@@ -23371,7 +23448,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1326-L1350" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1355-L1379" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def render(
@@ -23428,7 +23505,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1909-L1960" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1938-L1989" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class RelativeQuadraticBezierCurve(NamedTuple):
     &#34;&#34;&#34;
@@ -23497,7 +23574,7 @@ point of the previous path element.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1909-L1960" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1938-L1989" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class RelativeQuadraticBezierCurve(NamedTuple):
     &#34;&#34;&#34;
@@ -23559,7 +23636,7 @@ point of the previous path element.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1909-L1960" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1938-L1989" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class RelativeQuadraticBezierCurve(NamedTuple):
     &#34;&#34;&#34;
@@ -23621,7 +23698,7 @@ point of the previous path element.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1922-L1924" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1951-L1953" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def end_point(self) -&gt; Point:
@@ -23639,7 +23716,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1926-L1930" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1955-L1959" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def bounding_box(self, start: Point) -&gt; tuple[BoundingBox, Point]:
     &#34;&#34;&#34;Compute the bounding box of this relative quadratic Bézier curve.&#34;&#34;&#34;
@@ -23656,7 +23733,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1932-L1960" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1961-L1989" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def render(
@@ -23717,7 +23794,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1595-L1645" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1624-L1674" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class RelativeVerticalLine(NamedTuple):
     &#34;&#34;&#34;
@@ -23785,7 +23862,7 @@ computes its ordinate offset from the end of that element.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1609-L1611" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1638-L1640" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def end_point(self) -&gt; Point:
@@ -23798,7 +23875,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1595-L1645" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1624-L1674" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class RelativeVerticalLine(NamedTuple):
     &#34;&#34;&#34;
@@ -23865,7 +23942,7 @@ previous path element.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1613-L1617" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1642-L1646" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def bounding_box(self, start: Point) -&gt; tuple[BoundingBox, Point]:
     &#34;&#34;&#34;Compute the bounding box of this relative vertical line.&#34;&#34;&#34;
@@ -23882,7 +23959,7 @@ previous path element.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1619-L1645" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1648-L1674" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def render(
@@ -23941,7 +24018,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1226-L1244" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1227-L1245" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@runtime_checkable
 class Renderable(Protocol):
@@ -23977,7 +24054,7 @@ and report a geometric bounding box.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1243-L1244" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1244-L1245" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def end_point(self) -&gt; Point: ...</code></pre>
@@ -23994,7 +24071,7 @@ def end_point(self) -&gt; Point: ...</code></pre>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1241-L1241" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1242-L1242" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def bounding_box(self, start: Point) -&gt; tuple[BoundingBox, Point]: ...</code></pre>
 </details>
@@ -24007,7 +24084,7 @@ def end_point(self) -&gt; Point: ...</code></pre>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1233-L1239" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1234-L1240" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render(
     self,
@@ -24029,7 +24106,7 @@ def end_point(self) -&gt; Point: ...</code></pre>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2309-L2416" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2350-L2457" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class RoundedRectangle(NamedTuple):
     &#34;&#34;&#34;
@@ -24153,7 +24230,7 @@ def end_point(self) -&gt; Point: ...</code></pre>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2309-L2416" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2350-L2457" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class RoundedRectangle(NamedTuple):
     &#34;&#34;&#34;
@@ -24271,7 +24348,7 @@ def end_point(self) -&gt; Point: ...</code></pre>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2323-L2325" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2364-L2366" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def end_point(self) -&gt; Point:
@@ -24284,7 +24361,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2309-L2416" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2350-L2457" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class RoundedRectangle(NamedTuple):
     &#34;&#34;&#34;
@@ -24402,7 +24479,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2309-L2416" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2350-L2457" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class RoundedRectangle(NamedTuple):
     &#34;&#34;&#34;
@@ -24525,7 +24602,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2368-L2380" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2409-L2421" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def bounding_box(self, start: Point) -&gt; tuple[BoundingBox, Point]:
     &#34;&#34;&#34;
@@ -24551,7 +24628,7 @@ and merging their individual bounding boxes.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2382-L2416" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2423-L2457" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def render(
@@ -24618,7 +24695,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2580-L2870" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2621-L2911" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Text(NamedTuple):
     &#34;&#34;&#34;
@@ -24927,7 +25004,7 @@ during rendering once font metrics are available.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2594-L2596" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2635-L2637" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def end_point(self) -&gt; Point:
@@ -24940,7 +25017,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2580-L2870" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2621-L2911" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Text(NamedTuple):
     &#34;&#34;&#34;
@@ -25241,7 +25318,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2580-L2870" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2621-L2911" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Text(NamedTuple):
     &#34;&#34;&#34;
@@ -25542,7 +25619,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2580-L2870" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2621-L2911" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Text(NamedTuple):
     &#34;&#34;&#34;
@@ -25843,7 +25920,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2580-L2870" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2621-L2911" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Text(NamedTuple):
     &#34;&#34;&#34;
@@ -26144,7 +26221,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2580-L2870" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2621-L2911" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Text(NamedTuple):
     &#34;&#34;&#34;
@@ -26450,7 +26527,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2652-L2688" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2693-L2729" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def bounding_box(self, start: Point) -&gt; tuple[&#34;BoundingBox&#34;, Point]:
     &#34;&#34;&#34;
@@ -26502,7 +26579,7 @@ layout is computed precisely in render().</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2690-L2870" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2731-L2911" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def render(
@@ -26705,7 +26782,7 @@ ET</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2507-L2521" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2548-L2562" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextRun(NamedTuple):
     text: str
@@ -26735,7 +26812,7 @@ ET</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2507-L2521" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2548-L2562" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextRun(NamedTuple):
     text: str
@@ -26760,7 +26837,7 @@ ET</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2507-L2521" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2548-L2562" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextRun(NamedTuple):
     text: str
@@ -26785,7 +26862,7 @@ ET</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2507-L2521" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2548-L2562" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextRun(NamedTuple):
     text: str
@@ -26810,7 +26887,7 @@ ET</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2507-L2521" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2548-L2562" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextRun(NamedTuple):
     text: str
@@ -26835,7 +26912,7 @@ ET</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2507-L2521" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2548-L2562" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextRun(NamedTuple):
     text: str
@@ -26860,7 +26937,7 @@ ET</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2507-L2521" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2548-L2562" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextRun(NamedTuple):
     text: str
@@ -26885,7 +26962,7 @@ ET</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2507-L2521" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2548-L2562" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextRun(NamedTuple):
     text: str
@@ -26910,7 +26987,7 @@ ET</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2507-L2521" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2548-L2562" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextRun(NamedTuple):
     text: str
@@ -26935,7 +27012,7 @@ ET</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2507-L2521" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2548-L2562" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextRun(NamedTuple):
     text: str
@@ -26960,7 +27037,7 @@ ET</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2507-L2521" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2548-L2562" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextRun(NamedTuple):
     text: str
@@ -26985,7 +27062,7 @@ ET</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2507-L2521" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2548-L2562" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextRun(NamedTuple):
     text: str
@@ -27010,7 +27087,7 @@ ET</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L2507-L2521" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L2548-L2562" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextRun(NamedTuple):
     text: str
@@ -27040,7 +27117,7 @@ ET</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1548-L1592" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1577-L1621" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class VerticalLine(NamedTuple):
     &#34;&#34;&#34;
@@ -27101,7 +27178,7 @@ ET</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1558-L1560" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1587-L1589" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def end_point(self) -&gt; Point:
@@ -27114,7 +27191,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1548-L1592" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1577-L1621" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class VerticalLine(NamedTuple):
     &#34;&#34;&#34;
@@ -27174,7 +27251,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1562-L1566" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1591-L1595" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def bounding_box(self, start: Point) -&gt; tuple[BoundingBox, Point]:
     &#34;&#34;&#34;Compute the bounding box of this vertical line.&#34;&#34;&#34;
@@ -27191,7 +27268,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/949c95d85f4c25131df83c317b5fd4831ef44066/fpdf/drawing.py#L1568-L1592" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/drawing.py#L1597-L1621" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def render(
@@ -27256,6 +27333,7 @@ a tuple of <code>(str, new_last_item)</code>, where <code>new_last_item</code> i
 <li><h3><a href="#header-functions">Functions</a></h3>
 <ul class="">
 <li><code><a title="fpdf.drawing.clone_structure" href="#fpdf.drawing.clone_structure">clone_structure</a></code></li>
+<li><code><a title="fpdf.drawing.points_transformed_by" href="#fpdf.drawing.points_transformed_by">points_transformed_by</a></code></li>
 </ul>
 </li>
 <li><h3><a href="#header-classes">Classes</a></h3>
