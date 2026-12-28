@@ -42,6 +42,7 @@ from typing import (
     cast,
     overload,
 )
+from uuid import uuid4
 
 try:
     from cryptography.hazmat.primitives.serialization import pkcs12
@@ -130,7 +131,6 @@ from .errors import (
     FPDFUnicodeEncodingException,
     PDFAComplianceError,
 )
-from .unicode_font_utils import suggest_unicode_font_for_error
 from .fonts import CORE_FONTS, CoreFont, FontFace, TextStyle, TitleStyle, TTFFont
 from .graphics_state import GraphicsStateMixin, StateStackType
 from .html import HTML2FPDF
@@ -150,6 +150,7 @@ from .image_parsing import (
 from .line_break import (
     Fragment,
     MultiLineBreak,
+    PageNumberSubstitutionFragment,
     TextLine,
     TotalPagesSubstitutionFragment,
 )
@@ -180,6 +181,7 @@ from .syntax import DestinationXYZ, Name, PDFArray, PDFDate, PDFString
 from .table import Table, draw_box_borders
 from .text_region import TextColumns, TextRegionMixin
 from .transitions import Transition
+from .unicode_font_utils import suggest_unicode_font_for_error
 from .unicode_script import UnicodeScript, get_unicode_script
 from .util import (
     FloatTolerance,
@@ -233,6 +235,19 @@ class ToCPlaceholder(NamedTuple):
     page_orientation: str | PageOrientation
     pages: int = 1
     reset_page_indices: bool = True
+    allow_extra_pages: bool = False
+
+
+class _PageNumberPlaceholder(NamedTuple):
+    target_page: PDFPage
+    page_label: bool
+    dummy_width_string: str
+    align: Align
+
+
+_PAGE_NUMBER_PLACEHOLDER_PATTERN = re.compile(
+    r"::page-number-placeholder:[0-9a-f-]{36}::"
+)
 
 
 # Disabling this check due to the "format" parameter below:
@@ -400,6 +415,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         self._in_unbreakable = False
         self._lasth: float = 0  # height of last cell printed
         self.alias_nb_pages()  # enable alias by default
+        self._page_number_placeholders: dict[str, _PageNumberPlaceholder] = {}
 
         self._angle: float = 0  # used by deprecated method: rotate()
         self.xmp_metadata: Optional[str] = None
@@ -1459,6 +1475,91 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         """
         return self.pages[self.page].get_label()
 
+    @check_page
+    def page_no_placeholder(
+        self,
+        page_number: Optional[int] = None,
+        dummy_width_string: str = "000",
+        align: Align | str = Align.L,
+    ) -> str:
+        """Return a placeholder for the final physical page number.
+
+        Use this in text that is rendered before an automatically expanding
+        table of contents. The placeholder is replaced after the table of
+        contents has inserted and reordered its pages. `page_no()` remains an
+        integer and is not deferred.
+
+        Args:
+            page_number: One-based index of an existing page to reference, or
+                the current page when omitted.
+            dummy_width_string: Text used to reserve space before the final
+                page number is known. It defaults to three digits; pass a
+                longer value when the final page number can exceed that width.
+            align: Alignment of the final number within the reserved width.
+        """
+        return self._page_number_placeholder(
+            page_number=page_number,
+            page_label=False,
+            dummy_width_string=dummy_width_string,
+            align=align,
+        )
+
+    @check_page
+    def page_label_placeholder(
+        self,
+        page_number: Optional[int] = None,
+        dummy_width_string: str = "000",
+        align: Align | str = Align.L,
+    ) -> str:
+        """Return a placeholder for a page's final label.
+
+        Use this in text that is rendered before an automatically expanding
+        table of contents. The placeholder is replaced after the table of
+        contents has inserted and reordered its pages. `get_page_label()`
+        continues to return the current label immediately.
+
+        Args:
+            page_number: One-based index of an existing page to reference, or
+                the current page when omitted.
+            dummy_width_string: Text used to reserve space before the final
+                page label is known. It defaults to three digits; pass a value
+                wide enough for the final page label when using another style.
+            align: Alignment of the final label within the reserved width.
+        """
+        return self._page_number_placeholder(
+            page_number=page_number,
+            page_label=True,
+            dummy_width_string=dummy_width_string,
+            align=align,
+        )
+
+    def _page_number_placeholder(
+        self,
+        page_number: Optional[int],
+        page_label: bool,
+        dummy_width_string: str,
+        align: Align | str,
+    ) -> str:
+        if page_number is None:
+            target_page = self.pages[self.page]
+        else:
+            try:
+                target_page = self.pages[page_number]
+            except KeyError as exc:
+                raise ValueError(
+                    f"'page_number' must refer to an existing page: {page_number}"
+                ) from exc
+        if not dummy_width_string:
+            raise ValueError("'dummy_width_string' must not be empty")
+        token = f"::page-number-placeholder:{uuid4()}::"
+        self._page_number_placeholders[token] = _PageNumberPlaceholder(
+            target_page,
+            page_label,
+            dummy_width_string,
+            Align.coerce(align),
+        )
+        return token
+
     def set_draw_color(
         self, r: Number | Color | str | Sequence[Number], g: Number = -1, b: Number = -1
     ) -> None:
@@ -2125,6 +2226,14 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         round_corners_list: tuple[Corner, ...] = tuple(
             Corner.coerce(rc) for rc in round_corners
         )
+
+        # A rectangle without width or height has no corner to round
+        if w == 0 or h == 0:
+            self._out(
+                f"{x * self.k:.2f} {(self.h - y) * self.k:.2f} {w * self.k:.2f} "
+                f"{-h * self.k:.2f} re {style.operator}"
+            )
+            return
 
         # Update points based on which corners are rounded
         if Corner.TOP_LEFT in round_corners_list:
@@ -3728,6 +3837,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         if self.text_mode != TextMode.FILL:
             sl.append(f" {self.text_mode} Tr {self.line_width:.2f} w")
         sl.append(f"{self.current_font.encode_text(text)} ET")
+        if self.text_mode != TextMode.FILL:
+            # Do not leak the text mode into the next text:
+            sl.append(f"BT {TextMode.FILL} Tr ET")
         if (
             text != "" and (self.underline or self.strikethrough)
         ) or self._record_text_quad_points:
@@ -3987,6 +4099,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         fill_color: Optional[ColorInput] = None,
         text_color: Optional[ColorInput] = None,
         dash_pattern: Optional[tuple[float, float, float] | dict[str, float]] = None,
+        char_spacing: Optional[float] = None,
+        font_stretching: Optional[float] = None,
         **kwargs: Any,
     ) -> None:
         """
@@ -4022,11 +4136,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                     self._set_min_pdf_version("1.4")
             elif key in (
                 "char_vpos",
-                "char_spacing",
                 "current_font",
                 "denom_lift",
                 "denom_scale",
-                "font_stretching",
                 "nom_lift",
                 "nom_scale",
                 "strikethrough",
@@ -4078,6 +4190,10 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 )
             else:
                 self.set_dash_pattern(dash_pattern[0], dash_pattern[1], dash_pattern[2])
+        if char_spacing is not None:
+            self.set_char_spacing(char_spacing)
+        if font_stretching is not None:
+            self.set_stretching(font_stretching)
 
     def _end_local_context(self) -> None:
         """
@@ -4551,6 +4667,10 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 s_width += frag_width
 
             sl.append("ET")
+            if current_text_mode != TextMode.FILL:
+                # Do not leak the text mode into the next text. This must be in its own
+                # text object, for the CLIP modes to still apply to the previous one:
+                sl.append(f"BT {TextMode.FILL} Tr ET")
 
             # Underlines & strikethrough must be rendred OUTSIDE BT/ET contexts,
             # cf. https://github.com/py-pdf/fpdf2/issues/1456
@@ -4683,11 +4803,18 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         )
         self.text_shaping["paragraph_direction"] = paragraph_direction
 
+        page_number_aliases = tuple(
+            match.group()
+            for match in _PAGE_NUMBER_PLACEHOLDER_PATTERN.finditer(text)
+            if match.group() in self._page_number_placeholders
+        )
+
         paragraph = BidiParagraph(
             text=text,
             base_direction=paragraph_direction,
             preserve_bn_chars=True,
             alias=self.str_alias_nb_pages,
+            aliases=page_number_aliases,
         )
         directional_segments = paragraph.get_bidi_fragments()
         emphasis = _initial_emphasis or (
@@ -4844,6 +4971,56 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             for index, character in enumerate(text)
         )
 
+    def _parse_text_substitution_aliases(self, text: str) -> Iterator[Fragment]:
+        substitutions: list[tuple[int, int, str]] = []
+        if self.str_alias_nb_pages:
+            substitutions.extend(
+                (match.start(), match.end(), match.group())
+                for match in re.finditer(re.escape(self.str_alias_nb_pages), text)
+            )
+        substitutions.extend(
+            (match.start(), match.end(), match.group())
+            for match in _PAGE_NUMBER_PLACEHOLDER_PATTERN.finditer(text)
+            if match.group() in self._page_number_placeholders
+        )
+        substitutions.sort(key=lambda substitution: (substitution[0], -substitution[1]))
+
+        position = 0
+        for start, end, alias in substitutions:
+            if start < position:
+                continue
+            if start > position:
+                yield Fragment(
+                    text[position:start], self._get_current_graphics_state(), self.k
+                )
+            if alias == self.str_alias_nb_pages:
+                dummy_width_string = (
+                    "0" * max(1, len(alias) - 1)
+                    if alias == "{nb}"
+                    else "0" * len(alias)
+                )
+                yield TotalPagesSubstitutionFragment(
+                    [alias],
+                    self._get_current_graphics_state(),
+                    self.k,
+                    dummy_width_string=dummy_width_string,
+                    align=self.alias_nb_pages_align,
+                )
+            else:
+                placeholder = self._page_number_placeholders[alias]
+                yield PageNumberSubstitutionFragment(
+                    [alias],
+                    self._get_current_graphics_state(),
+                    self.k,
+                    dummy_width_string=placeholder.dummy_width_string,
+                    align=placeholder.align,
+                    target_page=placeholder.target_page,
+                    page_label=placeholder.page_label,
+                )
+            position = end
+        if position < len(text):
+            yield Fragment(text[position:], self._get_current_graphics_state(), self.k)
+
     def _parse_chars(
         self,
         text: str,
@@ -4853,27 +5030,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
     ) -> Iterator[Fragment]:
         "Split text into fragments"
         if not markdown and not self.text_shaping and not self._fallback_font_ids:
-            if self.str_alias_nb_pages:
-                dummy_width_string = (
-                    "0" * max(1, len(self.str_alias_nb_pages) - 1)
-                    if self.str_alias_nb_pages == "{nb}"
-                    else "0" * len(self.str_alias_nb_pages)
-                )
-                for seq, fragment_text in enumerate(
-                    text.split(self.str_alias_nb_pages)
-                ):
-                    if seq > 0:
-                        yield TotalPagesSubstitutionFragment(
-                            self.str_alias_nb_pages,
-                            self._get_current_graphics_state(),
-                            self.k,
-                            dummy_width_string=dummy_width_string,
-                            align=self.alias_nb_pages_align,
-                        )
-                    if fragment_text:
-                        yield Fragment(
-                            fragment_text, self._get_current_graphics_state(), self.k
-                        )
+            if self.str_alias_nb_pages or self._page_number_placeholders:
+                yield from self._parse_text_substitution_aliases(text)
                 return
 
             yield Fragment(text, self._get_current_graphics_state(), self.k)
@@ -4960,6 +5118,34 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                     yield frag()
                 current_text_script = text_script
 
+            page_number_placeholder_match = _PAGE_NUMBER_PLACEHOLDER_PATTERN.match(text)
+            if (
+                page_number_placeholder_match
+                and page_number_placeholder_match.group()
+                in self._page_number_placeholders
+            ):
+                if txt_frag:
+                    yield frag()
+                alias = page_number_placeholder_match.group()
+                placeholder = self._page_number_placeholders[alias]
+                gstate = self._get_current_graphics_state()
+                gstate.font_style = ("B" if in_bold else "") + (
+                    "I" if in_italics else ""
+                )
+                gstate.strikethrough = in_strikethrough
+                gstate.underline = in_underline
+                yield PageNumberSubstitutionFragment(
+                    [alias],
+                    gstate,
+                    self.k,
+                    dummy_width_string=placeholder.dummy_width_string,
+                    align=placeholder.align,
+                    target_page=placeholder.target_page,
+                    page_label=placeholder.page_label,
+                )
+                text = text[len(alias) :]
+                continue
+
             if self.str_alias_nb_pages:
                 if text[: len(self.str_alias_nb_pages)] == self.str_alias_nb_pages:
                     if txt_frag:
@@ -4976,7 +5162,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                         else "0" * len(self.str_alias_nb_pages)
                     )
                     yield TotalPagesSubstitutionFragment(
-                        self.str_alias_nb_pages,
+                        [self.str_alias_nb_pages],
                         gstate,
                         self.k,
                         dummy_width_string=dummy_width_string,
@@ -7032,6 +7218,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             self.cur_orientation,
             pages,
             reset_page_indices,
+            allow_extra_pages,
         )
         self._toc_allow_page_insertion = allow_extra_pages
         self._toc_gstate = self._get_current_graphics_state()
@@ -7302,17 +7489,25 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             # Generating .buffer based on .pages:
             if self.toc_placeholder:
                 self._insert_table_of_contents()
-            if self.str_alias_nb_pages:
+            if self.str_alias_nb_pages or self._page_number_placeholders:
                 for page in self.pages.values():
                     for substitution_item in page.get_text_substitutions():
+                        replacement_text = (
+                            substitution_item.get_replacement_text()
+                            if isinstance(
+                                substitution_item, PageNumberSubstitutionFragment
+                            )
+                            else str(self.pages_count)
+                        )
                         page.contents = page.contents.replace(  # type: ignore[union-attr]
                             substitution_item.get_placeholder_string().encode(
                                 "latin-1"
                             ),
                             substitution_item.render_text_substitution(
-                                str(self.pages_count)
+                                replacement_text
                             ).encode("latin-1"),
                         )
+                self._page_number_placeholders.clear()
             for _, font in self.fonts.items():
                 if isinstance(font, TTFFont) and font.color_font:
                     font.color_font.load_glyphs()
