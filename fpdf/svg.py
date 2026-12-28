@@ -1649,12 +1649,28 @@ def _font_size_pt(font_size: Optional[str]) -> float:
         return resolve_length("16px")
 
 
-def _em_length(font_size_pt: Optional[float] = None) -> Callable[[str], float]:
-    """resolve_length(), with em and ex relative to a font size in pt (16px if None), as in CSS."""
+def _em_length(
+    font_size_pt: Optional[float] = None,
+    viewport: Optional[tuple[float, float]] = None,
+) -> Callable[..., float]:
+    """
+    resolve_length(), with em and ex relative to a font size in pt (16px if None), as
+    in CSS, and, with a viewport, a percentage of its width (axis 0), its height
+    (axis 1) or its normalized diagonal (axis None), as in SVG.
+    """
     if font_size_pt is None:
         font_size_pt = _font_size_pt(None)
 
-    def resolve(length_str: str) -> float:
+    def resolve(length_str: str, axis: Optional[int] = None) -> float:
+        if viewport is not None and length_str.strip().endswith("%"):
+            if axis is None:
+                size = math.sqrt((viewport[0] ** 2 + viewport[1] ** 2) / 2)
+            else:
+                size = viewport[axis]
+            resolved = float(length_str.strip()[:-1]) / 100 * size
+            if not math.isfinite(resolved):
+                raise ValueError(f"Length {length_str!r} is not a finite number")
+            return resolved
         match = unit_splitter.fullmatch(length_str)
         unit = match.group("unit").lower() if match else None
         if match is None or unit not in ("em", "ex"):
@@ -2090,22 +2106,26 @@ class ShapeBuilder:
         tag: "Element",
         clipping_path: bool = False,
         font_size: Optional[float] = None,
+        viewport: Optional[tuple[float, float]] = None,
     ) -> PaintedPath:
-        """Convert an SVG <rect> into a PDF path; em and ex are relative to font_size."""
-        length = _em_length(font_size)
+        """
+        Convert an SVG <rect> into a PDF path; em and ex are relative to font_size,
+        and percentages to the viewport.
+        """
+        length = _em_length(font_size, viewport)
         # svg rect is wound clockwise
-        x = length(tag.attrib.get("x", "0"))
-        y = length(tag.attrib.get("y", "0"))
+        x = length(tag.attrib.get("x", "0"), 0)
+        y = length(tag.attrib.get("y", "0"), 1)
         width_str = tag.attrib.get("width") or "0"
-        if width_str.endswith("%"):
+        if width_str.endswith("%") and viewport is None:
             width: Percent | float = Percent(width_str[:-1])
         else:
-            width = length(width_str)
+            width = length(width_str, 0)
         height_str = tag.attrib.get("height") or "0"
-        if height_str.endswith("%"):
+        if height_str.endswith("%") and viewport is None:
             height: Percent | float = Percent(height_str[:-1])
         else:
-            height = length(height_str)
+            height = length(height_str, 1)
         rx_str = tag.attrib.get("rx") or "auto"
         ry_str = tag.attrib.get("ry") or "auto"
 
@@ -2120,12 +2140,12 @@ class ShapeBuilder:
         if rx_str == ry_str == "auto":
             rx = ry = 0
         elif rx_str == "auto":
-            rx = ry = length(ry_str)
+            rx = ry = length(ry_str, 1)
         elif ry_str == "auto":
-            ry = rx = length(rx_str)
+            ry = rx = length(rx_str, 0)
         else:
-            rx = length(rx_str)
-            ry = length(ry_str)
+            rx = length(rx_str, 0)
+            ry = length(ry_str, 1)
 
         if (width < 0) or (height < 0) or (rx < 0) or (ry < 0):
             raise ValueError(f"bad rect {tag}")
@@ -2148,11 +2168,15 @@ class ShapeBuilder:
         tag: "Element",
         clipping_path: bool = False,
         font_size: Optional[float] = None,
+        viewport: Optional[tuple[float, float]] = None,
     ) -> PaintedPath:
-        """Convert an SVG <circle> into a PDF path; em and ex are relative to font_size."""
-        length = _em_length(font_size)
-        cx = length(tag.attrib.get("cx", "0"))
-        cy = length(tag.attrib.get("cy", "0"))
+        """
+        Convert an SVG <circle> into a PDF path; em and ex are relative to font_size,
+        and percentages to the viewport.
+        """
+        length = _em_length(font_size, viewport)
+        cx = length(tag.attrib.get("cx", "0"), 0)
+        cy = length(tag.attrib.get("cy", "0"), 1)
         r = length(tag.attrib.get("r", "0"))
 
         path = cls.new_path(tag, clipping_path, font_size)
@@ -2168,11 +2192,15 @@ class ShapeBuilder:
         tag: "Element",
         clipping_path: bool = False,
         font_size: Optional[float] = None,
+        viewport: Optional[tuple[float, float]] = None,
     ) -> PaintedPath:
-        """Convert an SVG <ellipse> into a PDF path; em and ex are relative to font_size."""
-        length = _em_length(font_size)
-        cx = length(tag.attrib.get("cx", "0"))
-        cy = length(tag.attrib.get("cy", "0"))
+        """
+        Convert an SVG <ellipse> into a PDF path; em and ex are relative to
+        font_size, and percentages to the viewport.
+        """
+        length = _em_length(font_size, viewport)
+        cx = length(tag.attrib.get("cx", "0"), 0)
+        cy = length(tag.attrib.get("cy", "0"), 1)
 
         rx_str = tag.attrib.get("rx") or "auto"
         ry_str = tag.attrib.get("ry") or "auto"
@@ -2183,12 +2211,12 @@ class ShapeBuilder:
             return path
 
         if rx_str == "auto":
-            rx = ry = length(ry_str)
+            rx = ry = length(ry_str, 1)
         elif ry_str == "auto":
-            rx = ry = length(rx_str)
+            rx = ry = length(rx_str, 0)
         else:
-            rx = length(rx_str)
-            ry = length(ry_str)
+            rx = length(rx_str, 0)
+            ry = length(ry_str, 1)
 
         path.ellipse(cx, cy, rx, ry)
         return path
@@ -2199,16 +2227,18 @@ class ShapeBuilder:
         tag: "Element",
         clipping_path: bool = False,
         font_size: Optional[float] = None,
+        viewport: Optional[tuple[float, float]] = None,
     ) -> PaintedPath:
         """
         Convert an SVG <line> into a PDF path. In a <clipPath>, it has no area, so it
-        clips everything away. em and ex are relative to font_size.
+        clips everything away. em and ex are relative to font_size, and percentages
+        to the viewport.
         """
-        length = _em_length(font_size)
-        x1 = length(tag.attrib.get("x1", "0"))
-        y1 = length(tag.attrib.get("y1", "0"))
-        x2 = length(tag.attrib.get("x2", "0"))
-        y2 = length(tag.attrib.get("y2", "0"))
+        length = _em_length(font_size, viewport)
+        x1 = length(tag.attrib.get("x1", "0"), 0)
+        y1 = length(tag.attrib.get("y1", "0"), 1)
+        x2 = length(tag.attrib.get("x2", "0"), 0)
+        y2 = length(tag.attrib.get("y2", "0"), 1)
 
         path = cls.new_path(tag, clipping_path, font_size)
         path.move_to(x1, y1)
@@ -2495,7 +2525,11 @@ class SVGObject:
         image_cache: Optional[ImageCache] = None,
         resource_access_policy: ResourceAccessPolicy = ResourceAccessPolicy.DEFAULT,
         svg_limits: Optional[SVGLimits] = None,
+        _viewport: Optional[tuple[float, float]] = None,
     ) -> None:
+        # _viewport is for transform_to_rect_viewport(), which builds the shapes again
+        # when the size of an SVG without a viewBox is only known by then
+        self._svg_text = svg_text
         self.image_cache = image_cache  # Needed to render images
         self.resource_access_policy = resource_access_policy
         self.svg_limits = svg_limits or SVGLimits()
@@ -2561,6 +2595,7 @@ class SVGObject:
         self._context_paints: list[tuple["Element", dict[str, Optional[str]]]] = []
         self._context_paint_cache: dict["Element", bool] = {}
         self._em_lengths_cache: dict["Element", bool] = {}
+        self._percent_lengths_cache: dict["Element", bool] = {}
         # the paint-order of each run of the texts being built, by id of the path
         self._text_run_orders: dict[int, tuple[bool, ...]] = {}
         # the gradients already parsed when a url() referenced them
@@ -2580,6 +2615,10 @@ class SVGObject:
             if self.viewbox
             else (float(self.width or 300), float(self.height or 150))
         )
+        if _viewport is not None:
+            self.pattern_viewport = _viewport
+        # the viewport of the shapes outside a <symbol>
+        self._document_viewport = self.pattern_viewport
         self._check_svg_limits(svg_tree)
         self._reference_display_none: dict[str, bool] = {}
         self.convert_graphics(svg_tree)
@@ -3749,6 +3788,9 @@ class SVGObject:
             # a percentage of the viewport, in the units of the SVG: the viewport is in
             # the units of the document, which are `scale` points
             vp_width = self.width * width * scale / 100
+        elif self.width is None and not self.viewbox:
+            # the viewport of the page, in the units of the SVG, as for a percentage
+            vp_width = width * scale
         else:
             vp_width = self.width if self.width is not None else width
 
@@ -3763,6 +3805,8 @@ class SVGObject:
                     'SVG "height" is a percentage, hence a viewport height is required'
                 )
             vp_height = self.height * height * scale / 100
+        elif self.height is None and not self.viewbox:
+            vp_height = height * scale
         else:
             vp_height = self.height if self.height is not None else height
 
@@ -3772,6 +3816,19 @@ class SVGObject:
             return 0, 0, context
 
         transform = Transform.identity()
+
+        if not self.viewbox and self.pattern_viewport != (vp_width, vp_height):
+            # The percentages of the shapes are of this viewport, not of the one
+            # their geometry was built with, from a width or height that was a
+            # percentage too: build them again
+            SVGObject.__init__(
+                self,
+                self._svg_text,
+                self.image_cache,
+                self.resource_access_policy,
+                self.svg_limits,
+                _viewport=(float(vp_width), float(vp_height)),
+            )
 
         if self.viewbox:
             vx, vy, vw, vh = self.viewbox
@@ -3912,10 +3969,19 @@ class SVGObject:
         self, symbol: "Element", inherited_style: Optional[dict[str, Any]] = None
     ) -> GraphicsContext:
         """Parse <symbol> as reusable content, not rendered directly."""
-        group = self.build_group(symbol, None, inherited_style)
         viewbox = symbol.attrib.get("viewBox")
-        if viewbox:
-            vx, vy, vw, vh = parse_viewbox(viewbox)
+        parsed_viewbox = parse_viewbox(viewbox) if viewbox else None
+        outer_viewport = self.pattern_viewport
+        if parsed_viewbox and parsed_viewbox[2] > 0 and parsed_viewbox[3] > 0:
+            # the percentages of its shapes are of its viewBox, not of the one of the
+            # <svg>
+            self.pattern_viewport = (parsed_viewbox[2], parsed_viewbox[3])
+        try:
+            group = self.build_group(symbol, None, inherited_style)
+        finally:
+            self.pattern_viewport = outer_viewport
+        if parsed_viewbox:
+            vx, vy, vw, vh = parsed_viewbox
             if vw == 0 or vh == 0:
                 group = GraphicsContext()
             else:
@@ -4005,14 +4071,15 @@ class SVGObject:
         use_hidden = _is_hidden_visibility(
             style_map.get("visibility", (inherited_style or {}).get("visibility"))
         )
-        takes_use_style = element is not None and (
+        needs_rebuild = element is not None and (
             use_hidden
             or use_paint_order is not None
             or self._shadow_tree_differs(element)
+            or self._needs_other_viewport(element)
         )
         if element is not None and (
             uses_context_paint
-            or takes_use_style
+            or needs_rebuild
             or self._has_em_lengths(element)
             or self._is_hidden_by_ancestors(element)
         ):
@@ -4025,14 +4092,7 @@ class SVGObject:
             if "font-size" in use_style:
                 font_style["font-size"] = use_style["font-size"]
             elif not (uses_context_paint or self._has_em_lengths(element)):
-                # the font size that the element has where it is defined
-                ancestor = self._pattern_parents.get(element)
-                while ancestor is not None:
-                    size = self._style_map_for(ancestor).get("font-size")
-                    if size is not None:
-                        font_style["font-size"] = size
-                        break
-                    ancestor = self._pattern_parents.get(ancestor)
+                font_style = self._ancestors_font_style(element)
             if use_paint_order is not None:
                 font_style["paint-order"] = use_paint_order
             if use_hidden:
@@ -4144,6 +4204,64 @@ class SVGObject:
         # a <use> can itself be referenced, as Inkscape does for a clone of a clone
         self.update_xref(xref.attrib.get("id"), pdf_group)
         return pdf_group
+
+    def _needs_other_viewport(self, element: "Element") -> bool:
+        """
+        Whether an element has percentages and is drawn in another viewport than the
+        one it was built with, that of the document, as inside a <symbol>.
+        """
+        return (
+            self.pattern_viewport != self._document_viewport
+            and self._has_percent_lengths(element)
+        )
+
+    def _has_percent_lengths(self, element: "Element") -> bool:
+        """
+        Whether an element, or what it draws, also through a <use>, has a shape with a
+        length in percent.
+        """
+        if element not in self._percent_lengths_cache:
+            found = False
+            pending = [element]
+            seen: set["Element"] = set()
+            while pending and not found:
+                node = pending.pop()
+                if node in seen:
+                    continue
+                seen.add(node)
+                for descendant in node.iter():
+                    if descendant.tag in shape_tags and any(
+                        value.strip().endswith("%")
+                        for value in descendant.attrib.values()
+                    ):
+                        found = True
+                        break
+                    # A referenced group may depend on the viewport only through
+                    # a clip path defined outside its subtree.
+                    clip_value = _get_attr_or_style(
+                        descendant, "clip-path", self._style_map_for(descendant)
+                    )
+                    clip_id = self._extract_gradient_id(clip_value)
+                    if clip_id:
+                        clip = self._elements_by_id.get(clip_id)
+                        if clip is not None and clip.tag in xmlns_lookup(
+                            "svg", "clipPath"
+                        ):
+                            pending.append(clip)
+                    if descendant.tag in xmlns_lookup("svg", "use"):
+                        ref = next(
+                            (
+                                descendant.attrib[key]
+                                for key in xmlns_lookup("xlink", "href")
+                                if key in descendant.attrib
+                            ),
+                            None,
+                        )
+                        target = self._elements_by_id.get(ref) if ref else None
+                        if target is not None:
+                            pending.append(target)
+            self._percent_lengths_cache[element] = found
+        return self._percent_lengths_cache[element]
 
     def _ancestor_sets_paint_order(self, element: "Element") -> bool:
         """Whether an ancestor of an element gives it a paint-order."""
@@ -4681,7 +4799,9 @@ class SVGObject:
         if shape_tags[shape.tag] in ("polyline", "polygon"):
             shape_path = shape_builder(shape)
         else:
-            shape_path = shape_builder(shape, font_size=font_size)
+            shape_path = shape_builder(
+                shape, font_size=font_size, viewport=self.pattern_viewport
+            )
         assert isinstance(shape_path, PaintedPath)
         apply_styles(
             shape_path,
@@ -4729,7 +4849,9 @@ class SVGObject:
                 if font_style is None:
                     font_style = self._ancestors_font_style(shape)
                 font_size = self._shape_font_size(style_map, font_style)
-                clipping_path_shape = shape_builder(shape, True, font_size=font_size)
+                clipping_path_shape = shape_builder(
+                    shape, True, font_size=font_size, viewport=self.pattern_viewport
+                )
             apply_styles(clipping_path_shape, shape, style_map)
         elif shape.tag in xmlns_lookup("svg", "path"):
             self._record_resolved_elements(1)
@@ -4812,6 +4934,13 @@ class SVGObject:
             )
             return
         clipping_path = self.cross_references.get(clipping_path_id)
+        if self._needs_other_viewport(element):
+            # build its shapes again, for the viewport where it is applied
+            saved = self.cross_references.pop(clipping_path_id, None)
+            self.build_clip_path_tag(element)
+            clipping_path = self.cross_references.pop(clipping_path_id, None)
+            if saved is not None:
+                self.cross_references[clipping_path_id] = saved
         if clipping_path is None:
             # A <clipPath> without any shape it can clip with, such as one without
             # children or with only a <g>, is empty: it clips the whole element away
