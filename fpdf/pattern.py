@@ -223,6 +223,9 @@ def merge_near_duplicates(
                 continue
 
             step = max(FloatTolerance.TOLERANCE * 10, 1e-6)
+            if len(out) > 1:
+                # stay above the stop before, else it would be merged away in turn
+                step = min(step, (prev_u - out[-2][0]) / 2)
             nudged_prev = prev_u - step
             if FloatTolerance.greater_equal(nudged_prev, 0.0):
                 out[-1] = (nudged_prev, prev_col)

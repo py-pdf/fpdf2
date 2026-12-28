@@ -377,7 +377,8 @@ class PDFString(str):
             # Using the "Hexadecimal String" format defined in the PDF spec:
             hex_str = hexlify(BOM_UTF16_BE + self.encode("utf-16-be")).decode("latin-1")
             return f"<{hex_str}>"
-        return f'({self.encode("UTF-16").decode("latin-1")})'
+        data = BOM_UTF16_BE + self.encode("utf-16-be")
+        return f"({escape_parens(data).decode('latin-1')})"
 
 
 class PDFDate:
