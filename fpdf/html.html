@@ -56,7 +56,7 @@ in non-backward-compatible ways.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/html.py#L310-L328" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/51c696e0ab73a6afef086b1d3c42eaeab392db69/fpdf/html.py#L310-L328" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def color_as_decimal(
     color: Optional[str] = &#34;#000000&#34;,
@@ -88,7 +88,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/html.py#L1871-L1886" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/51c696e0ab73a6afef086b1d3c42eaeab392db69/fpdf/html.py#L1874-L1889" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def ol_prefix(ol_type: str, index: int) -&gt; int | str:
     if ol_type == &#34;1&#34;:
@@ -116,7 +116,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/html.py#L355-L370" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/51c696e0ab73a6afef086b1d3c42eaeab392db69/fpdf/html.py#L355-L370" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def parse_css_style(style_attr: str) -&gt; dict[str, str]:
     &#34;&#34;&#34;Parse `style=&#34;...&#34;` HTML attributes, and return a dict of key-value&#34;&#34;&#34;
@@ -144,7 +144,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/html.py#L1853-L1868" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/51c696e0ab73a6afef086b1d3c42eaeab392db69/fpdf/html.py#L1856-L1871" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def ul_prefix(ul_type: str, is_ttf_font: bool) -&gt; str:
     # Like browsers, the keywords are case-insensitive: type=&#34;DISC&#34; is a disc
@@ -178,7 +178,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/html.py#L439-L1829" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/51c696e0ab73a6afef086b1d3c42eaeab392db69/fpdf/html.py#L439-L1832" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class HTML2FPDF(HTMLParser):
     &#34;Render basic HTML to FPDF&#34;
@@ -649,10 +649,10 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
                     # like browsers, and like &lt;p&gt;, ignore a value such as &#34;middle&#34;,
                     # keeping the default: &lt;th&gt; cells are centered
                     align = Align.C if self.td_th.get(&#34;tag&#34;) == &#34;th&#34; else None
-            bgcolor_str = _without_transparent(self.td_th.get(&#34;bgcolor&#34;))
-            if bgcolor_str is None and self.tr is not None:
-                bgcolor_str = _without_transparent(self.tr.get(&#34;bgcolor&#34;))
-            bgcolor = color_as_decimal(bgcolor_str)
+            bgcolor = _css_color(_without_transparent(self.td_th.get(&#34;bgcolor&#34;)))
+            if bgcolor is None and self.tr is not None:
+                # like for a missing one, the color of the row is used
+                bgcolor = _css_color(_without_transparent(self.tr.get(&#34;bgcolor&#34;)))
             colspan = _parse_html_span(self.td_th.get(&#34;colspan&#34;))
             rowspan = _parse_html_span(self.td_th.get(&#34;rowspan&#34;))
             emphasis = 0
@@ -881,12 +881,15 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
                 indent=l_margin,
             )
             css_color = _css_color(css_style.get(&#34;color&#34;))
-            if css_color is not None:
-                self.font_color = css_color
-            elif _without_transparent(attrs_dict.get(&#34;color&#34;)) is not None:
+            attr_color = None
+            if css_color is None:
                 # &#34;color&#34; attributes are not valid in HTML,
                 # but we support it for backward compatibility:
-                self.font_color = color_as_decimal(attrs_dict[&#34;color&#34;])
+                attr_color = _css_color(_without_transparent(attrs_dict.get(&#34;color&#34;)))
+            if css_color is not None:
+                self.font_color = css_color
+            elif attr_color is not None:
+                self.font_color = attr_color
             elif tag_style.color is not None and tag_style.color != self.font_color:
                 self.font_color = tag_style.color
             if tag_style.family is not None and tag_style.family != self.font_family:
@@ -1080,8 +1083,9 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
                     color=self.font_color,
                 )
             )
-            if _without_transparent(attrs_dict.get(&#34;color&#34;)) is not None:
-                self.font_color = color_as_decimal(attrs_dict[&#34;color&#34;])
+            font_color = _css_color(_without_transparent(attrs_dict.get(&#34;color&#34;)))
+            if font_color is not None:
+                self.font_color = font_color
             if &#34;font-size&#34; in css_style:
                 font_size_str = css_style.get(&#34;font-size&#34;) or &#34;&#34;
                 try:
@@ -1510,10 +1514,9 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
             and self.table_row is not None
         ):
             # handle_data() was not called =&gt; we call it to produce an empty cell:
-            bgcolor = color_as_decimal(
-                _without_transparent(self.td_th.get(&#34;bgcolor&#34;))
-                or _without_transparent(self.tr.get(&#34;bgcolor&#34;, None))
-            )
+            bgcolor = _css_color(_without_transparent(self.td_th.get(&#34;bgcolor&#34;)))
+            if bgcolor is None:
+                bgcolor = _css_color(_without_transparent(self.tr.get(&#34;bgcolor&#34;)))
             style = FontFace(fill_color=bgcolor) if bgcolor else None
             colspan = _parse_html_span(self.td_th.get(&#34;colspan&#34;))
             rowspan = _parse_html_span(self.td_th.get(&#34;rowspan&#34;))
@@ -1638,7 +1641,7 @@ mapping of HTML tag names to numeric values representing their horizontal left i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/html.py#L1828-L1829" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/51c696e0ab73a6afef086b1d3c42eaeab392db69/fpdf/html.py#L1831-L1832" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def error(self, message: str) -&gt; None:
     raise RuntimeError(message)</code></pre>
@@ -1652,7 +1655,7 @@ mapping of HTML tag names to numeric values representing their horizontal left i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/html.py#L1779-L1786" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/51c696e0ab73a6afef086b1d3c42eaeab392db69/fpdf/html.py#L1782-L1789" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def feed(self, data: str) -&gt; None:
     super().feed(data)
@@ -1674,7 +1677,7 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/html.py#L835-L978" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/51c696e0ab73a6afef086b1d3c42eaeab392db69/fpdf/html.py#L835-L978" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def handle_data(self, data: str) -&gt; None:
     if self._in_style_or_script:
@@ -1749,10 +1752,10 @@ as you want (may include '\n').</p></div>
                 # like browsers, and like &lt;p&gt;, ignore a value such as &#34;middle&#34;,
                 # keeping the default: &lt;th&gt; cells are centered
                 align = Align.C if self.td_th.get(&#34;tag&#34;) == &#34;th&#34; else None
-        bgcolor_str = _without_transparent(self.td_th.get(&#34;bgcolor&#34;))
-        if bgcolor_str is None and self.tr is not None:
-            bgcolor_str = _without_transparent(self.tr.get(&#34;bgcolor&#34;))
-        bgcolor = color_as_decimal(bgcolor_str)
+        bgcolor = _css_color(_without_transparent(self.td_th.get(&#34;bgcolor&#34;)))
+        if bgcolor is None and self.tr is not None:
+            # like for a missing one, the color of the row is used
+            bgcolor = _css_color(_without_transparent(self.tr.get(&#34;bgcolor&#34;)))
         colspan = _parse_html_span(self.td_th.get(&#34;colspan&#34;))
         rowspan = _parse_html_span(self.td_th.get(&#34;rowspan&#34;))
         emphasis = 0
@@ -1830,7 +1833,7 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/html.py#L1593-L1736" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/51c696e0ab73a6afef086b1d3c42eaeab392db69/fpdf/html.py#L1597-L1740" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def handle_endtag(self, tag: str) -&gt; None:
     if self.td_th is not None:
@@ -1986,7 +1989,7 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/html.py#L993-L1591" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/51c696e0ab73a6afef086b1d3c42eaeab392db69/fpdf/html.py#L993-L1595" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -&gt; None:
     self._pre_started = False
@@ -2135,12 +2138,15 @@ as you want (may include '\n').</p></div>
             indent=l_margin,
         )
         css_color = _css_color(css_style.get(&#34;color&#34;))
-        if css_color is not None:
-            self.font_color = css_color
-        elif _without_transparent(attrs_dict.get(&#34;color&#34;)) is not None:
+        attr_color = None
+        if css_color is None:
             # &#34;color&#34; attributes are not valid in HTML,
             # but we support it for backward compatibility:
-            self.font_color = color_as_decimal(attrs_dict[&#34;color&#34;])
+            attr_color = _css_color(_without_transparent(attrs_dict.get(&#34;color&#34;)))
+        if css_color is not None:
+            self.font_color = css_color
+        elif attr_color is not None:
+            self.font_color = attr_color
         elif tag_style.color is not None and tag_style.color != self.font_color:
             self.font_color = tag_style.color
         if tag_style.family is not None and tag_style.family != self.font_family:
@@ -2334,8 +2340,9 @@ as you want (may include '\n').</p></div>
                 color=self.font_color,
             )
         )
-        if _without_transparent(attrs_dict.get(&#34;color&#34;)) is not None:
-            self.font_color = color_as_decimal(attrs_dict[&#34;color&#34;])
+        font_color = _css_color(_without_transparent(attrs_dict.get(&#34;color&#34;)))
+        if font_color is not None:
+            self.font_color = font_color
         if &#34;font-size&#34; in css_style:
             font_size_str = css_style.get(&#34;font-size&#34;) or &#34;&#34;
             try:
@@ -2597,7 +2604,7 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/html.py#L1788-L1808" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/51c696e0ab73a6afef086b1d3c42eaeab392db69/fpdf/html.py#L1791-L1811" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def put_link(self, text: str) -&gt; None:
     &#34;Insert a hyperlink&#34;
@@ -2630,7 +2637,7 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/html.py#L1811-L1825" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/51c696e0ab73a6afef086b1d3c42eaeab392db69/fpdf/html.py#L1814-L1828" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render_toc(self, pdf: &#34;FPDF&#34;, outline: list[OutlineSection]) -&gt; None:
     &#34;This method can be overridden by subclasses to customize the Table of Contents style.&#34;
@@ -2660,7 +2667,7 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/086538fecf28496ff14415b1ba4e53b60d539b18/fpdf/html.py#L1889-L1904" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/51c696e0ab73a6afef086b1d3c42eaeab392db69/fpdf/html.py#L1892-L1907" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class HTMLMixin:
     &#34;&#34;&#34;
