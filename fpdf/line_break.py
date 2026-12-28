@@ -461,6 +461,7 @@ class TotalPagesSubstitutionFragment(Fragment):
         super().__init__(*args, **kwargs)
         self._placeholder_string = self.string
         self.uuid = uuid4()
+        self._occurrence_id = object()
         self.dummy_width_string = dummy_width_string
         self.align = Align.coerce(align) if align is not None else Align.L
         self._substitution_description = "total page count"
@@ -479,9 +480,17 @@ class TotalPagesSubstitutionFragment(Fragment):
             TotalPagesSubstitutionFragment,
             super().clone(characters=characters, link=link),
         )
+        clone_obj._occurrence_id = self._occurrence_id
         clone_obj.dummy_width_string = self.dummy_width_string
         clone_obj.align = self.align
         return clone_obj
+
+    def has_same_style(self, other: "Fragment") -> bool:
+        return (
+            super().has_same_style(other)
+            and isinstance(other, TotalPagesSubstitutionFragment)
+            and self._occurrence_id is other._occurrence_id
+        )
 
     def get_width(
         self,
@@ -616,7 +625,7 @@ class PageNumberSubstitutionFragment(TotalPagesSubstitutionFragment):
     def clone(
         self, characters: list[str] | str = "", link: Optional[int | str] = None
     ) -> "PageNumberSubstitutionFragment":
-        return PageNumberSubstitutionFragment(
+        clone_obj = PageNumberSubstitutionFragment(
             characters=characters,
             graphics_state=self.graphics_state,
             k=self.k,
@@ -626,16 +635,8 @@ class PageNumberSubstitutionFragment(TotalPagesSubstitutionFragment):
             target_page=self.target_page,
             page_label=self.page_label,
         )
-
-    def has_same_style(self, other: "Fragment") -> bool:
-        return (
-            super().has_same_style(other)
-            and isinstance(other, PageNumberSubstitutionFragment)
-            and self.target_page is other.target_page
-            and self.page_label == other.page_label
-            and self.dummy_width_string == other.dummy_width_string
-            and self.align == other.align
-        )
+        clone_obj._occurrence_id = self._occurrence_id
+        return clone_obj
 
     def get_replacement_text(self) -> str:
         if self.page_label:

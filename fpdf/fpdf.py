@@ -5112,7 +5112,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 gstate.strikethrough = in_strikethrough
                 gstate.underline = in_underline
                 yield PageNumberSubstitutionFragment(
-                    alias,
+                    [alias],
                     gstate,
                     self.k,
                     dummy_width_string=placeholder.dummy_width_string,
@@ -5139,7 +5139,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                         else "0" * len(self.str_alias_nb_pages)
                     )
                     yield TotalPagesSubstitutionFragment(
-                        self.str_alias_nb_pages,
+                        [self.str_alias_nb_pages],
                         gstate,
                         self.k,
                         dummy_width_string=dummy_width_string,

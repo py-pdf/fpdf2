@@ -927,7 +927,13 @@ def test_toc_page_number_placeholder_is_indivisible_during_line_breaking():
     assert toc_text.count("2") == 1
 
 
-def test_adjacent_page_number_placeholders_keep_their_page_references():
+@pytest.mark.parametrize(
+    "page_numbers,expected",
+    [((1, 2), "12"), ((1, 1), "11")],
+)
+def test_adjacent_page_number_placeholders_keep_their_page_references(
+    page_numbers, expected
+):
     pdf = FPDF()
     pdf.add_page()
     pdf.add_page()
@@ -935,14 +941,34 @@ def test_adjacent_page_number_placeholders_keep_their_page_references():
     pdf.multi_cell(
         100,
         10,
-        pdf.page_no_placeholder(1) + pdf.page_no_placeholder(2),
+        "".join(pdf.page_no_placeholder(page_number) for page_number in page_numbers),
     )
 
     reader = PdfReader(BytesIO(pdf.output()))
     page = cast(PageObject, reader.pages[1])
     page_text = page.extract_text()  # pylint: disable=no-member
 
-    assert "12" in page_text
+    assert expected in page_text
+
+
+@pytest.mark.parametrize("use_total_pages", [False, True])
+def test_markdown_substitution_placeholders_are_indivisible(use_total_pages):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    if use_total_pages:
+        pdf.alias_nb_pages("{nb}")
+        text = "{nb}"
+    else:
+        text = pdf.page_no_placeholder()
+    pdf.multi_cell(10, 10, text, markdown=True)
+
+    reader = PdfReader(BytesIO(pdf.output()))
+
+    assert len(reader.pages) == 1
+    page = cast(PageObject, reader.pages[0])
+    page_text = page.extract_text()  # pylint: disable=no-member
+    assert page_text.count("1") == 1
 
 
 @pytest.mark.parametrize(
