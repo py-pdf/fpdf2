@@ -1,5 +1,6 @@
 import logging
 import re
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -14,7 +15,7 @@ from fpdf.enums import (
     TextEmphasis,
 )
 from fpdf.fonts import FontFace
-from test.conftest import LOREM_IPSUM, assert_pdf_equal
+from test.conftest import EPOCH, LOREM_IPSUM, assert_pdf_equal
 
 HERE = Path(__file__).resolve().parent
 
@@ -1252,3 +1253,19 @@ def test_table_with_repeated_headings_and_row_too_high_for_them(tmp_path):
         HERE / "table_with_repeated_headings_and_row_too_high_for_them.pdf",
         tmp_path,
     )
+
+
+@pytest.mark.parametrize("value", [0, 42, 2.5, Decimal("1.20")])
+def test_table_numeric_cell_text(value):
+    def render(text):
+        pdf = FPDF()
+        pdf.set_creation_date(EPOCH)
+        pdf.add_page()
+        pdf.set_font("helvetica", size=12)
+        with pdf.table(first_row_as_headings=False) as table:
+            table.row().cell(text)
+            table.row((text, "other"))
+        return pdf.output()
+
+    assert render(value) == render(str(value))
+

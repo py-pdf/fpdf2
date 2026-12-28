@@ -920,6 +920,9 @@ class Row:
             self.cells.append(text)
             return text
 
+        if isinstance(text, NumberClass):
+            text = str(text)
+
         if not style:
             # pylint: disable=protected-access
             # We capture the current font settings:
