@@ -545,7 +545,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         self,
         owner_password: str,
         user_password: Optional[str] = None,
-        encryption_method: EncryptionMethod = EncryptionMethod.RC4,
+        encryption_method: EncryptionMethod | str = EncryptionMethod.RC4,
         permissions: int = AccessPermission.all(),
         encrypt_metadata: bool = False,
     ) -> None:
