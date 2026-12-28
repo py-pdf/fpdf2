@@ -15,6 +15,7 @@ import locale
 import os
 import warnings
 from copy import deepcopy
+from numbers import Number
 from typing import Any, Optional, Sequence, List
 
 from .deprecation import get_stack_level
@@ -842,6 +843,8 @@ class FlexTemplate:
             for element in sorted_elements:
                 ele = element.copy()  # don't want to modify the callers original
                 ele["text"] = self.texts.get(ele["name"].lower(), ele.get("text", ""))
+                if isinstance(ele["text"], Number) and ele["type"].upper() != "I":
+                    ele["text"] = str(ele["text"])
                 # Apply scale/offset to the starting cursor once, for the first
                 # text element that is actually rendered. Skipped (empty) text
                 # elements must leave the cursor untouched, and elements with
