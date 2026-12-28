@@ -1,12 +1,12 @@
-from pathlib import Path
 import lzma
+from pathlib import Path
+from test.conftest import assert_pdf_equal
 
 import pytest
 
 from fpdf import FPDF
 from fpdf.bidi import BidiParagraph, auto_detect_base_direction
 from fpdf.enums import TextDirection
-from test.conftest import assert_pdf_equal
 
 HERE = Path(__file__).resolve().parent
 FONTS_DIR = HERE / ".." / "fonts"
@@ -326,6 +326,15 @@ def test_bidi_sentinel_exhaustion_without_alias_in_text(alias):
     assert paragraph.get_reordered_string() == text
 
 
+def test_bidi_long_neutral_run():
+    # A long run of neutral characters used to overflow the stack in
+    # resolve_neutral_types() (issue #2322).
+    text = "a" + " " * 3000 + "b"
+    paragraph = BidiParagraph(text=text)
+    assert paragraph.get_bidi_fragments() == ((text, TextDirection.LTR),)
+    assert paragraph.get_reordered_string() == text
+
+
 def test_bidi_alias_with_one_unused_sentinel():
     existing = "".join(BidiParagraph.SENTINEL_CANDIDATES[:-1])
     paragraph = BidiParagraph(text=f"אבג 10/{{nb}} {existing} דהו", alias="{nb}")
@@ -334,3 +343,28 @@ def test_bidi_alias_with_one_unused_sentinel():
     assert (existing, TextDirection.LTR) in fragments
     assert "10/{nb}" in paragraph.get_reordered_string()
     assert existing in paragraph.get_reordered_string()
+
+
+def test_bidi_preserves_multiple_substitution_aliases():
+    aliases = ("::page-number::", "::page-label::")
+    paragraph = BidiParagraph(
+        text=f"עמוד {aliases[0]} תווית {aliases[1]}",
+        base_direction=TextDirection.RTL,
+        aliases=aliases,
+    )
+
+    reordered_text = paragraph.get_reordered_string()
+    assert all(reordered_text.count(alias) == 1 for alias in aliases)
+    assert not any(sentinel in reordered_text for sentinel in paragraph.sentinels)
+
+
+def test_bidi_protects_longer_alias_before_overlapping_alias():
+    alias_prefix = "::page-number-placeholder:"
+    page_number_alias = f"{alias_prefix}12345678-1234-1234-1234-123456789012::"
+    paragraph = BidiParagraph(
+        text=f"עמוד {page_number_alias}",
+        base_direction=TextDirection.RTL,
+        aliases=(alias_prefix, page_number_alias),
+    )
+
+    assert page_number_alias in paragraph.get_reordered_string()
