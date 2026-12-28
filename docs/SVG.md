@@ -253,9 +253,20 @@ logging.getLogger("fpdf.svg").propagate = False
 - basic `<switch>` elements, selecting the first child without conditional processing attributes
 - stroke & fill coloring and opacity
 - basic stroke styling, including percentage values for `stroke-dashoffset`. For example, `10%` shifts the dash pattern by 10% of the normalized diagonal of the current viewport: the `viewBox` of the SVG (or of the `<symbol>` for its content), or the SVG viewport when there is no `viewBox`.
-- basic CSS styling via `style="..."` attributes and class rules in `<style>` tags
+- CSS styling via `style="..."` attributes and rules in `<style>` tags
 - clipping paths
 - gradients: `<linearGradient>` and `<radialGradient>` elements with stops, opacity, transforms, and spread methods
+
+In `<style>` tags, you can combine element names, `*`, IDs and classes (for example, `rect#start.node`).
+A space selects descendants and `>` selects direct children.
+For example, this Mermaid rule colors rectangles anywhere inside a `.node` under `#mermaid-svg`:
+
+```css
+#mermaid-svg .node rect { fill: #ECECFF; stroke: #9370DB }
+```
+
+For declarations of equal importance, the more specific selector wins.
+If specificity is equal, the later rule wins.
 
 ## Currently Unsupported Notable SVG Features ##
 
@@ -274,7 +285,7 @@ There are some common SVG features that are currently **unsupported**, but that 
 - embedded non-image content (including nested SVGs)
 - `<textPath>`
 - many standard attributes
-- complex CSS selectors or external *.css files.
+- attribute selectors, sibling combinators and external CSS files
 
 {==
 

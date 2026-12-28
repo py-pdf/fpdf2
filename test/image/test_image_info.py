@@ -4,7 +4,7 @@ from io import BytesIO
 from pathlib import Path
 
 import pytest
-from PIL import EpsImagePlugin, Image, UnidentifiedImageError
+from PIL import EpsImagePlugin, Image, ImageCms, UnidentifiedImageError, features
 from pypdf import PdfReader
 
 import fpdf
@@ -275,6 +275,85 @@ def test_get_img_info_pa_with_putpalette():
     img.putpalette([255, 0, 0, 0, 0, 255])
     info = fpdf.image_parsing.get_img_info("pa_putpalette", img)
     assert info["pal"][:6] == bytes([255, 0, 0, 0, 0, 255])
+
+
+def read_back_1_bit_image(image_filter):
+    """
+    Embed a 1-bit image in a PDF, check that a reader finds the same pixels in it,
+    and return the image info
+    """
+    # A width that is not a multiple of 8, so that the rows are padded:
+    img = Image.new("1", (21, 16), 1)
+    img.paste(0, (3, 2, 12, 9))
+    pdf = fpdf.FPDF()
+    pdf.set_image_filter(image_filter)
+    pdf.add_page()
+    info = pdf.image(img)
+    actual = PdfReader(BytesIO(pdf.output())).get_page(0).images[0].image
+    assert actual.size == img.size
+    # JPEG is lossy, so its gray levels are compared with a threshold:
+    assert actual.convert("1", dither=Image.Dither.NONE).tobytes() == img.tobytes()
+    return info
+
+
+@pytest.mark.parametrize("image_filter", ["AUTO", "FlateDecode", "LZWDecode"])
+def test_1_bit_image_lossless_filters(image_filter):
+    # The decode parameters of CCITTFaxDecode used to be written for all the filters
+    info = read_back_1_bit_image(image_filter)
+    assert info["bpc"] == 1
+
+
+def test_1_bit_image_without_libtiff(monkeypatch):
+    # CCITTFaxDecode needs libtiff: without it, AUTO is FlateDecode
+    monkeypatch.setattr(features, "check", lambda feature: feature != "libtiff")
+    info = read_back_1_bit_image("AUTO")
+    assert info["f"] == "FlateDecode"
+    assert info["bpc"] == 1
+
+
+@pytest.mark.parametrize(
+    "image_filter",
+    [
+        "DCTDecode",
+        pytest.param(
+            "JPXDecode",
+            marks=pytest.mark.skipif(
+                not features.check("jpg_2000"), reason="Pillow has no JPEG 2000 support"
+            ),
+        ),
+    ],
+)
+def test_1_bit_image_jpeg_filters(image_filter):
+    # JPEG samples have 8 bits, and Pillow cannot save a 1-bit image as JPEG 2000
+    info = read_back_1_bit_image(image_filter)
+    assert info["bpc"] == 8
+
+
+@pytest.mark.parametrize(
+    "mode, color_space",
+    [("1", "/DeviceGray"), ("L", "/DeviceGray"), ("LA", "/DeviceGray")]
+    + [("CMYK", "/DeviceCMYK"), ("RGB", "/ICCBased"), ("RGBA", "/ICCBased")],
+)
+def test_rgb_icc_profile_only_used_for_rgb_images(mode, color_space):
+    # Pillow keeps the ICC profile of an image that it converts to another mode
+    srgb = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB"))
+    img = Image.new("RGB", (8, 8), (200, 60, 30))
+    img.info["icc_profile"] = srgb.tobytes()
+    converted = img.convert(mode)
+    assert "icc_profile" in converted.info
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    # Both images have the same profile, that is written once in the document:
+    pdf.image(converted)
+    pdf.image(img)
+    page = PdfReader(BytesIO(pdf.output())).get_page(0)
+    actual = [
+        obj.get_object()["/ColorSpace"]
+        for obj in page["/Resources"]["/XObject"].values()
+    ]
+    assert (actual[0][0] if color_space == "/ICCBased" else actual[0]) == color_space
+    assert actual[-1][0] == "/ICCBased"
+    assert actual[-1][1].get_object()["/N"] == 3
 
 
 @pytest.mark.parametrize("image_filter", ["AUTO", "FlateDecode", "DCTDecode"])

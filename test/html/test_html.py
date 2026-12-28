@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
 
@@ -205,6 +206,21 @@ def test_html_strikethrough(tmp_path):
     pdf.write_html("<s>strikethrough</s>")
     pdf.write_html('<font face="DejaVuSans"><s>strikethrough</s></font>')
     assert_pdf_equal(pdf, HERE / "html_strikethrough.pdf", tmp_path)
+
+
+def test_html_strikethrough_ends_with_del_end_tag(tmp_path):
+    "<del> is rendered like <s>: the text after its end tag is not struck through"
+    html = (
+        "<{tag}>old</{tag}> price"
+        "<p>some <b><{tag}>old</{tag}> bold</b> text</p>"
+        "<ul><li><{tag}>done</{tag}> item</li></ul>"
+        "last line"
+    )
+    pdf_del, pdf_s = FPDF(), FPDF()
+    for pdf, tag in ((pdf_del, "del"), (pdf_s, "s")):
+        pdf.add_page()
+        pdf.write_html(html.format(tag=tag))
+    assert_pdf_equal(pdf_del, pdf_s, tmp_path)
 
 
 def test_html_text_decoration_with_several_font_sizes(tmp_path):
@@ -853,12 +869,12 @@ def test_html_table_bgcolor_without_hash(tmp_path):
     assert_pdf_equal(pdf, expected, tmp_path)
 
 
-def test_html_color_without_hash_needs_six_hex_digits():
+def test_html_color_without_hash_needs_six_hex_digits(caplog):
     pdf = FPDF()
     pdf.add_page()
     for color in ("f00", "ff000", "gg0000"):
-        with pytest.raises(ValueError):
-            pdf.write_html(f'<font color="{color}">red</font>')
+        pdf.write_html(f'<font color="{color}">red</font>')
+        assert f'Ignoring invalid CSS color "{color}"' in caplog.text
 
 
 @pytest.mark.parametrize(
@@ -2173,3 +2189,36 @@ def test_html_does_not_go_through_previous_paragraphs_again(monkeypatch):
     pdf.write_html("<p>Hello</p>" * 100)
     # Only the last paragraph is checked again for more text:
     assert len(laid_out) <= 2 * len(set(laid_out))
+
+
+@pytest.mark.parametrize(
+    "html, plain",
+    [
+        ('<font color="#12">a</font>', "<font>a</font>"),
+        ('<font color="nocolor">a</font>', "<font>a</font>"),
+        ('<h1 color="#zz0000">a</h1>', "<h1>a</h1>"),
+        (
+            '<table><tr><td bgcolor="n/a">a</td></tr></table>',
+            "<table><tr><td>a</td></tr></table>",
+        ),
+        (
+            '<table><tr bgcolor="#ff0000"><td bgcolor="n/a">a</td></tr></table>',
+            '<table><tr bgcolor="#ff0000"><td>a</td></tr></table>',
+        ),
+        (
+            '<table><tr bgcolor="n/a"><td>a</td></tr></table>',
+            "<table><tr><td>a</td></tr></table>",
+        ),
+    ],
+)
+def test_html_invalid_color_attribute_is_ignored(caplog, html, plain):
+    outputs = []
+    for source in (html, plain):
+        pdf = FPDF()
+        pdf.creation_date = datetime(2000, 1, 1, tzinfo=timezone.utc)
+        pdf.add_page()
+        pdf.set_font("helvetica")
+        pdf.write_html(source)
+        outputs.append(bytes(pdf.output()))
+    assert "Ignoring invalid CSS color" in caplog.text
+    assert outputs[0] == outputs[1]

@@ -29,7 +29,7 @@ def test_presentation_documentation_examples(tmp_path, monkeypatch):
     examples = re.findall(
         r"```python\n(.*?)```", PRESENTATIONS_DOC.read_text(), flags=re.DOTALL
     )
-    assert len(examples) == 2
+    assert len(examples) == 3
     for index, example in enumerate(examples):
         example_path = tmp_path / f"presentation_example_{index}.py"
         example_path.write_text(example)
