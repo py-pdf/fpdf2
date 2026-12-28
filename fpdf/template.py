@@ -23,6 +23,7 @@ from .enums import WrapMode, XPos, YPos
 from .errors import FPDFException
 from .fonts import TTFFont
 from .fpdf import FPDF
+from .util import get_scale_factor
 
 
 def _skip_bom(encoding: str) -> str:
@@ -812,7 +813,8 @@ class FlexTemplate:
             style += "U"
         pdf.set_font(font, style, size * scale)
         pdf.set_xy(x1, y1)
-        pdf.write(5, text, link)
+        line_height = 5 * get_scale_factor("mm") / pdf.k  # 5 mm in any unit
+        pdf.write(line_height, text, link)
 
     def render(
         self,
