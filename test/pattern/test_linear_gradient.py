@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from fpdf import FPDF
+from fpdf.drawing_primitives import DeviceRGB
 from fpdf.pattern import LinearGradient
 from test.conftest import assert_pdf_equal
 
@@ -227,3 +228,8 @@ def test_linear_gradient_diagonal(tmp_path):
 def test_linear_gradient_invalid_bounds(bounds):
     with pytest.raises(ValueError, match="Bounds must be increasing numbers"):
         LinearGradient(0, 0, 100, 0, ["#f00", "#0f0", "#00f", "#000"], bounds=bounds)
+
+
+def test_linear_gradient_with_black_background():
+    gradient = LinearGradient(0, 0, 1, 0, colors=["#f00", "#00f"], background=0)
+    assert gradient.background == DeviceRGB(0, 0, 0)

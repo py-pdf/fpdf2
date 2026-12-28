@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from fpdf import FPDF
+from fpdf.drawing_primitives import DeviceRGB
 from fpdf.pattern import RadialGradient
 from test.conftest import assert_pdf_equal
 
@@ -114,3 +115,8 @@ def test_radial_gradient_invalid_radius(circle, radius):
     start_radius, end_radius = (radius, 25) if circle == "start" else (0, radius)
     with pytest.raises(ValueError, match="radius must be zero or a positive number"):
         RadialGradient(30, 30, start_radius, 50, 50, end_radius, ["#ff0", "#f00"])
+
+
+def test_radial_gradient_with_black_background():
+    gradient = RadialGradient(0, 0, 0, 0, 0, 1, colors=["#f00", "#00f"], background=0)
+    assert gradient.background == DeviceRGB(0, 0, 0)

@@ -478,7 +478,8 @@ class Gradient(ABC):
     ):
         self.color_space, self.colors, self._alphas = self._convert_colors(colors)
         self.background = None
-        if background:
+        # not "if background": black can be passed as the grey level 0
+        if background is not None:
             bg = (
                 convert_to_device_color(background)
                 if isinstance(background, (str, *ColorClass, *NumberClass))
