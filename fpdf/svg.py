@@ -372,6 +372,8 @@ def _parse_css_declarations(style: str) -> dict[str, str]:
     declarations: dict[str, str] = {}
     for declaration in style.split(";"):
         for key, value in html.parse_css_style(declaration).items():
+            if _is_invalid_declaration(key, value):
+                continue
             if key not in declarations or _overrides(declarations[key], value):
                 declarations[key] = value
     return declarations
@@ -1618,6 +1620,71 @@ def _resolve_relative_font_size(
     style_map["font-size"] = f"{number * factor * parent_size}pt"
 
 
+# the values of dominant-baseline that place a text differently from its
+# alphabetic baseline; the others, such as auto, keep it
+DOMINANT_BASELINES = (
+    "middle",
+    "central",
+    "mathematical",
+    "hanging",
+    "text-before-edge",
+    "text-top",
+    "text-after-edge",
+    "text-bottom",
+    "ideographic",
+)
+
+
+# the other values of dominant-baseline: they place a text on its alphabetic baseline
+_OTHER_BASELINES = ("auto", "alphabetic", "initial")
+
+
+def _is_invalid_declaration(name: str, value: str) -> bool:
+    """
+    Whether a stylesheet or inline declaration is to be dropped, so that it does not
+    hide a valid one that comes before it in the cascade.
+    """
+    if name != "dominant-baseline":
+        return False
+    value = _split_important(value)[0].strip().lower()
+    # a var() is only known once substituted
+    return "var(" not in value and value not in (
+        *DOMINANT_BASELINES,
+        *_OTHER_BASELINES,
+        "inherit",
+        "unset",
+    )
+
+
+def _resolve_inherited_baseline(
+    style: dict[str, Any], inherited_style: Optional[dict[str, Any]]
+) -> None:
+    """
+    A dominant-baseline of inherit or unset is the one of the parent, as in this
+    library the baseline is inherited, and so is an invalid one, which is ignored.
+    """
+    value = style.get("dominant-baseline")
+    if not isinstance(value, str):
+        return
+    keyword = value.strip().lower()
+    if keyword in ("inherit", "unset") or (
+        keyword not in DOMINANT_BASELINES and keyword not in _OTHER_BASELINES
+    ):
+        parent_value = (inherited_style or {}).get("dominant-baseline")
+        if parent_value is None:
+            style.pop("dominant-baseline")
+        else:
+            style["dominant-baseline"] = parent_value
+
+
+def _dominant_baseline(style: dict[str, Any]) -> Optional[str]:
+    """The dominant-baseline of a text, as Mermaid sets it to center labels."""
+    value = style.get("dominant-baseline")
+    if isinstance(value, str) and value.strip().lower() in DOMINANT_BASELINES:
+        return value.strip().lower()
+    return None
+
+
 def _resolve_relative_letter_spacing(
     style_map: dict[str, Any], inherited_style: Optional[dict[str, Any]]
 ) -> None:
@@ -2662,6 +2729,7 @@ class SVGObject:
         self._context_paint_cache: dict["Element", bool] = {}
         self._em_lengths_cache: dict["Element", bool] = {}
         self._stroke_cache: dict["Element", bool] = {}
+        self._text_cache: dict["Element", bool] = {}
         self._percent_lengths_cache: dict["Element", bool] = {}
         # the paint-order of each run of the texts being built, by id of the path
         self._text_run_orders: dict[int, tuple[bool, ...]] = {}
@@ -3006,7 +3074,8 @@ class SVGObject:
             for key, declared in rules.items():
                 value, is_important = _split_important(declared)
                 if (key in important and not is_important) or (
-                    key == "paint-order" and not _is_valid_paint_order(value)
+                    (key == "paint-order" and not _is_valid_paint_order(value))
+                    or _is_invalid_declaration(key, value)
                 ):
                     continue
                 style_map[key] = value
@@ -3039,7 +3108,8 @@ class SVGObject:
         for key, declared in inline.items():
             value, is_important = _split_important(declared)
             if (key in important and not is_important) or (
-                key == "paint-order" and not _is_valid_paint_order(value)
+                (key == "paint-order" and not _is_valid_paint_order(value))
+                or _is_invalid_declaration(key, value)
             ):
                 continue
             norm_value = _normalize_css_value(value)
@@ -3048,6 +3118,7 @@ class SVGObject:
             elif key in style_map:
                 style_map.pop(key, None)
         inheritable_attrs = (
+            "dominant-baseline",
             "color",
             "font-family",
             "font-size",
@@ -3601,6 +3672,7 @@ class SVGObject:
                         inherited[attr] = value
                 _resolve_relative_font_size(inherited, parent_style)
                 _resolve_relative_letter_spacing(inherited, parent_style)
+                _resolve_inherited_baseline(inherited, parent_style)
                 _resolve_relative_stroke_width(inherited)
                 _resolve_inherited_color(inherited, parent_style)
                 _resolve_inherited_paint_order(inherited, parent_style)
@@ -4134,6 +4206,9 @@ class SVGObject:
             self.update_xref(xref.attrib.get("id"), pdf_group)
             return pdf_group
         self._record_resolved_elements(1 + referenced_cost)
+        use_style = {**(inherited_style or {}), **style_map}
+        _resolve_inherited_baseline(use_style, inherited_style)
+        use_baseline = use_style.get("dominant-baseline")
         use_paint_order = _get_attr_or_style(xref, "paint-order", style_map)
         if use_paint_order is not None and not _is_valid_paint_order(use_paint_order):
             use_paint_order = None
@@ -4159,23 +4234,30 @@ class SVGObject:
             or self._shadow_tree_differs(element)
             or self._needs_other_viewport(element)
         )
-        if element is not None and (
+        rebuild_for_style = element is not None and (
             uses_context_paint
             or needs_rebuild
             or self._has_em_lengths(element)
             or self._is_hidden_by_ancestors(element)
-        ):
-            # the referenced shapes inherit the font size and the paint-order of the
-            # <use>: their em and ex are relative to that font size, as its copy
-            # inherits from it, and a shape with a stroke but no width has the
-            # stroke-width of the <use>
-            use_style = {**(inherited_style or {}), **style_map}
+        )
+        takes_baseline = (
+            element is not None and use_baseline is not None and self._has_text(element)
+        )
+        if element is not None and (rebuild_for_style or takes_baseline):
+            # Referenced shapes inherit font size, stroke width and paint order
+            # from the <use>. Text also inherits its dominant baseline.
             _resolve_relative_font_size(use_style, inherited_style)
-            font_style = {}
-            if "font-size" in use_style:
-                font_style["font-size"] = use_style["font-size"]
-            elif not (uses_context_paint or self._has_em_lengths(element)):
-                font_style = self._ancestors_font_style(element)
+            if rebuild_for_style:
+                font_style = {}
+                if "font-size" in use_style:
+                    font_style["font-size"] = use_style["font-size"]
+                elif not (uses_context_paint or self._has_em_lengths(element)):
+                    font_style = self._ancestors_font_style(element)
+            else:
+                # A baseline-only rebuild must keep the original text layout.
+                font_style = self._defined_text_style(element)
+            if use_baseline is not None:
+                font_style["dominant-baseline"] = use_baseline
             if use_paint_order is not None:
                 font_style["paint-order"] = use_paint_order
             if use_width is not None:
@@ -4478,7 +4560,29 @@ class SVGObject:
         Whether an element, or what it draws, also through a <use>, has a shape with a
         length in em or ex.
         """
-        if element not in self._em_lengths_cache:
+        return self._draws(
+            element,
+            self._em_lengths_cache,
+            lambda node: node.tag in shape_tags
+            and any(_is_em_length(value) for value in node.attrib.values()),
+        )
+
+    def _has_text(self, element: "Element") -> bool:
+        """Whether an element, or what it draws, also through a <use>, has a text."""
+        return self._draws(
+            element,
+            self._text_cache,
+            lambda node: node.tag in xmlns_lookup("svg", "text"),
+        )
+
+    def _draws(
+        self,
+        element: "Element",
+        cache: dict["Element", bool],
+        found_in: Callable[["Element"], bool],
+    ) -> bool:
+        """Whether found_in() holds for an element or a descendant, or what a <use> draws."""
+        if element not in cache:
             found = False
             pending = [element]
             seen: set["Element"] = set()
@@ -4488,9 +4592,7 @@ class SVGObject:
                     continue
                 seen.add(node)
                 for descendant in node.iter():
-                    if descendant.tag in shape_tags and any(
-                        _is_em_length(value) for value in descendant.attrib.values()
-                    ):
+                    if found_in(descendant):
                         found = True
                         break
                     # of a shape, or of a group that passes it to its shapes
@@ -4512,8 +4614,45 @@ class SVGObject:
                         target = self._elements_by_id.get(ref) if ref else None
                         if target is not None:
                             pending.append(target)
-            self._em_lengths_cache[element] = found
-        return self._em_lengths_cache[element]
+            cache[element] = found
+        return cache[element]
+
+    def _defined_text_style(self, element: "Element") -> dict[str, Any]:
+        """Recover the inherited text properties used when building the reference."""
+        ancestors: list["Element"] = []
+        style: dict[str, Any] = {}
+        parent = self._pattern_parents.get(element)
+        while parent is not None:
+            if parent.tag in xmlns_lookup("svg", "defs"):
+                # handle_defs() passes only the font size to groups and symbols.
+                # Direct text and use children start without inherited styles.
+                if element.tag not in (
+                    *xmlns_lookup("svg", "text"),
+                    *xmlns_lookup("svg", "use"),
+                ):
+                    style = self._ancestors_font_style(element)
+                break
+            ancestors.append(parent)
+            element = parent
+            parent = self._pattern_parents.get(element)
+        for ancestor in reversed(ancestors):
+            local = self._style_map_for(ancestor)
+            merged = style.copy()
+            for key in (
+                "font-family",
+                "font-size",
+                "font-style",
+                "font-weight",
+                "letter-spacing",
+                "text-anchor",
+                "white-space",
+            ):
+                if key in local:
+                    merged[key] = local[key]
+            _resolve_relative_font_size(merged, style)
+            _resolve_relative_letter_spacing(merged, style)
+            style = merged
+        return style
 
     def _rebuild_for_use(
         self,
@@ -4594,6 +4733,7 @@ class SVGObject:
         _keep_own_stroke_width(group, local_style, merged_style)
         _resolve_relative_font_size(merged_style, inherited_style)
         _resolve_relative_letter_spacing(merged_style, inherited_style)
+        _resolve_inherited_baseline(merged_style, inherited_style)
         _resolve_relative_stroke_width(merged_style)
         _resolve_inherited_color(merged_style, inherited_style)
         _resolve_inherited_paint_order(merged_style, inherited_style)
@@ -4825,6 +4965,7 @@ class SVGObject:
         _keep_own_stroke_width(switch, local_style, merged_style)
         _resolve_relative_font_size(merged_style, inherited_style)
         _resolve_relative_letter_spacing(merged_style, inherited_style)
+        _resolve_inherited_baseline(merged_style, inherited_style)
         _resolve_relative_stroke_width(merged_style)
         _resolve_inherited_color(merged_style, inherited_style)
         _resolve_inherited_paint_order(merged_style, inherited_style)
@@ -5184,6 +5325,7 @@ class SVGObject:
         effective_style.update(local_style)
         _resolve_relative_font_size(effective_style, inherited_style)
         _resolve_relative_letter_spacing(effective_style, inherited_style)
+        _resolve_inherited_baseline(effective_style, inherited_style)
         _resolve_relative_stroke_width(effective_style)
         _resolve_inherited_color(effective_style, inherited_style)
         _resolve_inherited_paint_order(effective_style, inherited_style)
@@ -5291,6 +5433,7 @@ class SVGObject:
             style_tag: Optional["Element"] = None,
             style_map_for_tag: Optional[dict[str, Any]] = None,
             letter_spacing: float = 0.0,
+            dominant_baseline: Optional[str] = None,
             paint_order: Optional[str] = None,
             hidden: bool = False,
         ) -> None:
@@ -5347,9 +5490,11 @@ class SVGObject:
                     abs_y=abs_y,
                     run_style=run_style,
                     letter_spacing=letter_spacing,
+                    dominant_baseline=dominant_baseline,
                 )
             )
 
+        base_baseline = _dominant_baseline(effective_style)
         base_spacing = _letter_spacing(effective_style)
         # each run has the visibility of the text or <tspan> it is in
         base_hidden = _is_hidden_visibility(effective_style.get("visibility"))
@@ -5363,6 +5508,7 @@ class SVGObject:
             style_tag=None,
             style_map_for_tag=None,
             letter_spacing=base_spacing,
+            dominant_baseline=base_baseline,
             hidden=base_hidden,
         )
 
@@ -5373,6 +5519,7 @@ class SVGObject:
                 child_effective_style.update(child_local_style)
                 _resolve_relative_font_size(child_effective_style, effective_style)
                 _resolve_relative_letter_spacing(child_effective_style, effective_style)
+                _resolve_inherited_baseline(child_effective_style, effective_style)
                 _resolve_inherited_paint_order(child_effective_style, effective_style)
                 _resolve_relative_stroke_width(child_effective_style)
                 fam, emph, size, _anchor = _parse_font_attrs(
@@ -5415,6 +5562,7 @@ class SVGObject:
                         style_tag=child,
                         style_map_for_tag=child_local_style,
                         letter_spacing=_letter_spacing(child_effective_style),
+                        dominant_baseline=_dominant_baseline(child_effective_style),
                         paint_order=child_effective_style.get("paint-order"),
                         hidden=_is_hidden_visibility(
                             child_effective_style.get("visibility")
@@ -5431,6 +5579,7 @@ class SVGObject:
                     style_tag=None,
                     style_map_for_tag=None,
                     letter_spacing=base_spacing,
+                    dominant_baseline=base_baseline,
                     hidden=base_hidden,
                 )
             else:
