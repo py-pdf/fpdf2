@@ -3679,7 +3679,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         self,
         text: str,
         type: TextMarkupType | str = "Highlight",
-        color: tuple[float, float, float] = (1, 1, 0),
+        color: tuple[float, float, float] | str = (1, 1, 0),
         modification_time: Optional[datetime] = None,
         **kwargs: Any,
     ) -> Generator[None, None, None]:
@@ -3693,7 +3693,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 pop-up window when open and active. This entry shall identify the user who added the annotation.
             type (fpdf.enums.TextMarkupType, str): "Highlight", "Underline", "Squiggly" or "StrikeOut".
             color (tuple): a tuple of numbers in the range 0.0 to 1.0, representing a colour used for
-                the title bar of the annotation’s pop-up window. Defaults to yellow.
+                the title bar of the annotation’s pop-up window, or a hex string
+                such as "#ff0000". Defaults to yellow.
             modification_time (datetime): date and time when the annotation was most recently modified
         """
         if self._record_text_quad_points:
@@ -3730,7 +3731,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         type: TextMarkupType | str,
         text: str,
         quad_points: Sequence[float],
-        color: tuple[float, float, float] = (1, 1, 0),
+        color: tuple[float, float, float] | str = (1, 1, 0),
         modification_time: Optional[datetime] = None,
         page: Optional[int] = None,
         **kwargs: Any,
@@ -3748,7 +3749,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             title (str): the text label that shall be displayed in the title bar of the annotation’s
                 pop-up window when open and active. This entry shall identify the user who added the annotation.
             color (tuple): a tuple of numbers in the range 0.0 to 1.0, representing a colour used for
-                the title bar of the annotation’s pop-up window. Defaults to yellow.
+                the title bar of the annotation’s pop-up window, or a hex string
+                such as "#ff0000". Defaults to yellow.
             modification_time (datetime): date and time when the annotation was most recently modified
             page (int): index of the page where this annotation is added
         """
@@ -3782,7 +3784,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         self,
         coords: Sequence[tuple[float, float]],
         text: str = "",
-        color: tuple[float, float, float] = (1, 1, 0),
+        color: tuple[float, float, float] | str = (1, 1, 0),
         border_width: float = 1,
         **kwargs: Any,
     ) -> AnnotationDict:
@@ -3795,7 +3797,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             title (str): the text label that shall be displayed in the title bar of the annotation’s
                 pop-up window when open and active. This entry shall identify the user who added the annotation.
             color (tuple): a tuple of numbers in the range 0.0 to 1.0, representing a colour used for
-                the title bar of the annotation’s pop-up window. Defaults to yellow.
+                the title bar of the annotation’s pop-up window, or a hex string
+                such as "#ff0000". Defaults to yellow.
             border_width (float): thickness of the path stroke.
         """
         coords = list(coords)  # any iterable, and it is read twice below
@@ -6050,7 +6053,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             img=img,
             img_fill_width=img_fill_width,
             ncols=ncols,
-            gutter=gutter or 10,
+            gutter=10 if gutter is None else gutter,
             balance=balance,
             text_align=text_align,
             line_height=line_height,
