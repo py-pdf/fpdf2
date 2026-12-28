@@ -4725,7 +4725,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                         0.5
                         * frag.font_size  # pyright: ignore[reportPossiblyUnboundVariable]
                     ),
-                    styled_txt_width,
+                    s_width,
                     frag.font_size,  # pyright: ignore[reportPossiblyUnboundVariable]
                     link,
                 )
