@@ -347,3 +347,52 @@ def test_internal_links(tmp_path):
     )
 
     assert_pdf_equal(pdf, HERE / "internal_links.pdf", tmp_path)
+
+
+def _links_right_edges(pdf):
+    "Right edge of each link of the 1st page, in points"
+    return [float(annot.rect.strip("[]").split()[2]) for annot in pdf.pages[1].annots]
+
+
+@pytest.mark.parametrize("font", ("core", "ttf", "ttf with text shaping"))
+@pytest.mark.parametrize("font_stretching", (100, 80))
+def test_link_covers_the_whole_width_of_justified_lines(font, font_stretching):
+    pdf = FPDF()
+    pdf.add_page()
+    if font == "core":
+        pdf.set_font("Helvetica", size=12)
+    else:
+        pdf.add_font(fname=HERE / "fonts" / "DejaVuSans.ttf")
+        pdf.set_font("DejaVuSans", size=12)
+        pdf.set_text_shaping(font == "ttf with text shaping")
+    pdf.set_stretching(font_stretching)
+    pdf.multi_cell(
+        w=80,
+        text="Read the terms of sale online before you sign this quote, then send it back",
+        link="https://github.com/py-pdf/fpdf2",
+    )
+    *justified_lines, last_line = _links_right_edges(pdf)
+    text_right_edge = (pdf.l_margin + 80 - pdf.c_margin) * pdf.k
+    assert justified_lines
+    assert justified_lines == pytest.approx(
+        [text_right_edge] * len(justified_lines), abs=0.02
+    )
+    # The last line is not justified, its link ends with its text:
+    assert last_line < text_right_edge - 1
+
+
+def test_link_covers_the_whole_width_of_justified_lines_in_a_table():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    with pdf.table(first_row_as_headings=False, width=80, align="LEFT") as table:
+        table.row().cell(
+            "Read the terms of sale online before you sign this quote, then send it back",
+            link="https://github.com/py-pdf/fpdf2",
+        )
+    *justified_lines, _ = _links_right_edges(pdf)
+    text_right_edge = (pdf.l_margin + 80 - pdf.c_margin) * pdf.k
+    assert justified_lines
+    assert justified_lines == pytest.approx(
+        [text_right_edge] * len(justified_lines), abs=0.02
+    )

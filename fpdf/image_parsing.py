@@ -432,11 +432,15 @@ def preload_image(
         raster_name, img = name, None
     elif _is_pil_image(name):
         _reject_eps_image(name)
+        # Before tobytes(), that loads the image
+        has_color_key = _has_color_key(name)
         bytes_ = name.tobytes()
         img_hash = hashlib.new("md5", usedforsecurity=False)  # nosec B324
         # Pillow's raw samples do not describe the shape or how to interpret them.
         img_hash.update(
-            repr((name.mode, name.size, name.info.get("transparency"))).encode()
+            repr(
+                (name.mode, name.size, name.info.get("transparency"), has_color_key)
+            ).encode()
         )
         if name.palette is not None:
             img_hash.update(name.palette.mode.encode())
@@ -633,6 +637,37 @@ def _from_16_bit_grayscale(img: "PILImage") -> "PILImage":
     return Image.merge("LA", (gray, ImageChops.lighter(above, below)))
 
 
+def _is_16_bit_rgb_png(img: "PILImage") -> bool:
+    """
+    Pillow opens 16-bit RGB PNG files in mode "RGB". The raw mode of the tile tells them
+    apart, but only until the pixels are loaded: this is remembered on the image,
+    so that inserting it again gives the same result.
+    """
+    tile = getattr(img, "tile", None)
+    if tile and "16" in str(tile[0][3]):
+        setattr(img, "_fpdf2_is_16_bit", True)
+    return getattr(img, "_fpdf2_is_16_bit", False)
+
+
+def _has_color_key(img: "PILImage") -> bool:
+    """
+    Whether this is a PNG image without alpha channel, but with a color key:
+    a tRNS chunk that makes all the pixels of one color transparent.
+    """
+    # Pillow also sets "transparency" on the result of convert("RGB"), that has no format
+    if img.format != "PNG" or img.mode not in ("1", "L", "RGB"):
+        return False
+    key: int | tuple[int, ...] | None = img.info.get("transparency")
+    if key is None:
+        return False
+    # The key of a 16-bit RGB image cannot be compared with the 8-bit pixels of Pillow.
+    # A key above 255 reveals such an image if it was already loaded.
+    return (
+        not _is_16_bit_rgb_png(img)
+        and (key if isinstance(key, int) else max(key)) <= 255
+    )
+
+
 def _reject_eps_image(img: "PILImage") -> None:
     if img.format == "EPS":
         assert PIL is not None
@@ -691,6 +726,9 @@ def get_img_info(
     # Before resizing, so that the tRNS color key is compared with the original values
     if is_16_bit_grayscale:
         img = _from_16_bit_grayscale(img)
+        img_altered = True
+    elif image_filter in ("AUTO", "FlateDecode") and _has_color_key(img):
+        img = img.convert("RGBA" if img.mode == "RGB" else "LA")
         img_altered = True
     if dims:
         img = img.resize(dims, resample=RESAMPLE)  # type: ignore[arg-type]

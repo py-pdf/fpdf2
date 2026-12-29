@@ -15,6 +15,7 @@ import locale
 import os
 import warnings
 from copy import deepcopy
+from numbers import Number
 from typing import Any, Optional, Sequence, List
 
 from .deprecation import get_stack_level
@@ -22,6 +23,7 @@ from .enums import WrapMode, XPos, YPos
 from .errors import FPDFException
 from .fonts import TTFFont
 from .fpdf import FPDF
+from .util import get_scale_factor
 
 
 def _skip_bom(encoding: str) -> str:
@@ -811,7 +813,8 @@ class FlexTemplate:
             style += "U"
         pdf.set_font(font, style, size * scale)
         pdf.set_xy(x1, y1)
-        pdf.write(5, text, link)
+        line_height = 5 * get_scale_factor("mm") / pdf.k  # 5 mm in any unit
+        pdf.write(line_height, text, link)
 
     def render(
         self,
@@ -843,6 +846,8 @@ class FlexTemplate:
             for element in sorted_elements:
                 ele = element.copy()  # don't want to modify the callers original
                 ele["text"] = self.texts.get(ele["name"].lower(), ele.get("text", ""))
+                if isinstance(ele["text"], Number) and ele["type"].upper() != "I":
+                    ele["text"] = str(ele["text"])
                 # Apply scale/offset to the starting cursor once, for the first
                 # text element that is actually rendered. Skipped (empty) text
                 # elements must leave the cursor untouched, and elements with

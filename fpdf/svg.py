@@ -18,7 +18,7 @@ from contextlib import contextmanager
 from copy import copy, deepcopy
 from dataclasses import dataclass
 from os import PathLike
-from typing import TYPE_CHECKING, Any, Callable, Generator, NamedTuple, Optional
+from typing import TYPE_CHECKING, Any, Callable, Generator, NamedTuple, Optional, cast
 
 # nosemgrep: python.lang.security.use-defused-xml.use-defused-xml
 from xml.etree.ElementTree import fromstring as parse_xml_str  # nosec B405
@@ -62,7 +62,11 @@ from .enums import (
 from .errors import FPDFSvgLimitExceeded
 from .image_datastructures import ImageCache, VectorImageInfo
 from .output import stream_content_for_raster_image
-from .pattern import shape_linear_gradient, shape_radial_gradient
+from .pattern import (
+    merge_near_duplicates,
+    shape_linear_gradient,
+    shape_radial_gradient,
+)
 
 # pylint: disable=unused-import
 from .util import absolute_length_units  # pyright: ignore[reportUnusedImport]
@@ -476,7 +480,7 @@ def parse_viewbox(viewbox: str) -> tuple[float, float, float, float]:
 @force_nodocument
 def resolve_angle(angle_str: str, default_unit: str = "deg") -> float:
     """Convert an angle value to our canonical angle unit, radians"""
-    m = unit_splitter.match(angle_str)
+    m = unit_splitter.fullmatch(angle_str.strip())
     if m is None:
         raise ValueError(f"Unable to parse '{angle_str}' as an angle")
     value, unit = m.groups()
@@ -3340,6 +3344,7 @@ class SVGObject:
         """
         stops: list[tuple[float, DeviceRGB | DeviceGray]] = []
         opacity_converter = clamp_float(0.0, 1.0)
+        previous_offset = 0.0
 
         for stop_element in gradient_element:
             tag_name = without_ns(stop_element.tag)
@@ -3358,7 +3363,9 @@ class SVGObject:
                 if offset_match.group(2):
                     offset /= 100.0
 
-            offset = max(0.0, min(1.0, offset))
+            # an offset below that of the previous stop is that of the previous stop
+            offset = max(previous_offset, min(1.0, offset))
+            previous_offset = offset
 
             stop_color = None
             stop_opacity = 1.0
@@ -3407,7 +3414,11 @@ class SVGObject:
                 LOGGER.warning("Could not parse stop color '%s': %s", stop_color, e)
                 continue
 
-        return stops
+        # stops with the same offset make a hard edge, instead of the last one winning
+        return cast(
+            list[tuple[float, DeviceRGB | DeviceGray]],
+            list(merge_near_duplicates(stops)),
+        )
 
     @force_nodocument
     def _inherited_color(self, element: "Element") -> Optional[str]:
@@ -5275,13 +5286,28 @@ class SVGObject:
     def build_clip_path_tag(self, clip_path: "Element") -> None:
         """Produce the lookup for a <clipPath> tag, whose children make the clipping path."""
         clip_id = clip_path.attrib.get("id")
+        tfstr = self._style_map_for(clip_path).get(
+            "transform", clip_path.attrib.get("transform")
+        )
+        transform = convert_transforms(tfstr) if tfstr else None
         for child in clip_path:
-            self.build_clipping_path(child, clip_id)
+            self.build_clipping_path(child, clip_id, transform)
 
     @force_nodocument
-    def build_clipping_path(self, shape: "Element", clip_id: Optional[str]) -> None:
+    def build_clipping_path(
+        self,
+        shape: "Element",
+        clip_id: Optional[str],
+        clip_path_transform: Optional[Transform] = None,
+    ) -> None:
         clipping_path_shape = self._clipping_path_shape(shape)
         if clipping_path_shape is not None:
+            if clip_path_transform is not None:
+                # the transform of the <clipPath> applies after the one of its child
+                transform = clip_path_transform
+                if clipping_path_shape.transform:
+                    transform = clipping_path_shape.transform @ transform
+                clipping_path_shape.transform = transform
             self.update_xref(clip_id, clipping_path_shape)
 
     def _clipping_path_shape(
@@ -5434,13 +5460,24 @@ class SVGObject:
             raise ValueError("<image> is missing a href attribute")
         # "auto", the initial value in SVG 2, is like a missing size, here 0: the
         # size of the image itself, or the one keeping its ratio with the other side
+        # percentages are of the viewport, as for shapes
+        length = _em_length(viewport=self.pattern_viewport)
+        sizes = [
+            image.attrib.get(name, "auto").strip().lower()
+            for name in ("width", "height")
+        ]
         width, height = (
-            resolve_length("0" if value.strip().lower() == "auto" else value)
-            for value in (
-                image.attrib.get("width", "0"),
-                image.attrib.get("height", "0"),
-            )
+            0 if size == "auto" else length(size, axis)
+            for axis, size in enumerate(sizes)
         )
+        # unlike "auto", a size of zero disables rendering, as for a <rect>
+        if any(
+            size != "auto" and resolved == 0
+            for size, resolved in zip(sizes, (width, height))
+        ):
+            empty = GraphicsContext()
+            self.update_xref(image.attrib.get("id"), empty)
+            return empty
 
         keep_aspect_ratio = True
         preserve_aspect_ratio = image.attrib.get("preserveAspectRatio")
@@ -5471,8 +5508,8 @@ class SVGObject:
         # Note: at this moment, self.image_cache is not set yet:
         svg_image = SVGImage(
             href=href,
-            x=resolve_length(image.attrib.get("x", "0")),
-            y=resolve_length(image.attrib.get("y", "0")),
+            x=length(image.attrib.get("x", "0"), 0),
+            y=length(image.attrib.get("y", "0"), 1),
             width=width,
             height=height,
             svg_obj=self,

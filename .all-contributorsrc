@@ -2334,6 +2334,33 @@
       "contributions": [
         "code"
       ]
+    },
+    {
+      "login": "leninworld",
+      "name": "Lenin Mookiah",
+      "avatar_url": "https://avatars.githubusercontent.com/u/2639584?v=4",
+      "profile": "https://github.com/leninworld",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "FayazNoor",
+      "name": "Fayaz Noor",
+      "avatar_url": "https://avatars.githubusercontent.com/u/112002512?v=4",
+      "profile": "https://fayaznoor.com",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "sidiqosman",
+      "name": "Sidiq Osman",
+      "avatar_url": "https://avatars.githubusercontent.com/u/109406581?v=4",
+      "profile": "https://github.com/smoltafet/README",
+      "contributions": [
+        "code"
+      ]
     }
   ],
   "contributorsPerLine": 7,

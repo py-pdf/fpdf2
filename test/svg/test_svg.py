@@ -1,4 +1,5 @@
 # pylint: disable=no-self-use, protected-access
+import io
 from io import BytesIO
 from pathlib import Path
 import re
@@ -13,6 +14,7 @@ import pytest
 
 
 from . import parameters
+from fpdf import FPDF
 
 HERE = Path(__file__).resolve().parent
 GENERATED_PDF_DIR = HERE / "generated_pdf"
@@ -76,6 +78,18 @@ class TestUnits:
     def test_resolve_invalid_scientific_length(self, length):
         with pytest.raises(ValueError):
             fpdf.svg.resolve_length(length)
+
+    @pytest.mark.parametrize(
+        "length", ["10px10", "10px garbage", "10px;", "10 px extra"]
+    )
+    def test_resolve_length_with_trailing_junk(self, length):
+        with pytest.raises(ValueError):
+            fpdf.svg.resolve_length(length)
+
+    @pytest.mark.parametrize("angle", ["45deg45", "45deg junk", "45deg;"])
+    def test_resolve_angle_with_trailing_junk(self, angle):
+        with pytest.raises(ValueError):
+            fpdf.svg.resolve_angle(angle)
 
     def test_resolve_scientific_angle(self):
         assert fpdf.svg.resolve_angle("1e2deg") == pytest.approx(
@@ -3411,6 +3425,31 @@ _CLIP_50 = '<clipPath id="c"><rect width="50" height="50"/></clipPath>'
 _SQUARE = '<rect width="100" height="100" fill="red"/>'
 
 
+def test_svg_clip_path_transform():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert draw(
+        '<clipPath id="c" transform="translate(20 20)"><rect width="30" height="30"/>'
+        '</clipPath><rect width="90" height="90" clip-path="url(#c)"/>'
+    ) == draw(
+        '<clipPath id="c"><rect width="30" height="30" transform="translate(20 20)"/>'
+        '</clipPath><rect width="90" height="90" clip-path="url(#c)"/>'
+    )
+    assert draw(
+        '<clipPath id="c" transform="scale(2)"><rect width="30" height="30"'
+        ' transform="translate(5 5)"/></clipPath><rect width="90" height="90"'
+        ' clip-path="url(#c)"/>'
+    ) == draw(
+        '<clipPath id="c"><rect width="30" height="30" transform="scale(2) translate(5'
+        ' 5)"/></clipPath><rect width="90" height="90" clip-path="url(#c)"/>'
+    )
+
+
 @pytest.mark.parametrize(
     "svg_body",
     [
@@ -3516,6 +3555,46 @@ def test_svg_transform_of_a_clip_path_shape_does_not_move_the_content(child):
     # the points of the clipping path are flipped, and nothing after it
     assert "0 100 m 70 100 l 70 30 l 0 30 l h W n" in output
     assert "1 0 0 -1 0 100 cm" not in output.split(" W n", 1)[1]
+
+
+def test_svg_image_percentages():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert draw(
+        '<image href="'
+        + TINY_PNG_DATA_URI
+        + '" x="10%" y="10%" width="50%" height="50%" preserveAspectRatio="none"/>'
+    ) == draw(
+        '<image href="'
+        + TINY_PNG_DATA_URI
+        + '" x="20" y="10" width="100" height="50" preserveAspectRatio="none"/>'
+    )
+
+
+@pytest.mark.parametrize(
+    "size",
+    [
+        'width="0%" height="50%"',
+        'width="50%" height="0%"',
+        'width="0%" height="0%"',
+        'width="0" height="50"',
+        'width="50" height="0px"',
+    ],
+)
+def test_svg_image_of_zero_size_is_not_rendered(size):
+    pdf = FPDF()
+    pdf.add_page()
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">'
+        f'<image href="{TINY_PNG_DATA_URI}" {size}/></svg>'
+    )
+    pdf.image(io.BytesIO(svg.encode()), w=100)
+    assert b" Do" not in pdf.pages[1].contents
 
 
 @pytest.mark.parametrize("transform", ["scale(0)", "scale(0 1)", "matrix(0 0 0 0 0 0)"])
@@ -4919,6 +4998,81 @@ def test_svg_percentage_in_user_space_of_a_percentage_sized_svg(
     for width, height in viewports:
         svg.transform_to_rect_viewport(1, width, height)
     assert svg.gradient_definitions["#g"].gradient.coords == pytest.approx(coords)
+
+
+@pytest.mark.parametrize(
+    "offsets, bounds",
+    [
+        # two stops at the same offset make a hard edge
+        ((0.5, 0.5), "/Bounds [0.499999 0.5]"),
+        ((1, 1), "/Bounds [0.999999]"),
+        # an offset above 1 is 1
+        ((2, 3), "/Bounds [0.999999]"),
+        # an offset below that of the previous stop is that of the previous stop
+        ((1, 0), "/Bounds [0.999999]"),
+        ((0.6, 0.2, 0.9), "/Bounds [0.599999 0.6 0.9]"),
+        # offsets in order are left alone
+        ((0, 1), None),
+        ((0.25, 0.75), "/Bounds [0.25 0.75]"),
+    ],
+)
+def test_svg_gradient_stop_offsets(offsets, bounds):
+    stops = "".join(
+        f'<stop offset="{offset}" stop-color="{color}"/>'
+        for offset, color in zip(offsets, ("red", "lime", "blue"))
+    )
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+        f'<linearGradient id="g">{stops}</linearGradient>'
+        '<rect width="5" height="5" fill="url(#g)"/></svg>'
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output()).decode("latin-1")
+    if bounds is None:
+        assert "/Bounds" not in output
+    else:
+        assert bounds in output
+
+
+@pytest.mark.parametrize("offset", [0, 0.5, 1])
+def test_svg_gradient_stops_at_the_same_offset_keep_the_first_and_last_colors(offset):
+    # three stops at one offset make a hard edge from red to blue: the lime has no width
+    stops = "".join(
+        f'<stop offset="{offset}" stop-color="{color}"/>'
+        for color in ("red", "lime", "blue")
+    )
+    gradient = parse_xml_str(f"<linearGradient>{stops}</linearGradient>")
+    parsed = fpdf.svg.SVGObject._parse_gradient_stops(gradient)
+    assert [(color.r, color.g, color.b) for _, color in parsed] == [
+        (1, 0, 0),
+        (0, 0, 1),
+    ]
+    assert all(abs(position - offset) < 1e-5 for position, _ in parsed)
+
+
+@pytest.mark.parametrize(
+    "positions",
+    [
+        ("0.499999", "0.5", "0.5"),  # nudge backward
+        ("0", "0", "0.0000005"),  # nudge forward
+    ],
+)
+def test_svg_gradient_stops_close_to_a_hard_edge_keep_their_colors(positions):
+    stops = "".join(
+        f'<stop offset="{offset}" stop-color="{color}"/>'
+        for offset, color in zip(positions, ("red", "lime", "blue"))
+    )
+    gradient = parse_xml_str(f"<linearGradient>{stops}</linearGradient>")
+    parsed = fpdf.svg.SVGObject._parse_gradient_stops(gradient)
+    assert [(color.r, color.g, color.b) for _, color in parsed] == [
+        (1, 0, 0),
+        (0, 1, 0),
+        (0, 0, 1),
+    ]
+    offsets = [position for position, _ in parsed]
+    assert offsets == sorted(set(offsets))
 
 
 @pytest.mark.parametrize(

@@ -251,8 +251,9 @@ class TextStyle(FontFace):
             font_family=font_family or self.family,
             font_style=self.emphasis if emphasis is None else emphasis.style,
             font_size_pt=font_size_pt or self.size_pt,
-            color=color or self.color,
-            fill_color=fill_color or self.fill_color,
+            # not "or": black can be passed as the grey level 0
+            color=self.color if color is None else color,
+            fill_color=self.fill_color if fill_color is None else fill_color,
             t_margin=self.t_margin if t_margin is None else t_margin,
             l_margin=self.l_margin if l_margin is None else l_margin,
             b_margin=self.b_margin if b_margin is None else b_margin,
@@ -810,11 +811,9 @@ class TTFFont:
         )
         if text_shaping_params is None:
             text_shaping_params = {}
-        if (
-            "fragment_direction" in text_shaping_params
-            and text_shaping_params["fragment_direction"] is not None
-        ):
-            buf.direction = text_shaping_params["fragment_direction"].value
+        level = text_shaping_params.get("fragment_level")
+        if level is not None:
+            buf.direction = "rtl" if level % 2 else "ltr"
         if (
             "script" in text_shaping_params
             and text_shaping_params["script"] is not None

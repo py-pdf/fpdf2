@@ -283,6 +283,16 @@ def test_html_li_tag_indent_deprecated(tmp_path):
     assert_pdf_equal(pdf, HERE / "html_li_tag_indent.pdf", tmp_path)
 
 
+@pytest.mark.parametrize("style", ["B", "I", "BIU", "S"])
+def test_html_keeps_font_emphasis(style):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica", style=style)
+    emphasis = pdf.emphasis
+    pdf.write_html("<p>Hello</p>")
+    assert pdf.emphasis == emphasis
+
+
 def test_html_ol_start_and_type(tmp_path):
     pdf = FPDF()
     pdf.set_font_size(30)
@@ -2235,3 +2245,22 @@ def test_html_invalid_color_attribute_is_ignored(caplog, html, plain):
         outputs.append(bytes(pdf.output()))
     assert "Ignoring invalid CSS color" in caplog.text
     assert outputs[0] == outputs[1]
+
+
+@pytest.mark.parametrize(
+    "html, expected",
+    [
+        ("I love R&D", "I love R&D"),
+        ("<p>Terms</p>Q&A", "Terms\nQ&A"),
+        ("<b>AT&T", "AT&T"),
+        ("Fish &", "Fish &"),
+        ("2026 &copy", "2026 ©"),
+    ],
+)
+def test_html_ampersand_in_last_word(html, expected):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica")
+    pdf.write_html(html)
+    page = PdfReader(BytesIO(pdf.output())).pages[0]
+    assert page.extract_text() == expected  # pylint: disable=no-member

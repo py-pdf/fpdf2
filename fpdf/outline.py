@@ -17,7 +17,7 @@ from .enums import Align, PageLabelStyle, XPos, YPos
 from .fonts import TextStyle
 from .structure_tree import StructElem
 from .syntax import DestinationXYZ, PDFObject, PDFString
-from .util import FloatTolerance
+from .util import FloatTolerance, get_scale_factor
 
 if TYPE_CHECKING:
     from .fpdf import FPDF
@@ -171,7 +171,7 @@ class TableOfContents:
         self,
         text_style: Optional[TextStyle] = None,
         use_section_title_styles: bool = False,
-        level_indent: float = 7.5,
+        level_indent: Optional[float] = None,
         line_spacing: float = 1.5,
         ignore_pages_before_toc: bool = True,
     ) -> None:
@@ -231,7 +231,10 @@ class TableOfContents:
                 )
             else:
                 page_label = pdf.pages[item.page_number].get_label()
-            indent = item.level * self.level_indent
+            level_indent = self.level_indent
+            if level_indent is None:
+                level_indent = 7.5 * get_scale_factor("mm") / pdf.k
+            indent = item.level * level_indent
             pdf.set_x(pdf.l_margin + indent)
             pdf.multi_cell(
                 w=pdf.epw - indent,
