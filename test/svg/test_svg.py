@@ -3731,6 +3731,49 @@ def test_svg_image_preserve_aspect_ratio(
     assert expected_chunk in content
 
 
+def test_svg_use_percentage_position():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert draw(
+        '<defs><rect id="r" width="20" height="20"/></defs><use href="#r" x="25%" y="50%"/>'
+    ) == draw(
+        '<defs><rect id="r" width="20" height="20"/></defs><use href="#r" x="50" y="50"/>'
+    )
+
+
+@pytest.mark.parametrize(
+    "use, expected",
+    [
+        ('<g font-size="24pt"><use href="#r" x="1em" y="1ex"/></g>', ("24", "12")),
+        ('<use href="#r" x="1em" y="1ex" font-size="24pt"/>', ("24", "12")),
+        (
+            '<g font-size="12pt"><use href="#r" x="1em" y="1ex" font-size="2em"/></g>',
+            ("24", "12"),
+        ),
+        ('<use href="#r" x="1em" y="1ex"/>', ("12", "6")),
+    ],
+)
+def test_svg_use_font_relative_position(use, expected):
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">'
+            f'<defs><rect id="r" width="20" height="20"/></defs>{body}</svg>'
+        )
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    x, y = expected
+    transforms = re.findall(rb"1 0 0 1 (\S+) (\S+) cm", draw(use))
+    assert transforms[-1] == (x.encode(), y.encode())
+
+
 @pytest.mark.parametrize(
     "unit, scale",
     [("", 1.0), ("px", 0.75), ("pt", 1.0), ("mm", 72 / 25.4)],

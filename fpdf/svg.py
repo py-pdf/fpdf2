@@ -4377,8 +4377,14 @@ class SVGObject:
         if "x" in xref.attrib or "y" in xref.attrib:
             # Quoting the SVG spec - 5.6.2. Layout of re-used graphics:
             # > The x and y properties define an additional transformation translate(x,y)
-            x = resolve_length(xref.attrib.get("x", "0"))
-            y = resolve_length(xref.attrib.get("y", "0"))
+            # percentages are of the viewport, and em and ex of the font size of
+            # the <use>, as for shapes
+            length = _em_length(
+                self._shape_font_size(style_map, inherited_style),
+                self.pattern_viewport,
+            )
+            x = length(xref.attrib.get("x", "0"), 0)
+            y = length(xref.attrib.get("y", "0"), 1)
             placement_transform = Transform.translation(x=x, y=y)
         # Note that we currently do not support "width" & "height" with % in <use>
         symbol_info = self.symbol_info.get(ref)
