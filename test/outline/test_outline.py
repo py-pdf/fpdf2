@@ -1170,3 +1170,24 @@ def test_last_gstate_leaking_into_toc(tmp_path):
 
     insert_test_content(pdf)
     assert_pdf_equal(pdf, HERE / "last_gstate_leaking_into_toc.pdf", tmp_path)
+
+
+@pytest.mark.parametrize("unit", ("mm", "pt", "cm", "in"))
+def test_toc_default_level_indent_does_not_depend_on_the_unit(unit):
+    pdf = FPDF(unit=unit)
+    pdf.set_font("helvetica")
+    pdf.add_page()
+    pdf.insert_toc_placeholder(TableOfContents().render_toc)
+    pdf.start_section("Chapter")
+    pdf.start_section("Section", level=1)
+    lefts = {}
+
+    def visitor(text, _cm, tm, _font, _size):
+        if text.strip() in ("Chapter", "Section"):
+            lefts.setdefault(text.strip(), tm[4])
+
+    page = PdfReader(BytesIO(pdf.output())).pages[0]
+    page.extract_text(visitor_text=visitor)  # pylint: disable=no-member
+    assert lefts["Section"] - lefts["Chapter"] == pytest.approx(
+        7.5 * 72 / 25.4, abs=0.01
+    )
