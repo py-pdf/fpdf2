@@ -4722,6 +4722,33 @@ def test_svg_opacity_inherit(attributes):
     assert pdf_bytes.count(b"/CA 0.5") == 1
 
 
+def test_svg_stroke_percentages():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert draw(
+        '<line x1="0" y1="50" x2="200" y2="50" stroke="black" stroke-width="10%"/>'
+    ) == draw(
+        '<line x1="0" y1="50" x2="200" y2="50" stroke="black" stroke-width="15.811388300841898"/>'
+    )
+    assert draw(
+        '<line x1="0" y1="50" x2="200" y2="50" stroke="black" style="stroke-dasharray: 10%, 5"/>'
+    ) == draw(
+        '<line x1="0" y1="50" x2="200" y2="50" stroke="black"'
+        ' stroke-dasharray="15.811388300841898 5"/>'
+    )
+    assert draw(
+        '<g stroke-width="10%"><line x1="0" y1="50" x2="200" y2="50" stroke="black" /></g>'
+    ) == draw(
+        '<g stroke-width="15.811388300841898"><line x1="0" y1="50" x2="200" y2="50"'
+        ' stroke="black" /></g>'
+    )
+
+
 @pytest.mark.parametrize("value", ["nan%", "inf%"])
 def test_svg_percentage_that_is_not_finite(value):
     with pytest.raises(ValueError):
