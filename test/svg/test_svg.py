@@ -2407,7 +2407,6 @@ class TestSVGObject:
             ("#m .a.b { fill: red }", None),
             # a rule with a selector that is not supported is ignored
             ("rect:first-child { fill: red }", None),
-            ("rect[x] { fill: red }", None),
             ("g + rect { fill: red }", None),
             ("> rect { fill: red }", None),
             ("rect > { fill: red }", None),
@@ -2440,6 +2439,115 @@ class TestSVGObject:
         assert rect.style.fill_color == (expected or fpdf.drawing.GraphicsStyle.INHERIT)
 
     @pytest.mark.parametrize(
+        "selector, attributes, matches",
+        [
+            ("[data-x]", 'data-x=""', True),
+            ("[data-x]", "", False),
+            ("[data-x=abc]", 'data-x="abc"', True),
+            ("[data-x=abc]", 'data-x="ABC"', False),
+            ("[data-x=abc]", "", False),
+            ('[data-x=""]', 'data-x=""', True),
+            ('[data-x=""]', "", False),
+            ("[ data-x = 'two words' ]", 'data-x="two words"', True),
+            ("[data-x~=abc]", 'data-x="def&#9;abc&#10;ghi"', True),
+            ("[data-x~=abc]", 'data-x="def xabc"', False),
+            ("[data-x~=abc]", 'data-x="def&#160;abc"', False),
+            ('[data-x~=""]', 'data-x=""', False),
+            ('[data-x~="two words"]', 'data-x="two words"', False),
+            ("[data-x|=en]", 'data-x="en"', True),
+            ("[data-x|=en]", 'data-x="en-US"', True),
+            ("[data-x|=en]", 'data-x="english"', False),
+            ("[data-x^=ab]", 'data-x="abc"', True),
+            ("[data-x^=ab]", 'data-x="zabc"', False),
+            ('[data-x^=""]', 'data-x="abc"', False),
+            ("[data-x$=bc]", 'data-x="abc"', True),
+            ("[data-x$=bc]", 'data-x="abcd"', False),
+            ('[data-x$=""]', 'data-x="abc"', False),
+            ("[data-x*=bc]", 'data-x="abcd"', True),
+            ("[data-x*=bc]", 'data-x="acbd"', False),
+            ('[data-x*=""]', 'data-x="abc"', False),
+            ('[data-x="abc" i]', 'data-x="ABC"', True),
+            ('[data-x="abc"i]', 'data-x="ABC"', True),
+            ("[data-x=abci]", 'data-x="ABC"', False),
+            ("[data-x ^= ab I ]", 'data-x="ABC"', True),
+            ('[data-x="Éa" i]', 'data-x="ÉA"', True),
+            ('[data-x="éa" i]', 'data-x="ÉA"', False),
+            ("[data-x=abc s]", 'data-x="abc"', True),
+            ("[data-x=abc S]", 'data-x="ABC"', False),
+            ("[data-X=abc i]", 'data-x="abc"', False),
+            ("[href]", 'href="#r"', True),
+            ("[href]", 'xlink:href="#r"', False),
+            ('[data-x="a > ],.# b"]', 'data-x="a > ],.# b"', True),
+            ('[data-x="a > ],.# b"], .a', "", True),
+            ('rect.a[data-x="1"]#r', 'data-x="1"', True),
+            ("[class][id]", "", True),
+            ("[class][data-x]", "", False),
+            ("svg[id=m] [class=node] > rect[data-x]", 'data-x=""', True),
+            ("svg[id=m] > rect[data-x]", 'data-x=""', False),
+            ("[=x]", 'data-x="x"', False),
+            ("[data-x=]", 'data-x=""', False),
+            ("[data-x=1]", 'data-x="1"', False),
+            ('[data-x="b" x]', 'data-x="b"', False),
+            ("[data-x=b x]", 'data-x="b"', False),
+            ("[xlink|href]", 'xlink:href="#r"', False),
+            ("[data-x]:first-child", 'data-x="abc"', False),
+            (r'[data-x="a\bc"]', 'data-x="abc"', False),
+            (r'[data-x="a\"bc"], .a', "", True),
+            (".a:hover", "", True),
+            # the commas of a selector that is not supported do not split it
+            ("rect:not([id], [class], [x])", "", False),
+            ("rect:not(.b, .a, .c)", "", False),
+            # selectors with many attribute selectors are ignored, to stay fast
+            ("[data-x]" * 32, 'data-x=""', True),
+            ("[data-x]" * 33, 'data-x=""', False),
+        ],
+    )
+    def test_svg_css_attribute_selectors(self, selector, attributes, matches):
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" '
+            'xmlns:xlink="http://www.w3.org/1999/xlink" id="m">'
+            f"<style>{selector} {{ fill: red }}</style>"
+            f'<g class="node"><rect id="r" class="a" {attributes} '
+            'width="10" height="10"/></g></svg>'
+        )
+        rect = svg.base_group.path_items[0].path_items[0]
+        expected = (
+            fpdf.drawing.color_from_hex_string("#f00")
+            if matches
+            else fpdf.drawing.GraphicsStyle.INHERIT
+        )
+        assert rect.style.fill_color == expected
+
+    @pytest.mark.parametrize(
+        "css, fill",
+        [
+            ('[data-x=".#."] { fill: red } .a { fill: blue }', "#00f"),
+            ('.a { fill: blue } [data-x=".#."] { fill: red }', "#f00"),
+            ('#r { fill: red } [data-x=".#."][id] { fill: blue }', "#f00"),
+            ("[data-x][id] { fill: red } .a { fill: blue }", "#f00"),
+            (".a.a { fill: red } rect[data-x] { fill: blue }", "#f00"),
+        ],
+    )
+    def test_svg_css_attribute_selector_specificity(self, css, fill):
+        svg = fpdf.svg.SVGObject(
+            f'<svg xmlns="http://www.w3.org/2000/svg"><style>{css}</style>'
+            '<rect id="r" class="a" data-x=".#." width="10" height="10"/></svg>'
+        )
+        rect = svg.base_group.path_items[0]
+        assert rect.style.fill_color == fpdf.drawing.color_from_hex_string(fill)
+
+    def test_svg_css_attribute_selectors_linear_time(self):
+        value = "],.# > [" * 20_000
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg"><style>'
+            f'[data-x="{value}"] {{ fill: red }}'
+            f'[data-x="{value}"{" " * 20_000}x] {{ fill: blue }}'
+            f'</style><rect data-x="{value}" width="10" height="10"/></svg>'
+        )
+        rect = svg.base_group.path_items[0]
+        assert rect.style.fill_color == fpdf.drawing.color_from_hex_string("#f00")
+
+    @pytest.mark.parametrize(
         "css, pattern, lime",
         [
             # the contents of a <pattern> have the ancestors of the pattern too
@@ -2469,14 +2577,25 @@ class TestSVGObject:
         tile = b"".join(zlib.decompress(stream) for stream in streams)
         assert (b"0 1 0 rg" in tile) == lime
 
-    def test_svg_css_selectors_with_ancestors_in_a_pattern_with_href(self):
+    @pytest.mark.parametrize(
+        "selector, lime",
+        [
+            ("pattern rect", True),
+            ("pattern[id=p] rect", True),
+            # the attributes that a pattern takes from the template are not its own
+            ("pattern[width] rect", False),
+        ],
+    )
+    def test_svg_css_selectors_with_ancestors_in_a_pattern_with_href(
+        self, selector, lime
+    ):
         # the contents of a pattern that refers to another are those of the template
         pdf = fpdf.FPDF()
         pdf.add_page()
         fpdf.svg.SVGObject(
             '<svg xmlns="http://www.w3.org/2000/svg" '
             'xmlns:xlink="http://www.w3.org/1999/xlink" width="10" height="10">'
-            "<style>pattern rect { fill: lime }</style>"
+            f"<style>{selector} {{ fill: lime }}</style>"
             '<pattern id="t" width="10" height="10" patternUnits="userSpaceOnUse">'
             '<rect width="5" height="5"/></pattern>'
             '<pattern id="p" xlink:href="#t"/>'
@@ -2485,7 +2604,8 @@ class TestSVGObject:
         streams = re.findall(
             rb"/FlateDecode.*?stream\r?\n(.*?)\r?\nendstream", bytes(pdf.output()), re.S
         )
-        assert b"0 1 0 rg" in b"".join(zlib.decompress(stream) for stream in streams)
+        content = b"".join(zlib.decompress(stream) for stream in streams)
+        assert (b"0 1 0 rg" in content) == lime
 
     def test_svg_css_descendant_selectors_linear_time(self):
         # what is known of each element is kept, so a long selector over deeply
