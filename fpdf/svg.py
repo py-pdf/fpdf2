@@ -368,6 +368,41 @@ def _overrides(earlier: str, later: str) -> bool:
     return not (_split_important(earlier)[1] and not _split_important(later)[1])
 
 
+# font: [style || variant || weight] size[/line-height] family
+_FONT_SHORTHAND_RE = re.compile(
+    (
+        r"\s*(?P<prefix>(?:(?:italic|oblique|normal|small-caps|bold|bolder|lighter|[1-9]00)\s+)*)"
+        r"(?P<size>(?:\d*\.)?\d+(?:px|pt|pc|mm|cm|in|q|em|ex|%)"
+        r"|xx-small|x-small|small|medium|large|x-large|xx-large|smaller|larger)"
+        r"(?:\s*/\s*[\w.%]+)?\s+(?P<family>\S.*?)\s*"
+    ),
+    re.IGNORECASE,
+)
+
+
+def _expand_font_shorthand(value: str) -> dict[str, str]:
+    """
+    The longhand properties set by a CSS font shorthand. A value that is not
+    understood, such as "inherit", is kept as it is, so it sets none of them.
+    """
+    shorthand, important = _split_important(value)
+    match = _FONT_SHORTHAND_RE.fullmatch(shorthand)
+    if match is None:
+        return {"font": value}
+    words = match["prefix"].lower().split()
+    declarations = {
+        "font-style": next((w for w in words if w in ("italic", "oblique")), "normal"),
+        "font-weight": next(
+            (w for w in words if w.startswith("bold") or w.isdigit()), "normal"
+        ),
+        "font-size": match["size"],
+        "font-family": match["family"],
+    }
+    if important:
+        return {key: f"{val} !important" for key, val in declarations.items()}
+    return declarations
+
+
 _CLIP_RULE_VALUES = ("nonzero", "evenodd", "inherit", "initial", "unset", "revert")
 
 
@@ -379,7 +414,10 @@ def _parse_css_declarations(style: str) -> dict[str, str]:
     """
     declarations: dict[str, str] = {}
     for declaration in style.split(";"):
-        for key, value in html.parse_css_style(declaration).items():
+        parsed = html.parse_css_style(declaration)
+        if "font" in parsed:
+            parsed = _expand_font_shorthand(parsed["font"])
+        for key, value in parsed.items():
             if _is_invalid_declaration(key, value):
                 continue
             if key not in declarations or _overrides(declarations[key], value):
