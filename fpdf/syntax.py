@@ -391,7 +391,8 @@ class PDFDate:
             with_tz (bool): should the timezone be encoded in included in the date?
             encrypt (bool): if document encryption is enabled, should this string be encrypted?
         """
-        self.date = date
+        # like set_creation_date(), a date without a timezone is in local time
+        self.date = date.astimezone() if with_tz and not date.tzinfo else date
         self.with_tz = with_tz
         self.encrypt = encrypt
 

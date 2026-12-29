@@ -341,8 +341,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
     )
     MARKDOWN_ESCAPE_CHARACTER = "\\"
     MARKDOWN_LINK_REGEX = re.compile(
-        # the destination may contain balanced parentheses, as in Wikipedia URLs
-        r"^\[([^][]+)\]\(((?:[^()]|\([^()]*\))+)\)(.*)$",
+        # the text may contain balanced brackets, as in "[see [1]]", and
+        # the destination balanced parentheses, as in Wikipedia URLs
+        r"^\[((?:[^][]|\[[^][]*\])+)\]\(((?:[^()]|\([^()]*\))+)\)(.*)$",
         re.DOTALL,
     )
     MARKDOWN_LINK_COLOR = None
@@ -3679,7 +3680,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         self,
         text: str,
         type: TextMarkupType | str = "Highlight",
-        color: tuple[float, float, float] = (1, 1, 0),
+        color: tuple[float, float, float] | str = (1, 1, 0),
         modification_time: Optional[datetime] = None,
         **kwargs: Any,
     ) -> Generator[None, None, None]:
@@ -3693,7 +3694,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 pop-up window when open and active. This entry shall identify the user who added the annotation.
             type (fpdf.enums.TextMarkupType, str): "Highlight", "Underline", "Squiggly" or "StrikeOut".
             color (tuple): a tuple of numbers in the range 0.0 to 1.0, representing a colour used for
-                the title bar of the annotation’s pop-up window. Defaults to yellow.
+                the title bar of the annotation’s pop-up window, or a hex string
+                such as "#ff0000". Defaults to yellow.
             modification_time (datetime): date and time when the annotation was most recently modified
         """
         if self._record_text_quad_points:
@@ -3730,7 +3732,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         type: TextMarkupType | str,
         text: str,
         quad_points: Sequence[float],
-        color: tuple[float, float, float] = (1, 1, 0),
+        color: tuple[float, float, float] | str = (1, 1, 0),
         modification_time: Optional[datetime] = None,
         page: Optional[int] = None,
         **kwargs: Any,
@@ -3748,7 +3750,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             title (str): the text label that shall be displayed in the title bar of the annotation’s
                 pop-up window when open and active. This entry shall identify the user who added the annotation.
             color (tuple): a tuple of numbers in the range 0.0 to 1.0, representing a colour used for
-                the title bar of the annotation’s pop-up window. Defaults to yellow.
+                the title bar of the annotation’s pop-up window, or a hex string
+                such as "#ff0000". Defaults to yellow.
             modification_time (datetime): date and time when the annotation was most recently modified
             page (int): index of the page where this annotation is added
         """
@@ -3782,7 +3785,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         self,
         coords: Sequence[tuple[float, float]],
         text: str = "",
-        color: tuple[float, float, float] = (1, 1, 0),
+        color: tuple[float, float, float] | str = (1, 1, 0),
         border_width: float = 1,
         **kwargs: Any,
     ) -> AnnotationDict:
@@ -3795,7 +3798,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             title (str): the text label that shall be displayed in the title bar of the annotation’s
                 pop-up window when open and active. This entry shall identify the user who added the annotation.
             color (tuple): a tuple of numbers in the range 0.0 to 1.0, representing a colour used for
-                the title bar of the annotation’s pop-up window. Defaults to yellow.
+                the title bar of the annotation’s pop-up window, or a hex string
+                such as "#ff0000". Defaults to yellow.
             border_width (float): thickness of the path stroke.
         """
         coords = list(coords)  # any iterable, and it is read twice below
@@ -4789,20 +4793,26 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
 
         return page_break_triggered
 
-    def _add_quad_points(self, x: float, y: float, w: float, h: float) -> None:
+    def _add_quad_points(
+        self, x: float, y: float, w: float, h: float, rotate: int = 0
+    ) -> None:
+        """
+        Record a rectangular area of the page covered by text.
+        `rotate` is the direction of this text: 0, 90 or -90 degrees.
+        """
         if self._writing_disabled:
             return
+        left, right = x * self.k, (x + w) * self.k
+        top, bottom = (self.h - y) * self.k, (self.h - y - h) * self.k
+        # Order of the corners, relatively to the text: top left, top right, bottom left, bottom right
+        if rotate == 90:
+            quad_points = [left, bottom, left, top, right, bottom, right, top]
+        elif rotate == -90:
+            quad_points = [right, top, right, bottom, left, top, left, bottom]
+        else:
+            quad_points = [left, top, right, top, left, bottom, right, bottom]
         self._text_quad_points[(self.page, self._active_presentation_step)].extend(
-            [
-                x * self.k,
-                (self.h - y) * self.k,
-                (x + w) * self.k,
-                (self.h - y) * self.k,
-                x * self.k,
-                (self.h - y - h) * self.k,
-                (x + w) * self.k,
-                (self.h - y - h) * self.k,
-            ]
+            quad_points
         )
 
     def _preload_bidirectional_text(
@@ -5670,36 +5680,15 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         prev_underline = self.underline
         total_height: float = 0
 
-        text_lines: list[TextLine] = []
-        list_offsets: list[float] = []
-        list_bullets: list[bool] = []
-        if markdown and self.MARKDOWN_BULLET_REGEX.search(normalized_string):
-            text_lines, list_offsets, list_bullets = self._break_markdown_list(
-                normalized_string,
-                maximum_allowed_width,
-                clearance_margins,
-                align,
-                print_sh,
-                wrapmode,
-            )
-        else:
-            styled_text_fragments = (
-                self._preload_bidirectional_text(normalized_string, markdown)
-                if self.text_shaping
-                else self._preload_font_styles(normalized_string, markdown)
-            )
-            multi_line_break = MultiLineBreak(
-                styled_text_fragments,
-                maximum_allowed_width,
-                clearance_margins,
-                align=align,
-                print_sh=print_sh,
-                wrapmode=wrapmode,
-            )
-            text_line = multi_line_break.get_line()
-            while text_line is not None:
-                text_lines.append(text_line)
-                text_line = multi_line_break.get_line()
+        text_lines, list_offsets, list_bullets = self._break_text_into_lines(
+            normalized_string,
+            maximum_allowed_width,
+            clearance_margins,
+            align,
+            markdown,
+            print_sh,
+            wrapmode,
+        )
 
         if not text_lines:  # ensure we display at least one cell - cf. issue #349
             text_lines = [
@@ -5832,6 +5821,44 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         if len(return_value) == 1:
             return return_value[0]
         return return_value  # type: ignore[return-value]
+
+    def _break_text_into_lines(
+        self,
+        text: str,
+        width: float,
+        clearance_margins: list[float],
+        align: Align,
+        markdown: bool,
+        print_sh: bool,
+        wrapmode: WrapMode,
+    ) -> tuple[list[TextLine], list[float], list[bool]]:
+        """
+        Break a normalized text into lines, before rendering them.
+        The 2nd & 3rd values returned are empty if the text has no Markdown list.
+        """
+        if markdown and self.MARKDOWN_BULLET_REGEX.search(text):
+            return self._break_markdown_list(
+                text, width, clearance_margins, align, print_sh, wrapmode
+            )
+        styled_text_fragments = (
+            self._preload_bidirectional_text(text, markdown)
+            if self.text_shaping
+            else self._preload_font_styles(text, markdown)
+        )
+        multi_line_break = MultiLineBreak(
+            styled_text_fragments,
+            width,
+            clearance_margins,
+            align=align,
+            print_sh=print_sh,
+            wrapmode=wrapmode,
+        )
+        text_lines: list[TextLine] = []
+        text_line = multi_line_break.get_line()
+        while text_line is not None:
+            text_lines.append(text_line)
+            text_line = multi_line_break.get_line()
+        return text_lines, [], []
 
     def _break_markdown_list(
         self,
@@ -6027,7 +6054,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             img=img,
             img_fill_width=img_fill_width,
             ncols=ncols,
-            gutter=gutter or 10,
+            gutter=10 if gutter is None else gutter,
             balance=balance,
             text_align=text_align,
             line_height=line_height,

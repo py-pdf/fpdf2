@@ -363,3 +363,19 @@ def test_text_markup_annotation_rect_encloses_quad_points():
         "Highlight", "Comment", quad_points=quad_points
     )
     assert annotation.rect == "[100 600 200 620]"
+
+
+@pytest.mark.parametrize(
+    "color,expected",
+    (("#ff0000", [1, 0, 0]), ("#000", [0, 0, 0]), ((0, 1, 0), [0, 1, 0])),
+)
+def test_annotation_color_as_hex_string(color, expected):
+    pdf = FPDF()
+    pdf.set_font("helvetica")
+    pdf.add_page()
+    with pdf.highlight("highlight", color=color):
+        pdf.cell(text="text")
+    pdf.ink_annotation([(10, 10), (20, 20)], color=color)
+    pdf.free_text_annotation("free text", 10, 30, color=color)
+    annots = PdfReader(BytesIO(pdf.output())).pages[0]["/Annots"]
+    assert [list(annot.get_object()["/C"]) for annot in annots] == [expected] * 3

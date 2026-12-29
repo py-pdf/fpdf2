@@ -1,4 +1,5 @@
 import sys
+from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 
@@ -179,3 +180,17 @@ def test_embed_file_names_are_sorted():
         names.index(name) for name in (b"(C.txt)", b"(a.txt)", b"(b.txt)", b"<feff00e9")
     ]
     assert positions == sorted(positions)
+
+
+@pytest.mark.parametrize("key", ("creation_date", "modification_date"))
+def test_embed_file_date_without_timezone(key):
+    date = datetime(2024, 1, 2, 3, 4, 5)
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.embed_file(basename="a.txt", bytes=b"a", **{key: date})
+    data = bytes(pdf.output())
+    offset = f"{date.astimezone():%z}"
+    expected = f"(D:20240102030405{offset[:-2]}'{offset[-2:]}')"
+    if offset == "+0000":
+        expected = "(D:20240102030405Z)"
+    assert expected.encode() in data

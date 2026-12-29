@@ -18,7 +18,7 @@ from contextlib import contextmanager
 from copy import copy, deepcopy
 from dataclasses import dataclass
 from os import PathLike
-from typing import TYPE_CHECKING, Any, Callable, Generator, NamedTuple, Optional
+from typing import TYPE_CHECKING, Any, Callable, Generator, NamedTuple, Optional, cast
 
 # nosemgrep: python.lang.security.use-defused-xml.use-defused-xml
 from xml.etree.ElementTree import fromstring as parse_xml_str  # nosec B405
@@ -62,7 +62,11 @@ from .enums import (
 from .errors import FPDFSvgLimitExceeded
 from .image_datastructures import ImageCache, VectorImageInfo
 from .output import stream_content_for_raster_image
-from .pattern import shape_linear_gradient, shape_radial_gradient
+from .pattern import (
+    merge_near_duplicates,
+    shape_linear_gradient,
+    shape_radial_gradient,
+)
 
 # pylint: disable=unused-import
 from .util import absolute_length_units  # pyright: ignore[reportUnusedImport]
@@ -476,7 +480,7 @@ def parse_viewbox(viewbox: str) -> tuple[float, float, float, float]:
 @force_nodocument
 def resolve_angle(angle_str: str, default_unit: str = "deg") -> float:
     """Convert an angle value to our canonical angle unit, radians"""
-    m = unit_splitter.match(angle_str)
+    m = unit_splitter.fullmatch(angle_str.strip())
     if m is None:
         raise ValueError(f"Unable to parse '{angle_str}' as an angle")
     value, unit = m.groups()
@@ -3298,6 +3302,7 @@ class SVGObject:
         """
         stops: list[tuple[float, DeviceRGB | DeviceGray]] = []
         opacity_converter = clamp_float(0.0, 1.0)
+        previous_offset = 0.0
 
         for stop_element in gradient_element:
             tag_name = without_ns(stop_element.tag)
@@ -3316,7 +3321,9 @@ class SVGObject:
                 if offset_match.group(2):
                     offset /= 100.0
 
-            offset = max(0.0, min(1.0, offset))
+            # an offset below that of the previous stop is that of the previous stop
+            offset = max(previous_offset, min(1.0, offset))
+            previous_offset = offset
 
             stop_color = None
             stop_opacity = 1.0
@@ -3365,7 +3372,11 @@ class SVGObject:
                 LOGGER.warning("Could not parse stop color '%s': %s", stop_color, e)
                 continue
 
-        return stops
+        # stops with the same offset make a hard edge, instead of the last one winning
+        return cast(
+            list[tuple[float, DeviceRGB | DeviceGray]],
+            list(merge_near_duplicates(stops)),
+        )
 
     @force_nodocument
     def _inherited_color(self, element: "Element") -> Optional[str]:
