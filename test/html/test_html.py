@@ -40,6 +40,20 @@ def test_html_images(tmp_path):
     assert_pdf_equal(pdf, HERE / "html_images.pdf", tmp_path)
 
 
+def test_html_img_alt_text():
+    img_path = HERE.parent / "image/png_images/c636287a4d7cb1a36362f7f236564cef.png"
+    for html in (
+        f'<img src="{img_path}" alt="Red square">',
+        f'<table><tr><td><img src="{img_path}" alt="Red square"></td></tr></table>',
+    ):
+        pdf = FPDF()
+        pdf.add_page()
+        pdf.write_html(html)
+        data = bytes(pdf.output())
+        assert b"/StructTreeRoot" in data
+        assert b"/Alt (Red square)" in data
+
+
 def test_html_features(tmp_path):
     pdf = FPDF()
     pdf.add_page()
