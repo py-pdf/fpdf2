@@ -26,7 +26,8 @@ from uuid import uuid4
 
 from fpdf.drawing_primitives import DeviceCMYK, DeviceGray, DeviceRGB
 
-from .enums import Align, CharVPos, TextDirection, TextMode, WrapMode
+from .bidi import reorder_by_level
+from .enums import Align, CharVPos, TextMode, WrapMode
 from .errors import FPDFException
 from .fonts import CoreFont, TTFFont
 from .graphics_state import GraphicsState
@@ -218,30 +219,9 @@ class Fragment:
         return self.graphics_state.text_shaping
 
     @property
-    def paragraph_direction(self) -> TextDirection:
-        if TYPE_CHECKING:
-            assert self.text_shaping_parameters is not None
-            assert isinstance(
-                self.text_shaping_parameters["paragraph_direction"], TextDirection
-            )
-        return (
-            self.text_shaping_parameters["paragraph_direction"]
-            if self.text_shaping_parameters
-            else TextDirection.LTR
-        )
-
-    @property
-    def fragment_direction(self) -> TextDirection:
-        if TYPE_CHECKING:
-            assert self.text_shaping_parameters is not None
-            assert isinstance(
-                self.text_shaping_parameters["fragment_direction"], TextDirection
-            )
-        return (
-            self.text_shaping_parameters["fragment_direction"]
-            if self.text_shaping_parameters
-            else TextDirection.LTR
-        )
+    def fragment_level(self) -> int:
+        "Bidi embedding level: even for left-to-right text, odd for right-to-left"
+        return (self.text_shaping_parameters or {}).get("fragment_level") or 0
 
     def trim(self, index: int) -> None:
         self.characters = self.characters[:index]
@@ -665,27 +645,8 @@ class TextLine(NamedTuple):
     anchors: Sequence[str] = ()
 
     def get_ordered_fragments(self) -> list[Fragment]:
-        if not self.fragments:
-            return []
-        directional_runs: list[list[Fragment]] = []
-        direction = None
-        for fragment in self.fragments:
-            if direction is not None and fragment.fragment_direction == direction:
-                directional_runs[-1].append(fragment)
-            else:
-                directional_runs.append([fragment])
-                direction = fragment.fragment_direction
-        if self.fragments[0].paragraph_direction == TextDirection.RTL or (
-            not self.fragments[0].paragraph_direction
-            and self.fragments[0].fragment_direction == TextDirection.RTL
-        ):
-            directional_runs = directional_runs[::-1]
-        ordered_fragments: list[Fragment] = []
-        for run in directional_runs:
-            ordered_fragments += (
-                run[::-1] if run[0].fragment_direction == TextDirection.RTL else run
-            )
-        return ordered_fragments
+        "Return the fragments in the order they are drawn, from left to right"
+        return reorder_by_level(self.fragments, lambda frag: frag.fragment_level)
 
 
 class SpaceHint(NamedTuple):
