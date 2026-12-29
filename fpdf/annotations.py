@@ -8,6 +8,12 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any, Optional, Sequence
 
 from .actions import Action
+from .drawing_primitives import (
+    DeviceCMYK,
+    DeviceGray,
+    DeviceRGB,
+    convert_to_device_color,
+)
 from .enums import (
     AnnotationFlag,
     AnnotationName,
@@ -49,7 +55,9 @@ class AnnotationMixin:
         contents: Optional[str] = None,
         dest: Optional[Destination | PDFString] = None,
         action: Optional[Action] = None,
-        color: Optional[tuple[float, float, float]] = None,
+        color: Optional[
+            tuple[float, float, float] | str | DeviceRGB | DeviceGray | DeviceCMYK
+        ] = None,
         modification_time: Optional[datetime] = None,
         title: Optional[str] = None,
         quad_points: Optional[Sequence[float]] = None,
@@ -88,7 +96,12 @@ class AnnotationMixin:
         self.contents = PDFString(contents, encrypt=True) if contents else None
         self.a = action
         self.dest = dest
-        self.c = PDFArray(color).serialize() if color else None
+        self.c: Optional[str]
+        if isinstance(color, (str, DeviceRGB, DeviceGray, DeviceCMYK)):
+            # a hex string would otherwise be written one character at a time
+            self.c = PDFArray(convert_to_device_color(color).colors).serialize()
+        else:
+            self.c = PDFArray(color).serialize() if color else None
         self.t = PDFString(title, encrypt=True) if title else None
         self.m = PDFDate(modification_time, encrypt=True) if modification_time else None
         self.quad_points = (

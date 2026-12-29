@@ -70,6 +70,7 @@ Go try it **now** online in a Jupyter notebook: [![Open In Colab](https://colab.
 * [Slovenščina](Tutorial-sl.md)
 * [Українська](Tutorial-ua.md)
 * [ਪੰਜਾਬੀ](Tutorial-pa.md)
+* [العربية](Tutorial-ar.md)
 
 ## Installation ##
 

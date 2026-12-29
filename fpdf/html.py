@@ -537,6 +537,8 @@ class HTML2FPDF(HTMLParser):
         self.follows_heading = False  # We don't want extra space below a heading.
         self.align: Optional[float | Align] = None
         self.heading_level: Optional[int] = None
+        # outline section of the heading being parsed, None before its first text
+        self._heading_section: Optional[OutlineSection] = None
         self._tags_stack: list[str] = []
         self._column = self.pdf.text_columns(skip_leading_spaces=True)
         self._paragraph: Optional["Paragraph"] = self._column.paragraph()
@@ -979,6 +981,8 @@ class HTML2FPDF(HTMLParser):
 
     def _write_data(self, data: str) -> None:
         if self.href:
+            if self.heading_level and not self.pdf.section_title_styles:
+                self._add_to_heading_section(data)
             self.put_link(data)
         else:
             if self.heading_level:
@@ -987,8 +991,18 @@ class HTML2FPDF(HTMLParser):
                         "Combining write_html() & section styles is currently not supported."
                         " You can open up an issue on github.com/py-pdf/fpdf2 if this is something you would like to see implemented."
                     )
-                self.pdf.start_section(data, self.heading_level - 1, strict=False)
+                self._add_to_heading_section(data)
             self._write_paragraph(data)
+
+    def _add_to_heading_section(self, data: str) -> None:
+        "A heading is a single outline section, even when its text comes in several parts"
+        if self._heading_section is None:
+            assert self.heading_level is not None
+            self.pdf.start_section(data, self.heading_level - 1, strict=False)
+            # pylint: disable=protected-access
+            self._heading_section = self.pdf._outline[-1]
+        else:
+            self._heading_section.name += data
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self._pre_started = False
@@ -1033,6 +1047,8 @@ class HTML2FPDF(HTMLParser):
                 except ValueError:
                     pass
         if tag == "br":
+            if self.heading_level and self._heading_section is not None:
+                self._heading_section.name += " "
             if self.td_th is not None:
                 self._td_th_line_breaks += 1
             else:
@@ -1114,6 +1130,7 @@ class HTML2FPDF(HTMLParser):
                 )
             )
             self.heading_level = 0 if tag == "title" else int(tag[1:])
+            self._heading_section = None
             tag_style = self.tag_styles[tag]
             hsize = (tag_style.size_pt or self.font_size_pt) / self.pdf.k
             align = None
@@ -1544,7 +1561,11 @@ class HTML2FPDF(HTMLParser):
                     )
                 if self.align:
                     LOGGER.warning("Ignoring unsupported <img> alignment")
-                self.table_row.cell(img=attrs_dict["src"], img_fill_width=True)
+                self.table_row.cell(
+                    img=attrs_dict["src"],
+                    img_fill_width=True,
+                    link=self.href or None,
+                )
                 assert self.td_th is not None
                 self.td_th["inserted"] = True
                 self._take_table_anchors()
@@ -1846,7 +1867,12 @@ def _scale_units(
                     if isinstance(tag_style.l_margin, (int, float))
                     else tag_style.l_margin
                 ),
-                b_margin=tag_style.b_margin * conversion_factor,
+                # the b_margin of a heading is a multiple of its font size, not a length
+                b_margin=(
+                    tag_style.b_margin
+                    if tag_name in HEADING_TAGS
+                    else tag_style.b_margin * conversion_factor
+                ),
             )
         else:
             out_tag_styles[tag_name] = tag_style
