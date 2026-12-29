@@ -251,8 +251,9 @@ class TextStyle(FontFace):
             font_family=font_family or self.family,
             font_style=self.emphasis if emphasis is None else emphasis.style,
             font_size_pt=font_size_pt or self.size_pt,
-            color=color or self.color,
-            fill_color=fill_color or self.fill_color,
+            # not "or": black can be passed as the grey level 0
+            color=self.color if color is None else color,
+            fill_color=self.fill_color if fill_color is None else fill_color,
             t_margin=self.t_margin if t_margin is None else t_margin,
             l_margin=self.l_margin if l_margin is None else l_margin,
             b_margin=self.b_margin if b_margin is None else b_margin,
