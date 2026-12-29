@@ -5431,6 +5431,7 @@ class SVGObject:
             return empty
 
         keep_aspect_ratio = True
+        alignment = "xMidYMid"
         preserve_aspect_ratio = image.attrib.get("preserveAspectRatio")
         if preserve_aspect_ratio is not None:
             parts = preserve_aspect_ratio.strip().split()
@@ -5441,13 +5442,14 @@ class SVGObject:
             )
             if align == "none":
                 keep_aspect_ratio = False
-            elif align.startswith("x") and (
+            elif re.fullmatch(r"x(Min|Mid|Max)Y(Min|Mid|Max)", align) and (
                 "meet" in parts or "slice" in parts or len(parts) <= 2
             ):
                 keep_aspect_ratio = True
-                if align != "xMidYMid" or "slice" in parts:
+                alignment = align
+                if "slice" in parts:
                     LOGGER.warning(
-                        'Ignoring preserveAspectRatio alignment/slice mode "%s" on <image> (only "xMidYMid meet" and "none" are supported)',
+                        'Ignoring preserveAspectRatio slice mode "%s" on <image> (only "meet" and "none" are supported)',
                         preserve_aspect_ratio,
                     )
             else:
@@ -5465,6 +5467,7 @@ class SVGObject:
             height=height,
             svg_obj=self,
             keep_aspect_ratio=keep_aspect_ratio,
+            alignment=alignment,
         )
 
         style_map = self._style_map_for(image)
@@ -5785,6 +5788,7 @@ class SVGImage(NamedTuple):
     height: float
     svg_obj: SVGObject
     keep_aspect_ratio: bool = True
+    alignment: str = "xMidYMid"
 
     @property
     def is_image_mask(self) -> bool:
@@ -5801,6 +5805,7 @@ class SVGImage(NamedTuple):
             height=self.height,
             svg_obj=self.svg_obj,
             keep_aspect_ratio=self.keep_aspect_ratio,
+            alignment=self.alignment,
         )
 
     # pylint: disable=unused-argument
@@ -5834,10 +5839,27 @@ class SVGImage(NamedTuple):
             )
             return "", last_item, initial_point
         w, h = info.size_in_document_units(self.width, self.height)
+        x, y = self.x, self.y
+        if self.keep_aspect_ratio and self.alignment != "xMidYMid":
+            # fit the image here: stream_content_for_raster_image() would centre it
+            img_w, img_h = info.size_in_document_units(0, 0)
+            ratio = min(w / img_w, h / img_h)
+            fitted_w, fitted_h = img_w * ratio, img_h * ratio
+            x += (w - fitted_w) * (
+                0
+                if "xMin" in self.alignment
+                else 1 if "xMax" in self.alignment else 0.5
+            )
+            y += (h - fitted_h) * (
+                0
+                if "YMin" in self.alignment
+                else 1 if "YMax" in self.alignment else 0.5
+            )
+            w, h = fitted_w, fitted_h
         stream_content = stream_content_for_raster_image(
             info=info,
-            x=self.x,
-            y=self.y,
+            x=x,
+            y=y,
             w=w,
             h=h,
             keep_aspect_ratio=self.keep_aspect_ratio,
