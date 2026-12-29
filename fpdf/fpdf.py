@@ -21,6 +21,8 @@ from collections import defaultdict
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from functools import wraps
+from itertools import groupby
+from operator import itemgetter
 from os.path import splitext
 from pathlib import Path, PurePath
 from typing import (
@@ -247,6 +249,9 @@ class _PageNumberPlaceholder(NamedTuple):
 _PAGE_NUMBER_PLACEHOLDER_PATTERN = re.compile(
     r"::page-number-placeholder:[0-9a-f-]{36}::"
 )
+
+# Tatweel and zero-width joiner join the next Arabic letter, also with vowel marks on them
+_ARABIC_JOINING_CHARS = "\u0640\u200d\u064b\u064c\u064d\u064e\u064f\u0650\u0651\u0652\u0653\u0654\u0655\u0670"
 
 
 # Disabling this check due to the "format" parameter below:
@@ -606,9 +611,13 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 mapping of HTML tag names to numeric values representing their horizontal left indentation. - Set `tag_styles` instead
             tag_styles (dict[str, fpdf.fonts.TextStyle]): mapping of HTML tag names to `fpdf.fonts.TextStyle` or `fpdf.fonts.FontFace` instances
         """
+        # HTML2FPDF sets a font without any emphasis, that must not outlast it
+        emphasis = self.emphasis
         html2pdf = self.HTML2FPDF_CLASS(self, *args, **kwargs)
         with self.local_context():
             html2pdf.feed(text)
+        if emphasis:
+            self.emphasis = emphasis
 
     def _set_min_pdf_version(self, version: str) -> None:
         self.pdf_version = max(self.pdf_version, version)
@@ -975,8 +984,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             "direction": text_direction,
             "script": script,
             "language": language,
-            "fragment_direction": None,
-            "paragraph_direction": None,
+            "fragment_level": None,
+            "fragment_script": None,
         }
 
     @property
@@ -2132,9 +2141,10 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             DeprecationWarning,
             stacklevel=get_stack_level(),
         )
+        previous_pattern = self.dash_pattern
         self.set_dash_pattern(dash_length, space_length)
         self.line(x1, y1, x2, y2)
-        self.set_dash_pattern()
+        self.set_dash_pattern(**previous_pattern)
 
     @check_page
     def rect(
@@ -3857,7 +3867,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             self._out(self._set_font_for_page(self.current_font, self.font_size_pt))
         sl = [f"BT {x * self.k:.2f} {(self.h - y) * self.k:.2f} Td"]
         if self.text_mode != TextMode.FILL:
-            sl.append(f" {self.text_mode} Tr {self.line_width:.2f} w")
+            sl.append(f" {self.text_mode} Tr {self.line_width * self.k:.2f} w")
         sl.append(f"{self.current_font.encode_text(text)} ET")
         if self.text_mode != TextMode.FILL:
             # Do not leak the text mode into the next text:
@@ -4640,7 +4650,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                     or frag.text_mode != current_text_mode
                 ):
                     current_text_mode = frag.text_mode
-                    sl.append(f"{frag.text_mode} Tr {frag.line_width:.2f} w")
+                    sl.append(f"{frag.text_mode} Tr {frag.line_width * k:.2f} w")
 
                 r_text = frag.render_pdf_text(
                     frag_ws,
@@ -4729,7 +4739,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                         0.5
                         * frag.font_size  # pyright: ignore[reportPossiblyUnboundVariable]
                     ),
-                    styled_txt_width,
+                    s_width,
                     frag.font_size,  # pyright: ignore[reportPossiblyUnboundVariable]
                     link,
                 )
@@ -4826,43 +4836,118 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         """
         if not self.text_shaping:
             return self._preload_font_styles(text, markdown, _initial_emphasis)
+        # Markdown is parsed first, as its syntax is not drawn and must not change the order.
+        styled_frags = self._preload_font_styles(text, markdown, _initial_emphasis)
+        # A line is ordered with its page numbers and labels, as far as they are known.
+        drawn_texts: list[str] = []
+        for frag in styled_frags:
+            if isinstance(frag, PageNumberSubstitutionFragment):
+                drawn_texts.append(frag.get_replacement_text() or "0")
+            elif isinstance(frag, TotalPagesSubstitutionFragment):
+                drawn_texts.append("0")
+            else:
+                drawn_texts.append(frag.string)
+        drawn_text = "".join(drawn_texts)
         paragraph_direction = (
             self.text_shaping["direction"]
             if self.text_shaping["direction"]
-            else auto_detect_base_direction(text)
+            else auto_detect_base_direction(drawn_text)
         )
-        self.text_shaping["paragraph_direction"] = paragraph_direction
-
         page_number_aliases = tuple(
             match.group()
             for match in _PAGE_NUMBER_PLACEHOLDER_PATTERN.finditer(text)
             if match.group() in self._page_number_placeholders
         )
 
-        paragraph = BidiParagraph(
-            text=text,
-            base_direction=paragraph_direction,
-            preserve_bn_chars=True,
-            alias=self.str_alias_nb_pages,
-            aliases=page_number_aliases,
+        # In left-to-right text, resolve each explicit line separately (rule P1), with the
+        # direction of the whole text. Keep right-to-left text together, so that a phone number
+        # on the line after a Latin word keeps its left-to-right order.
+        lines = (
+            re.split(r"(?<=[\n\f])", drawn_text)
+            if paragraph_direction == TextDirection.LTR
+            else [drawn_text]
         )
-        directional_segments = paragraph.get_bidi_fragments()
-        emphasis = _initial_emphasis or (
-            "B" in self.font_style,
-            "I" in self.font_style,
-            self.strikethrough,
-            self.underline,
+        # One level per drawn character
+        levels = (
+            char.embedding_level
+            for line in lines
+            for char in BidiParagraph(
+                text=line,
+                base_direction=paragraph_direction,
+                preserve_bn_chars=True,
+            ).get_characters_with_embedding_level()
         )
 
         fragments: list[Fragment] = []
-        for bidi_text, bidi_direction in directional_segments:
-            self.text_shaping["fragment_direction"] = bidi_direction
-            styled_frags = self._preload_font_styles(
-                bidi_text, markdown, _initial_emphasis=emphasis
-            )
-            emphasis = getattr(self, "_markdown_emphasis", emphasis)
-            fragments.extend(styled_frags)
+        for styled_frag, drawn in zip(styled_frags, drawn_texts):
+            frag_levels = [next(levels) for _ in drawn]
+            if isinstance(styled_frag, TotalPagesSubstitutionFragment):
+                # A placeholder is a single character, so it gets a single level: that of the
+                # number's or label's first character, which touches the text before it.
+                # Rounded up to even, as numbers and labels are drawn left-to-right.
+                frag_levels = [frag_levels[0] + frag_levels[0] % 2]
+            for level, run in groupby(
+                zip(styled_frag.characters, frag_levels), itemgetter(1)
+            ):
+                self.text_shaping["fragment_level"] = level
+                frag = styled_frag.clone(link=styled_frag.link)
+                frag.characters = [char for char, _ in run]
+                frag.graphics_state = frag.graphics_state.copy()
+                frag.graphics_state.text_shaping = self.text_shaping.copy()
+                previous = fragments[-1] if fragments else None
+                if (
+                    previous
+                    and previous.has_same_style(frag)
+                    and previous.link == frag.link
+                ):
+                    kept = previous.string
+                    if self._get_script(frag.string) == UnicodeScript.ARABIC:
+                        # Keep a tatweel or joiner with the letter it joins.
+                        kept = kept.rstrip(_ARABIC_JOINING_CHARS)
+                    if not self._get_script(kept):
+                        # Only digits, spaces or punctuation: shape them with this fragment.
+                        fragments.pop()
+                        kept = ""
+                    frag.characters = previous.characters[len(kept) :] + frag.characters
+                    previous.characters = previous.characters[: len(kept)]
+                fragments.append(frag)
+        for frag in fragments:
+            if frag.fragment_level % 2 and frag.graphics_state.text_shaping:
+                # Hebrew and Arabic can have the same level. Without their script, a line would
+                # join them into one fragment, and its Arabic letters would not be connected.
+                frag.graphics_state.text_shaping["fragment_script"] = self._get_script(
+                    frag.string
+                )
+        if lines != [text]:
+            # Text regions are not ordered yet. They inherit the last character's level, so
+            # keep the one of the original text, including Markdown syntax. Without a level,
+            # the numbers in their Hebrew or Arabic text could be drawn backwards.
+            last_character = BidiParagraph(
+                text=text,
+                base_direction=self.text_shaping["direction"]
+                or auto_detect_base_direction(text),
+                preserve_bn_chars=True,
+                alias=self.str_alias_nb_pages,
+                aliases=page_number_aliases,
+            ).get_characters_with_embedding_level()[-1]
+            self.text_shaping["fragment_level"] = last_character.embedding_level
         return tuple(fragments)
+
+    @staticmethod
+    def _get_script(text: str) -> Optional[UnicodeScript]:
+        """
+        The first script in this text. Digits, spaces and punctuation have none: they are
+        shaped with the letters next to them.
+        """
+        for char in text:
+            script = get_unicode_script(char)
+            if script not in (
+                UnicodeScript.COMMON,
+                UnicodeScript.INHERITED,
+                UnicodeScript.UNKNOWN,
+            ):
+                return script
+        return None
 
     def _preload_font_styles(
         self,
@@ -5137,13 +5222,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             is_marker = marker is not None
             if markdown and escape_next_marker:
                 is_marker = False
-            text_script = get_unicode_script(text[0])
-            if text_script not in (
-                UnicodeScript.COMMON,
-                UnicodeScript.INHERITED,
-                UnicodeScript.UNKNOWN,
-                current_text_script,
-            ):
+            text_script = self._get_script(text[0])
+            if text_script and text_script != current_text_script:
                 if txt_frag and current_text_script:
                     yield frag()
                 current_text_script = text_script

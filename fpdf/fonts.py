@@ -811,11 +811,9 @@ class TTFFont:
         )
         if text_shaping_params is None:
             text_shaping_params = {}
-        if (
-            "fragment_direction" in text_shaping_params
-            and text_shaping_params["fragment_direction"] is not None
-        ):
-            buf.direction = text_shaping_params["fragment_direction"].value
+        level = text_shaping_params.get("fragment_level")
+        if level is not None:
+            buf.direction = "rtl" if level % 2 else "ltr"
         if (
             "script" in text_shaping_params
             and text_shaping_params["script"] is not None

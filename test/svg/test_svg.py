@@ -3426,6 +3426,31 @@ _CLIP_50 = '<clipPath id="c"><rect width="50" height="50"/></clipPath>'
 _SQUARE = '<rect width="100" height="100" fill="red"/>'
 
 
+def test_svg_clip_path_transform():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert draw(
+        '<clipPath id="c" transform="translate(20 20)"><rect width="30" height="30"/>'
+        '</clipPath><rect width="90" height="90" clip-path="url(#c)"/>'
+    ) == draw(
+        '<clipPath id="c"><rect width="30" height="30" transform="translate(20 20)"/>'
+        '</clipPath><rect width="90" height="90" clip-path="url(#c)"/>'
+    )
+    assert draw(
+        '<clipPath id="c" transform="scale(2)"><rect width="30" height="30"'
+        ' transform="translate(5 5)"/></clipPath><rect width="90" height="90"'
+        ' clip-path="url(#c)"/>'
+    ) == draw(
+        '<clipPath id="c"><rect width="30" height="30" transform="scale(2) translate(5'
+        ' 5)"/></clipPath><rect width="90" height="90" clip-path="url(#c)"/>'
+    )
+
+
 @pytest.mark.parametrize(
     "svg_body",
     [
@@ -3531,6 +3556,46 @@ def test_svg_transform_of_a_clip_path_shape_does_not_move_the_content(child):
     # the points of the clipping path are flipped, and nothing after it
     assert "0 100 m 70 100 l 70 30 l 0 30 l h W n" in output
     assert "1 0 0 -1 0 100 cm" not in output.split(" W n", 1)[1]
+
+
+def test_svg_image_percentages():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert draw(
+        '<image href="'
+        + TINY_PNG_DATA_URI
+        + '" x="10%" y="10%" width="50%" height="50%" preserveAspectRatio="none"/>'
+    ) == draw(
+        '<image href="'
+        + TINY_PNG_DATA_URI
+        + '" x="20" y="10" width="100" height="50" preserveAspectRatio="none"/>'
+    )
+
+
+@pytest.mark.parametrize(
+    "size",
+    [
+        'width="0%" height="50%"',
+        'width="50%" height="0%"',
+        'width="0%" height="0%"',
+        'width="0" height="50"',
+        'width="50" height="0px"',
+    ],
+)
+def test_svg_image_of_zero_size_is_not_rendered(size):
+    pdf = FPDF()
+    pdf.add_page()
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">'
+        f'<image href="{TINY_PNG_DATA_URI}" {size}/></svg>'
+    )
+    pdf.image(io.BytesIO(svg.encode()), w=100)
+    assert b" Do" not in pdf.pages[1].contents
 
 
 @pytest.mark.parametrize("transform", ["scale(0)", "scale(0 1)", "matrix(0 0 0 0 0 0)"])
@@ -3667,6 +3732,49 @@ def test_svg_image_preserve_aspect_ratio(
     assert expected_chunk in content
 
 
+def test_svg_use_percentage_position():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert draw(
+        '<defs><rect id="r" width="20" height="20"/></defs><use href="#r" x="25%" y="50%"/>'
+    ) == draw(
+        '<defs><rect id="r" width="20" height="20"/></defs><use href="#r" x="50" y="50"/>'
+    )
+
+
+@pytest.mark.parametrize(
+    "use, expected",
+    [
+        ('<g font-size="24pt"><use href="#r" x="1em" y="1ex"/></g>', ("24", "12")),
+        ('<use href="#r" x="1em" y="1ex" font-size="24pt"/>', ("24", "12")),
+        (
+            '<g font-size="12pt"><use href="#r" x="1em" y="1ex" font-size="2em"/></g>',
+            ("24", "12"),
+        ),
+        ('<use href="#r" x="1em" y="1ex"/>', ("12", "6")),
+    ],
+)
+def test_svg_use_font_relative_position(use, expected):
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">'
+            f'<defs><rect id="r" width="20" height="20"/></defs>{body}</svg>'
+        )
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    x, y = expected
+    transforms = re.findall(rb"1 0 0 1 (\S+) (\S+) cm", draw(use))
+    assert transforms[-1] == (x.encode(), y.encode())
+
+
 @pytest.mark.parametrize(
     "unit, scale",
     [("", 1.0), ("px", 0.75), ("pt", 1.0), ("mm", 72 / 25.4)],
@@ -3748,10 +3856,8 @@ def test_svg_image_opacity_and_style(style_attr, caplog):
 @pytest.mark.parametrize(
     "aspect_ratio_attr",
     [
-        'preserveAspectRatio="xMinYMin meet"',
         'preserveAspectRatio="xMidYMid slice"',
         'preserveAspectRatio="xMinYMin slice"',
-        'preserveAspectRatio="defer xMinYMin meet"',
     ],
 )
 def test_svg_image_preserve_aspect_ratio_unsupported_mode_warning(
@@ -3766,7 +3872,7 @@ def test_svg_image_preserve_aspect_ratio_unsupported_mode_warning(
     )
     with caplog.at_level("WARNING"):
         pdf.image(BytesIO(svg.encode()))
-    assert "alignment/slice mode" in caplog.text
+    assert "slice mode" in caplog.text
     content = pdf.pages[1].contents.decode("latin1")
     assert "50.00 0 0 -50.00" in content
 
@@ -3797,6 +3903,49 @@ def test_svg_image_ignores_fill_and_stroke_opacity(attributes):
         and b"/ca 0.0" not in pdf_bytes
         and b"/ca 0 " not in pdf_bytes
     )
+
+
+def test_svg_image_aspect_ratio_alignment():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert draw(
+        '<image href="'
+        + TINY_PNG_DATA_URI
+        + '" width="100" height="50" preserveAspectRatio="xMinYMin"/>'
+    ) == draw('<image href="' + TINY_PNG_DATA_URI + '" width="50" height="50"/>')
+    assert draw(
+        '<image href="'
+        + TINY_PNG_DATA_URI
+        + '" width="100" height="50" preserveAspectRatio="xMaxYMid meet"/>'
+    ) == draw('<image href="' + TINY_PNG_DATA_URI + '" x="50" width="50" height="50"/>')
+    assert draw(
+        '<image href="'
+        + TINY_PNG_DATA_URI
+        + '" width="50" height="100" preserveAspectRatio="xMidYMax"/>'
+    ) == draw('<image href="' + TINY_PNG_DATA_URI + '" y="50" width="50" height="50"/>')
+
+
+@pytest.mark.parametrize("value", ["xMaxYTypo meet", "xMaxYMinn", "xmaxymin", "xMax"])
+def test_svg_image_invalid_aspect_ratio_alignment(value, caplog):
+    def draw(attribute):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">'
+            f'<image href="{TINY_PNG_DATA_URI}" width="100" height="50" {attribute}/>'
+            "</svg>"
+        )
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    centred = draw("")
+    assert draw(f'preserveAspectRatio="{value}"') == centred
+    assert "is currently not supported" in caplog.text
 
 
 @pytest.mark.parametrize(
@@ -4023,6 +4172,41 @@ def test_svg_clip_rule_inherited(svg_attrs, clip_attrs, shape_attrs, rule):
     ).draw_to_page(pdf)
     output = bytes(pdf.output()).decode("latin-1")
     assert re.search(rf" {re.escape(rule)} n 0 0 m 0 0 100 100 re f", output)
+
+
+def test_svg_font_shorthand():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert draw(
+        '<text x="10" y="50" style="font: italic bold 30px/1.2 courier">Hello</text>'
+    ) == draw(
+        '<text x="10" y="50" style="font-style: italic; font-weight: bold; font-size:'
+        ' 30px; font-family: courier">Hello</text>'
+    )
+    assert draw(
+        '<text x="10" y="50" style="font: 24px sans-serif">Hello</text>'
+    ) == draw(
+        '<text x="10" y="50" style="font-size: 24px; font-family: sans-serif">Hello</text>'
+    )
+    assert draw(
+        '<text x="10" y="50" style="font-size: 40px; font: 12px courier">Hello</text>'
+    ) == draw(
+        '<text x="10" y="50" style="font-size: 12px; font-family: courier">Hello</text>'
+    )
+    assert draw(
+        '<style>text { font: bold 20px times }</style><text y="50">a</text>'
+    ) == draw(
+        '<text y="50" style="font-weight: bold; font-size: 20px; font-family: times">a</text>'
+    )
+    # rem is not supported, so such a shorthand is ignored instead of failing
+    assert draw('<text y="50" style="font: bold 1rem courier">a</text>') == draw(
+        '<text y="50">a</text>'
+    )
 
 
 def test_svg_clip_rule_of_the_clipped_shape_is_not_used():
@@ -4537,6 +4721,33 @@ def test_svg_opacity_inherit(attributes):
     # the rect in the group keeps the opacity of the group, the other has none
     assert pdf_bytes.count(b"/ca 0.5") == 1
     assert pdf_bytes.count(b"/CA 0.5") == 1
+
+
+def test_svg_stroke_percentages():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert draw(
+        '<line x1="0" y1="50" x2="200" y2="50" stroke="black" stroke-width="10%"/>'
+    ) == draw(
+        '<line x1="0" y1="50" x2="200" y2="50" stroke="black" stroke-width="15.811388300841898"/>'
+    )
+    assert draw(
+        '<line x1="0" y1="50" x2="200" y2="50" stroke="black" style="stroke-dasharray: 10%, 5"/>'
+    ) == draw(
+        '<line x1="0" y1="50" x2="200" y2="50" stroke="black"'
+        ' stroke-dasharray="15.811388300841898 5"/>'
+    )
+    assert draw(
+        '<g stroke-width="10%"><line x1="0" y1="50" x2="200" y2="50" stroke="black" /></g>'
+    ) == draw(
+        '<g stroke-width="15.811388300841898"><line x1="0" y1="50" x2="200" y2="50"'
+        ' stroke="black" /></g>'
+    )
 
 
 @pytest.mark.parametrize("value", ["nan%", "inf%"])
