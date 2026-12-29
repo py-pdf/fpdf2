@@ -5376,3 +5376,850 @@ def test_svg_root_transform_does_not_depend_on_the_document_unit(unit):
     # the translation is 30 x 10 points, whatever the unit it is written in
     assert float(match[2]) * pdf.k == pytest.approx(30, abs=0.01)
     assert float(match[3]) * pdf.k == pytest.approx(10, abs=0.01)
+
+
+@pytest.mark.parametrize(
+    "element, expected",
+    [
+        ('<path d="M0 0H80" stroke-dashoffset="10%"/>', 10),
+        ('<rect width="5" height="5" style="stroke-dashoffset:-12.5%"/>', -12.5),
+        ('<circle r="4" stroke-dashoffset="0%"/>', 0),
+        ('<line x2="50" stroke-dashoffset="125%"/>', 125),
+        ('<path d="M0 0H80" stroke-dashoffset="2pt"/>', 2),
+    ],
+)
+def test_stroke_dashoffset_viewbox(element, expected):
+    # The normalized diagonal of 140 by 20 is 100, regardless of output size.
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="500" height="200" '
+        f'viewBox="20 30 140 20">{element}</svg>'
+    )
+    assert svg.base_group.path_items[0].style.stroke_dash_phase == pytest.approx(
+        expected
+    )
+
+
+def test_stroke_dashoffset_resized_viewport():
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="50%" height="100%">'
+        "<style>.dashed {stroke-dashoffset: 10%}</style>"
+        '<path class="dashed" d="M0 0H80"/></svg>'
+    )
+    for size in (100, 200):
+        _, _, group = svg.transform_to_rect_viewport(1, 2 * size, size)
+        assert group.path_items[0].style.stroke_dash_phase == pytest.approx(size / 10)
+
+
+def test_stroke_dashoffset_inherited_in_pdf():
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="140pt" height="20pt">'
+        '<g stroke="black" stroke-dasharray="8 6" stroke-dashoffset="10%">'
+        '<path d="M0 0H80"/></g></svg>'
+    )
+    pdf = fpdf.FPDF(unit="pt")
+    pdf.add_page()
+    svg.draw_to_page(pdf)
+    assert b"[8 6] 10 d" in pdf.pages[1].contents
+
+
+def test_stroke_dashoffset_resized_use():
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg">'
+        '<defs><path id="p" stroke-dashoffset="25%" d="M0 0H80"/></defs>'
+        '<use href="#p"/></svg>'
+    )
+    _, _, group = svg.transform_to_rect_viewport(1, 140, 20)
+    path = group.path_items[0].path_items[0]
+    assert path.style.stroke_dash_phase == pytest.approx(25)
+
+
+def test_stroke_dashoffset_resized_text_run():
+    # A <tspan> has its own copy of the style of the text, which also follows the
+    # viewport it is finally drawn in.
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">'
+        "<style>.dashed {stroke-dashoffset: 10%}</style>"
+        '<text x="0" y="20" font-size="16" stroke="black" '
+        'stroke-dasharray="8 6"><tspan class="dashed">Hi</tspan></text></svg>'
+    )
+    for width, height in ((140, 20), (280, 40)):
+        _, _, group = svg.transform_to_rect_viewport(1, width, height)
+        text = next(
+            item
+            for item in group.path_items[0]._root_graphics_context.path_items
+            if hasattr(item, "text_runs")
+        )
+        run_style = text.text_runs[0].run_style
+        assert run_style is not None
+        assert run_style.stroke_dash_phase == pytest.approx(width / 14)
+
+
+@pytest.mark.parametrize(
+    "style",
+    [
+        "--offset: 25%; stroke-dashoffset: var(--offset)",
+        "stroke-dashoffset: var(--offset, 25%)",
+    ],
+)
+def test_stroke_dashoffset_percentage_css_variable(style):
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="140pt" height="20pt">'
+        f'<path d="M0 0H80" style="{style}"/></svg>'
+    )
+    assert svg.base_group.path_items[0].style.stroke_dash_phase == pytest.approx(25)
+
+
+def test_stroke_dashoffset_symbol_viewbox():
+    # A <symbol> creates a viewport for its content: the percentage is relative to
+    # the diagonal of its own viewBox, not to the root one.
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="140pt" height="20pt" '
+        'viewBox="0 0 140 20">'
+        '<defs><symbol id="s" viewBox="0 0 24 24">'
+        '<path d="M0 0H24" stroke="black" stroke-dashoffset="10%"/>'
+        "</symbol></defs>"
+        '<use href="#s" width="24" height="24"/></svg>'
+    )
+    assert svg.cross_references["#s"].path_items[0].style.stroke_dash_phase == (
+        pytest.approx(2.4)
+    )
+
+
+def test_stroke_dashoffset_symbol_inherited_percentage():
+    # A percentage inherited from a style ancestor is resolved in the viewport of
+    # the <symbol> content, as in browsers.
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="140pt" height="20pt" '
+        'viewBox="0 0 140 20">'
+        '<g style="stroke-dashoffset: 10%">'
+        '<symbol id="s" viewBox="0 0 24 24"><path d="M0 0H24" stroke="black"/></symbol>'
+        '<use href="#s" width="24" height="24"/></g></svg>'
+    )
+    pdf = fpdf.FPDF(unit="pt")
+    pdf.add_page()
+    svg.draw_to_page(pdf)
+    assert b"[] 2.4 d" in pdf.pages[1].contents
+
+
+def test_stroke_dashoffset_pattern_content_viewport():
+    # A <pattern> does not create a viewport: its content resolves percentages
+    # against the viewport of its own ancestors, also when first resolved from
+    # inside a <symbol>.
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="140pt" height="20pt" '
+        'viewBox="0 0 140 20">'
+        "<defs>"
+        '<pattern id="rootPat" width="20" height="20" patternUnits="userSpaceOnUse">'
+        '<path d="M0 0H20" stroke="black" stroke-dasharray="8 6" '
+        'stroke-dashoffset="10%"/></pattern>'
+        '<symbol id="s" viewBox="0 0 24 24">'
+        '<pattern id="symbolPat" width="20" height="20" patternUnits="userSpaceOnUse">'
+        '<path d="M0 0H20" stroke="black" stroke-dasharray="8 6" '
+        'stroke-dashoffset="10%"/></pattern>'
+        '<rect width="24" height="24" fill="url(#rootPat)"/>'
+        '<rect width="24" height="24" fill="url(#symbolPat)"/>'
+        "</symbol>"
+        "</defs>"
+        '<use href="#s" width="24" height="24"/></svg>'
+    )
+    root_pattern = svg.pattern_definitions["#rootPat"]
+    symbol_pattern = svg.pattern_definitions["#symbolPat"]
+    assert root_pattern.group.path_items[0].style.stroke_dash_phase == pytest.approx(10)
+    assert symbol_pattern.group.path_items[0].style.stroke_dash_phase == (
+        pytest.approx(2.4)
+    )
+
+
+def _painted_dash_phases(group, inherited=None):
+    inherit = fpdf.drawing.GraphicsStyle.INHERIT
+    inherited = inherit if inherited is None else inherited
+    if isinstance(group, fpdf.drawing.PaintedPath):
+        phase = group.style.stroke_dash_phase
+        return [inherited if phase is inherit else phase]
+    phase = group.style.stroke_dash_phase
+    if phase is not inherit:
+        inherited = phase
+    phases = []
+    for item in group.path_items:
+        if isinstance(item, fpdf.drawing.PaintedPath):
+            phases.extend(_painted_dash_phases(item, inherited))
+        elif isinstance(item, fpdf.drawing.GraphicsContext):
+            phases.extend(_painted_dash_phases(item, inherited))
+    return phases
+
+
+@pytest.mark.parametrize(
+    "offset",
+    [
+        'stroke-dashoffset="10%"',
+        'style="stroke-dashoffset: 10%"',
+    ],
+)
+def test_stroke_dashoffset_use_in_symbol(offset):
+    # A <use> in a <symbol> that references a path defined outside it resolves the
+    # percentage against the viewport of the symbol, without changing the path.
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100pt" height="100pt" '
+        'viewBox="0 0 100 100"><defs>'
+        '<path id="p" d="M2 12H22" fill="none" stroke="black" '
+        f'stroke-dasharray="8 6" {offset}/>'
+        '<symbol id="s" viewBox="0 0 24 24"><use href="#p"/></symbol></defs>'
+        '<use href="#p"/>'
+        '<use href="#s" x="40" width="24" height="24"/></svg>'
+    )
+    # The definition keeps the offset of the root viewport: 10% of 100.
+    definition = svg.cross_references["#p"]
+    assert definition.style.stroke_dash_phase == pytest.approx(10)
+    # Each instance resolves the percentage in its own viewport: 10% of 100, and
+    # 10% of the 24 x 24 viewBox of the symbol.
+    root_use, symbol_use = svg.base_group.path_items
+    symbol_content = svg.cross_references["#s"].path_items[0].path_items[0]
+    assert symbol_content is not definition
+    assert _painted_dash_phases(root_use) == pytest.approx([10])
+    assert symbol_content.style.stroke_dash_phase == pytest.approx(2.4)
+    assert _painted_dash_phases(symbol_use) == pytest.approx([2.4])
+    # The emitted dash phases match the resolved offsets.
+    pdf = fpdf.FPDF(unit="pt")
+    pdf.add_page(format=(100, 100))
+    svg.draw_to_page(pdf)
+    assert b"[8 6] 10 d" in pdf.pages[1].contents
+    assert b"[8 6] 2.4 d" in pdf.pages[1].contents
+
+
+@pytest.mark.parametrize(
+    "width, height, root_phase",
+    [(140, 20, 25), (280, 40, 50)],
+)
+def test_stroke_dashoffset_use_in_symbol_resized_viewport(width, height, root_phase):
+    # Without a viewBox, the root instance follows the viewport it is drawn in, while
+    # the symbol content keeps the percentage of its own viewBox.
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">'
+        '<defs><path id="p" d="M0 0H80" stroke="black" stroke-dashoffset="25%"/>'
+        '<symbol id="s" viewBox="0 0 24 24"><use href="#p"/></symbol></defs>'
+        '<use href="#p"/><use href="#s" width="24" height="24"/></svg>'
+    )
+    _, _, group = svg.transform_to_rect_viewport(1, width, height)
+    assert _painted_dash_phases(group) == pytest.approx([root_phase, 6])
+    # The definition and the symbol content are not recomputed for the root viewport.
+    assert svg.cross_references["#p"].style.stroke_dash_phase == pytest.approx(
+        root_phase
+    )
+    assert _painted_dash_phases(svg.cross_references["#s"]) == pytest.approx([6])
+
+
+def test_stroke_dashoffset_use_in_symbol_reversed_order():
+    # Using the symbol before the root instance does not change the viewport each
+    # instance resolves its percentage in.
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100pt" height="100pt" '
+        'viewBox="0 0 100 100"><defs>'
+        '<path id="p" d="M2 12H22" fill="none" stroke="black" '
+        'stroke-dasharray="8 6" stroke-dashoffset="10%"/>'
+        '<symbol id="s" viewBox="0 0 24 24"><use href="#p"/></symbol></defs>'
+        '<use href="#s" x="40" width="24" height="24"/>'
+        '<use href="#p"/></svg>'
+    )
+    symbol_use, root_use = svg.base_group.path_items
+    assert _painted_dash_phases(symbol_use) == pytest.approx([2.4])
+    assert _painted_dash_phases(root_use) == pytest.approx([10])
+    assert _painted_dash_phases(svg.cross_references["#s"]) == pytest.approx([2.4])
+    assert svg.cross_references["#p"].style.stroke_dash_phase == pytest.approx(10)
+
+
+def test_stroke_dashoffset_forward_reference_in_symbol():
+    # A root-level path first built on demand for a <symbol> still resolves in the
+    # root viewport when a root <use> is built afterwards, as in browsers.
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="500" height="200" '
+        'viewBox="0 0 140 20">'
+        '<use href="#s"/><use href="#p"/>'
+        '<symbol id="s" viewBox="0 0 24 24"><use href="#p"/></symbol>'
+        '<path id="p" d="M0 0H20" stroke="black" stroke-dasharray="8 6" '
+        'stroke-dashoffset="10%"/></svg>'
+    )
+    symbol_use, root_use, root_path = svg.base_group.path_items
+    assert _painted_dash_phases(symbol_use) == pytest.approx([2.4])
+    assert _painted_dash_phases(root_use) == pytest.approx([10])
+    assert root_path.style.stroke_dash_phase == pytest.approx(10)
+    assert _painted_dash_phases(svg.cross_references["#s"]) == pytest.approx([2.4])
+    assert svg.cross_references["#p"].style.stroke_dash_phase == pytest.approx(10)
+
+
+@pytest.mark.parametrize(
+    "uses, expected",
+    [
+        (
+            '<use href="#inside"/><use href="#s" x="40" width="24" height="24"/>',
+            [10, 2.4],
+        ),
+        (
+            '<use href="#s" x="40" width="24" height="24"/><use href="#inside"/>',
+            [2.4, 10],
+        ),
+    ],
+    ids=["root-first", "symbol-first"],
+)
+def test_stroke_dashoffset_use_of_path_inside_symbol(uses, expected):
+    # A direct <use> of a path defined inside a <symbol> does not copy the symbol's
+    # viewport: its percentage resolves in the destination viewport. Copying the
+    # whole symbol still keeps the symbol viewBox.
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100pt" height="100pt" '
+        'viewBox="0 0 100 100"><defs><symbol id="s" viewBox="0 0 24 24">'
+        '<path id="inside" d="M2 12H22" fill="none" stroke="black" '
+        'stroke-dasharray="8 6" stroke-dashoffset="10%"/>'
+        "</symbol></defs>"
+        f"{uses}</svg>"
+    )
+    # Each drawn child is one <use> instance; check its own dash phase.
+    assert [_painted_dash_phases(item) for item in svg.base_group.path_items] == [
+        [pytest.approx(phase)] for phase in expected
+    ]
+    # The original definition and the symbol content keep the symbol viewBox.
+    assert svg.cross_references["#inside"].style.stroke_dash_phase == pytest.approx(2.4)
+    assert _painted_dash_phases(svg.cross_references["#s"]) == pytest.approx([2.4])
+    # The dash operators are emitted in drawing order, one per instance.
+    pdf = fpdf.FPDF(unit="pt")
+    pdf.add_page(format=(100, 100))
+    pdf.compress = False
+    svg.draw_to_page(pdf)
+    assert [
+        float(dash)
+        for dash in re.findall(rb"\[8 6\] ([\d.]+) d", pdf.pages[1].contents)
+    ] == pytest.approx(expected)
+
+
+_INSIDE_PATH_10 = (
+    '<path id="inside" d="M2 12H22" fill="none" stroke="black" '
+    'stroke-dasharray="8 6" stroke-dashoffset="10%"/>'
+)
+_SYMBOL_INSIDE_10 = (
+    '<symbol id="s" viewBox="0 0 24 24">' + _INSIDE_PATH_10 + "</symbol>"
+)
+
+
+def _symbol_svg(defs, body, style=""):
+    return fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100pt" height="100pt" '
+        'viewBox="0 0 100 100">'
+        f"{style}<defs>{defs}</defs>{body}</svg>"
+    )
+
+
+@pytest.mark.parametrize(
+    "declaration, style",
+    [
+        ('stroke-dashoffset="10%"', ""),
+        ('style="stroke-dashoffset: 10%"', ""),
+        ("", "<style>#inside { stroke-dashoffset: 10% }</style>"),
+        ('style="--off: 10%; stroke-dashoffset: var(--off)"', ""),
+        ('style="stroke-dashoffset: var(--off, 10%)"', ""),
+    ],
+    ids=["attribute", "style", "stylesheet", "var", "var-fallback"],
+)
+def test_stroke_dashoffset_use_of_symbol_child_style_forms(declaration, style):
+    svg = _symbol_svg(
+        '<symbol id="s" viewBox="0 0 24 24"><path id="inside" d="M2 12H22" '
+        'fill="none" stroke="black" stroke-dasharray="8 6" '
+        f"{declaration}/></symbol>",
+        '<use href="#inside"/><use href="#s" width="24" height="24"/>',
+        style,
+    )
+    assert [_painted_dash_phases(item) for item in svg.base_group.path_items] == [
+        [pytest.approx(10)],
+        [pytest.approx(2.4)],
+    ]
+    assert svg.cross_references["#inside"].style.stroke_dash_phase == pytest.approx(2.4)
+
+
+@pytest.mark.parametrize(
+    "declaration, root_phase, symbol_phase",
+    [
+        ('stroke-dashoffset="-12.5%"', -12.5, -3.0),
+        ('stroke-dashoffset="0%"', 0.0, 0.0),
+        ('stroke-dashoffset="125%"', 125.0, 30.0),
+        ('stroke-dashoffset="12.5%"', 12.5, 3.0),
+        ('stroke-dashoffset="2pt"', 2.0, 2.0),
+    ],
+)
+def test_stroke_dashoffset_use_of_symbol_child_values(
+    declaration, root_phase, symbol_phase
+):
+    svg = _symbol_svg(
+        '<symbol id="s" viewBox="0 0 24 24"><path id="inside" d="M2 12H22" '
+        f'fill="none" stroke="black" stroke-dasharray="8 6" {declaration}/>'
+        "</symbol>",
+        '<use href="#inside"/><use href="#s" width="24" height="24"/>',
+    )
+    assert [_painted_dash_phases(item) for item in svg.base_group.path_items] == [
+        [pytest.approx(root_phase)],
+        [pytest.approx(symbol_phase)],
+    ]
+    assert svg.cross_references["#inside"].style.stroke_dash_phase == pytest.approx(
+        symbol_phase
+    )
+
+
+@pytest.mark.parametrize(
+    "defs, body, expected",
+    [
+        (
+            '<symbol id="s" viewBox="0 0 24 24">'
+            + _INSIDE_PATH_10
+            + '<use href="#inside"/></symbol>',
+            '<use href="#s" width="24" height="24"/>',
+            [[2.4, 2.4]],
+        ),
+        (
+            '<symbol id="s1" viewBox="0 0 24 24">'
+            + _INSIDE_PATH_10
+            + '</symbol><symbol id="s2" viewBox="0 0 48 48">'
+            + '<use href="#inside"/></symbol>',
+            '<use href="#s2" width="48" height="48"/>'
+            + '<use href="#s1" width="24" height="24"/>',
+            [[4.8], [2.4]],
+        ),
+    ],
+    ids=["same-symbol", "other-symbol"],
+)
+def test_stroke_dashoffset_symbol_child_reused_in_symbols(defs, body, expected):
+    svg = _symbol_svg(defs, body)
+    assert [_painted_dash_phases(item) for item in svg.base_group.path_items] == [
+        [pytest.approx(phase) for phase in child] for child in expected
+    ]
+    assert svg.cross_references["#inside"].style.stroke_dash_phase == pytest.approx(2.4)
+
+
+def test_stroke_dashoffset_nested_symbols_keep_their_viewboxes():
+    defs = (
+        '<symbol id="s1" viewBox="0 0 24 24"><path id="p1" d="M2 12H22" '
+        'stroke="black" stroke-dashoffset="10%"/></symbol>'
+        '<symbol id="s2" viewBox="0 0 48 48"><use href="#s1"/>'
+        '<path id="p2" d="M2 12H22" stroke="black" stroke-dashoffset="10%"/>'
+        "</symbol>"
+        '<symbol id="s3" viewBox="0 0 60 60"><use href="#s2"/>'
+        '<path id="p3" d="M2 12H22" stroke="black" stroke-dashoffset="10%"/>'
+        "</symbol>"
+    )
+    svg = _symbol_svg(defs, '<use href="#s3" width="60" height="60"/>')
+    assert _painted_dash_phases(svg.base_group) == pytest.approx([2.4, 4.8, 6.0])
+    assert svg.cross_references["#p1"].style.stroke_dash_phase == pytest.approx(2.4)
+    assert svg.cross_references["#p2"].style.stroke_dash_phase == pytest.approx(4.8)
+    assert svg.cross_references["#p3"].style.stroke_dash_phase == pytest.approx(6.0)
+
+
+def test_stroke_dashoffset_same_size_symbols_keep_their_own_children():
+    defs = (
+        '<symbol id="s1" viewBox="0 0 24 24">' + _INSIDE_PATH_10 + "</symbol>"
+        '<symbol id="s2" viewBox="0 0 24 24"><use href="#inside"/></symbol>'
+        '<symbol id="s3" viewBox="0 0 48 48"><use href="#inside"/></symbol>'
+    )
+    body = (
+        '<use href="#s2" width="24" height="24"/>'
+        '<use href="#s3" width="48" height="48"/>'
+        '<use href="#inside"/>'
+    )
+    svg = _symbol_svg(defs, body)
+    assert _painted_dash_phases(svg.base_group) == pytest.approx([2.4, 4.8, 10])
+    assert svg.cross_references["#inside"].style.stroke_dash_phase == pytest.approx(2.4)
+
+
+def test_stroke_dashoffset_use_of_group_inside_symbol():
+    defs = (
+        '<symbol id="s" viewBox="0 0 24 24"><g id="g" stroke-dasharray="8 6" '
+        'stroke-dashoffset="10%"><path d="M2 12H22" fill="none" '
+        'stroke="black"/></g></symbol>'
+    )
+    svg = _symbol_svg(defs, '<use href="#g"/><use href="#s" width="24" height="24"/>')
+    assert [_painted_dash_phases(item) for item in svg.base_group.path_items] == [
+        [pytest.approx(10)],
+        [pytest.approx(2.4)],
+    ]
+    assert svg.cross_references["#g"].style.stroke_dash_phase == pytest.approx(2.4)
+    pdf = fpdf.FPDF(unit="pt")
+    pdf.add_page(format=(100, 100))
+    pdf.compress = False
+    svg.draw_to_page(pdf)
+    assert [
+        float(dash)
+        for dash in re.findall(rb"\[8 6\] ([\d.]+) d", pdf.pages[1].contents)
+    ] == pytest.approx([10, 2.4])
+
+
+def test_stroke_dashoffset_group_with_nested_symbol():
+    defs = (
+        '<path id="p" d="M2 12H22" stroke="black" stroke-dashoffset="10%"/>'
+        '<symbol id="s" viewBox="0 0 24 24"><use href="#p"/></symbol>'
+        '<g id="g" stroke-dashoffset="20%"><path d="M2 2H22" stroke="black"/>'
+        '<use href="#s" width="24" height="24"/></g>'
+        '<symbol id="s2" viewBox="0 0 48 48"><use href="#g"/></symbol>'
+    )
+    body = '<use href="#g"/><use href="#s2" width="48" height="48"/>'
+    svg = _symbol_svg(defs, body)
+    assert _painted_dash_phases(svg.base_group) == pytest.approx([20, 2.4, 9.6, 2.4])
+
+
+def test_stroke_dashoffset_use_of_use_chain():
+    defs = (
+        '<path id="p" d="M2 12H22" stroke="black" stroke-dashoffset="10%"/>'
+        '<symbol id="s" viewBox="0 0 24 24"><use href="#p"/></symbol>'
+        '<use id="u" href="#s" width="24" height="24"/><use id="v" href="#u"/>'
+    )
+    body = '<use href="#s"/><use href="#u"/><use href="#v"/><use href="#p"/>'
+    svg = _symbol_svg(defs, body)
+    assert _painted_dash_phases(svg.base_group) == pytest.approx([2.4, 2.4, 2.4, 10])
+    assert svg.cross_references["#p"].style.stroke_dash_phase == pytest.approx(10)
+
+
+def test_stroke_dashoffset_symbol_child_use_of_use_chain():
+    defs = (
+        '<symbol id="s1" viewBox="0 0 24 24">' + _INSIDE_PATH_10 + "</symbol>"
+        '<use id="u" href="#inside"/>'
+        '<symbol id="s2" viewBox="0 0 48 48"><use href="#u"/></symbol>'
+    )
+    body = (
+        '<use href="#u"/><use href="#s2" width="48" height="48"/>'
+        '<use href="#inside"/>'
+    )
+    svg = _symbol_svg(defs, body)
+    assert _painted_dash_phases(svg.base_group) == pytest.approx([10, 4.8, 10])
+    assert svg.cross_references["#inside"].style.stroke_dash_phase == pytest.approx(2.4)
+
+
+@pytest.mark.parametrize(
+    "defs, body, expected",
+    [
+        (
+            '<path id="p" d="M2 12H22" stroke="black" stroke-dashoffset="10%"/>'
+            + '<symbol id="s1" viewBox="0 0 24 24"><use href="#p"/></symbol>'
+            + '<symbol id="s2" viewBox="0 0 48 48"><use href="#p"/></symbol>',
+            '<use href="#p"/><use href="#s1" width="24" height="24"/>'
+            + '<use href="#s1" width="24" height="24"/>'
+            + '<use href="#s2" width="48" height="48"/><use href="#p"/>',
+            [10, 2.4, 2.4, 4.8, 10],
+        ),
+        (
+            '<symbol id="s1" viewBox="0 0 24 24">'
+            + _INSIDE_PATH_10
+            + "</symbol>"
+            + '<symbol id="s2" viewBox="0 0 48 48"><use href="#inside"/></symbol>',
+            '<use href="#inside"/><use href="#s1" width="24" height="24"/>'
+            + '<use href="#s2" width="48" height="48"/><use href="#inside"/>',
+            [10, 2.4, 4.8, 10],
+        ),
+    ],
+    ids=["root-definition", "symbol-child"],
+)
+def test_stroke_dashoffset_repeated_uses_across_viewports(defs, body, expected):
+    svg = _symbol_svg(defs, body)
+    assert _painted_dash_phases(svg.base_group) == pytest.approx(expected)
+
+
+def test_stroke_dashoffset_use_of_symbol_child_non_square():
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100pt" height="100pt" '
+        'viewBox="0 0 140 20"><defs><symbol id="s" viewBox="0 0 48 20">'
+        '<path id="inside" d="M2 12H22" fill="none" stroke="black" '
+        'stroke-dashoffset="10%"/></symbol></defs>'
+        '<use href="#inside"/><use href="#s" width="48" height="20"/></svg>'
+    )
+    symbol_phase = 0.1 * (48**2 + 20**2) ** 0.5 / 2**0.5
+    assert _painted_dash_phases(svg.base_group) == pytest.approx([10, symbol_phase])
+    assert svg.cross_references["#inside"].style.stroke_dash_phase == pytest.approx(
+        symbol_phase
+    )
+
+
+@pytest.mark.parametrize("width, height, root_phase", [(280, 40, 50), (140, 20, 25)])
+def test_stroke_dashoffset_use_of_symbol_child_resized_viewport(
+    width, height, root_phase
+):
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">'
+        '<defs><symbol id="s" viewBox="0 0 24 24"><path id="inside" '
+        'd="M2 12H22" fill="none" stroke="black" stroke-dashoffset="25%"/>'
+        "</symbol></defs>"
+        '<use href="#inside"/><use href="#s" width="24" height="24"/></svg>'
+    )
+    _, _, group = svg.transform_to_rect_viewport(1, width, height)
+    assert _painted_dash_phases(group) == pytest.approx([root_phase, 6])
+    assert svg.cross_references["#inside"].style.stroke_dash_phase == pytest.approx(6)
+    assert _painted_dash_phases(svg.cross_references["#s"]) == pytest.approx([6])
+
+
+def test_stroke_dashoffset_symbol_viewbox_not_use_size():
+    svg = _symbol_svg(
+        _SYMBOL_INSIDE_10,
+        '<use href="#inside"/>'
+        + '<use href="#s" x="10" y="10" width="48" height="48"/>',
+    )
+    assert _painted_dash_phases(svg.base_group) == pytest.approx([10, 2.4])
+    assert _painted_dash_phases(svg.cross_references["#s"]) == pytest.approx([2.4])
+
+
+def test_stroke_dashoffset_use_of_symbol_child_in_pattern():
+    defs = (
+        '<symbol id="s" viewBox="0 0 24 24">'
+        + _INSIDE_PATH_10
+        + '<pattern id="symPat" width="20" height="20" '
+        'patternUnits="userSpaceOnUse"><use href="#inside"/></pattern>'
+        '<rect width="24" height="24" fill="url(#symPat)"/></symbol>'
+        '<pattern id="rootPat" width="20" height="20" '
+        'patternUnits="userSpaceOnUse"><use href="#inside"/></pattern>'
+    )
+    body = (
+        '<rect width="100" height="100" fill="url(#rootPat)"/>'
+        '<use href="#s" width="24" height="24"/><use href="#inside"/>'
+    )
+    svg = _symbol_svg(defs, body)
+    assert _painted_dash_phases(svg.pattern_definitions["#rootPat"].group) == (
+        pytest.approx([10])
+    )
+    assert _painted_dash_phases(svg.pattern_definitions["#symPat"].group) == (
+        pytest.approx([2.4])
+    )
+    symbol_use_phases = [
+        phase
+        for phase in _painted_dash_phases(svg.base_group.path_items[-2])
+        if phase is not fpdf.drawing.GraphicsStyle.INHERIT
+    ]
+    assert symbol_use_phases == pytest.approx([2.4])
+    assert _painted_dash_phases(svg.base_group.path_items[-1]) == pytest.approx([10])
+
+
+@pytest.mark.parametrize(
+    "path_attrs, use_attrs",
+    [
+        ('fill="context-fill"', 'fill="red"'),
+        ('fill="none" stroke-width="1em"', 'font-size="16"'),
+        ('fill="none"', 'stroke-width="2"'),
+        ('fill="none"', 'paint-order="stroke"'),
+    ],
+    ids=["context-fill", "em-length", "use-stroke-width", "paint-order"],
+)
+def test_stroke_dashoffset_use_of_symbol_child_rebuilt(path_attrs, use_attrs):
+    symbol = (
+        '<symbol id="s" viewBox="0 0 24 24"><path id="inside" d="M2 12H22" '
+        f'stroke="black" stroke-dasharray="8 6" {path_attrs} '
+        'stroke-dashoffset="10%"/></symbol>'
+    )
+    svg = _symbol_svg(
+        symbol,
+        f'<use href="#inside" {use_attrs}/>'
+        + '<use href="#s" width="24" height="24"/>',
+    )
+    assert _painted_dash_phases(svg.base_group) == pytest.approx([10, 2.4])
+    assert svg.cross_references["#inside"].style.stroke_dash_phase == pytest.approx(2.4)
+
+
+def test_stroke_dashoffset_whole_symbol_rebuilt():
+    symbol = (
+        '<symbol id="s" viewBox="0 0 24 24"><path id="inside" d="M2 12H22" '
+        'fill="context-fill" stroke="black" stroke-dasharray="8 6" '
+        'stroke-dashoffset="10%"/></symbol>'
+    )
+    body = (
+        '<use href="#s" width="24" height="24" fill="red"/>' + '<use href="#inside"/>'
+    )
+    svg = _symbol_svg(symbol, body)
+    assert _painted_dash_phases(svg.base_group) == pytest.approx([2.4, 10])
+
+
+def test_stroke_dashoffset_symbol_child_with_percent_lengths():
+    defs = (
+        '<symbol id="s" viewBox="0 0 24 24"><rect id="r" width="50%" height="50%" '
+        'fill="none" stroke="black" stroke-dasharray="8 6" '
+        'stroke-dashoffset="10%"/></symbol>'
+        '<symbol id="s2" viewBox="0 0 48 48"><use href="#r"/></symbol>'
+    )
+    body = (
+        '<use href="#r"/><use href="#s2" width="48" height="48"/>'
+        '<use href="#s" width="24" height="24"/>'
+    )
+    svg = _symbol_svg(defs, body)
+    assert _painted_dash_phases(svg.base_group) == pytest.approx([10, 4.8, 2.4])
+    assert svg.cross_references["#r"].style.stroke_dash_phase == pytest.approx(2.4)
+    assert _painted_dash_phases(svg.cross_references["#s2"]) == pytest.approx([4.8])
+
+
+def _text_run_dash_phases(group):
+    phases = []
+    if isinstance(group, fpdf.drawing.PaintedPath):
+        for item in group.get_graphics_context().path_items:
+            for run in getattr(item, "text_runs", ()):
+                if run.run_style is not None:
+                    phases.append(run.run_style.stroke_dash_phase)
+        return phases
+    for item in group.path_items:
+        if isinstance(item, (fpdf.drawing.PaintedPath, fpdf.drawing.GraphicsContext)):
+            phases.extend(_text_run_dash_phases(item))
+    return phases
+
+
+def _pdf_dash_operators(svg):
+    pdf = fpdf.FPDF(unit="pt")
+    pdf.add_page(format=(100, 100))
+    pdf.compress = False
+    svg.draw_to_page(pdf)
+    return [
+        float(dash)
+        for dash in re.findall(rb"\[8 6\] ([\d.]+) d", pdf.pages[1].contents)
+    ]
+
+
+def test_stroke_dashoffset_paint_order_symbol_child():
+    # Splitting a path for paint-order copies its style; the copies follow the
+    # dynamic viewport like the path itself, and keep the symbol viewBox when the
+    # whole symbol is copied.
+    symbol = (
+        '<symbol id="s" viewBox="0 0 24 24"><path id="inside" d="M2 12H22" '
+        'fill="red" stroke="black" stroke-dasharray="8 6" '
+        'stroke-dashoffset="10%" paint-order="stroke"/></symbol>'
+    )
+    body = '<use href="#inside"/><use href="#s" width="24" height="24"/>'
+    svg = _symbol_svg(symbol, body)
+    assert _painted_dash_phases(svg.base_group) == pytest.approx([10, 10, 2.4, 2.4])
+    assert _painted_dash_phases(svg.cross_references["#inside"]) == pytest.approx(
+        [2.4, 2.4]
+    )
+    assert _pdf_dash_operators(svg) == pytest.approx([10, 10, 2.4, 2.4])
+
+
+def test_stroke_dashoffset_paint_order_root_path_in_symbol():
+    path = (
+        '<path id="p" d="M2 12H22" fill="red" stroke="black" '
+        'stroke-dasharray="8 6" stroke-dashoffset="10%" paint-order="stroke"/>'
+    )
+    symbol = '<symbol id="s" viewBox="0 0 24 24"><use href="#p"/></symbol>'
+    body = '<use href="#p"/><use href="#s" width="24" height="24"/>'
+    svg = _symbol_svg(path + symbol, body)
+    assert _painted_dash_phases(svg.base_group) == pytest.approx([10, 10, 2.4, 2.4])
+    assert _painted_dash_phases(svg.cross_references["#p"]) == pytest.approx([10, 10])
+    assert _pdf_dash_operators(svg) == pytest.approx([10, 10, 2.4, 2.4])
+
+
+def test_stroke_dashoffset_paint_order_text_in_symbol():
+    symbol = (
+        '<symbol id="s" viewBox="0 0 24 24"><text id="t" x="0" y="10" '
+        'fill="black" stroke="black" stroke-dasharray="8 6" '
+        'stroke-dashoffset="25%" paint-order="stroke">Hi</text></symbol>'
+    )
+    body = '<use href="#t"/><use href="#s" width="24" height="24"/>'
+    svg = _symbol_svg(symbol, body)
+    assert _painted_dash_phases(svg.base_group) == pytest.approx([25, 25, 6, 6])
+    assert _pdf_dash_operators(svg) == pytest.approx([25, 25, 6, 6])
+
+
+def test_stroke_dashoffset_paint_order_tspan_in_symbol():
+    symbol = (
+        '<symbol id="s" viewBox="0 0 24 24"><text id="t" x="0" y="10" '
+        'fill="black" stroke="black" stroke-dasharray="8 6" paint-order="stroke">'
+        '<tspan stroke-dashoffset="25%">Hi</tspan></text></symbol>'
+    )
+    body = '<use href="#t"/><use href="#s" width="24" height="24"/>'
+    svg = _symbol_svg(symbol, body)
+    assert _text_run_dash_phases(svg.base_group) == pytest.approx([25, 25, 6, 6])
+    assert _text_run_dash_phases(svg.cross_references["#s"]) == pytest.approx([6, 6])
+    assert [dash for dash in _pdf_dash_operators(svg) if dash] == pytest.approx(
+        [25, 25, 6, 6]
+    )
+
+
+def test_stroke_dashoffset_paint_order_use_chain():
+    symbol = (
+        '<symbol id="s1" viewBox="0 0 24 24"><path id="inside" d="M2 12H22" '
+        'fill="red" stroke="black" stroke-dasharray="8 6" '
+        'stroke-dashoffset="10%" paint-order="stroke"/></symbol>'
+    )
+    use = '<use id="u" href="#inside" paint-order="stroke"/>'
+    symbol2 = '<symbol id="s2" viewBox="0 0 48 48"><use href="#u"/></symbol>'
+    body = '<use href="#u"/><use href="#s2" width="48" height="48"/>'
+    svg = _symbol_svg(symbol + use + symbol2, body)
+    assert _painted_dash_phases(svg.base_group) == pytest.approx([10, 10, 4.8, 4.8])
+    assert _painted_dash_phases(svg.cross_references["#u"]) == pytest.approx([10, 10])
+    assert _pdf_dash_operators(svg) == pytest.approx([10, 10, 4.8, 4.8])
+
+
+def test_stroke_dashoffset_paint_order_mixed_text_runs_in_symbol():
+    # Runs with different paint orders are painted by separate text copies, whose
+    # run styles are copied too; each copy follows the viewport where it is drawn.
+    symbol = (
+        '<symbol id="s" viewBox="0 0 24 24"><text id="t" x="0" y="10" '
+        'fill="black" stroke="black" stroke-dasharray="8 6" paint-order="stroke">'
+        'a<tspan paint-order="normal" stroke-dashoffset="25%">b</tspan>'
+        "</text></symbol>"
+    )
+    body = '<use href="#t"/><use href="#s" width="24" height="24"/>'
+    svg = _symbol_svg(symbol, body)
+    inherit = fpdf.drawing.GraphicsStyle.INHERIT
+    phases = [
+        phase for phase in _text_run_dash_phases(svg.base_group) if phase is not inherit
+    ]
+    assert phases == pytest.approx([25, 25, 6, 6])
+    definition_phases = [
+        phase
+        for phase in _text_run_dash_phases(svg.cross_references["#t"])
+        if phase is not inherit
+    ]
+    assert definition_phases == pytest.approx([6, 6])
+    assert [dash for dash in _pdf_dash_operators(svg) if dash] == pytest.approx([25, 6])
+
+
+@pytest.mark.parametrize(
+    "symbol_children, pattern_content",
+    [
+        ("", _INSIDE_PATH_10),
+        (_INSIDE_PATH_10, '<use href="#inside"/>'),
+    ],
+    ids=["path", "use"],
+)
+def test_stroke_dashoffset_pattern_in_uninstanced_symbol_uses_root_viewport(
+    symbol_children, pattern_content
+):
+    # An uninstanced <symbol> does not establish a viewport (SVG 2 §8.8, WPT #50448).
+    defs = (
+        f'<symbol id="s" viewBox="0 0 24 24">{symbol_children}'
+        + '<pattern id="pat" width="20" height="20" patternUnits="userSpaceOnUse">'
+        + f"{pattern_content}</pattern></symbol>"
+    )
+    body = '<rect width="100" height="100" fill="url(#pat)"/>'
+    svg = _symbol_svg(defs, body)
+    assert _painted_dash_phases(svg.pattern_definitions["#pat"].group) == (
+        pytest.approx([10])
+    )
+
+
+def test_stroke_dashoffset_pattern_in_nested_uninstanced_symbol_uses_root_viewport():
+    # A <use> inside an uninstanced <symbol> does not instantiate its target either.
+    defs = (
+        '<symbol id="s2" viewBox="0 0 24 24">'
+        + '<pattern id="pat" width="20" height="20" patternUnits="userSpaceOnUse">'
+        + _INSIDE_PATH_10
+        + "</pattern></symbol>"
+        + '<symbol id="s1" viewBox="0 0 48 48"><use href="#s2"/></symbol>'
+    )
+    body = '<rect width="100" height="100" fill="url(#pat)"/>'
+    svg = _symbol_svg(defs, body)
+    assert _painted_dash_phases(svg.pattern_definitions["#pat"].group) == (
+        pytest.approx([10])
+    )
+
+
+def test_stroke_dashoffset_pattern_in_instanced_symbol_keeps_symbol_viewport():
+    # Spec-literal reading: an instantiated <symbol> establishes a viewport, even when
+    # the pattern is referenced before the <use> in document order.
+    defs = (
+        '<symbol id="s" viewBox="0 0 24 24">'
+        + '<pattern id="pat" width="20" height="20" patternUnits="userSpaceOnUse">'
+        + _INSIDE_PATH_10
+        + "</pattern></symbol>"
+    )
+    body = (
+        '<rect width="100" height="100" fill="url(#pat)"/>'
+        + '<use href="#s" width="24" height="24"/>'
+    )
+    svg = _symbol_svg(defs, body)
+    assert _painted_dash_phases(svg.pattern_definitions["#pat"].group) == (
+        pytest.approx([2.4])
+    )
