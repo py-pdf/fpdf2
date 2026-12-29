@@ -372,7 +372,7 @@ def _overrides(earlier: str, later: str) -> bool:
 _FONT_SHORTHAND_RE = re.compile(
     (
         r"\s*(?P<prefix>(?:(?:italic|oblique|normal|small-caps|bold|bolder|lighter|[1-9]00)\s+)*)"
-        r"(?P<size>(?:\d*\.)?\d+(?:px|pt|pc|mm|cm|in|q|em|ex|rem|%)"
+        r"(?P<size>(?:\d*\.)?\d+(?:px|pt|pc|mm|cm|in|q|em|ex|%)"
         r"|xx-small|x-small|small|medium|large|x-large|xx-large|smaller|larger)"
         r"(?:\s*/\s*[\w.%]+)?\s+(?P<family>\S.*?)\s*"
     ),

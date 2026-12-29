@@ -4053,6 +4053,10 @@ def test_svg_font_shorthand():
     ) == draw(
         '<text y="50" style="font-weight: bold; font-size: 20px; font-family: times">a</text>'
     )
+    # rem is not supported, so such a shorthand is ignored instead of failing
+    assert draw('<text y="50" style="font: bold 1rem courier">a</text>') == draw(
+        '<text y="50">a</text>'
+    )
 
 
 def test_svg_clip_rule_of_the_clipped_shape_is_not_used():
