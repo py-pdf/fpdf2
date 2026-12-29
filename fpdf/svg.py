@@ -368,6 +368,41 @@ def _overrides(earlier: str, later: str) -> bool:
     return not (_split_important(earlier)[1] and not _split_important(later)[1])
 
 
+# font: [style || variant || weight] size[/line-height] family
+_FONT_SHORTHAND_RE = re.compile(
+    (
+        r"\s*(?P<prefix>(?:(?:italic|oblique|normal|small-caps|bold|bolder|lighter|[1-9]00)\s+)*)"
+        r"(?P<size>(?:\d*\.)?\d+(?:px|pt|pc|mm|cm|in|q|em|ex|%)"
+        r"|xx-small|x-small|small|medium|large|x-large|xx-large|smaller|larger)"
+        r"(?:\s*/\s*[\w.%]+)?\s+(?P<family>\S.*?)\s*"
+    ),
+    re.IGNORECASE,
+)
+
+
+def _expand_font_shorthand(value: str) -> dict[str, str]:
+    """
+    The longhand properties set by a CSS font shorthand. A value that is not
+    understood, such as "inherit", is kept as it is, so it sets none of them.
+    """
+    shorthand, important = _split_important(value)
+    match = _FONT_SHORTHAND_RE.fullmatch(shorthand)
+    if match is None:
+        return {"font": value}
+    words = match["prefix"].lower().split()
+    declarations = {
+        "font-style": next((w for w in words if w in ("italic", "oblique")), "normal"),
+        "font-weight": next(
+            (w for w in words if w.startswith("bold") or w.isdigit()), "normal"
+        ),
+        "font-size": match["size"],
+        "font-family": match["family"],
+    }
+    if important:
+        return {key: f"{val} !important" for key, val in declarations.items()}
+    return declarations
+
+
 _CLIP_RULE_VALUES = ("nonzero", "evenodd", "inherit", "initial", "unset", "revert")
 
 
@@ -379,7 +414,10 @@ def _parse_css_declarations(style: str) -> dict[str, str]:
     """
     declarations: dict[str, str] = {}
     for declaration in style.split(";"):
-        for key, value in html.parse_css_style(declaration).items():
+        parsed = html.parse_css_style(declaration)
+        if "font" in parsed:
+            parsed = _expand_font_shorthand(parsed["font"])
+        for key, value in parsed.items():
             if _is_invalid_declaration(key, value):
                 continue
             if key not in declarations or _overrides(declarations[key], value):
@@ -752,6 +790,19 @@ def _split_top_level_commas(value: str) -> list[str]:
             start = index + 1
     parts.append(value[start:])
     return parts
+
+
+def _resolve_percentages(value: str, viewport: tuple[float, float]) -> str:
+    """
+    Replace the percentages of a list of lengths, as a stroke-dasharray, with that
+    share of the normalized diagonal of the viewport, as SVG defines them.
+    """
+    length = _em_length(viewport=viewport)
+    return " ".join(
+        str(length(item)) if item.endswith("%") else item
+        for item in NUMBER_SPLIT.split(value.strip())
+        if item
+    )
 
 
 @force_nodocument
@@ -1179,6 +1230,13 @@ def apply_styles(
                     if font_size is None:
                         continue
                     attr_value = f"{_em_length(font_size)(attr_value.strip())}pt"
+            if (
+                attr_name in ("stroke-width", "stroke-dasharray")
+                and computed_style is None
+                and isinstance(attr_value, str)
+                and "%" in attr_value
+            ):
+                continue  # it needs the viewport: see SVGObject._style_map_for()
             if attr_value is not None:
                 setattr(stylable.style, *converter(attr_value))
 
@@ -3188,6 +3246,12 @@ class SVGObject:
             style_map.pop("visibility")
         if substitute_vars:
             self._substitute_css_vars(tag, style_map)
+        viewport = getattr(self, "pattern_viewport", None)
+        if viewport is not None:
+            for name in ("stroke-width", "stroke-dasharray"):
+                length_list = style_map.get(name, tag.attrib.get(name))
+                if isinstance(length_list, str) and "%" in length_list:
+                    style_map[name] = _resolve_percentages(length_list, viewport)
         if resolve_context and self._context_paints:
             context = self._context_paints[-1][1]
             for attr, keywords in _CONTEXT_PAINT_KEYWORDS.items():
@@ -4377,8 +4441,14 @@ class SVGObject:
         if "x" in xref.attrib or "y" in xref.attrib:
             # Quoting the SVG spec - 5.6.2. Layout of re-used graphics:
             # > The x and y properties define an additional transformation translate(x,y)
-            x = resolve_length(xref.attrib.get("x", "0"))
-            y = resolve_length(xref.attrib.get("y", "0"))
+            # percentages are of the viewport, and em and ex of the font size of
+            # the <use>, as for shapes
+            length = _em_length(
+                self._shape_font_size(style_map, inherited_style),
+                self.pattern_viewport,
+            )
+            x = length(xref.attrib.get("x", "0"), 0)
+            y = length(xref.attrib.get("y", "0"), 1)
             placement_transform = Transform.translation(x=x, y=y)
         # Note that we currently do not support "width" & "height" with % in <use>
         symbol_info = self.symbol_info.get(ref)
@@ -5231,13 +5301,28 @@ class SVGObject:
     def build_clip_path_tag(self, clip_path: "Element") -> None:
         """Produce the lookup for a <clipPath> tag, whose children make the clipping path."""
         clip_id = clip_path.attrib.get("id")
+        tfstr = self._style_map_for(clip_path).get(
+            "transform", clip_path.attrib.get("transform")
+        )
+        transform = convert_transforms(tfstr) if tfstr else None
         for child in clip_path:
-            self.build_clipping_path(child, clip_id)
+            self.build_clipping_path(child, clip_id, transform)
 
     @force_nodocument
-    def build_clipping_path(self, shape: "Element", clip_id: Optional[str]) -> None:
+    def build_clipping_path(
+        self,
+        shape: "Element",
+        clip_id: Optional[str],
+        clip_path_transform: Optional[Transform] = None,
+    ) -> None:
         clipping_path_shape = self._clipping_path_shape(shape)
         if clipping_path_shape is not None:
+            if clip_path_transform is not None:
+                # the transform of the <clipPath> applies after the one of its child
+                transform = clip_path_transform
+                if clipping_path_shape.transform:
+                    transform = clipping_path_shape.transform @ transform
+                clipping_path_shape.transform = transform
             self.update_xref(clip_id, clipping_path_shape)
 
     def _clipping_path_shape(
@@ -5390,15 +5475,27 @@ class SVGObject:
             raise ValueError("<image> is missing a href attribute")
         # "auto", the initial value in SVG 2, is like a missing size, here 0: the
         # size of the image itself, or the one keeping its ratio with the other side
+        # percentages are of the viewport, as for shapes
+        length = _em_length(viewport=self.pattern_viewport)
+        sizes = [
+            image.attrib.get(name, "auto").strip().lower()
+            for name in ("width", "height")
+        ]
         width, height = (
-            resolve_length("0" if value.strip().lower() == "auto" else value)
-            for value in (
-                image.attrib.get("width", "0"),
-                image.attrib.get("height", "0"),
-            )
+            0 if size == "auto" else length(size, axis)
+            for axis, size in enumerate(sizes)
         )
+        # unlike "auto", a size of zero disables rendering, as for a <rect>
+        if any(
+            size != "auto" and resolved == 0
+            for size, resolved in zip(sizes, (width, height))
+        ):
+            empty = GraphicsContext()
+            self.update_xref(image.attrib.get("id"), empty)
+            return empty
 
         keep_aspect_ratio = True
+        alignment = "xMidYMid"
         preserve_aspect_ratio = image.attrib.get("preserveAspectRatio")
         if preserve_aspect_ratio is not None:
             parts = preserve_aspect_ratio.strip().split()
@@ -5409,13 +5506,14 @@ class SVGObject:
             )
             if align == "none":
                 keep_aspect_ratio = False
-            elif align.startswith("x") and (
+            elif re.fullmatch(r"x(Min|Mid|Max)Y(Min|Mid|Max)", align) and (
                 "meet" in parts or "slice" in parts or len(parts) <= 2
             ):
                 keep_aspect_ratio = True
-                if align != "xMidYMid" or "slice" in parts:
+                alignment = align
+                if "slice" in parts:
                     LOGGER.warning(
-                        'Ignoring preserveAspectRatio alignment/slice mode "%s" on <image> (only "xMidYMid meet" and "none" are supported)',
+                        'Ignoring preserveAspectRatio slice mode "%s" on <image> (only "meet" and "none" are supported)',
                         preserve_aspect_ratio,
                     )
             else:
@@ -5427,12 +5525,13 @@ class SVGObject:
         # Note: at this moment, self.image_cache is not set yet:
         svg_image = SVGImage(
             href=href,
-            x=resolve_length(image.attrib.get("x", "0")),
-            y=resolve_length(image.attrib.get("y", "0")),
+            x=length(image.attrib.get("x", "0"), 0),
+            y=length(image.attrib.get("y", "0"), 1),
             width=width,
             height=height,
             svg_obj=self,
             keep_aspect_ratio=keep_aspect_ratio,
+            alignment=alignment,
         )
 
         style_map = self._style_map_for(image)
@@ -5753,6 +5852,7 @@ class SVGImage(NamedTuple):
     height: float
     svg_obj: SVGObject
     keep_aspect_ratio: bool = True
+    alignment: str = "xMidYMid"
 
     @property
     def is_image_mask(self) -> bool:
@@ -5769,6 +5869,7 @@ class SVGImage(NamedTuple):
             height=self.height,
             svg_obj=self.svg_obj,
             keep_aspect_ratio=self.keep_aspect_ratio,
+            alignment=self.alignment,
         )
 
     # pylint: disable=unused-argument
@@ -5802,10 +5903,27 @@ class SVGImage(NamedTuple):
             )
             return "", last_item, initial_point
         w, h = info.size_in_document_units(self.width, self.height)
+        x, y = self.x, self.y
+        if self.keep_aspect_ratio and self.alignment != "xMidYMid":
+            # fit the image here: stream_content_for_raster_image() would centre it
+            img_w, img_h = info.size_in_document_units(0, 0)
+            ratio = min(w / img_w, h / img_h)
+            fitted_w, fitted_h = img_w * ratio, img_h * ratio
+            x += (w - fitted_w) * (
+                0
+                if "xMin" in self.alignment
+                else 1 if "xMax" in self.alignment else 0.5
+            )
+            y += (h - fitted_h) * (
+                0
+                if "YMin" in self.alignment
+                else 1 if "YMax" in self.alignment else 0.5
+            )
+            w, h = fitted_w, fitted_h
         stream_content = stream_content_for_raster_image(
             info=info,
-            x=self.x,
-            y=self.y,
+            x=x,
+            y=y,
             w=w,
             h=h,
             keep_aspect_ratio=self.keep_aspect_ratio,
