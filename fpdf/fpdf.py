@@ -341,8 +341,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
     )
     MARKDOWN_ESCAPE_CHARACTER = "\\"
     MARKDOWN_LINK_REGEX = re.compile(
-        # the destination may contain balanced parentheses, as in Wikipedia URLs
-        r"^\[([^][]+)\]\(((?:[^()]|\([^()]*\))+)\)(.*)$",
+        # the text may contain balanced brackets, as in "[see [1]]", and
+        # the destination balanced parentheses, as in Wikipedia URLs
+        r"^\[((?:[^][]|\[[^][]*\])+)\]\(((?:[^()]|\([^()]*\))+)\)(.*)$",
         re.DOTALL,
     )
     MARKDOWN_LINK_COLOR = None
