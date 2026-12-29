@@ -238,6 +238,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * [`FlexTemplate`](https://py-pdf.github.io/fpdf2/fpdf/template.html#fpdf.template.FlexTemplate) now renders numeric values of text elements: `0` is no longer left blank and other numbers no longer raise `AttributeError`
 * [`FPDF.text_columns()`](https://py-pdf.github.io/fpdf2/TextColumns.html) now accepts `gutter=0`: it was silently replaced by the default of 10
 * `FPDF.write_html()` no longer drops the text at the end of the HTML when it has an `&` in its last word, as in `write_html("I love R&D")`, which wrote nothing at all
+* `FPDF.start_section()`: the bookmark of a section whose title does not fit on the page now opens the next page, where the title is, instead of the bottom of the previous one, and this new page keeps the orientation and format of the previous one
 ### Changed
 * `TableOfContents` renders about three times faster: the dots between a title and its page number are no longer added and measured one by one. It also no longer hangs with a font whose dot has no width - thanks to @ItsLimitlezz
 * `FPDF.multi_cell()`, `FPDF.write()`, `FPDF.write_html()` and text regions lay out text faster (about twice as fast for plain paragraphs): line breaking no longer measures the whole current line again for every character it adds, unless text shaping is enabled - thanks to @felipe1fan

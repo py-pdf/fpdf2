@@ -7465,7 +7465,6 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             raise ValueError(
                 f"Incoherent hierarchy: cannot start a level {level} section after a level {self._outline[-1].level} one"
             )
-        dest = DestinationXYZ(self.page, top=self.h_pt - self.y * self.k)
         outline_struct_elem = None
         text_style = self.section_title_styles.get(level)
         if text_style is not None:
@@ -7502,7 +7501,10 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 )
             if page_break_triggered:
                 # If so, we trigger a page break manually beforehand:
-                self.add_page()
+                self.add_page(same=True)
+        # The destination must be computed after this potential page break:
+        dest = DestinationXYZ(self.page, top=self.h_pt - self.y * self.k)
+        if text_style is not None:
             with self._marked_sequence(title=name) as struct_elem:
                 outline_struct_elem = struct_elem
                 with self.use_text_style(text_style):
