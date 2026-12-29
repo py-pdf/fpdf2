@@ -1,4 +1,5 @@
 # pylint: disable=no-self-use, protected-access
+import io
 from io import BytesIO
 from pathlib import Path
 import re
@@ -13,6 +14,7 @@ import pytest
 
 
 from . import parameters
+from fpdf import FPDF
 
 HERE = Path(__file__).resolve().parent
 GENERATED_PDF_DIR = HERE / "generated_pdf"
@@ -4411,6 +4413,44 @@ def test_svg_stroke_width_of_a_tspan_is_the_one_of_its_text():
     # the width of the group is only its own; the text and its tspan have 3, not 6
     assert widths.count(b"6") == 1
     assert widths.count(b"3") == 2
+
+
+def test_svg_transform_origin():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert draw(
+        '<rect x="10" y="10" width="40" height="40" transform="rotate(45)"'
+        ' transform-origin="30 30"/>'
+    ) == draw(
+        '<rect x="10" y="10" width="40" height="40" transform="translate(30 30)'
+        ' rotate(45) translate(-30 -30)"/>'
+    )
+    assert draw(
+        '<rect x="10" y="10" width="40" height="40" transform="scale(0.5)"'
+        ' transform-origin="center"/>'
+    ) == draw(
+        '<rect x="10" y="10" width="40" height="40" transform="translate(100 50)'
+        ' scale(0.5) translate(-100 -50)"/>'
+    )
+    assert draw(
+        '<rect x="10" y="10" width="40" height="40" style="transform: rotate(90deg);'
+        ' transform-origin: 25% top"/>'
+    ) == draw(
+        '<rect x="10" y="10" width="40" height="40" transform="translate(50 0) rotate(90)'
+        ' translate(-50 0)"/>'
+    )
+    assert draw(
+        '<g transform="rotate(10)" transform-origin="40 40"><rect x="10" y="10"'
+        ' width="40" height="40" transform="scale(2)"/></g>'
+    ) == draw(
+        '<g transform="translate(40 40) rotate(10) translate(-40 -40)"><rect x="10"'
+        ' y="10" width="40" height="40" transform="scale(2)"/></g>'
+    )
 
 
 def test_svg_stroke_width_of_the_svg_element():

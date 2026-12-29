@@ -1199,7 +1199,50 @@ def apply_styles(
     # in SVG 2 transform is also a CSS property, which wins over the attribute
     tfstr = declared("transform")
     if tfstr:
-        stylable.transform = convert_transforms(tfstr)
+        transform = convert_transforms(tfstr)
+        origin = _transform_origin(declared("transform-origin"))
+        if origin:
+            x, y = origin
+            transform = (
+                Transform.translation(-x, -y) @ transform @ Transform.translation(x, y)
+            )
+        stylable.transform = transform
+
+
+def _transform_origin(
+    value: Optional[str], viewport: Optional[tuple[float, float]] = None
+) -> Optional[tuple[float, float]]:
+    """
+    The point that the transform-origin property gives, in user units, or None if it
+    cannot be read. Keywords and percentages need the viewport: as the transform-box
+    of SVG elements is view-box by default, they are relative to it.
+    """
+    words = (value or "").lower().split()[:2]
+    if not words:
+        return None
+    if len(words) == 1:
+        words = (
+            ["center", words[0]]
+            if words[0] in ("top", "bottom")
+            else [words[0], "center"]
+        )
+    elif words[0] in ("top", "bottom") or words[1] in ("left", "right"):
+        words.reverse()
+    keywords = {
+        "left": "0",
+        "top": "0",
+        "center": "50%",
+        "right": "100%",
+        "bottom": "100%",
+    }
+    length = _em_length(viewport=viewport)
+    try:
+        x, y = (
+            length(keywords.get(word, word), axis) for axis, word in enumerate(words)
+        )
+    except ValueError:
+        return None
+    return x, y
 
 
 @force_nodocument
@@ -3195,6 +3238,12 @@ class SVGObject:
                 source = keywords.get(str(paint).strip().lower())
                 if source is not None and context[source] is not None:
                     style_map[attr] = context[source]
+        origin = _transform_origin(
+            style_map.get("transform-origin", tag.attrib.get("transform-origin")),
+            getattr(self, "pattern_viewport", None),
+        )
+        if origin:
+            style_map["transform-origin"] = f"{origin[0]} {origin[1]}"
         declared_order = style_map.get("paint-order")
         if isinstance(declared_order, str) and not _is_valid_paint_order(
             declared_order
