@@ -1374,7 +1374,13 @@ class HTML2FPDF(HTMLParser):
                 font_size_str = attrs_dict.get("size") or ""
                 try:
                     font_size = float(font_size_str)
-                    if math.isfinite(font_size) and font_size >= 0:
+                    # "+2" is a step relative to the current size, not a size in
+                    # points: relative sizes are not supported, so it is ignored
+                    if (
+                        math.isfinite(font_size)
+                        and font_size >= 0
+                        and not font_size_str.strip().startswith("+")
+                    ):
                         self.font_size_pt = font_size
                 except ValueError:
                     pass
