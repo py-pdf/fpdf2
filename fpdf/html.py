@@ -1041,6 +1041,16 @@ class HTML2FPDF(HTMLParser):
                 self.pdf.links[link].top = self.pdf.pages[1].dimensions()[1]
                 self.href = link
             else:
+                name = self.href[1:]
+                if (
+                    self.href.startswith("#")
+                    and name.lower() == "top"
+                    and name not in self.pdf.named_destinations
+                ):
+                    # Like browsers, "#top" is the top of the document, unless an
+                    # element has this id: its anchor then moves the destination
+                    link = self.pdf.add_link(page=1, name=name)
+                    self.pdf.links[link].top = self.pdf.pages[1].dimensions()[1]
                 try:
                     page = int(self.href)
                     self.href = self.pdf.add_link(page=page)
