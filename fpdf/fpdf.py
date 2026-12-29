@@ -2132,9 +2132,10 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             DeprecationWarning,
             stacklevel=get_stack_level(),
         )
+        previous_pattern = self.dash_pattern
         self.set_dash_pattern(dash_length, space_length)
         self.line(x1, y1, x2, y2)
-        self.set_dash_pattern()
+        self.set_dash_pattern(**previous_pattern)
 
     @check_page
     def rect(
