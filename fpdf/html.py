@@ -1573,6 +1573,9 @@ class HTML2FPDF(HTMLParser):
             x: float | Align = self.pdf.get_x()
             if self.align:
                 x = self.align
+            width_str = (attrs_dict.get("width") or "").strip()
+            if width_str.endswith("%"):  # as for <hr> and <table>
+                width = self.pdf.epw * _parse_html_percentage(width_str) / 100
             info = self.pdf.image(
                 self.image_map(attrs_dict["src"] or ""),
                 x=x,

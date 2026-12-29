@@ -2139,6 +2139,15 @@ def test_html_img_and_hr_dimension_units(html_snippet):
     assert len(pdf.pages) == 1
 
 
+@pytest.mark.parametrize("width, ratio", [("50%", 0.5), (" 100% ", 1)])
+def test_html_img_percentage_width(width, ratio):
+    pdf = render_html(
+        f'<img src="{HERE / "../image/png_images/c636287a4d7cb1a36362f7f236564cef.png"}" width="{width}">'
+    )
+    # the image is square, so its height is its width
+    assert pdf.y - pdf.t_margin == pytest.approx(pdf.epw * ratio)
+
+
 def render_html(html):
     pdf = FPDF()
     pdf.add_page()
