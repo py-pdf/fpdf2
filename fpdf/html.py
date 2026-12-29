@@ -1561,7 +1561,11 @@ class HTML2FPDF(HTMLParser):
                     )
                 if self.align:
                     LOGGER.warning("Ignoring unsupported <img> alignment")
-                self.table_row.cell(img=attrs_dict["src"], img_fill_width=True)
+                self.table_row.cell(
+                    img=attrs_dict["src"],
+                    img_fill_width=True,
+                    link=self.href or None,
+                )
                 assert self.td_th is not None
                 self.td_th["inserted"] = True
                 self._take_table_anchors()

@@ -1001,3 +1001,17 @@ def test_html_table_thead_without_end_tag(next_section, tmp_path):
     expected.add_page()
     expected.write_html(html.format("</thead>"))
     assert_pdf_equal(pdf, expected, tmp_path)
+
+
+def test_html_table_with_linked_img():
+    pdf = FPDF()
+    pdf.set_font("helvetica")
+    pdf.add_page()
+    url = "https://py-pdf.github.io/fpdf2/"
+    img = HERE.parent / "image/png_images/c636287a4d7cb1a36362f7f236564cef.png"
+    pdf.write_html(
+        f'<table><tr><td><a href="{url}"><img src="{img}"></a></td>'
+        f'<td><img src="{img}"></td></tr></table>'
+    )
+    annots = PdfReader(BytesIO(pdf.output())).pages[0]["/Annots"]
+    assert [annot.get_object()["/A"]["/URI"] for annot in annots] == [url]
