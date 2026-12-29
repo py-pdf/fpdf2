@@ -498,11 +498,11 @@ class ParagraphCollectorMixin(ABC):
     def write(
         self,
         text: str,
-        link: Optional[str | int] = None,  # pylint: disable=unused-argument
+        link: Optional[str | int] = None,
     ) -> None:
         self._check_paragraph()
         if isinstance(self._paragraphs[-1], Paragraph):
-            self._paragraphs[-1].write(text)
+            self._paragraphs[-1].write(text, link)
 
     def ln(self, h: Optional[float] = None) -> None:
         self._check_paragraph()

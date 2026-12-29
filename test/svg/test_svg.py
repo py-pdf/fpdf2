@@ -2409,7 +2409,6 @@ class TestSVGObject:
             ("#m .a.b { fill: red }", None),
             # a rule with a selector that is not supported is ignored
             ("rect:first-child { fill: red }", None),
-            ("rect[x] { fill: red }", None),
             ("g + rect { fill: red }", None),
             ("> rect { fill: red }", None),
             ("rect > { fill: red }", None),
@@ -2442,6 +2441,115 @@ class TestSVGObject:
         assert rect.style.fill_color == (expected or fpdf.drawing.GraphicsStyle.INHERIT)
 
     @pytest.mark.parametrize(
+        "selector, attributes, matches",
+        [
+            ("[data-x]", 'data-x=""', True),
+            ("[data-x]", "", False),
+            ("[data-x=abc]", 'data-x="abc"', True),
+            ("[data-x=abc]", 'data-x="ABC"', False),
+            ("[data-x=abc]", "", False),
+            ('[data-x=""]', 'data-x=""', True),
+            ('[data-x=""]', "", False),
+            ("[ data-x = 'two words' ]", 'data-x="two words"', True),
+            ("[data-x~=abc]", 'data-x="def&#9;abc&#10;ghi"', True),
+            ("[data-x~=abc]", 'data-x="def xabc"', False),
+            ("[data-x~=abc]", 'data-x="def&#160;abc"', False),
+            ('[data-x~=""]', 'data-x=""', False),
+            ('[data-x~="two words"]', 'data-x="two words"', False),
+            ("[data-x|=en]", 'data-x="en"', True),
+            ("[data-x|=en]", 'data-x="en-US"', True),
+            ("[data-x|=en]", 'data-x="english"', False),
+            ("[data-x^=ab]", 'data-x="abc"', True),
+            ("[data-x^=ab]", 'data-x="zabc"', False),
+            ('[data-x^=""]', 'data-x="abc"', False),
+            ("[data-x$=bc]", 'data-x="abc"', True),
+            ("[data-x$=bc]", 'data-x="abcd"', False),
+            ('[data-x$=""]', 'data-x="abc"', False),
+            ("[data-x*=bc]", 'data-x="abcd"', True),
+            ("[data-x*=bc]", 'data-x="acbd"', False),
+            ('[data-x*=""]', 'data-x="abc"', False),
+            ('[data-x="abc" i]', 'data-x="ABC"', True),
+            ('[data-x="abc"i]', 'data-x="ABC"', True),
+            ("[data-x=abci]", 'data-x="ABC"', False),
+            ("[data-x ^= ab I ]", 'data-x="ABC"', True),
+            ('[data-x="Éa" i]', 'data-x="ÉA"', True),
+            ('[data-x="éa" i]', 'data-x="ÉA"', False),
+            ("[data-x=abc s]", 'data-x="abc"', True),
+            ("[data-x=abc S]", 'data-x="ABC"', False),
+            ("[data-X=abc i]", 'data-x="abc"', False),
+            ("[href]", 'href="#r"', True),
+            ("[href]", 'xlink:href="#r"', False),
+            ('[data-x="a > ],.# b"]', 'data-x="a > ],.# b"', True),
+            ('[data-x="a > ],.# b"], .a', "", True),
+            ('rect.a[data-x="1"]#r', 'data-x="1"', True),
+            ("[class][id]", "", True),
+            ("[class][data-x]", "", False),
+            ("svg[id=m] [class=node] > rect[data-x]", 'data-x=""', True),
+            ("svg[id=m] > rect[data-x]", 'data-x=""', False),
+            ("[=x]", 'data-x="x"', False),
+            ("[data-x=]", 'data-x=""', False),
+            ("[data-x=1]", 'data-x="1"', False),
+            ('[data-x="b" x]', 'data-x="b"', False),
+            ("[data-x=b x]", 'data-x="b"', False),
+            ("[xlink|href]", 'xlink:href="#r"', False),
+            ("[data-x]:first-child", 'data-x="abc"', False),
+            (r'[data-x="a\bc"]', 'data-x="abc"', False),
+            (r'[data-x="a\"bc"], .a', "", True),
+            (".a:hover", "", True),
+            # the commas of a selector that is not supported do not split it
+            ("rect:not([id], [class], [x])", "", False),
+            ("rect:not(.b, .a, .c)", "", False),
+            # selectors with many attribute selectors are ignored, to stay fast
+            ("[data-x]" * 32, 'data-x=""', True),
+            ("[data-x]" * 33, 'data-x=""', False),
+        ],
+    )
+    def test_svg_css_attribute_selectors(self, selector, attributes, matches):
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" '
+            'xmlns:xlink="http://www.w3.org/1999/xlink" id="m">'
+            f"<style>{selector} {{ fill: red }}</style>"
+            f'<g class="node"><rect id="r" class="a" {attributes} '
+            'width="10" height="10"/></g></svg>'
+        )
+        rect = svg.base_group.path_items[0].path_items[0]
+        expected = (
+            fpdf.drawing.color_from_hex_string("#f00")
+            if matches
+            else fpdf.drawing.GraphicsStyle.INHERIT
+        )
+        assert rect.style.fill_color == expected
+
+    @pytest.mark.parametrize(
+        "css, fill",
+        [
+            ('[data-x=".#."] { fill: red } .a { fill: blue }', "#00f"),
+            ('.a { fill: blue } [data-x=".#."] { fill: red }', "#f00"),
+            ('#r { fill: red } [data-x=".#."][id] { fill: blue }', "#f00"),
+            ("[data-x][id] { fill: red } .a { fill: blue }", "#f00"),
+            (".a.a { fill: red } rect[data-x] { fill: blue }", "#f00"),
+        ],
+    )
+    def test_svg_css_attribute_selector_specificity(self, css, fill):
+        svg = fpdf.svg.SVGObject(
+            f'<svg xmlns="http://www.w3.org/2000/svg"><style>{css}</style>'
+            '<rect id="r" class="a" data-x=".#." width="10" height="10"/></svg>'
+        )
+        rect = svg.base_group.path_items[0]
+        assert rect.style.fill_color == fpdf.drawing.color_from_hex_string(fill)
+
+    def test_svg_css_attribute_selectors_linear_time(self):
+        value = "],.# > [" * 20_000
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg"><style>'
+            f'[data-x="{value}"] {{ fill: red }}'
+            f'[data-x="{value}"{" " * 20_000}x] {{ fill: blue }}'
+            f'</style><rect data-x="{value}" width="10" height="10"/></svg>'
+        )
+        rect = svg.base_group.path_items[0]
+        assert rect.style.fill_color == fpdf.drawing.color_from_hex_string("#f00")
+
+    @pytest.mark.parametrize(
         "css, pattern, lime",
         [
             # the contents of a <pattern> have the ancestors of the pattern too
@@ -2471,14 +2579,25 @@ class TestSVGObject:
         tile = b"".join(zlib.decompress(stream) for stream in streams)
         assert (b"0 1 0 rg" in tile) == lime
 
-    def test_svg_css_selectors_with_ancestors_in_a_pattern_with_href(self):
+    @pytest.mark.parametrize(
+        "selector, lime",
+        [
+            ("pattern rect", True),
+            ("pattern[id=p] rect", True),
+            # the attributes that a pattern takes from the template are not its own
+            ("pattern[width] rect", False),
+        ],
+    )
+    def test_svg_css_selectors_with_ancestors_in_a_pattern_with_href(
+        self, selector, lime
+    ):
         # the contents of a pattern that refers to another are those of the template
         pdf = fpdf.FPDF()
         pdf.add_page()
         fpdf.svg.SVGObject(
             '<svg xmlns="http://www.w3.org/2000/svg" '
             'xmlns:xlink="http://www.w3.org/1999/xlink" width="10" height="10">'
-            "<style>pattern rect { fill: lime }</style>"
+            f"<style>{selector} {{ fill: lime }}</style>"
             '<pattern id="t" width="10" height="10" patternUnits="userSpaceOnUse">'
             '<rect width="5" height="5"/></pattern>'
             '<pattern id="p" xlink:href="#t"/>'
@@ -2487,7 +2606,8 @@ class TestSVGObject:
         streams = re.findall(
             rb"/FlateDecode.*?stream\r?\n(.*?)\r?\nendstream", bytes(pdf.output()), re.S
         )
-        assert b"0 1 0 rg" in b"".join(zlib.decompress(stream) for stream in streams)
+        content = b"".join(zlib.decompress(stream) for stream in streams)
+        assert (b"0 1 0 rg" in content) == lime
 
     def test_svg_css_descendant_selectors_linear_time(self):
         # what is known of each element is kept, so a long selector over deeply
@@ -3731,6 +3851,49 @@ def test_svg_image_preserve_aspect_ratio(
     assert expected_chunk in content
 
 
+def test_svg_use_percentage_position():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert draw(
+        '<defs><rect id="r" width="20" height="20"/></defs><use href="#r" x="25%" y="50%"/>'
+    ) == draw(
+        '<defs><rect id="r" width="20" height="20"/></defs><use href="#r" x="50" y="50"/>'
+    )
+
+
+@pytest.mark.parametrize(
+    "use, expected",
+    [
+        ('<g font-size="24pt"><use href="#r" x="1em" y="1ex"/></g>', ("24", "12")),
+        ('<use href="#r" x="1em" y="1ex" font-size="24pt"/>', ("24", "12")),
+        (
+            '<g font-size="12pt"><use href="#r" x="1em" y="1ex" font-size="2em"/></g>',
+            ("24", "12"),
+        ),
+        ('<use href="#r" x="1em" y="1ex"/>', ("12", "6")),
+    ],
+)
+def test_svg_use_font_relative_position(use, expected):
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">'
+            f'<defs><rect id="r" width="20" height="20"/></defs>{body}</svg>'
+        )
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    x, y = expected
+    transforms = re.findall(rb"1 0 0 1 (\S+) (\S+) cm", draw(use))
+    assert transforms[-1] == (x.encode(), y.encode())
+
+
 @pytest.mark.parametrize(
     "unit, scale",
     [("", 1.0), ("px", 0.75), ("pt", 1.0), ("mm", 72 / 25.4)],
@@ -3812,10 +3975,8 @@ def test_svg_image_opacity_and_style(style_attr, caplog):
 @pytest.mark.parametrize(
     "aspect_ratio_attr",
     [
-        'preserveAspectRatio="xMinYMin meet"',
         'preserveAspectRatio="xMidYMid slice"',
         'preserveAspectRatio="xMinYMin slice"',
-        'preserveAspectRatio="defer xMinYMin meet"',
     ],
 )
 def test_svg_image_preserve_aspect_ratio_unsupported_mode_warning(
@@ -3830,7 +3991,7 @@ def test_svg_image_preserve_aspect_ratio_unsupported_mode_warning(
     )
     with caplog.at_level("WARNING"):
         pdf.image(BytesIO(svg.encode()))
-    assert "alignment/slice mode" in caplog.text
+    assert "slice mode" in caplog.text
     content = pdf.pages[1].contents.decode("latin1")
     assert "50.00 0 0 -50.00" in content
 
@@ -3861,6 +4022,49 @@ def test_svg_image_ignores_fill_and_stroke_opacity(attributes):
         and b"/ca 0.0" not in pdf_bytes
         and b"/ca 0 " not in pdf_bytes
     )
+
+
+def test_svg_image_aspect_ratio_alignment():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert draw(
+        '<image href="'
+        + TINY_PNG_DATA_URI
+        + '" width="100" height="50" preserveAspectRatio="xMinYMin"/>'
+    ) == draw('<image href="' + TINY_PNG_DATA_URI + '" width="50" height="50"/>')
+    assert draw(
+        '<image href="'
+        + TINY_PNG_DATA_URI
+        + '" width="100" height="50" preserveAspectRatio="xMaxYMid meet"/>'
+    ) == draw('<image href="' + TINY_PNG_DATA_URI + '" x="50" width="50" height="50"/>')
+    assert draw(
+        '<image href="'
+        + TINY_PNG_DATA_URI
+        + '" width="50" height="100" preserveAspectRatio="xMidYMax"/>'
+    ) == draw('<image href="' + TINY_PNG_DATA_URI + '" y="50" width="50" height="50"/>')
+
+
+@pytest.mark.parametrize("value", ["xMaxYTypo meet", "xMaxYMinn", "xmaxymin", "xMax"])
+def test_svg_image_invalid_aspect_ratio_alignment(value, caplog):
+    def draw(attribute):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">'
+            f'<image href="{TINY_PNG_DATA_URI}" width="100" height="50" {attribute}/>'
+            "</svg>"
+        )
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    centred = draw("")
+    assert draw(f'preserveAspectRatio="{value}"') == centred
+    assert "is currently not supported" in caplog.text
 
 
 @pytest.mark.parametrize(
@@ -4087,6 +4291,41 @@ def test_svg_clip_rule_inherited(svg_attrs, clip_attrs, shape_attrs, rule):
     ).draw_to_page(pdf)
     output = bytes(pdf.output()).decode("latin-1")
     assert re.search(rf" {re.escape(rule)} n 0 0 m 0 0 100 100 re f", output)
+
+
+def test_svg_font_shorthand():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert draw(
+        '<text x="10" y="50" style="font: italic bold 30px/1.2 courier">Hello</text>'
+    ) == draw(
+        '<text x="10" y="50" style="font-style: italic; font-weight: bold; font-size:'
+        ' 30px; font-family: courier">Hello</text>'
+    )
+    assert draw(
+        '<text x="10" y="50" style="font: 24px sans-serif">Hello</text>'
+    ) == draw(
+        '<text x="10" y="50" style="font-size: 24px; font-family: sans-serif">Hello</text>'
+    )
+    assert draw(
+        '<text x="10" y="50" style="font-size: 40px; font: 12px courier">Hello</text>'
+    ) == draw(
+        '<text x="10" y="50" style="font-size: 12px; font-family: courier">Hello</text>'
+    )
+    assert draw(
+        '<style>text { font: bold 20px times }</style><text y="50">a</text>'
+    ) == draw(
+        '<text y="50" style="font-weight: bold; font-size: 20px; font-family: times">a</text>'
+    )
+    # rem is not supported, so such a shorthand is ignored instead of failing
+    assert draw('<text y="50" style="font: bold 1rem courier">a</text>') == draw(
+        '<text y="50">a</text>'
+    )
 
 
 def test_svg_clip_rule_of_the_clipped_shape_is_not_used():
@@ -4601,6 +4840,33 @@ def test_svg_opacity_inherit(attributes):
     # the rect in the group keeps the opacity of the group, the other has none
     assert pdf_bytes.count(b"/ca 0.5") == 1
     assert pdf_bytes.count(b"/CA 0.5") == 1
+
+
+def test_svg_stroke_percentages():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert draw(
+        '<line x1="0" y1="50" x2="200" y2="50" stroke="black" stroke-width="10%"/>'
+    ) == draw(
+        '<line x1="0" y1="50" x2="200" y2="50" stroke="black" stroke-width="15.811388300841898"/>'
+    )
+    assert draw(
+        '<line x1="0" y1="50" x2="200" y2="50" stroke="black" style="stroke-dasharray: 10%, 5"/>'
+    ) == draw(
+        '<line x1="0" y1="50" x2="200" y2="50" stroke="black"'
+        ' stroke-dasharray="15.811388300841898 5"/>'
+    )
+    assert draw(
+        '<g stroke-width="10%"><line x1="0" y1="50" x2="200" y2="50" stroke="black" /></g>'
+    ) == draw(
+        '<g stroke-width="15.811388300841898"><line x1="0" y1="50" x2="200" y2="50"'
+        ' stroke="black" /></g>'
+    )
 
 
 @pytest.mark.parametrize("value", ["nan%", "inf%"])
