@@ -461,11 +461,15 @@ class Shading(PDFObject):
     ):
         super().__init__()
         self.shading_type = shading_type
-        self.background = (
-            f'[{" ".join(format_number(c) for c in background.colors)}]'
-            if background
-            else None
-        )
+        self.background = None
+        if background:
+            # DeviceGray.colors repeats the gray level, but DeviceGray takes one value
+            components = (
+                background.colors[:1]
+                if color_space == "DeviceGray"
+                else background.colors
+            )
+            self.background = f'[{" ".join(format_number(c) for c in components)}]'
         self.color_space = Name(color_space)
         self.coords = coords
         self._functions = functions
@@ -499,7 +503,8 @@ class Gradient(ABC):
     ):
         self.color_space, self.colors, self._alphas = self._convert_colors(colors)
         self.background = None
-        if background:
+        # not "if background": black can be passed as the grey level 0
+        if background is not None:
             bg = (
                 convert_to_device_color(background)
                 if isinstance(background, (str, *ColorClass, *NumberClass))
@@ -516,6 +521,10 @@ class Gradient(ABC):
                     bg = DeviceRGB(bg.g, bg.g, bg.g)
                 elif isinstance(bg, DeviceCMYK):
                     raise ValueError("Can't mix CMYK background with non-CMYK gradient")
+            elif isinstance(bg, DeviceGray):
+                bg = DeviceCMYK(0, 0, 0, 1 - bg.g)
+            elif isinstance(bg, DeviceRGB):
+                raise ValueError("Can't mix RGB background with CMYK gradient")
             self.background = bg
         self.extend_before = extend_before
         self.extend_after = extend_after

@@ -611,9 +611,13 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 mapping of HTML tag names to numeric values representing their horizontal left indentation. - Set `tag_styles` instead
             tag_styles (dict[str, fpdf.fonts.TextStyle]): mapping of HTML tag names to `fpdf.fonts.TextStyle` or `fpdf.fonts.FontFace` instances
         """
+        # HTML2FPDF sets a font without any emphasis, that must not outlast it
+        emphasis = self.emphasis
         html2pdf = self.HTML2FPDF_CLASS(self, *args, **kwargs)
         with self.local_context():
             html2pdf.feed(text)
+        if emphasis:
+            self.emphasis = emphasis
 
     def _set_min_pdf_version(self, version: str) -> None:
         self.pdf_version = max(self.pdf_version, version)
@@ -2137,9 +2141,10 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             DeprecationWarning,
             stacklevel=get_stack_level(),
         )
+        previous_pattern = self.dash_pattern
         self.set_dash_pattern(dash_length, space_length)
         self.line(x1, y1, x2, y2)
-        self.set_dash_pattern()
+        self.set_dash_pattern(**previous_pattern)
 
     @check_page
     def rect(
@@ -3862,7 +3867,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             self._out(self._set_font_for_page(self.current_font, self.font_size_pt))
         sl = [f"BT {x * self.k:.2f} {(self.h - y) * self.k:.2f} Td"]
         if self.text_mode != TextMode.FILL:
-            sl.append(f" {self.text_mode} Tr {self.line_width:.2f} w")
+            sl.append(f" {self.text_mode} Tr {self.line_width * self.k:.2f} w")
         sl.append(f"{self.current_font.encode_text(text)} ET")
         if self.text_mode != TextMode.FILL:
             # Do not leak the text mode into the next text:
@@ -4645,7 +4650,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                     or frag.text_mode != current_text_mode
                 ):
                     current_text_mode = frag.text_mode
-                    sl.append(f"{frag.text_mode} Tr {frag.line_width:.2f} w")
+                    sl.append(f"{frag.text_mode} Tr {frag.line_width * k:.2f} w")
 
                 r_text = frag.render_pdf_text(
                     frag_ws,
