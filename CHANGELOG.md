@@ -255,6 +255,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * [`FPDF.text_columns()`](https://py-pdf.github.io/fpdf2/TextColumns.html) now accepts `gutter=0`: it was silently replaced by the default of 10
 * `FPDF.write_html()` no longer drops the text at the end of the HTML when it has an `&` in its last word, as in `write_html("I love R&D")`, which wrote nothing at all
 * `FPDF.image()` now keeps the transparency of a RGB, grayscale or black & white PNG without alpha channel that makes one color transparent (`tRNS` chunk), as PNG optimizers write them: the transparent pixels were drawn with that color
+* reading `template[name]` for an element without a default text, such as one with an empty `text` column in a CSV file, now returns `None` instead of raising `KeyError: 'text'`
 ### Changed
 * `TableOfContents` renders about three times faster: the dots between a title and its page number are no longer added and measured one by one. It also no longer hangs with a font whose dot has no width - thanks to @ItsLimitlezz
 * `FPDF.multi_cell()`, `FPDF.write()`, `FPDF.write_html()` and text regions lay out text faster (about twice as fast for plain paragraphs): line breaking no longer measures the whole current line again for every character it adds, unless text shaping is enabled - thanks to @felipe1fan
