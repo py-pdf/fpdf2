@@ -754,6 +754,19 @@ def _split_top_level_commas(value: str) -> list[str]:
     return parts
 
 
+def _resolve_percentages(value: str, viewport: tuple[float, float]) -> str:
+    """
+    Replace the percentages of a list of lengths, as a stroke-dasharray, with that
+    share of the normalized diagonal of the viewport, as SVG defines them.
+    """
+    length = _em_length(viewport=viewport)
+    return " ".join(
+        str(length(item)) if item.endswith("%") else item
+        for item in NUMBER_SPLIT.split(value.strip())
+        if item
+    )
+
+
 @force_nodocument
 def convert_stroke_width(incoming: str) -> Optional[float]:
     val = resolve_length(incoming)
@@ -1179,6 +1192,13 @@ def apply_styles(
                     if font_size is None:
                         continue
                     attr_value = f"{_em_length(font_size)(attr_value.strip())}pt"
+            if (
+                attr_name in ("stroke-width", "stroke-dasharray")
+                and computed_style is None
+                and isinstance(attr_value, str)
+                and "%" in attr_value
+            ):
+                continue  # it needs the viewport: see SVGObject._style_map_for()
             if attr_value is not None:
                 setattr(stylable.style, *converter(attr_value))
 
@@ -3188,6 +3208,12 @@ class SVGObject:
             style_map.pop("visibility")
         if substitute_vars:
             self._substitute_css_vars(tag, style_map)
+        viewport = getattr(self, "pattern_viewport", None)
+        if viewport is not None:
+            for name in ("stroke-width", "stroke-dasharray"):
+                length_list = style_map.get(name, tag.attrib.get(name))
+                if isinstance(length_list, str) and "%" in length_list:
+                    style_map[name] = _resolve_percentages(length_list, viewport)
         if resolve_context and self._context_paints:
             context = self._context_paints[-1][1]
             for attr, keywords in _CONTEXT_PAINT_KEYWORDS.items():
