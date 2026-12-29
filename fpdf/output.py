@@ -36,6 +36,7 @@ from .enums import (
 from .errors import FPDFException
 from .font_type_3 import Type3Font
 from .fonts import CORE_FONTS, CoreFont, TTFFont
+from .html import HTMLFragment
 from .image_datastructures import RasterImageInfo
 from .line_break import TotalPagesSubstitutionFragment
 from .outline import OutlineDictionary, OutlineItemDictionary, build_outline_objs
@@ -1323,6 +1324,10 @@ class OutputProducer:
         for page_obj in self.fpdf.pages.values():
             assert isinstance(page_obj.annots, PDFArray)
             for annot_obj in page_obj.annots:
+                if isinstance(annot_obj.dest, HTMLFragment):
+                    annot_obj.dest = annot_obj.dest.resolve(
+                        self.fpdf.named_destinations
+                    )
                 if isinstance(annot_obj, PDFAnnotation):  # distinct from AnnotationDict
                     self._add_pdf_obj(annot_obj)
                     if isinstance(annot_obj.v, Signature):
@@ -2432,16 +2437,11 @@ class OutputProducer:
             if fpdf.named_destinations:
                 # Create a list of name/destination pairs for the Dests name tree
                 dests_names: list[str] = []
-                for name in sorted(
-                    fpdf.named_destinations,
-                    key=lambda key: _name_tree_key(key, fpdf._security_handler),
+                for name, dest in sorted(
+                    fpdf.named_destinations.items(),
+                    key=lambda item: _name_tree_key(item[0], fpdf._security_handler),
                 ):
-                    dest = fpdf.named_destinations[name]
-                    # Only try the decoded HTML fragment if the literal target is missing.
-                    if dest.page_number == 0 and name in fpdf._html_fragment_fallbacks:
-                        dest = fpdf.named_destinations.get(
-                            fpdf._html_fragment_fallbacks[name], dest
-                        )
+                    # Check if this is a placeholder destination (page 0)
                     if dest.page_number == 0:
                         raise FPDFException(
                             f"Named destination '{name}' was referenced but never set with set_link(name=...)"

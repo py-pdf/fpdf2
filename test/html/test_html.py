@@ -1228,6 +1228,29 @@ def test_html_link_prefers_an_exact_fragment_match():
     assert reader.get_destination_page_number(reader.named_destinations[name]) == 1
 
 
+@pytest.mark.parametrize("text", ["", "Go"])
+@pytest.mark.parametrize("manual_first", [True, False])
+def test_html_fragment_does_not_change_a_manual_link(text, manual_first):
+    pdf = FPDF()
+    pdf.add_page()
+    if manual_first:
+        pdf.link(1, 1, 10, 10, "#a%2Fb")
+    pdf.write_html(f'<a href="#a%2Fb">{text}</a><p id="a/b">Decoded</p>')
+    if not manual_first:
+        pdf.link(1, 1, 10, 10, "#a%2Fb")
+    with pytest.raises(FPDFException, match="a%2Fb"):
+        pdf.output()
+
+
+def test_empty_html_link_requires_no_destination():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html('<a href="#a%2Fb"></a>')
+    reader = PdfReader(BytesIO(pdf.output()))
+    assert not reader.get_page(0).get("/Annots")
+    assert not reader.named_destinations
+
+
 def test_html_link_does_not_decode_a_fragment_twice():
     pdf = FPDF()
     pdf.add_page()

@@ -14,6 +14,7 @@ import logging
 import math
 import re
 import warnings
+from collections.abc import Container
 from dataclasses import replace
 from html.parser import HTMLParser
 from typing import TYPE_CHECKING, Any, Callable, Optional, Sequence
@@ -32,6 +33,7 @@ from .enums import Align, CharVPos, TextEmphasis, XPos, YPos
 from .errors import FPDFException
 from .fonts import FontFace, TextStyle
 from .outline import OutlineSection
+from .syntax import PDFString
 from .table import Cell, Row, Table
 from .util import (
     get_scale_factor,
@@ -435,6 +437,20 @@ def _fill_missing_widths(
     share = left / missing if left > 0 else sum(given) / len(given)
     filled = iter(given)
     return [share if w is None else next(filled) for w in widths]
+
+
+class HTMLFragment(PDFString):
+    """A percent-encoded HTML target that may refer to a later anchor."""
+
+    def resolve(self, names: Container[str]) -> PDFString:
+        if self in names:
+            return self
+        decoded = unquote(self)
+        if decoded in names:
+            return PDFString(decoded, encrypt=True)
+        raise FPDFException(
+            f"Named destination '{self}' was referenced but never set with set_link(name=...)"
+        )
 
 
 class HTML2FPDF(HTMLParser):
@@ -1042,10 +1058,7 @@ class HTML2FPDF(HTMLParser):
                 self.pdf.links[link].top = self.pdf.pages[1].dimensions()[1]
                 self.href = link
             elif self.href.startswith("#") and "%" in self.href:
-                # An exact match takes priority, even in a later write_html() call.
-                fragment = self.href[1:]
-                # pylint: disable=protected-access
-                self.pdf._html_fragment_fallbacks[fragment] = unquote(fragment)
+                self.href = HTMLFragment(self.href[1:], encrypt=True)
             else:
                 try:
                     page = int(self.href)
