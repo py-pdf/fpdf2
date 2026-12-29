@@ -1203,7 +1203,7 @@ def test_start_section_destination_after_page_break():
     assert pdf.page == 2
     assert pdf.w > pdf.h, "the new page must keep the orientation"
     reader = PdfReader(BytesIO(pdf.output()))
-    assert "Title" in reader.pages[1].extract_text()
+    assert "Title" in reader.pages[1].extract_text()  # pylint: disable=no-member
     destination = reader.outline[0]
     assert reader.get_destination_page_number(destination) == 1
     assert destination.top == pytest.approx(pdf.h_pt - pdf.t_margin * pdf.k, abs=0.01)
