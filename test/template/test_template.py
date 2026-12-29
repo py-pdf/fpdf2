@@ -763,3 +763,15 @@ def test_template_with_no_elements():
 
     assert not tmpl.keys
     assert "a" not in tmpl
+
+
+def test_template_getitem_of_element_without_default_text(tmp_path):
+    """An element with no text can be read before a value is set for it."""
+    csv_file = tmp_path / "template.csv"
+    csv_file.write_text("title,T,10,10,100,20,helvetica,12\n", encoding="utf-8")
+    tmpl = Template()
+    tmpl.parse_csv(csv_file, encoding="utf-8")
+    assert "title" in tmpl
+    assert tmpl["title"] is None
+    tmpl["title"] = "new title"
+    assert tmpl["title"] == "new title"
