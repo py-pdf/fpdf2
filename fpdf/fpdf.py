@@ -1366,6 +1366,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             self._out(fc.serialize().lower())
         self.text_color = tc
 
+        # The dash pattern is only restored after the header, a new page starts with solid lines:
+        self.dash_pattern = dict(dash=0, gap=0, phase=0)
+
         # BEGIN Page header
         if (not self.in_toc_rendering) or self._toc_allow_page_insertion:
             self.header()
@@ -1389,10 +1392,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             self.set_stretching(stretching)
         if char_spacing != 0:
             self.set_char_spacing(char_spacing)
-        if dash_pattern != dict(dash=0, gap=0, phase=0):
-            self._write_dash_pattern(
-                dash_pattern["dash"], dash_pattern["gap"], dash_pattern["phase"]
-            )
+        self.set_dash_pattern(**dash_pattern)
         # END Page header
 
     def _render_footer(self) -> None:
