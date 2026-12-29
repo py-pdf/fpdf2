@@ -1108,6 +1108,9 @@ class Row:
             raise NotImplementedError(
                 "fpdf2 currently does not support rotating the image of a table cell"
             )
+        if isinstance(text, NumberClass):
+            text = str(text)
+
         if text and img:
             raise NotImplementedError(
                 "fpdf2 currently does not support inserting text with an image in the same table cell."
@@ -1118,9 +1121,6 @@ class Row:
             # Special placeholder object, converted to colspan/rowspan during processing
             self.cells.append(text)
             return text
-
-        if isinstance(text, NumberClass):
-            text = str(text)
 
         if not style:
             # pylint: disable=protected-access
