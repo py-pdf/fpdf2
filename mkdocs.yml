@@ -78,6 +78,7 @@ plugins:
       author: ' '
       copyright: ' '
       exclude_pages:
+        - 'Tutorial-ar'
         - 'Tutorial-bn'
         - 'Tutorial-de'
         - 'Tutorial-es'
@@ -126,6 +127,7 @@ nav:
 - 'Tutorial':
   - 'Jupyter notebook':               'notebook.ipynb'
   - 'Tutorial in English':            'Tutorial.md'
+  - 'الدليل التعليمي بالعربية':       'Tutorial-ar.md'
   - 'বাংলা':                           'Tutorial-bn.md'
   - 'Tutorial auf Deutsch':           'Tutorial-de.md'
   - 'Tutorial en español':            'Tutorial-es.md'
