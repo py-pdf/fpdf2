@@ -3551,6 +3551,27 @@ def test_svg_image_percentages():
     )
 
 
+@pytest.mark.parametrize(
+    "size",
+    [
+        'width="0%" height="50%"',
+        'width="50%" height="0%"',
+        'width="0%" height="0%"',
+        'width="0" height="50"',
+        'width="50" height="0px"',
+    ],
+)
+def test_svg_image_of_zero_size_is_not_rendered(size):
+    pdf = FPDF()
+    pdf.add_page()
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">'
+        f'<image href="{TINY_PNG_DATA_URI}" {size}/></svg>'
+    )
+    pdf.image(io.BytesIO(svg.encode()), w=100)
+    assert b" Do" not in pdf.pages[1].contents
+
+
 @pytest.mark.parametrize("transform", ["scale(0)", "scale(0 1)", "matrix(0 0 0 0 0 0)"])
 def test_svg_clip_path_shape_with_a_collapsing_transform_clips_everything(transform):
     """A shape that the transform collapses has no area: it makes no error."""
