@@ -234,7 +234,7 @@ class FlexTemplate:
                         d["foreground"] = _parse_hex_color(fgval)
                     else:
                         raise ValueError(
-                            "If foreground is a string, it must have the form '#rrggbb'."
+                            "If foreground is a string, it must have the form '#rrggbb' or '#rgb'."
                         )
                 bgval = d.get("background")
                 if bgval and isinstance(bgval, str):
@@ -242,7 +242,7 @@ class FlexTemplate:
                         d["background"] = _parse_hex_color(bgval)
                     else:
                         raise ValueError(
-                            "If background is a string, it must have the form '#rrggbb'."
+                            "If background is a string, it must have the form '#rrggbb' or '#rgb'."
                         )
             self.load_elements(data)
 
