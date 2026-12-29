@@ -606,9 +606,13 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 mapping of HTML tag names to numeric values representing their horizontal left indentation. - Set `tag_styles` instead
             tag_styles (dict[str, fpdf.fonts.TextStyle]): mapping of HTML tag names to `fpdf.fonts.TextStyle` or `fpdf.fonts.FontFace` instances
         """
+        # HTML2FPDF sets a font without any emphasis, that must not outlast it
+        emphasis = self.emphasis
         html2pdf = self.HTML2FPDF_CLASS(self, *args, **kwargs)
         with self.local_context():
             html2pdf.feed(text)
+        if emphasis:
+            self.emphasis = emphasis
 
     def _set_min_pdf_version(self, version: str) -> None:
         self.pdf_version = max(self.pdf_version, version)

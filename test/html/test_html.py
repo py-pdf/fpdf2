@@ -283,6 +283,16 @@ def test_html_li_tag_indent_deprecated(tmp_path):
     assert_pdf_equal(pdf, HERE / "html_li_tag_indent.pdf", tmp_path)
 
 
+@pytest.mark.parametrize("style", ["B", "I", "BIU", "S"])
+def test_html_keeps_font_emphasis(style):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica", style=style)
+    emphasis = pdf.emphasis
+    pdf.write_html("<p>Hello</p>")
+    assert pdf.emphasis == emphasis
+
+
 def test_html_ol_start_and_type(tmp_path):
     pdf = FPDF()
     pdf.set_font_size(30)
