@@ -1,4 +1,5 @@
 import lzma
+import re
 from pathlib import Path
 from test.conftest import assert_pdf_equal
 
@@ -6,7 +7,7 @@ import pytest
 
 from fpdf import FPDF
 from fpdf.bidi import BidiParagraph, auto_detect_base_direction
-from fpdf.enums import TextDirection
+from fpdf.enums import MethodReturnValue, TextDirection
 
 HERE = Path(__file__).resolve().parent
 FONTS_DIR = HERE / ".." / "fonts"
@@ -245,6 +246,59 @@ def test_bidi_paragraph_direction(tmp_path):
     )
 
 
+def test_bidi_numbers_in_rtl_text(tmp_path):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.add_font("DejaVu", fname=HERE.parent / "fonts" / "DejaVuSans.ttf")
+    pdf.add_font(
+        "DejaVu", style="B", fname=HERE.parent / "fonts" / "DejaVuSans-Bold.ttf"
+    )
+    pdf.set_font("DejaVu", size=18)
+    pdf.set_text_shaping(True)
+    hebrew = "Room חדר 12 קומה 3 is ready"
+    arabic = "Total: من 5 إلى 10 today"
+    for text in (
+        hebrew,
+        arabic,
+        "Price (מחיר 15) only",
+        "חדר 12 קומה 3",
+    ):
+        pdf.cell(text=text, new_x="left", new_y="next")
+    pdf.ln()
+    # The numbers are still ordered inside the right-to-left text of each line:
+    pdf.multi_cell(w=50, text=f"{hebrew} {arabic}", new_x="left", new_y="next")
+    # Also when the line ends inside a price, at a zero-width space:
+    pdf.multi_cell(w=46, text="See מחיר $12.\u200b50", new_x="left", new_y="next")
+    pdf.ln()
+    # A line does not depend on the end of the previous one:
+    for line_end in ("\n", "\f"):
+        text = f"Open مفتوح{line_end}10:30-11:45"
+        pdf.multi_cell(w=0, text=text, new_x="left", new_y="next")
+    pdf.ln()
+    # In a right-to-left text, the lines below a Latin word stay left-to-right:
+    text = "חשבונית 1024\n2 יחידות Dell XPS\n4 x USB-C\n17% VAT\n+1 212 555 1234\nתודה"
+    pdf.multi_cell(w=0, text=text, new_x="left", new_y="next")
+    pdf.ln()
+    # Markdown syntax does not change the order, and links are kept:
+    pdf.multi_cell(
+        w=0,
+        text="Room חדר 10:**30** and דוח [2024 report](https://example.com/a)",
+        markdown=True,
+        new_x="left",
+        new_y="next",
+    )
+    for text in (
+        "Room חדר [12](https://example.com/a) קומה 3 **חדר**",
+        "Room [חדר](https://example.com/a)",
+        "[12](https://example.com/a) חדר 3",
+    ):
+        pdf.cell(text=text, markdown=True, new_x="left", new_y="next")
+        # Text that is not split by direction is still drawn as before:
+        pdf.write_html("hello world")
+        pdf.ln()
+    assert_pdf_equal(pdf, HERE / "bidi_numbers_in_rtl_text.pdf", tmp_path)
+
+
 def test_bidi_get_string_width(tmp_path):
     # issue 1231
     teststrings = [
@@ -291,6 +345,111 @@ def test_bidi_preserves_bn_chars():
     characters = [char.character for char in paragraph.get_characters()]
     assert characters.count("\u00ad") == 3
     assert characters.count("\U000e007a") == 1
+
+
+@pytest.mark.parametrize(
+    "fragments",
+    [
+        pytest.param(
+            (
+                ("See ", TextDirection.LTR),
+                ("می\u200cخواهم", TextDirection.RTL),
+                (" here", TextDirection.LTR),
+            ),
+            id="non-joiner in a Persian word",
+        ),
+        pytest.param(
+            (
+                ("انظر ", TextDirection.RTL),
+                ("www.\u200bexample.com", TextDirection.LTR),
+                (" هنا", TextDirection.RTL),
+            ),
+            id="zero-width space in a web address",
+        ),
+        pytest.param(
+            (("ريال ", TextDirection.RTL), ("١٢.\u200b٥٠", TextDirection.LTR)),
+            id="zero-width space in a decimal number",
+        ),
+        pytest.param(
+            (
+                ("See ", TextDirection.LTR),
+                ("سلام", TextDirection.RTL),
+                ("! \u202b\u202c now", TextDirection.LTR),
+            ),
+            id="empty embedding",
+        ),
+        pytest.param(
+            (
+                ("رقم ", TextDirection.RTL),
+                ("1", TextDirection.LTR),
+                ("\u200dه", TextDirection.RTL),
+            ),
+            id="joiner before an Arabic letter",
+        ),
+        pytest.param(
+            (("क्\u200d", TextDirection.LTR), ("א", TextDirection.RTL)),
+            id="joiner after a Hindi letter",
+        ),
+    ],
+)
+def test_bidi_preserved_chars_do_not_split_fragments(fragments):
+    text = "".join(fragment for fragment, _ in fragments)
+    paragraph = BidiParagraph(text, preserve_bn_chars=True)
+    assert paragraph.get_bidi_fragments() == fragments
+
+
+def test_bidi_space_before_preserved_control():
+    # The space at the end of the line gets the level of the paragraph (rule L1):
+    characters = BidiParagraph(
+        "א\u202a \u202e", base_direction=TextDirection.LTR, preserve_bn_chars=True
+    ).get_characters_with_embedding_level()
+    assert [char.embedding_level for char in characters] == [1, 0, 0, 0]
+
+
+@pytest.mark.parametrize("separator", [" ", "\u200b"])
+def test_bidi_multi_cell_shapes_scripts_separately(separator):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.add_font("DejaVu", fname=HERE.parent / "fonts" / "DejaVuSans.ttf")
+    pdf.set_font("DejaVu", size=18)
+    pdf.set_text_shaping(True)
+    text = f"עברית{separator}العربية"
+    # The text only fits in this width if the Arabic letters are joined:
+    lines = pdf.multi_cell(
+        w=pdf.get_string_width(text) + 2 * pdf.c_margin + 0.1,
+        text=text,
+        dry_run=True,
+        output=MethodReturnValue.LINES,
+    )
+    assert lines == [text]
+
+
+@pytest.mark.parametrize(
+    ("before", "arabic", "after"),
+    [
+        ("אות סופית\n", "\u0640ب", ""),
+        ("ב = ", "\u0640\u0640\u064e\u200dب", ""),
+        ("אות סופית\n", "\u0640\u0654ب", ""),
+        ("ב = ", "\u0640\u0654ب", ""),
+        ("", "ب\u0640", "ב"),
+    ],
+)
+def test_bidi_tatweel_joins_arabic_letter_next_to_hebrew(before, arabic, after):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.add_font("DejaVu", fname=HERE.parent / "fonts" / "DejaVuSans.ttf")
+    pdf.set_font("DejaVu", size=18)
+    pdf.set_text_shaping(True)
+    for text in (arabic, before + arabic + after):
+        pdf.multi_cell(w=0, text=text, new_x="LEFT", new_y="NEXT")
+    lines = [
+        b" ".join(re.findall(rb"\((.+?)\) Tj", line, re.DOTALL))
+        for line in pdf.pages[1].contents.split(b" ET\n")
+    ]
+    glyphs = [line for line in lines if line]
+    assert len(glyphs) == 2 + before.count("\n")
+    # The same glyphs are drawn as without the Hebrew text:
+    assert glyphs[0] in glyphs[-1]
 
 
 @pytest.mark.parametrize("alias", ["{nb}", "TOTAL", "מספר"])

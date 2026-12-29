@@ -1802,6 +1802,8 @@ class HTML2FPDF(HTMLParser):
 
     def feed(self, data: str) -> None:
         super().feed(data)
+        # HTMLParser waits for more data after an "&" that may start an entity, as in "Q&A"
+        self.close()
         while self._tags_stack and self._tags_stack[-1] in self.HTML_UNCLOSED_TAGS:
             self._tags_stack.pop()
         self._end_paragraph()  # render the final chunk of text and clean up our local context.

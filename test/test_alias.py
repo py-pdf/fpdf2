@@ -260,6 +260,64 @@ def test_page_number_placeholder_after_ltr_text_shaping():
     assert "Page1" in page_text.replace("\x00", "").replace(" ", "")
 
 
+@pytest.mark.parametrize(
+    ("label_style", "label_prefix", "dummy_width_string", "texts"),
+    [
+        ("D", None, "#", ("See עמוד {} now", "صفحة {}/70")),
+        ("D", None, "000", ("See עמוד {} now", "صفحة {}/70")),
+        ("R", None, "000", ("See עמוד {} now", "صفحة {}/70")),
+        ("A", "10", "10G", ("עמודים 7-{}", "صفحات 7/{}")),
+    ],
+)
+def test_page_number_placeholder_order_in_bidi_text(
+    label_style, label_prefix, dummy_width_string, texts
+):
+    """A page number is ordered like the same text without a placeholder."""
+
+    def get_drawn_text(use_placeholder):
+        pdf = fpdf.FPDF()
+        pdf.add_font("DejaVu", fname=HERE / "fonts" / "DejaVuSans.ttf")
+        pdf.set_font("DejaVu", size=18)
+        pdf.set_text_shaping(True)
+        pdf.add_page(label_style=label_style, label_prefix=label_prefix, label_start=7)
+        label = (
+            pdf.page_label_placeholder(dummy_width_string=dummy_width_string)
+            if use_placeholder
+            else pdf.get_page_label()
+        )
+        for text in texts:
+            pdf.cell(text=text.format(label), new_x="LEFT", new_y="NEXT")
+        page = cast(PageObject, PdfReader(BytesIO(pdf.output())).pages[0])
+        return page.extract_text().replace(" ", "")  # pylint: disable=no-member
+
+    assert get_drawn_text(use_placeholder=True) == get_drawn_text(use_placeholder=False)
+
+
+@pytest.mark.parametrize(
+    ("label", "text", "drawn_first"),
+    [
+        ("1-A-10", "{} - מבוא", "1-A-10"),
+        ("Ü-10", "{} - מבוא", "Ü-10"),
+        ("פרק 10", "{} - Intro", "Intro"),
+        ("10A", "See עמודים 7-{} now", "See7-10A"),
+        ("10A", "See עמוד {} now", "See10A"),
+        ("[10A]", "See מבוא{} for details.", "Seeמבוא[10A]"),
+    ],
+)
+def test_page_label_placeholder_position(label, text, drawn_first):
+    """A page label can set the direction of its line, and is placed as one piece."""
+    pdf = fpdf.FPDF()
+    pdf.add_font("DejaVu", fname=HERE / "fonts" / "DejaVuSans.ttf")
+    pdf.set_font("DejaVu", size=18)
+    pdf.set_text_shaping(True)
+    pdf.add_page(label_prefix=label)
+    pdf.cell(text=text.format(pdf.page_label_placeholder(dummy_width_string=label)))
+    page = cast(PageObject, PdfReader(BytesIO(pdf.output())).pages[0])
+    drawn_text = page.extract_text().replace(" ", "")  # pylint: disable=no-member
+    assert drawn_text.startswith(drawn_first)
+    assert "10" in drawn_text
+
+
 def test_alias_in_rtl_text_custom_alias(tmp_path):  # issue #1925
     """Custom alias must also be substituted correctly with RTL text shaping."""
     pdf = fpdf.FPDF()
