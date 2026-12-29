@@ -445,6 +445,7 @@ This library could only exist thanks to the dedication of many volunteers around
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/yuanyuanyuan430"><img src="https://avatars.githubusercontent.com/u/212212071?v=4&size=100" width="100px" height="100px" alt="cliff"/><br /><sub><b>cliff</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=yuanyuanyuan430" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/leninworld"><img src="https://avatars.githubusercontent.com/u/2639584?v=4&size=100" width="100px" height="100px" alt="Lenin Mookiah"/><br /><sub><b>Lenin Mookiah</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=leninworld" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://fayaznoor.com"><img src="https://avatars.githubusercontent.com/u/112002512?v=4&size=100" width="100px" height="100px" alt="Fayaz Noor"/><br /><sub><b>Fayaz Noor</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=FayazNoor" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/smoltafet/README"><img src="https://avatars.githubusercontent.com/u/109406581?v=4&size=100" width="100px" height="100px" alt="Sidiq Osman"/><br /><sub><b>Sidiq Osman</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=sidiqosman" title="Code">💻</a></td>
     </tr>
   </tbody>
 </table>

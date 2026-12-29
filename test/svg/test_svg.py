@@ -1,4 +1,5 @@
 # pylint: disable=no-self-use, protected-access
+import io
 from io import BytesIO
 from pathlib import Path
 import re
@@ -13,6 +14,7 @@ import pytest
 
 
 from . import parameters
+from fpdf import FPDF
 
 HERE = Path(__file__).resolve().parent
 GENERATED_PDF_DIR = HERE / "generated_pdf"
@@ -3423,6 +3425,31 @@ _CLIP_50 = '<clipPath id="c"><rect width="50" height="50"/></clipPath>'
 _SQUARE = '<rect width="100" height="100" fill="red"/>'
 
 
+def test_svg_clip_path_transform():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert draw(
+        '<clipPath id="c" transform="translate(20 20)"><rect width="30" height="30"/>'
+        '</clipPath><rect width="90" height="90" clip-path="url(#c)"/>'
+    ) == draw(
+        '<clipPath id="c"><rect width="30" height="30" transform="translate(20 20)"/>'
+        '</clipPath><rect width="90" height="90" clip-path="url(#c)"/>'
+    )
+    assert draw(
+        '<clipPath id="c" transform="scale(2)"><rect width="30" height="30"'
+        ' transform="translate(5 5)"/></clipPath><rect width="90" height="90"'
+        ' clip-path="url(#c)"/>'
+    ) == draw(
+        '<clipPath id="c"><rect width="30" height="30" transform="scale(2) translate(5'
+        ' 5)"/></clipPath><rect width="90" height="90" clip-path="url(#c)"/>'
+    )
+
+
 @pytest.mark.parametrize(
     "svg_body",
     [
@@ -3528,6 +3555,46 @@ def test_svg_transform_of_a_clip_path_shape_does_not_move_the_content(child):
     # the points of the clipping path are flipped, and nothing after it
     assert "0 100 m 70 100 l 70 30 l 0 30 l h W n" in output
     assert "1 0 0 -1 0 100 cm" not in output.split(" W n", 1)[1]
+
+
+def test_svg_image_percentages():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert draw(
+        '<image href="'
+        + TINY_PNG_DATA_URI
+        + '" x="10%" y="10%" width="50%" height="50%" preserveAspectRatio="none"/>'
+    ) == draw(
+        '<image href="'
+        + TINY_PNG_DATA_URI
+        + '" x="20" y="10" width="100" height="50" preserveAspectRatio="none"/>'
+    )
+
+
+@pytest.mark.parametrize(
+    "size",
+    [
+        'width="0%" height="50%"',
+        'width="50%" height="0%"',
+        'width="0%" height="0%"',
+        'width="0" height="50"',
+        'width="50" height="0px"',
+    ],
+)
+def test_svg_image_of_zero_size_is_not_rendered(size):
+    pdf = FPDF()
+    pdf.add_page()
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">'
+        f'<image href="{TINY_PNG_DATA_URI}" {size}/></svg>'
+    )
+    pdf.image(io.BytesIO(svg.encode()), w=100)
+    assert b" Do" not in pdf.pages[1].contents
 
 
 @pytest.mark.parametrize("transform", ["scale(0)", "scale(0 1)", "matrix(0 0 0 0 0 0)"])
