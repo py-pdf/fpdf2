@@ -3821,6 +3821,24 @@ def test_svg_image_aspect_ratio_alignment():
     ) == draw('<image href="' + TINY_PNG_DATA_URI + '" y="50" width="50" height="50"/>')
 
 
+@pytest.mark.parametrize("value", ["xMaxYTypo meet", "xMaxYMinn", "xmaxymin", "xMax"])
+def test_svg_image_invalid_aspect_ratio_alignment(value, caplog):
+    def draw(attribute):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">'
+            f'<image href="{TINY_PNG_DATA_URI}" width="100" height="50" {attribute}/>'
+            "</svg>"
+        )
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    centred = draw("")
+    assert draw(f'preserveAspectRatio="{value}"') == centred
+    assert "is currently not supported" in caplog.text
+
+
 @pytest.mark.parametrize(
     "attributes",
     [

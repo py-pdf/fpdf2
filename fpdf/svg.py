@@ -5410,7 +5410,7 @@ class SVGObject:
             )
             if align == "none":
                 keep_aspect_ratio = False
-            elif align.startswith("x") and (
+            elif re.fullmatch(r"x(Min|Mid|Max)Y(Min|Mid|Max)", align) and (
                 "meet" in parts or "slice" in parts or len(parts) <= 2
             ):
                 keep_aspect_ratio = True
