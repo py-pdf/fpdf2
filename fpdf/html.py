@@ -718,6 +718,7 @@ class HTML2FPDF(HTMLParser):
         indent: float | Align = 0,
         bullet: Optional[str] = None,
     ) -> None:
+        prev_paragraph = self._paragraph
         self._end_paragraph()
         self.align = align
         if isinstance(indent, Align):
@@ -754,6 +755,16 @@ class HTML2FPDF(HTMLParser):
             indent=indent,
             bullet_string=bullet or "",
         )
+        if bullet is None and prev_paragraph:
+            pending = prev_paragraph.bullet
+            if pending and pending.text_line and not pending.rendered_flag:
+                # <li><p>...</p></li>: the bullet is only drawn with the first line of text,
+                # which is not in the paragraph of the <li>, but in this new one
+                self._paragraph.indent += prev_paragraph.indent
+                pending.text_line = pending.text_line._replace(
+                    height=pending.fragments[0].font_size * self._paragraph.line_height
+                )
+                self._paragraph.bullet = pending
         self._paragraph.anchors.extend(self._pending_anchors)
         self._pending_anchors.clear()
         self.pdf.font_family = prev_family
