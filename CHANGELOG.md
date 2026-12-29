@@ -19,6 +19,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 ## [2.9.1] - Not yet released
 ### Added
 * SVG: the CSS rules of a `<style>` with an attribute selector, such as `rect[data-status="active"]`, now apply instead of being ignored - _cf._ [issue #537](https://github.com/py-pdf/fpdf2/issues/537)
+* SVG: the CSS rules of a `<style>` with a sibling combinator between supported selectors, such as `.start + rect` or `.start ~ rect`, now apply instead of being ignored - _cf._ [issue #537](https://github.com/py-pdf/fpdf2/issues/537)
 * `FPDF.page_no_placeholder()` and `FPDF.page_label_placeholder()` return deferred text placeholders for page references that are resolved after a multi-page table of contents is inserted
 * Chinese translation of the [Tuto 7 - Creating PDF/A Documents](https://py-pdf.github.io/fpdf2/Tutorial-zh.html#-pdfa) tutorial section - _cf._ [issue #267](https://github.com/py-pdf/fpdf2/issues/267) - _cf._ [PR #2138](https://github.com/py-pdf/fpdf2/pull/2138) - thanks to @zheng-guannan577*
 * Russian tutorial synced with the English version: new translations of [Tuto 4 - Multi Columns](https://py-pdf.github.io/fpdf2/Tutorial-ru.html), Tuto 5 - Creating Tables and Tuto 7 - Creating PDF/A Documents, plus the sentences missing from Tuto 1, 2 and 3 - _cf._ [issue #267](https://github.com/py-pdf/fpdf2/issues/267) - thanks to @habib095
