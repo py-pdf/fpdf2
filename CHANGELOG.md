@@ -230,6 +230,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.image()` now draws a CMYK image in its colors when it is stored as a JPEG with `FPDF.set_image_filter("DCTDecode")`, instead of drawing its negative: Pillow inverts the values of a CMYK image when saving it as a JPEG. This affected Pillow images, TIFF files, and JPEG files resized with `dims`
 * text is now filled again after setting [`FPDF.text_mode`](https://py-pdf.github.io/fpdf2/TextStyling.html#text_mode) back to `FILL`, instead of being drawn with the previous text mode
 * [`FPDF.local_context()`](https://py-pdf.github.io/fpdf2/fpdf/fpdf.html#fpdf.fpdf.FPDF.local_context) now applies the `char_spacing` and `font_stretching` settings, that it accepted but ignored. Both are also kept in a local context after an automatic page break
+* `FPDF.multi_cell()` and tables with a `link`, and `TableOfContents`: the clickable area of a justified line, the default alignment, now covers the whole line, instead of ignoring the space added between the words and stopping before the end of the text
 * [`FlexTemplate`](https://py-pdf.github.io/fpdf2/fpdf/template.html#fpdf.template.FlexTemplate) now renders numeric values of text elements: `0` is no longer left blank and other numbers no longer raise `AttributeError`
 * [`FPDF.text_columns()`](https://py-pdf.github.io/fpdf2/TextColumns.html) now accepts `gutter=0`: it was silently replaced by the default of 10
 ### Changed
