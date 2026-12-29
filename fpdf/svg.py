@@ -5390,11 +5390,12 @@ class SVGObject:
             raise ValueError("<image> is missing a href attribute")
         # "auto", the initial value in SVG 2, is like a missing size, here 0: the
         # size of the image itself, or the one keeping its ratio with the other side
+        # percentages are of the viewport, as for shapes
+        length = _em_length(viewport=self.pattern_viewport)
         width, height = (
-            resolve_length("0" if value.strip().lower() == "auto" else value)
-            for value in (
-                image.attrib.get("width", "0"),
-                image.attrib.get("height", "0"),
+            length("0" if value.strip().lower() == "auto" else value, axis)
+            for axis, value in enumerate(
+                (image.attrib.get("width", "0"), image.attrib.get("height", "0"))
             )
         )
 
@@ -5427,8 +5428,8 @@ class SVGObject:
         # Note: at this moment, self.image_cache is not set yet:
         svg_image = SVGImage(
             href=href,
-            x=resolve_length(image.attrib.get("x", "0")),
-            y=resolve_length(image.attrib.get("y", "0")),
+            x=length(image.attrib.get("x", "0"), 0),
+            y=length(image.attrib.get("y", "0"), 1),
             width=width,
             height=height,
             svg_obj=self,
