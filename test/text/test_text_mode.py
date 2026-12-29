@@ -88,3 +88,28 @@ def test_invalid_text_mode():
     pdf = FPDF()
     with pytest.raises(ValueError):
         pdf.text_mode = "DUMMY"
+
+
+@pytest.mark.parametrize("unit,k", [("pt", 1.0), ("mm", 72 / 25.4), ("in", 72.0)])
+@pytest.mark.parametrize("method", ["cell", "text"])
+def test_text_mode_line_width_is_converted_to_points(method, unit, k):
+    # 5.67 pt is 2 mm: the width must reach the PDF in points whatever the unit,
+    # and must not leave a different width behind after the text.
+    pdf = FPDF(unit=unit)
+    pdf.compress = False
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    pdf.set_line_width(5.67 / k)
+    pdf.text_mode = TextMode.STROKE
+    if method == "cell":
+        pdf.cell(text="Hello")
+    else:
+        pdf.text(x=10, y=20, text="Hello")
+    pdf.line(10, 30, 60, 30)
+    widths = [
+        float(v) for v in re.findall(r"([\d.]+) w", pdf.pages[1].contents.decode())
+    ]
+    assert widths[0] == pytest.approx(0.57)  # the page default, 0.2 mm
+    # set_line_width() and the stroked text must both write 5.67 pt,
+    # and the text must not leave another width behind for the line drawn after it:
+    assert sorted(set(widths[1:])) == pytest.approx([5.67])
