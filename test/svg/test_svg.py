@@ -1,4 +1,5 @@
 # pylint: disable=no-self-use, protected-access
+import io
 from io import BytesIO
 from pathlib import Path
 import re
@@ -13,6 +14,7 @@ import pytest
 
 
 from . import parameters
+from fpdf import FPDF
 
 HERE = Path(__file__).resolve().parent
 GENERATED_PDF_DIR = HERE / "generated_pdf"
@@ -4810,6 +4812,24 @@ def test_svg_symbol_overflow(preserve, overflow, clipped):
         h=100,
     )
     assert (b" W n" in bytes(pdf.output())) == clipped
+
+
+def test_svg_root_custom_properties():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert draw(
+        "<style>:root { --main: #ff0000 } rect { fill: var(--main) }</style><rect"
+        ' width="40" height="40" />'
+    ) == draw('<rect width="40" height="40" fill="#ff0000"/>')
+    assert draw(
+        '<style>:root { --main: #00ff00 }</style><rect width="40" height="40"'
+        ' style="fill: var(--main)"/>'
+    ) == draw('<rect width="40" height="40" style="fill: #00ff00"/>')
 
 
 @pytest.mark.parametrize(

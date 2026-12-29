@@ -2195,6 +2195,9 @@ def _parse_css_selector(
     joined by descendant or child combinators, as in "#mermaid-svg .node rect", from
     the outermost, and its specificity; None for other selectors.
     """
+    if selector.strip().lower() == ":root":
+        # the <svg> element, with the specificity of a pseudo-class
+        return (CSSCompoundSelector("", "svg", (), frozenset()),), (0, 1, 0)
     compounds: list[CSSCompoundSelector] = []
     combinator = ""
     for token in CSS_SELECTOR_TOKEN_RE.findall(selector.strip()):
