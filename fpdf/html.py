@@ -1565,6 +1565,7 @@ class HTML2FPDF(HTMLParser):
                     img=attrs_dict["src"],
                     img_fill_width=True,
                     link=self.href or None,
+                    img_alt_text=attrs_dict.get("alt"),
                 )
                 assert self.td_th is not None
                 self.td_th["inserted"] = True
@@ -1579,6 +1580,7 @@ class HTML2FPDF(HTMLParser):
                 w=width,
                 h=height,
                 link=self.href,
+                alt_text=attrs_dict.get("alt"),
             )
             # targets point to the top of the image, after any page break it caused
             for anchor in self._pending_anchors:
