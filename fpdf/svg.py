@@ -1498,21 +1498,26 @@ def _without_run_paints(
     run_orders: tuple[bool, ...],
     stroke_first: bool,
     paints: tuple[str, ...],
-) -> None:
+) -> list[dict[int, Any]]:
     """Remove paints from the runs of a text that have a paint-order of this kind."""
+    memos: list[dict[int, Any]] = []
     items = path.get_graphics_context().path_items
     for item_index, item in enumerate(items):
         if isinstance(item, Text):
             runs = list(item.text_runs)
             for index, run in enumerate(runs):
                 if run_orders[index] is stroke_first:
-                    style = deepcopy(run.run_style) or GraphicsStyle()
+                    memo: dict[int, Any] = {}
+                    style = deepcopy(run.run_style, memo) or GraphicsStyle()
+                    if memo:
+                        memos.append(memo)
                     for paint in paints:
                         setattr(style, f"{paint}_color", None)
                     runs[index] = run._replace(run_style=style)
             items[item_index] = item._replace(
                 text_runs=tuple(runs), skip_unpainted_runs=True
             )
+    return memos
 
 
 def _is_hidden_visibility(visibility: Any) -> bool:
@@ -2733,15 +2738,18 @@ class SVGObject:
         self.image_cache = image_cache  # Needed to render images
         self.resource_access_policy = resource_access_policy
         self.svg_limits = svg_limits or SVGLimits()
-        # The percentage dash offsets of each style, and the viewBox of the <symbol>
-        # or <pattern> they were resolved for (None for the document viewport), kept
-        # to resolve them again when a <use> copies the style into another viewport.
+        # The percentage dash offsets of each style, and the <symbol> whose viewport
+        # they were resolved for (None for the document viewport), kept to resolve
+        # them again when a <use> copies the style into another viewport.
         self._dash_offset_fractions: dict[
-            int, tuple[GraphicsStyle, float, Optional[tuple[float, float]]]
+            int, tuple[GraphicsStyle, float, Optional["Element"]]
         ] = {}
-        # The viewport that percentages of a <symbol> or <pattern> being built are
-        # fixed to, or None for the document viewport.
-        self._dash_offset_fixed_viewport: Optional[tuple[float, float]] = None
+        # The <symbol> whose viewport is currently in effect, or None for the
+        # document viewport. This is the owner recorded for percentage dash offsets.
+        self._dash_offset_viewport_owner: Optional["Element"] = None
+        # The groups that are the content of an instantiated <symbol>, by object id,
+        # with their <symbol>: copying one keeps the viewport of its <symbol>.
+        self._symbol_groups: dict[int, tuple[GraphicsContext, "Element"]] = {}
         self._resolved_element_count = 0
         self.cross_references: dict[str, Any] = {}
         self._cross_reference_costs: dict[str, int] = {}
@@ -3757,22 +3765,14 @@ class SVGObject:
             # A <pattern> does not establish a viewport: percentages in its content
             # resolve against the viewport of its own ancestors, not of the shape that
             # first references the pattern.
-            pattern_viewport = self._document_viewport
-            for ancestor in ancestors:
-                if ancestor.tag in xmlns_lookup("svg", "symbol"):
-                    ancestor_viewbox = ancestor.attrib.get("viewBox")
-                    if ancestor_viewbox:
-                        try:
-                            avw, avh = parse_viewbox(ancestor_viewbox)[2:]
-                        except ValueError:
-                            continue
-                        if avw > 0 and avh > 0:
-                            pattern_viewport = (avw, avh)
-                            break
+            pattern_symbol, pattern_viewbox = self._viewport_of_definition(
+                self._pattern_elements[pattern_id]
+            )
+            pattern_viewport = pattern_viewbox or self._document_viewport
             previous_viewport = self.pattern_viewport
-            previous_dash_viewport = self._dash_offset_fixed_viewport
+            previous_dash_owner = self._dash_offset_viewport_owner
             self.pattern_viewport = pattern_viewport
-            self._dash_offset_fixed_viewport = pattern_viewport
+            self._dash_offset_viewport_owner = pattern_symbol
             try:
                 empty = copy(element)
                 empty.attrib = {}
@@ -3799,7 +3799,7 @@ class SVGObject:
                 )
             finally:
                 self.pattern_viewport = previous_viewport
-                self._dash_offset_fixed_viewport = previous_dash_viewport
+                self._dash_offset_viewport_owner = previous_dash_owner
             paint = SVGPatternPaint(
                 group, dict(element.attrib), self, self._record_resolved_elements
             )
@@ -3967,18 +3967,11 @@ class SVGObject:
         self._dash_offset_fractions[id(style)] = (
             style,
             fraction,
-            self._dash_offset_fixed_viewport,
+            self._dash_offset_viewport_owner,
         )
 
-    def _viewport_of_definition(
-        self, element: "Element"
-    ) -> Optional[tuple[float, float]]:
-        """
-        The viewBox of the nearest <symbol> ancestor of an element, if any.
-
-        A percentage of an element defined in a <symbol> is relative to the viewBox
-        of that <symbol>, not to the viewport of the <use> that happens to build it.
-        """
+    def _symbol_ancestor(self, element: "Element") -> Optional["Element"]:
+        """The nearest <symbol> ancestor of an element that has a valid viewBox."""
         ancestor = self._pattern_parents.get(element)
         while ancestor is not None:
             if ancestor.tag in xmlns_lookup("svg", "symbol"):
@@ -3990,33 +3983,61 @@ class SVGObject:
                         pass
                     else:
                         if avw > 0 and avh > 0:
-                            return (avw, avh)
+                            return ancestor
             ancestor = self._pattern_parents.get(ancestor)
         return None
+
+    def _viewport_of_definition(
+        self, element: "Element"
+    ) -> tuple[Optional["Element"], Optional[tuple[float, float]]]:
+        """
+        The <symbol> that owns the viewport of a definition, if any, and its viewBox.
+
+        A percentage of an element defined in a <symbol> resolves against that
+        viewBox when the content is built; a copy only keeps it when the <symbol>
+        itself is copied, not when a descendant is referenced directly.
+        """
+        symbol = self._symbol_ancestor(element)
+        if symbol is None:
+            return None, None
+        _, _, vw, vh = parse_viewbox(symbol.attrib["viewBox"])
+        return symbol, (vw, vh)
 
     def _track_dash_offset_copies(self, memo: dict[int, Any]) -> None:
         """
         Resolve again, for the viewport the copy is drawn in, the percentage dash
         offsets of the styles a deepcopy() produced, as a <use> or a <tspan> has its
-        own copies of the styles of the definition. The offsets of the content of a
-        <symbol> or a <pattern> are relative to the viewport of its own viewBox,
-        which the copy keeps.
+        own copies of the styles of the definition. The viewport of a <symbol> is
+        kept only when the copied subtree contains the <symbol> itself; a directly
+        referenced descendant resolves in the viewport where it is drawn.
         """
+        included_owners: set["Element"] = set()
+        for original_id, clone in memo.items():
+            group_entry = self._symbol_groups.get(original_id)
+            if group_entry is not None:
+                group_owner = group_entry[1]
+                included_owners.add(group_owner)
+                self._symbol_groups[id(clone)] = (clone, group_owner)
         for original_id, clone in memo.items():
             offset = self._dash_offset_fractions.get(original_id)
             if offset is None:
                 continue
-            fraction, fixed = offset[1], offset[2]
-            if fixed is not None:
-                # Resolved for the viewBox of a <symbol> or a <pattern>, which the
-                # copy keeps as it is.
-                self._dash_offset_fractions[id(clone)] = (clone, fraction, fixed)
+            fraction, style_owner = offset[1], offset[2]
+            if style_owner is not None and style_owner in included_owners:
+                # The copy includes the <symbol> that established this viewport.
+                self._dash_offset_fractions[id(clone)] = (
+                    clone,
+                    fraction,
+                    style_owner,
+                )
                 continue
+            # The copy is drawn in the destination viewport: resolve the percentage
+            # there, and make the clone follow that viewport if it is copied again.
             clone.stroke_dash_phase = fraction * self._normalized_diagonal()
             self._dash_offset_fractions[id(clone)] = (
                 clone,
                 fraction,
-                self._dash_offset_fixed_viewport,
+                self._dash_offset_viewport_owner,
             )
 
     def transform_to_page_viewport(
@@ -4293,22 +4314,23 @@ class SVGObject:
         viewbox = symbol.attrib.get("viewBox")
         parsed_viewbox = parse_viewbox(viewbox) if viewbox else None
         outer_viewport = self.pattern_viewport
-        outer_dash_viewport = self._dash_offset_fixed_viewport
+        outer_dash_owner = self._dash_offset_viewport_owner
         if parsed_viewbox and parsed_viewbox[2] > 0 and parsed_viewbox[3] > 0:
             # the percentages of its shapes are of its viewBox, not of the one of the
             # <svg>
             self.pattern_viewport = (parsed_viewbox[2], parsed_viewbox[3])
-            self._dash_offset_fixed_viewport = self.pattern_viewport
+            self._dash_offset_viewport_owner = symbol
         try:
             group = self.build_group(symbol, None, inherited_style)
         finally:
             self.pattern_viewport = outer_viewport
-            self._dash_offset_fixed_viewport = outer_dash_viewport
+            self._dash_offset_viewport_owner = outer_dash_owner
         if parsed_viewbox:
             vx, vy, vw, vh = parsed_viewbox
             if vw == 0 or vh == 0:
                 group = GraphicsContext()
             else:
+                self._symbol_groups[id(group)] = (group, symbol)
                 group.transform = Transform.translation(
                     x=-vx, y=-vy
                 ) @ Transform.scaling(x=1 / vw, y=1 / vh)
@@ -4374,16 +4396,18 @@ class SVGObject:
             # Its percentages resolve in the viewport of its own DOM ancestors, not
             # in that of the <use> that happens to build it first.
             definition = self._elements_by_id[ref]
-            definition_viewport = self._viewport_of_definition(definition)
+            definition_owner, definition_viewport = self._viewport_of_definition(
+                definition
+            )
             previous_viewport = self.pattern_viewport
-            previous_dash_viewport = self._dash_offset_fixed_viewport
+            previous_dash_owner = self._dash_offset_viewport_owner
             self.pattern_viewport = definition_viewport or self._document_viewport
-            self._dash_offset_fixed_viewport = definition_viewport
+            self._dash_offset_viewport_owner = definition_owner
             try:
                 self._build_group_child(GraphicsContext(), definition, {})
             finally:
                 self.pattern_viewport = previous_viewport
-                self._dash_offset_fixed_viewport = previous_dash_viewport
+                self._dash_offset_viewport_owner = previous_dash_owner
         try:
             referenced = self.cross_references[ref]
             referenced_cost = self._cross_reference_costs[ref]
@@ -5109,15 +5133,24 @@ class SVGObject:
             flags = {bool(stroke_first) and _paints_fill_and_stroke(path.style, None)}
         if flags == {False}:
             return path
-        stroke = deepcopy(path)
-        fill = deepcopy(path)
+        stroke_memo: dict[int, Any] = {}
+        stroke = deepcopy(path, stroke_memo)
+        self._track_dash_offset_copies(stroke_memo)
+        fill_memo: dict[int, Any] = {}
+        fill = deepcopy(path, fill_memo)
+        self._track_dash_offset_copies(fill_memo)
         if flags == {True}:
             _without_paint(stroke, "fill")
             _without_paint(fill, "stroke")
         else:
-            _without_run_paints(stroke, run_orders, True, ("fill",))
-            _without_run_paints(fill, run_orders, True, ("stroke",))
-            _without_run_paints(fill, run_orders, False, ("fill", "stroke"))
+            for memo in _without_run_paints(stroke, run_orders, True, ("fill",)):
+                self._track_dash_offset_copies(memo)
+            for memo in _without_run_paints(fill, run_orders, True, ("stroke",)):
+                self._track_dash_offset_copies(memo)
+            for memo in _without_run_paints(
+                fill, run_orders, False, ("fill", "stroke")
+            ):
+                self._track_dash_offset_copies(memo)
         group = GraphicsContext()
         group.add_item(stroke, False)
         group.add_item(fill, False)
