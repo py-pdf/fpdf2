@@ -1254,6 +1254,23 @@ def test_table_with_repeated_headings_and_row_too_high_for_them(tmp_path):
     )
 
 
+@pytest.mark.parametrize("cell_fill_color", (0, "#000", (0, 0, 0)))
+def test_table_with_black_cell_fill_color(cell_fill_color):
+    pdf = FPDF()
+    pdf.compress = False
+    pdf.set_font("helvetica")
+    pdf.add_page()
+    pdf.set_fill_color(255, 0, 0)
+    with pdf.table(
+        cell_fill_color=cell_fill_color,
+        cell_fill_mode="ALL",
+        first_row_as_headings=False,
+    ) as table:
+        table.row(["a", "b"])
+    contents = bytes(pdf.pages[1].contents)
+    assert contents.count(b"q 0 g ") == 2
+
+
 def test_table_with_rotated_headings(tmp_path):
     "cf. https://github.com/py-pdf/fpdf2/issues/1140"
     pdf = FPDF()
