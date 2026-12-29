@@ -1551,7 +1551,8 @@ class HTML2FPDF(HTMLParser):
                     self.table._col_widths = [
                         w[0] for w in self.first_row_widths if w is not None
                     ]
-        if tag == "img" and "src" in attrs_dict:
+        # like browsers, an <img> with an empty source draws nothing
+        if tag == "img" and (attrs_dict.get("src") or "").strip():
             width = _parse_html_dimension(attrs_dict.get("width")) / self.pdf.k
             height = _parse_html_dimension(attrs_dict.get("height")) / self.pdf.k
             if self.table_row:  # => <img> in a <table>
