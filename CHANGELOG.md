@@ -48,6 +48,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.write_html()` now keeps the link of an image in a table cell, as in `<td><a href="..."><img src="..."></a></td>`: the image was not clickable - thanks to @RavSinghChandan
 * `FPDF.add_font()` now rejects negative code points and values above U+10FFFF in all `unicode_range` input formats, before expanding ranges.
 * `FPDF.write_html()` no longer fails with `ValueError` for an invalid `color` or `bgcolor` attribute, such as `<font color="#12">` or `<td bgcolor="n/a">`: it is ignored with a warning, as an invalid CSS color is
+* `FPDF.write_html()` no longer fails with `ValueError` for a `<table>` with an invalid `align` attribute, such as `align="middle"`, or with `align="justify"`: the table is centered, as by default
 * `FPDF.highlight()`, `FPDF.ink_annotation()`, `FPDF.free_text_annotation()` and the other annotations now accept a color as a hex string, such as `color="#ff0000"`: each character of the string was written into the PDF, as in `/C [# f f 0 0 0 0]`, which is not a valid color - thanks to @RavSinghChandan
 * `FPDF.set_encryption()` now accepts the name of an encryption method, such as `encryption_method="AES_256"`, as documented: a string was silently ignored, and the document was encrypted with RC4
 * `FlexTemplate` and `Template` created with an empty list of elements no longer fail on `render()` and on `in` with `AttributeError: 'FlexTemplate' object has no attribute 'elements'`

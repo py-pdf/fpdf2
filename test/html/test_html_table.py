@@ -1015,3 +1015,15 @@ def test_html_table_with_linked_img():
     )
     annots = PdfReader(BytesIO(pdf.output())).pages[0]["/Annots"]
     assert [annot.get_object()["/A"]["/URI"] for annot in annots] == [url]
+
+
+@pytest.mark.parametrize("align", ["middle", "justify", "bogus"])
+def test_html_table_invalid_align_is_ignored(align, tmp_path):
+    def render(attributes):
+        pdf = FPDF()
+        pdf.set_font("helvetica", size=12)
+        pdf.add_page()
+        pdf.write_html(f'<table width="50%" {attributes}><tr><td>a</td></tr></table>')
+        return pdf
+
+    assert_pdf_equal(render(f'align="{align}"'), render(""), tmp_path)
