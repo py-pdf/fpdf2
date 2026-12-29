@@ -1,3 +1,4 @@
+import json
 import locale
 from pathlib import Path
 from pytest import mark, raises, warns
@@ -742,6 +743,22 @@ def test_template_csv_with_the_locale_encoding(tmp_path, monkeypatch):
     tmpl = Template()
     tmpl.parse_csv(csv_path, encoding="locale")
     assert tmpl.keys == ["na\u00efve"]
+
+
+@mark.parametrize(
+    "color, expected", [("#f00", 0xFF0000), ("#0A8", 0x00AA88), ("#ff0000", 0xFF0000)]
+)
+def test_template_parse_json_hex_color(tmp_path, color, expected):
+    element = {"name": "text", "type": "T", "x1": 10, "y1": 10, "x2": 60, "y2": 20}
+    path = tmp_path / "template.json"
+    path.write_text(
+        json.dumps([{**element, "foreground": color, "background": color}]),
+        encoding="utf-8",
+    )
+    template = Template()
+    template.parse_json(path)
+    assert template.elements[0]["foreground"] == expected
+    assert template.elements[0]["background"] == expected
 
 
 @mark.parametrize("blank", ["\n", ",,,,,,\n", "  \n"])
