@@ -412,6 +412,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         self.named_destinations: dict[str, DestinationXYZ] = (
             {}
         )  # map names to Destination objects
+        self._html_fragment_fallbacks: dict[str, str] = {}
         self.embedded_files: list[PDFEmbeddedFile] = []  # array of PDFEmbeddedFile
         self.image_cache = ImageCache()
         self.resource_access_policy = ResourceAccessPolicy.DEFAULT

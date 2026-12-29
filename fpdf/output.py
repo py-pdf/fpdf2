@@ -2432,11 +2432,16 @@ class OutputProducer:
             if fpdf.named_destinations:
                 # Create a list of name/destination pairs for the Dests name tree
                 dests_names: list[str] = []
-                for name, dest in sorted(
-                    fpdf.named_destinations.items(),
-                    key=lambda item: _name_tree_key(item[0], fpdf._security_handler),
+                for name in sorted(
+                    fpdf.named_destinations,
+                    key=lambda key: _name_tree_key(key, fpdf._security_handler),
                 ):
-                    # Check if this is a placeholder destination (page 0)
+                    dest = fpdf.named_destinations[name]
+                    # Only try the decoded HTML fragment if the literal target is missing.
+                    if dest.page_number == 0 and name in fpdf._html_fragment_fallbacks:
+                        dest = fpdf.named_destinations.get(
+                            fpdf._html_fragment_fallbacks[name], dest
+                        )
                     if dest.page_number == 0:
                         raise FPDFException(
                             f"Named destination '{name}' was referenced but never set with set_link(name=...)"

@@ -17,6 +17,7 @@ import warnings
 from dataclasses import replace
 from html.parser import HTMLParser
 from typing import TYPE_CHECKING, Any, Callable, Optional, Sequence
+from urllib.parse import unquote
 
 from .deprecation import get_stack_level
 from .drawing_primitives import (
@@ -1040,6 +1041,11 @@ class HTML2FPDF(HTMLParser):
                 link = self.pdf.add_link(page=1)
                 self.pdf.links[link].top = self.pdf.pages[1].dimensions()[1]
                 self.href = link
+            elif self.href.startswith("#") and "%" in self.href:
+                # An exact match takes priority, even in a later write_html() call.
+                fragment = self.href[1:]
+                # pylint: disable=protected-access
+                self.pdf._html_fragment_fallbacks[fragment] = unquote(fragment)
             else:
                 try:
                     page = int(self.href)
