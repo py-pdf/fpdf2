@@ -1,4 +1,5 @@
 import json
+import struct
 import zlib
 from io import BytesIO
 from pathlib import Path
@@ -217,6 +218,92 @@ def test_get_img_info_16_bit_grayscale_with_trns_and_dims():
         .tobytes()
     )
     assert alpha(resized, 16) == expected
+
+
+@pytest.mark.parametrize(
+    "mode, pixels, key, alpha",
+    [
+        ("RGB", [(255, 0, 0), (0, 255, 0), (0, 255, 1)], (0, 255, 0), [255, 0, 255]),
+        ("L", [0, 5, 255], 5, [255, 0, 255]),
+        ("1", [0, 255, 0], 0, [0, 255, 0]),
+    ],
+)
+def test_get_img_info_png_with_color_key(mode, pixels, key, alpha):
+    img = Image.new(mode, (3, 1))
+    img.putdata(pixels)
+    png = BytesIO()
+    img.save(png, format="PNG", transparency=key)
+    info = fpdf.image_parsing.get_img_info(BytesIO(png.getvalue()))
+    # Each row starts with its PNG filter type
+    assert list(zlib.decompress(info["smask"])[1:]) == alpha
+    # JPEG has no transparency:
+    info = fpdf.image_parsing.get_img_info(BytesIO(png.getvalue()), None, "DCTDecode")
+    assert "smask" not in info
+
+
+def test_get_img_info_16_bit_rgb_with_color_key():
+    # Pillow only keeps the high byte of the pixels: they cannot be compared with the key
+    path = HERE / "png_test_suite" / "tbgn2c16.png"
+    info = fpdf.image_parsing.get_img_info(BytesIO(path.read_bytes()))
+    assert "smask" not in info
+
+
+def _png_16_bit_rgb(pixels, key):
+    def chunk(name, data):
+        crc = zlib.crc32(name + data)
+        return struct.pack(">I", len(data)) + name + data + struct.pack(">I", crc)
+
+    row = b"\0" + b"".join(struct.pack(">3H", *pixel) for pixel in pixels)
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", len(pixels), 1, 16, 2, 0, 0, 0))
+        + chunk(b"tRNS", struct.pack(">3H", *key))
+        + chunk(b"IDAT", zlib.compress(row))
+        + chunk(b"IEND", b"")
+    )
+
+
+def test_get_img_info_16_bit_rgb_with_dark_color_key():
+    # Pillow reads both pixels as black, but only the first one is transparent
+    png = _png_16_bit_rgb([(0, 0, 0), (1, 1, 1)], key=(0, 0, 0))
+    info = fpdf.image_parsing.get_img_info(BytesIO(png))
+    assert "smask" not in info
+    # Pillow forgets the bit depth when the image is loaded, here by the first insertion:
+    img = Image.open(BytesIO(png))
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    assert "smask" not in pdf.image(img)
+    assert "smask" not in pdf.image(img)
+    assert len(pdf.image_cache.images) == 1
+    # An 8-bit image with the same pixels in Pillow is another image:
+    png_8_bit = BytesIO()
+    Image.new("RGB", (2, 1)).save(png_8_bit, format="PNG", transparency=(0, 0, 0))
+    assert "smask" in pdf.image(Image.open(png_8_bit))
+
+
+@pytest.mark.parametrize("png_first", (True, False))
+def test_image_cache_png_with_color_key_and_flattened_copy(png_first):
+    png = BytesIO()
+    img = Image.new("RGB", (2, 1), "lime")
+    img.putpixel((0, 0), (255, 0, 0))
+    img.save(png, format="PNG", transparency=(0, 255, 0))
+    img = Image.open(png)
+    flattened = img.convert("RGB")
+    assert flattened.info["transparency"] == img.info["transparency"]
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    for image in (img, flattened) if png_first else (flattened, img):
+        assert ("smask" in pdf.image(image)) is (image is img)
+
+
+def test_get_img_info_image_flattened_to_rgb():
+    # Pillow keeps the transparent color in the info of the RGB image
+    img = Image.new("P", (2, 1))
+    img.putpalette(bytes([255, 0, 0, 0, 255, 0]))
+    img.info["transparency"] = 0
+    img = img.convert("RGB")
+    assert img.info["transparency"] == (255, 0, 0)
+    assert "smask" not in fpdf.image_parsing.get_img_info("in-memory", img)
 
 
 def test_get_img_info_32_bit_integer_image():
