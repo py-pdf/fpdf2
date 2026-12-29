@@ -1207,3 +1207,33 @@ def test_start_section_destination_after_page_break():
     destination = reader.outline[0]
     assert reader.get_destination_page_number(destination) == 1
     assert destination.top == pytest.approx(pdf.h_pt - pdf.t_margin * pdf.k, abs=0.01)
+
+
+@pytest.mark.parametrize("orientation", ("portrait", "landscape"))
+@pytest.mark.parametrize("allow_extra_pages", (False, True))
+def test_toc_uses_the_format_of_its_page(orientation, allow_extra_pages):
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=12)
+    pdf.set_auto_page_break(True, margin=10)
+    pdf.add_page(orientation=orientation, format=(100, 120))
+    width, height = pdf.pages[1].dimensions()
+    pdf.insert_toc_placeholder(
+        TableOfContents().render_toc,
+        pages=1 if allow_extra_pages else 2,
+        allow_extra_pages=allow_extra_pages,
+    )
+    for i in range(20):  # the ToC needs 2 pages
+        pdf.start_section(f"Section {i}")
+    positions = []
+
+    def visitor(text, _cm, tm, _font, _size):
+        if text.strip():
+            positions.append((tm[4], tm[5]))
+
+    pages = PdfReader(BytesIO(pdf.output())).pages
+    assert len(pages) == 3
+    for page in pages:
+        assert page.mediabox[2:] == pytest.approx((width, height), abs=0.01)
+        page.extract_text(visitor_text=visitor)
+    assert len(positions) >= 20
+    assert all(0 < x < width and 0 < y < height for x, y in positions)

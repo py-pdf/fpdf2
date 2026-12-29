@@ -271,6 +271,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * [`FPDF.local_context()`](https://py-pdf.github.io/fpdf2/fpdf/fpdf.html#fpdf.fpdf.FPDF.local_context) now applies the `char_spacing` and `font_stretching` settings, that it accepted but ignored. Both are also kept in a local context after an automatic page break
 * [`FPDF.table()`](https://py-pdf.github.io/fpdf2/Tables.html) now renders numeric cell values: a cell set to `0` is no longer left empty and other numbers no longer raise `AttributeError`
 * `FPDF.multi_cell()` and tables with a `link`, and `TableOfContents`: the clickable area of a justified line, the default alignment, now covers the whole line, instead of ignoring the space added between the words and stopping before the end of the text
+* `FPDF.insert_toc_placeholder()`: the table of contents is now laid out for the format of its page, when it was given to `FPDF.add_page(format=...)`, instead of the default format of the document: on a smaller page, it was drawn outside of the page
 * [`FlexTemplate`](https://py-pdf.github.io/fpdf2/fpdf/template.html#fpdf.template.FlexTemplate) now renders numeric values of text elements: `0` is no longer left blank and other numbers no longer raise `AttributeError`
 * [`FPDF.text_columns()`](https://py-pdf.github.io/fpdf2/TextColumns.html) now accepts `gutter=0`: it was silently replaced by the default of 10
 * `FPDF.write_html()` no longer drops the text at the end of the HTML when it has an `&` in its last word, as in `write_html("I love R&D")`, which wrote nothing at all
