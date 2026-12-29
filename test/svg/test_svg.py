@@ -1,4 +1,5 @@
 # pylint: disable=no-self-use, protected-access
+import io
 from io import BytesIO
 from pathlib import Path
 import re
@@ -13,6 +14,7 @@ import pytest
 
 
 from . import parameters
+from fpdf import FPDF
 
 HERE = Path(__file__).resolve().parent
 GENERATED_PDF_DIR = HERE / "generated_pdf"
@@ -3421,6 +3423,31 @@ def _draw_svg(svg_body, width=100, height=100):
 
 _CLIP_50 = '<clipPath id="c"><rect width="50" height="50"/></clipPath>'
 _SQUARE = '<rect width="100" height="100" fill="red"/>'
+
+
+def test_svg_clip_path_transform():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert draw(
+        '<clipPath id="c" transform="translate(20 20)"><rect width="30" height="30"/>'
+        '</clipPath><rect width="90" height="90" clip-path="url(#c)"/>'
+    ) == draw(
+        '<clipPath id="c"><rect width="30" height="30" transform="translate(20 20)"/>'
+        '</clipPath><rect width="90" height="90" clip-path="url(#c)"/>'
+    )
+    assert draw(
+        '<clipPath id="c" transform="scale(2)"><rect width="30" height="30"'
+        ' transform="translate(5 5)"/></clipPath><rect width="90" height="90"'
+        ' clip-path="url(#c)"/>'
+    ) == draw(
+        '<clipPath id="c"><rect width="30" height="30" transform="scale(2) translate(5'
+        ' 5)"/></clipPath><rect width="90" height="90" clip-path="url(#c)"/>'
+    )
 
 
 @pytest.mark.parametrize(

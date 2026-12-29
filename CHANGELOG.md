@@ -59,6 +59,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.start_section()` no longer fails with `KeyError` for a level that has no style, once `FPDF.set_section_title_styles()` was called for other levels: the section is added to the outline, and no title is written for it - thanks to @RavSinghChandan
 * `FPDF.write_html()` now makes a single entry of the document outline and of the table of contents for a heading with inline tags, such as `<h1>Chapter <i>One</i></h1>`, instead of one entry per part, and a heading that is a link is no longer missing from it - thanks to @RavSinghChandan
 * `TableOfContents(use_section_title_styles=True)` no longer fails with `KeyError` when no section title style is set for the level of a section: the table of contents then uses its own `text_style` for that section - thanks to @RavSinghChandan
+* SVG: the `transform` of a `<clipPath>` element is now applied: it was ignored, so the clip was drawn at the wrong place - thanks to @RavSinghChandan
 * `FlexTemplate` and `Template` now read the value of an element with any case of its name, such as `tmpl["Title"]` for an element named `Title`, as setting a value and `in` already did, instead of raising `KeyError` - thanks to @chammiose
 * SVG: a color such as `rgb(300, 0, 0)` or `rgba(0, 0, -4, 0.5)`, with an R, G or B that is out of range, no longer fails with `ValueError: 1.17 not in range [0.0, 1.0]`; the channel is clamped, as in CSS and in browsers
 * `FPDF.write_html()` uses decimal numbers for Roman list markers outside the range 1 to 3999.
