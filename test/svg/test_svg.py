@@ -6077,3 +6077,62 @@ def test_stroke_dashoffset_paint_order_mixed_text_runs_in_symbol():
     ]
     assert definition_phases == pytest.approx([6, 6])
     assert [dash for dash in _pdf_dash_operators(svg) if dash] == pytest.approx([25, 6])
+
+
+@pytest.mark.parametrize(
+    "symbol_children, pattern_content",
+    [
+        ("", _INSIDE_PATH_10),
+        (_INSIDE_PATH_10, '<use href="#inside"/>'),
+    ],
+    ids=["path", "use"],
+)
+def test_stroke_dashoffset_pattern_in_uninstanced_symbol_uses_root_viewport(
+    symbol_children, pattern_content
+):
+    # An uninstanced <symbol> does not establish a viewport (SVG 2 §8.8, WPT #50448).
+    defs = (
+        f'<symbol id="s" viewBox="0 0 24 24">{symbol_children}'
+        + '<pattern id="pat" width="20" height="20" patternUnits="userSpaceOnUse">'
+        + f"{pattern_content}</pattern></symbol>"
+    )
+    body = '<rect width="100" height="100" fill="url(#pat)"/>'
+    svg = _symbol_svg(defs, body)
+    assert _painted_dash_phases(svg.pattern_definitions["#pat"].group) == (
+        pytest.approx([10])
+    )
+
+
+def test_stroke_dashoffset_pattern_in_nested_uninstanced_symbol_uses_root_viewport():
+    # A <use> inside an uninstanced <symbol> does not instantiate its target either.
+    defs = (
+        '<symbol id="s2" viewBox="0 0 24 24">'
+        + '<pattern id="pat" width="20" height="20" patternUnits="userSpaceOnUse">'
+        + _INSIDE_PATH_10
+        + "</pattern></symbol>"
+        + '<symbol id="s1" viewBox="0 0 48 48"><use href="#s2"/></symbol>'
+    )
+    body = '<rect width="100" height="100" fill="url(#pat)"/>'
+    svg = _symbol_svg(defs, body)
+    assert _painted_dash_phases(svg.pattern_definitions["#pat"].group) == (
+        pytest.approx([10])
+    )
+
+
+def test_stroke_dashoffset_pattern_in_instanced_symbol_keeps_symbol_viewport():
+    # Spec-literal reading: an instantiated <symbol> establishes a viewport, even when
+    # the pattern is referenced before the <use> in document order.
+    defs = (
+        '<symbol id="s" viewBox="0 0 24 24">'
+        + '<pattern id="pat" width="20" height="20" patternUnits="userSpaceOnUse">'
+        + _INSIDE_PATH_10
+        + "</pattern></symbol>"
+    )
+    body = (
+        '<rect width="100" height="100" fill="url(#pat)"/>'
+        + '<use href="#s" width="24" height="24"/>'
+    )
+    svg = _symbol_svg(defs, body)
+    assert _painted_dash_phases(svg.pattern_definitions["#pat"].group) == (
+        pytest.approx([2.4])
+    )

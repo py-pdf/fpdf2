@@ -2827,6 +2827,7 @@ class SVGObject:
         self._pattern_parents: dict[Element, Optional[Element]] = {
             child: parent for parent in svg_tree.iter() for child in parent
         }
+        self._instantiated_symbols = self._find_instantiated_symbols(svg_tree)
         self._collect_css_styles(svg_tree)
         self.extract_shape_info(svg_tree)
         self.pattern_viewport = (
@@ -3764,11 +3765,19 @@ class SVGObject:
                 inherited[_INHERITED_STROKE_WIDTH] = inherited["stroke-width"]
             # A <pattern> does not establish a viewport: percentages in its content
             # resolve against the viewport of its own ancestors, not of the shape that
-            # first references the pattern.
-            pattern_symbol, pattern_viewbox = self._viewport_of_definition(
-                self._pattern_elements[pattern_id]
-            )
-            pattern_viewport = pattern_viewbox or self._document_viewport
+            # first references the pattern. An uninstanced <symbol> does not establish
+            # a viewport (SVG 2 §8.8), so it is skipped.
+            pattern_symbol = self._symbol_ancestor(self._pattern_elements[pattern_id])
+            while (
+                pattern_symbol is not None
+                and pattern_symbol not in self._instantiated_symbols
+            ):
+                pattern_symbol = self._symbol_ancestor(pattern_symbol)
+            if pattern_symbol is None:
+                pattern_viewport = self._document_viewport
+            else:
+                _, _, vw, vh = parse_viewbox(pattern_symbol.attrib["viewBox"])
+                pattern_viewport = (vw, vh)
             previous_viewport = self.pattern_viewport
             previous_dash_owner = self._dash_offset_viewport_owner
             self.pattern_viewport = pattern_viewport
@@ -3969,6 +3978,50 @@ class SVGObject:
             fraction,
             self._dash_offset_viewport_owner,
         )
+
+    def _find_instantiated_symbols(self, svg_tree: "Element") -> set["Element"]:
+        """
+        The <symbol> elements that a <use> element instantiates.
+
+        A <symbol> that no <use> draws does not establish a viewport (SVG 2 §8.8,
+        WPT #50448). A <use> inside a <symbol> only instantiates its target when that
+        enclosing <symbol> is itself instantiated.
+        """
+        symbol_tags = xmlns_lookup("svg", "symbol")
+        use_tags = xmlns_lookup("svg", "use")
+        symbols = {element for element in svg_tree.iter() if element.tag in symbol_tags}
+        if not symbols:
+            return set()
+        targets: list[tuple["Element", list["Element"]]] = []
+        for element in svg_tree.iter():
+            if element.tag not in use_tags:
+                continue
+            ref = None
+            for candidate in xmlns_lookup("xlink", "href"):
+                if candidate in element.attrib:
+                    ref = element.attrib[candidate]
+                    break
+            target = self._elements_by_id.get(ref) if ref else None
+            if target not in symbols:
+                continue
+            ancestors: list["Element"] = []
+            ancestor = self._pattern_parents.get(element)
+            while ancestor is not None:
+                if ancestor.tag in symbol_tags:
+                    ancestors.append(ancestor)
+                ancestor = self._pattern_parents.get(ancestor)
+            targets.append((target, ancestors))
+        instantiated: set["Element"] = set()
+        changed = True
+        while changed:
+            changed = False
+            for target, ancestors in targets:
+                if target not in instantiated and all(
+                    ancestor in instantiated for ancestor in ancestors
+                ):
+                    instantiated.add(target)
+                    changed = True
+        return instantiated
 
     def _symbol_ancestor(self, element: "Element") -> Optional["Element"]:
         """The nearest <symbol> ancestor of an element that has a valid viewBox."""
