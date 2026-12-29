@@ -354,7 +354,7 @@ class FlexTemplate:
             return self.texts[key]
         # find first element for default text:
         return next(
-            (x["text"] for x in self.elements if x["name"].lower() == key), None
+            (x.get("text") for x in self.elements if x["name"].lower() == key), None
         )
 
     def split_multicell(self, text: str, element_name: str) -> list[str]:

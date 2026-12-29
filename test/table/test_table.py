@@ -1,5 +1,6 @@
 import logging
 import re
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -14,7 +15,7 @@ from fpdf.enums import (
     TextEmphasis,
 )
 from fpdf.fonts import FontFace
-from test.conftest import LOREM_IPSUM, assert_pdf_equal
+from test.conftest import EPOCH, LOREM_IPSUM, assert_pdf_equal
 
 HERE = Path(__file__).resolve().parent
 
@@ -1254,6 +1255,21 @@ def test_table_with_repeated_headings_and_row_too_high_for_them(tmp_path):
     )
 
 
+@pytest.mark.parametrize("value", [0, 42, 2.5, Decimal("1.20")])
+def test_table_numeric_cell_text(value):
+    def render(text):
+        pdf = FPDF()
+        pdf.set_creation_date(EPOCH)
+        pdf.add_page()
+        pdf.set_font("helvetica", size=12)
+        with pdf.table(first_row_as_headings=False) as table:
+            table.row().cell(text)
+            table.row((text, "other"))
+        return pdf.output()
+
+    assert render(value) == render(str(value))
+
+
 @pytest.mark.parametrize("cell_fill_color", (0, "#000", (0, 0, 0)))
 def test_table_with_black_cell_fill_color(cell_fill_color):
     pdf = FPDF()
@@ -1569,4 +1585,15 @@ def test_table_with_rotated_image():
             row.cell(
                 img=HERE / "../image/image_types/insert_images_insert_png.png",
                 rotate=90,
+            )
+
+
+def test_table_cell_with_zero_and_image():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica", size=12)
+    with pytest.raises(NotImplementedError):
+        with pdf.table() as table:
+            table.row().cell(
+                0, img=HERE.parent / "image/image_types/insert_images_insert_png.png"
             )

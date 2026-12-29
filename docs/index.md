@@ -71,6 +71,7 @@ Go try it **now** online in a Jupyter notebook: [![Open In Colab](https://colab.
 * [Українська](Tutorial-ua.md)
 * [ਪੰਜਾਬੀ](Tutorial-pa.md)
 * [العربية](Tutorial-ar.md)
+* [ไทย](Tutorial-th.md)
 
 ## Installation ##
 
