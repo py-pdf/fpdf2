@@ -1200,7 +1200,7 @@ def apply_styles(
     tfstr = declared("transform")
     if tfstr:
         transform = convert_transforms(tfstr)
-        origin = _transform_origin(declared("transform-origin"))
+        origin = _transform_origin(declared("transform-origin"), font_size)
         if origin:
             x, y = origin
             transform = (
@@ -1209,17 +1209,22 @@ def apply_styles(
         stylable.transform = transform
 
 
-def _transform_origin(
-    value: Optional[str], viewport: Optional[tuple[float, float]] = None
-) -> Optional[tuple[float, float]]:
+def _transform_origin_words(value: Optional[str]) -> Optional[tuple[str, str]]:
     """
-    The point that the transform-origin property gives, in user units, or None if it
-    cannot be read. Keywords and percentages need the viewport: as the transform-box
-    of SVG elements is view-box by default, they are relative to it.
+    The horizontal and vertical lengths of a transform-origin, its keywords replaced
+    by the percentages they stand for, or None if the declaration is invalid.
     """
-    words = (value or "").lower().split()[:2]
-    if not words:
+    words = (value or "").lower().split()
+    if len(words) == 3:
+        # the offset along the z axis changes nothing in 2D, but it must be a length
+        try:
+            _em_length()(words.pop())
+        except ValueError:
+            return None
+    if not 1 <= len(words) <= 2:
         return None
+    horizontal = {"left": "0", "center": "50%", "right": "100%"}
+    vertical = {"top": "0", "center": "50%", "bottom": "100%"}
     if len(words) == 1:
         words = (
             ["center", words[0]]
@@ -1227,22 +1232,34 @@ def _transform_origin(
             else [words[0], "center"]
         )
     elif words[0] in ("top", "bottom") or words[1] in ("left", "right"):
+        # only two keywords can be given in either order, not a keyword and a length
+        if not all(word in horizontal or word in vertical for word in words):
+            return None
         words.reverse()
-    keywords = {
-        "left": "0",
-        "top": "0",
-        "center": "50%",
-        "right": "100%",
-        "bottom": "100%",
-    }
-    length = _em_length(viewport=viewport)
+    x, y = words
+    if x in vertical and x not in horizontal or y in horizontal and y not in vertical:
+        return None
+    return horizontal.get(x, x), vertical.get(y, y)
+
+
+def _transform_origin(
+    value: Optional[str],
+    font_size_pt: Optional[float] = None,
+    viewport: Optional[tuple[float, float]] = None,
+) -> Optional[tuple[float, float]]:
+    """
+    The point that the transform-origin property gives, in user units, or None if it
+    cannot be read. Percentages need the viewport: as the transform-box of SVG
+    elements is view-box by default, they are relative to it.
+    """
+    words = _transform_origin_words(value)
+    if words is None:
+        return None
+    length = _em_length(font_size_pt, viewport)
     try:
-        x, y = (
-            length(keywords.get(word, word), axis) for axis, word in enumerate(words)
-        )
+        return length(words[0], 0), length(words[1], 1)
     except ValueError:
         return None
-    return x, y
 
 
 @force_nodocument
@@ -3238,12 +3255,21 @@ class SVGObject:
                 source = keywords.get(str(paint).strip().lower())
                 if source is not None and context[source] is not None:
                     style_map[attr] = context[source]
-        origin = _transform_origin(
-            style_map.get("transform-origin", tag.attrib.get("transform-origin")),
-            getattr(self, "pattern_viewport", None),
+        words = _transform_origin_words(
+            style_map.get("transform-origin", tag.attrib.get("transform-origin"))
         )
-        if origin:
-            style_map["transform-origin"] = f"{origin[0]} {origin[1]}"
+        viewport = getattr(self, "pattern_viewport", None)
+        if words and viewport:
+            # The percentages need the viewport of the element, known here; em and ex
+            # are left to apply_styles(), which knows its font size
+            length = _em_length(viewport=viewport)
+            try:
+                style_map["transform-origin"] = " ".join(
+                    str(length(word, axis)) if word.endswith("%") else word
+                    for axis, word in enumerate(words)
+                )
+            except ValueError:
+                pass  # apply_styles() ignores it
         declared_order = style_map.get("paint-order")
         if isinstance(declared_order, str) and not _is_valid_paint_order(
             declared_order
@@ -5328,12 +5354,26 @@ class SVGObject:
                 clipping_path_shape = shape_builder(
                     shape, True, font_size=font_size, viewport=self.pattern_viewport
                 )
-            apply_styles(clipping_path_shape, shape, style_map)
+            apply_styles(
+                clipping_path_shape,
+                shape,
+                style_map,
+                font_size=self._shape_font_size(
+                    style_map, font_style or self._ancestors_font_style(shape)
+                ),
+            )
         elif shape.tag in xmlns_lookup("svg", "path"):
             self._record_resolved_elements(1)
             style_map = self._style_map_for(shape)
             clipping_path_shape = _SVGClippingPath()
-            apply_styles(clipping_path_shape, shape, style_map)
+            apply_styles(
+                clipping_path_shape,
+                shape,
+                style_map,
+                font_size=self._shape_font_size(
+                    style_map, font_style or self._ancestors_font_style(shape)
+                ),
+            )
             clipping_path_shape.paint_rule = PathPaintRule.DONT_PAINT
             svg_path = shape.attrib.get("d")
             if svg_path is not None:
@@ -5491,7 +5531,15 @@ class SVGObject:
 
         if has_transform or has_opacity or has_clip:
             wrapper = GraphicsContext()
-            apply_styles(wrapper, image, style_map, allow_fill_and_stroke=False)
+            apply_styles(
+                wrapper,
+                image,
+                style_map,
+                allow_fill_and_stroke=False,
+                font_size=self._shape_font_size(
+                    style_map, self._ancestors_font_style(image)
+                ),
+            )
             self.apply_clipping_path(wrapper, image, style_map)
             wrapper.add_item(svg_image, clone=False)
             result: SVGImage | GraphicsContext = wrapper

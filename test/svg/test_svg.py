@@ -4453,6 +4453,44 @@ def test_svg_transform_origin():
     )
 
 
+def test_svg_transform_origin_em_and_invalid_values():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    def rect(origin, attributes=""):
+        return (
+            f'<rect width="40" height="40" transform="scale(2)" {attributes}'
+            f' transform-origin="{origin}"/>'
+        )
+
+    # em is relative to the font size of the element, which can be inherited
+    assert draw(rect("1em 0", 'font-size="32px"')) == draw(
+        rect("32px 0", 'font-size="32px"')
+    )
+    group = '<g font-size="32px">{}</g>'
+    assert draw(group.format(rect("1em 0"))) == draw(group.format(rect("32px 0")))
+    assert draw(rect("1em 0")) == draw(rect("16px 0"))
+
+    no_origin = draw('<rect width="40" height="40" transform="scale(2)"/>')
+    for invalid in (
+        "left right",
+        "top top",
+        "bottom 10",
+        "10 left",
+        "center center garbage",
+        "10 10 50%",
+        "10 10 0 0",
+    ):
+        assert draw(rect(invalid)) == no_origin, invalid
+    # the third value, along the z axis, is allowed
+    assert draw(rect("10px 20px 0px")) == draw(rect("10px 20px"))
+    assert draw(rect("top left")) == draw(rect("left top"))
+
+
 def test_svg_stroke_width_of_the_svg_element():
     svg = (
         '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" '
