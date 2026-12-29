@@ -77,6 +77,18 @@ class TestUnits:
         with pytest.raises(ValueError):
             fpdf.svg.resolve_length(length)
 
+    @pytest.mark.parametrize(
+        "length", ["10px10", "10px garbage", "10px;", "10 px extra"]
+    )
+    def test_resolve_length_with_trailing_junk(self, length):
+        with pytest.raises(ValueError):
+            fpdf.svg.resolve_length(length)
+
+    @pytest.mark.parametrize("angle", ["45deg45", "45deg junk", "45deg;"])
+    def test_resolve_angle_with_trailing_junk(self, angle):
+        with pytest.raises(ValueError):
+            fpdf.svg.resolve_angle(angle)
+
     def test_resolve_scientific_angle(self):
         assert fpdf.svg.resolve_angle("1e2deg") == pytest.approx(
             fpdf.svg.resolve_angle("100deg")
