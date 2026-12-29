@@ -1594,4 +1594,6 @@ def test_table_cell_with_zero_and_image():
     pdf.set_font("helvetica", size=12)
     with pytest.raises(NotImplementedError):
         with pdf.table() as table:
-            table.row().cell(0, img=HERE.parent / "image/image_types/insert_images_insert_png.png")
+            table.row().cell(
+                0, img=HERE.parent / "image/image_types/insert_images_insert_png.png"
+            )
