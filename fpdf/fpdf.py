@@ -3857,7 +3857,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             self._out(self._set_font_for_page(self.current_font, self.font_size_pt))
         sl = [f"BT {x * self.k:.2f} {(self.h - y) * self.k:.2f} Td"]
         if self.text_mode != TextMode.FILL:
-            sl.append(f" {self.text_mode} Tr {self.line_width:.2f} w")
+            sl.append(f" {self.text_mode} Tr {self.line_width * self.k:.2f} w")
         sl.append(f"{self.current_font.encode_text(text)} ET")
         if self.text_mode != TextMode.FILL:
             # Do not leak the text mode into the next text:
@@ -4640,7 +4640,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                     or frag.text_mode != current_text_mode
                 ):
                     current_text_mode = frag.text_mode
-                    sl.append(f"{frag.text_mode} Tr {frag.line_width:.2f} w")
+                    sl.append(f"{frag.text_mode} Tr {frag.line_width * k:.2f} w")
 
                 r_text = frag.render_pdf_text(
                     frag_ws,

@@ -88,3 +88,23 @@ def test_invalid_text_mode():
     pdf = FPDF()
     with pytest.raises(ValueError):
         pdf.text_mode = "DUMMY"
+
+
+@pytest.mark.parametrize(
+    "unit,width", [("pt", 5.67), ("mm", 2), ("cm", 0.2), ("in", 0.0787)]
+)
+@pytest.mark.parametrize("method", ["cell", "text"])
+def test_stroke_text_mode_line_width_in_points(method, unit, width):
+    # The same 2 mm outline width, expressed in each document unit, must be
+    # written to the page in points, like set_line_width() writes it:
+    pdf = FPDF(unit=unit)
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=100)
+    pdf.set_line_width(width)
+    pdf.text_mode = TextMode.STROKE
+    if method == "cell":
+        pdf.cell(text="Hello")
+    else:
+        pdf.text(x=10, y=20, text="Hello")
+    widths = re.findall(r"([\d.]+) w\b", pdf.pages[1].contents.decode())
+    assert widths[-1] == "5.67"
