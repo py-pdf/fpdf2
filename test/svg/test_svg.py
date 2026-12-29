@@ -1,4 +1,5 @@
 # pylint: disable=no-self-use, protected-access
+import io
 from io import BytesIO
 from pathlib import Path
 import re
@@ -13,6 +14,7 @@ import pytest
 
 
 from . import parameters
+from fpdf import FPDF
 
 HERE = Path(__file__).resolve().parent
 GENERATED_PDF_DIR = HERE / "generated_pdf"
@@ -4020,6 +4022,37 @@ def test_svg_clip_rule_inherited(svg_attrs, clip_attrs, shape_attrs, rule):
     ).draw_to_page(pdf)
     output = bytes(pdf.output()).decode("latin-1")
     assert re.search(rf" {re.escape(rule)} n 0 0 m 0 0 100 100 re f", output)
+
+
+def test_svg_font_shorthand():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert draw(
+        '<text x="10" y="50" style="font: italic bold 30px/1.2 courier">Hello</text>'
+    ) == draw(
+        '<text x="10" y="50" style="font-style: italic; font-weight: bold; font-size:'
+        ' 30px; font-family: courier">Hello</text>'
+    )
+    assert draw(
+        '<text x="10" y="50" style="font: 24px sans-serif">Hello</text>'
+    ) == draw(
+        '<text x="10" y="50" style="font-size: 24px; font-family: sans-serif">Hello</text>'
+    )
+    assert draw(
+        '<text x="10" y="50" style="font-size: 40px; font: 12px courier">Hello</text>'
+    ) == draw(
+        '<text x="10" y="50" style="font-size: 12px; font-family: courier">Hello</text>'
+    )
+    assert draw(
+        '<style>text { font: bold 20px times }</style><text y="50">a</text>'
+    ) == draw(
+        '<text y="50" style="font-weight: bold; font-size: 20px; font-family: times">a</text>'
+    )
 
 
 def test_svg_clip_rule_of_the_clipped_shape_is_not_used():
