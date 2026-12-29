@@ -1,4 +1,5 @@
 # pylint: disable=no-self-use, protected-access
+import io
 from io import BytesIO
 from pathlib import Path
 import re
@@ -13,6 +14,7 @@ import pytest
 
 
 from . import parameters
+from fpdf import FPDF
 
 HERE = Path(__file__).resolve().parent
 GENERATED_PDF_DIR = HERE / "generated_pdf"
@@ -3662,6 +3664,21 @@ def test_svg_image_preserve_aspect_ratio(
     content = pdf.pages[1].contents.decode("latin1")
     expected_chunk = f"{expected_w:.2f} 0 0 -{expected_h:.2f}"
     assert expected_chunk in content
+
+
+def test_svg_use_percentage_position():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert draw(
+        '<defs><rect id="r" width="20" height="20"/></defs><use href="#r" x="25%" y="50%"/>'
+    ) == draw(
+        '<defs><rect id="r" width="20" height="20"/></defs><use href="#r" x="50" y="50"/>'
+    )
 
 
 @pytest.mark.parametrize(
