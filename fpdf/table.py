@@ -565,6 +565,7 @@ class Table:
                 h=img_height,
                 keep_aspect_ratio=True,
                 link=cell.link,
+                    alt_text=cell.img_alt_text,
             )
 
             img_height = (
@@ -1075,6 +1076,7 @@ class Row:
         link: Optional[str | int] = None,
         border: CellBordersLayout = CellBordersLayout.INHERIT,
         rotate: int = 0,
+        img_alt_text: Optional[str] = None,
     ) -> "Cell | TableSpan":
         """
         Adds a cell to the row.
@@ -1098,6 +1100,8 @@ class Row:
             rotate (int): optional rotation of the text, in degrees: `90` to read it from bottom to top,
                 `-90` from top to bottom. The row height grows with the length of the text,
                 that is only broken into several lines on explicit newlines. Defaults to 0.
+            img_alt_text (str): optional alternative text describing the cell image,
+                for accessibility purposes.
 
         """
         if rotate not in (0, 90, -90):
@@ -1148,6 +1152,7 @@ class Row:
             link,
             CellBordersLayout.coerce(border),
             rotate,
+            img_alt_text,
         )
         self.cells.append(cell)
         return cell
@@ -1170,6 +1175,7 @@ class Cell:
         "link",
         "border",
         "rotate",
+        "img_alt_text",
     )
     text: str
     align: Optional[str | Align]
@@ -1183,9 +1189,10 @@ class Cell:
     link: Optional[str | int]
     border: CellBordersLayout
     rotate: int
-
+    img_alt_text: Optional[str]
+    
     def write(self, text: str, align: Optional[Align | str] = None) -> None:
-        raise NotImplementedError("Not implemented yet")
+       raise NotImplementedError("Not implemented yet")
 
 
 @dataclass(frozen=True)
