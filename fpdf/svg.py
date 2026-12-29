@@ -5231,13 +5231,28 @@ class SVGObject:
     def build_clip_path_tag(self, clip_path: "Element") -> None:
         """Produce the lookup for a <clipPath> tag, whose children make the clipping path."""
         clip_id = clip_path.attrib.get("id")
+        tfstr = self._style_map_for(clip_path).get(
+            "transform", clip_path.attrib.get("transform")
+        )
+        transform = convert_transforms(tfstr) if tfstr else None
         for child in clip_path:
-            self.build_clipping_path(child, clip_id)
+            self.build_clipping_path(child, clip_id, transform)
 
     @force_nodocument
-    def build_clipping_path(self, shape: "Element", clip_id: Optional[str]) -> None:
+    def build_clipping_path(
+        self,
+        shape: "Element",
+        clip_id: Optional[str],
+        clip_path_transform: Optional[Transform] = None,
+    ) -> None:
         clipping_path_shape = self._clipping_path_shape(shape)
         if clipping_path_shape is not None:
+            if clip_path_transform is not None:
+                # the transform of the <clipPath> applies after the one of its child
+                transform = clip_path_transform
+                if clipping_path_shape.transform:
+                    transform = clipping_path_shape.transform @ transform
+                clipping_path_shape.transform = transform
             self.update_xref(clip_id, clipping_path_shape)
 
     def _clipping_path_shape(
