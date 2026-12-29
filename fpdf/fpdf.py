@@ -351,6 +351,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         r"^\[((?:[^][]|\[[^][]*\])+)\]\(((?:[^()]|\([^()]*\))+)\)(.*)$",
         re.DOTALL,
     )
+    MARKDOWN_LINK_TITLE_REGEX = re.compile(r"""\s+("[^"]*"|'[^']*')$""")
     MARKDOWN_LINK_COLOR = None
     MARKDOWN_LINK_UNDERLINE = True
     MARKDOWN_BULLET_INDENT = 10  # in mm
@@ -5301,6 +5302,13 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                     link_text, link_dest, text = is_link.groups()
                     if txt_frag:
                         yield frag()
+                    # as in Markdown, the URL can be followed by a title and
+                    # enclosed in angle brackets, which are not part of it
+                    link_dest = self.MARKDOWN_LINK_TITLE_REGEX.sub(
+                        "", link_dest.strip()
+                    )
+                    if link_dest.startswith("<") and link_dest.endswith(">"):
+                        link_dest = link_dest[1:-1]
                     try:
                         page = int(link_dest)
                         link_dest = self.add_link(page=page)
