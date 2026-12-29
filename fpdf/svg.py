@@ -4380,19 +4380,27 @@ class SVGObject:
             x = resolve_length(xref.attrib.get("x", "0"))
             y = resolve_length(xref.attrib.get("y", "0"))
             placement_transform = Transform.translation(x=x, y=y)
-        # Note that we currently do not support "width" & "height" with % in <use>
         symbol_info = self.symbol_info.get(ref)
         if symbol_info:
             _, _, vw, vh = symbol_info.viewbox
+            # without a size on the <use> or on the <symbol>, the symbol takes 100% of
+            # the viewport
+            length = _em_length(viewport=self.pattern_viewport)
+            width_str = xref.attrib.get("width", "")
+            height_str = xref.attrib.get("height", "")
             width = (
-                resolve_optional_length(xref.attrib.get("width"))
+                length(width_str, 0)
+                if width_str.endswith("%")
+                else resolve_optional_length(width_str)
                 or symbol_info.width
-                or vw
+                or self.pattern_viewport[0]
             )
             height = (
-                resolve_optional_length(xref.attrib.get("height"))
+                length(height_str, 1)
+                if height_str.endswith("%")
+                else resolve_optional_length(height_str)
                 or symbol_info.height
-                or vh
+                or self.pattern_viewport[1]
             )
             # The viewBox of the symbol, a unit square in the group, is fitted in
             # the width and height of the <use> with the preserveAspectRatio of the

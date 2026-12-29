@@ -1,4 +1,5 @@
 # pylint: disable=no-self-use, protected-access
+import io
 from io import BytesIO
 from pathlib import Path
 import re
@@ -13,6 +14,7 @@ import pytest
 
 
 from . import parameters
+from fpdf import FPDF
 
 HERE = Path(__file__).resolve().parent
 GENERATED_PDF_DIR = HERE / "generated_pdf"
@@ -4672,6 +4674,29 @@ def test_svg_clip_path_with_a_scale_that_rounds():
     )
     assert b"0 0 m 60 0 l 60 100 l 0 100 l h W n" in content
     assert b"16666.6667" not in content
+
+
+def test_svg_use_symbol_without_size():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert draw(
+        '<symbol id="s" viewBox="0 0 10 10"><rect width="5" height="5"/></symbol><use href="#s"/>'
+    ) == draw(
+        '<symbol id="s" viewBox="0 0 10 10"><rect width="5" height="5"/></symbol><use'
+        ' href="#s" width="200" height="100"/>'
+    )
+    assert draw(
+        '<symbol id="s" viewBox="0 0 10 10"><rect width="5" height="5"/></symbol><use'
+        ' href="#s" width="50%" height="50%"/>'
+    ) == draw(
+        '<symbol id="s" viewBox="0 0 10 10"><rect width="5" height="5"/></symbol><use'
+        ' href="#s" width="100" height="50"/>'
+    )
 
 
 def test_svg_root_clip_path_keeps_the_root_transform():
