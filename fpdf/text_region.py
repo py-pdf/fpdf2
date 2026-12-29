@@ -152,6 +152,7 @@ class Paragraph:
         else:
             self.bullet = None
         self.first_line_indent = first_line_indent
+        self.rendered_flag: bool = False
         # named destinations for the next text written, set where it is rendered:
         self.anchors: list[str] = []
         # those already written but not rendered yet
@@ -682,6 +683,7 @@ class TextRegion(ParagraphCollectorMixin):
                 col_left, col_right = self.current_x_extents(self.pdf.y, 0)
                 if self.pdf.x < col_left or self.pdf.x >= col_right:
                     self.pdf.x = col_left
+                cur_paragraph.rendered_flag = True
                 self.pdf.x += cur_paragraph.indent
                 if cur_bullet and not cur_bullet.rendered_flag:
                     bullet_indent_shift = (

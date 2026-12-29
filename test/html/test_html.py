@@ -2286,9 +2286,17 @@ def test_html_ampersand_in_last_word(html, expected):
             '<ul><li><p style="line-height: 2">a</p></li></ul>',
             '<ul style="line-height: 2"><li>a</li></ul>',
         ),
+        (
+            '<ul type="none"><li><p>a</p></li></ul>',
+            '<ul type="none"><li>a</li></ul>',
+        ),
         # the bullet is not given to a block that is not the start of an item:
         ("<ul><li>a</li></ul><p>b</p>", "<ul><li><p>a</p></li></ul><p>b</p>"),
         ("<ul><li></li></ul><p>b</p>", "<ul></ul><p>b</p>"),
+        (
+            '<ul type="none"><li>a</li></ul><p>b</p>',
+            '<ul type="none"><li><p>a</p></li></ul><p>b</p>',
+        ),
     ],
 )
 def test_html_list_item_starting_with_a_paragraph(tmp_path, with_p, without_p):
