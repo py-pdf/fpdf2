@@ -5405,13 +5405,24 @@ class SVGObject:
             raise ValueError("<image> is missing a href attribute")
         # "auto", the initial value in SVG 2, is like a missing size, here 0: the
         # size of the image itself, or the one keeping its ratio with the other side
+        # percentages are of the viewport, as for shapes
+        length = _em_length(viewport=self.pattern_viewport)
+        sizes = [
+            image.attrib.get(name, "auto").strip().lower()
+            for name in ("width", "height")
+        ]
         width, height = (
-            resolve_length("0" if value.strip().lower() == "auto" else value)
-            for value in (
-                image.attrib.get("width", "0"),
-                image.attrib.get("height", "0"),
-            )
+            0 if size == "auto" else length(size, axis)
+            for axis, size in enumerate(sizes)
         )
+        # unlike "auto", a size of zero disables rendering, as for a <rect>
+        if any(
+            size != "auto" and resolved == 0
+            for size, resolved in zip(sizes, (width, height))
+        ):
+            empty = GraphicsContext()
+            self.update_xref(image.attrib.get("id"), empty)
+            return empty
 
         keep_aspect_ratio = True
         preserve_aspect_ratio = image.attrib.get("preserveAspectRatio")
@@ -5442,8 +5453,8 @@ class SVGObject:
         # Note: at this moment, self.image_cache is not set yet:
         svg_image = SVGImage(
             href=href,
-            x=resolve_length(image.attrib.get("x", "0")),
-            y=resolve_length(image.attrib.get("y", "0")),
+            x=length(image.attrib.get("x", "0"), 0),
+            y=length(image.attrib.get("y", "0"), 1),
             width=width,
             height=height,
             svg_obj=self,

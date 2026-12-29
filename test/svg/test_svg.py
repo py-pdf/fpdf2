@@ -3557,6 +3557,46 @@ def test_svg_transform_of_a_clip_path_shape_does_not_move_the_content(child):
     assert "1 0 0 -1 0 100 cm" not in output.split(" W n", 1)[1]
 
 
+def test_svg_image_percentages():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert draw(
+        '<image href="'
+        + TINY_PNG_DATA_URI
+        + '" x="10%" y="10%" width="50%" height="50%" preserveAspectRatio="none"/>'
+    ) == draw(
+        '<image href="'
+        + TINY_PNG_DATA_URI
+        + '" x="20" y="10" width="100" height="50" preserveAspectRatio="none"/>'
+    )
+
+
+@pytest.mark.parametrize(
+    "size",
+    [
+        'width="0%" height="50%"',
+        'width="50%" height="0%"',
+        'width="0%" height="0%"',
+        'width="0" height="50"',
+        'width="50" height="0px"',
+    ],
+)
+def test_svg_image_of_zero_size_is_not_rendered(size):
+    pdf = FPDF()
+    pdf.add_page()
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">'
+        f'<image href="{TINY_PNG_DATA_URI}" {size}/></svg>'
+    )
+    pdf.image(io.BytesIO(svg.encode()), w=100)
+    assert b" Do" not in pdf.pages[1].contents
+
+
 @pytest.mark.parametrize("transform", ["scale(0)", "scale(0 1)", "matrix(0 0 0 0 0 0)"])
 def test_svg_clip_path_shape_with_a_collapsing_transform_clips_everything(transform):
     """A shape that the transform collapses has no area: it makes no error."""
