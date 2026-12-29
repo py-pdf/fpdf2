@@ -1024,7 +1024,7 @@ class Row:
         # convert colspans
         prev_col = 0
         cells: list[Optional[Cell | TableSpan]] = []
-        for i, cell in enumerate(self.cells):
+        for cell in self.cells:
             if cell is None:
                 continue
             if cell == TableSpan.COL:
@@ -1036,8 +1036,8 @@ class Row:
                 cells[prev_col] = replace(prev_cell, colspan=prev_cell.colspan + 1)
                 cells.append(None)  # processed
             else:
+                prev_col = len(cells)
                 cells.append(cell)
-                prev_col = i
                 if isinstance(cell, Cell) and cell.colspan > 1:  # expand any colspans
                     cells.extend([None] * (cell.colspan - 1))
         # now we can correctly interpret active_rowspans
