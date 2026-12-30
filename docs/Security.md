@@ -36,6 +36,7 @@ To reduce the risk of CPU and memory exhaustion while rendering SVG files,
 
 By default, SVG rendering limits:
 
+* input XML element depth (128 by default, with the root at depth zero)
 * nested SVG `<use>` reference depth
 * the number of drawing elements after SVG references are resolved
 * the cumulative number of path segments reused by references, clipping and new pattern tiles (250,000 by default)
@@ -83,6 +84,7 @@ from fpdf.svg import SVGLimits
 
 pdf = FPDF()
 pdf.svg_limits = SVGLimits(
+    max_element_depth=None,
     max_use_depth=None,
     max_resolved_elements=None,
     max_reused_path_segments=None,
