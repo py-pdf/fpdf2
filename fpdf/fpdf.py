@@ -4133,6 +4133,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         dash_pattern: Optional[tuple[float, float, float] | dict[str, float]] = None,
         char_spacing: Optional[float] = None,
         font_stretching: Optional[float] = None,
+        graphics_style: Optional[GraphicsStyle] = None,
         **kwargs: Any,
     ) -> None:
         """
@@ -4149,7 +4150,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 raise ValueError("font_size & font_size_pt cannot be both provided")
             font_size_pt = kwargs["font_size"] * self.k
             del kwargs["font_size"]
-        gs = None
+        gs = graphics_style
         for key, value in kwargs.items():
             if key in (
                 "stroke_color",
@@ -4191,6 +4192,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             assert gs_name is not None
             self._resource_catalog.add(PDFResourceType.EXT_G_STATE, gs_name, self.page)
             self._out(f"q /{gs_name} gs")
+            self._graphics_style = gs  # to set it again after a page break
         else:
             self._out("q")
         # All the following calls to .set*() methods invoke .out() and write to the stream buffer:
