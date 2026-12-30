@@ -7009,11 +7009,14 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 if new_index is not None:
                     section.dest = section.dest.replace(page=new_index)
                     section.page_number = new_index
-                    if section.struct_elem:
-                        # pylint: disable=protected-access
-                        section.struct_elem._page_number = (  # pyright: ignore[reportPrivateUsage]
-                            new_index
-                        )
+            # Fix structure tree, with the section titles and the alternative texts of images:
+            for struct_elem in self.struct_builder.doc_struct_elem.k:
+                new_index = indices_remap.get(struct_elem.page_number())
+                if new_index is not None:
+                    # pylint: disable=protected-access
+                    struct_elem._page_number = (  # pyright: ignore[reportPrivateUsage]
+                        new_index
+                    )
             # Fix resource catalog:
             resources_per_page = self._resource_catalog.resources_per_page
             new_resources_per_page: dict[
