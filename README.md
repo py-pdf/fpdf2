@@ -453,6 +453,7 @@ This library could only exist thanks to the dedication of many volunteers around
       <td align="center" valign="top" width="14.28%"><a href="https://rocharafael.netlify.app"><img src="https://avatars.githubusercontent.com/u/49845067?v=4&size=100" width="100px" height="100px" alt="Rafael Rocha "/><br /><sub><b>Rafael Rocha </b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=Rafaelrr5" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://dourensystems.com"><img src="https://avatars.githubusercontent.com/u/96419632?v=4&size=100" width="100px" height="100px" alt="Rodrigo Campos"/><br /><sub><b>Rodrigo Campos</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=rodrigomcps" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/ZerDarOn"><img src="https://avatars.githubusercontent.com/u/114085256?v=4&size=100" width="100px" height="100px" alt="ZerDarOn"/><br /><sub><b>ZerDarOn</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=ZerDarOn" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/eray-ozdemir"><img src="https://avatars.githubusercontent.com/u/148580285?v=4&size=100" width="100px" height="100px" alt="Eray Özdemir"/><br /><sub><b>Eray Özdemir</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=eray-ozdemir" title="Code">💻</a></td>
     </tr>
   </tbody>
 </table>
