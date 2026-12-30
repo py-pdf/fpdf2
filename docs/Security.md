@@ -38,6 +38,7 @@ By default, SVG rendering limits:
 
 * nested SVG `<use>` reference depth
 * the number of drawing elements after SVG references are resolved
+* the cumulative number of path segments reused by references, clipping and new pattern tiles (250,000 by default)
 
 If an SVG exceeds those limits, `fpdf2` raises
 `fpdf.errors.FPDFSvgLimitExceeded`. Applications that accept user-provided SVGs
@@ -69,6 +70,7 @@ pdf = FPDF()
 pdf.svg_limits = SVGLimits(
     max_use_depth=64,
     max_resolved_elements=500_000,
+    max_reused_path_segments=1_000_000,
 )
 ```
 
@@ -83,6 +85,7 @@ pdf = FPDF()
 pdf.svg_limits = SVGLimits(
     max_use_depth=None,
     max_resolved_elements=None,
+    max_reused_path_segments=None,
 )
 ```
 

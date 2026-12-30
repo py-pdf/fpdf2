@@ -31,6 +31,14 @@ to PDF drawing paths. These limits are intended to prevent small, malicious SVG
 files from consuming excessive CPU or memory through deeply nested or repeated
 `<use>` references or SVG control-flow elements.
 
+By default, `max_reused_path_segments` allows 250,000 drawing commands across
+`<use>` references, applications of clipping paths and newly created pattern tiles.
+A copied shape includes its clipping geometry. When a reference requires a
+different style or viewport, the limit counts the commands in the rebuilt paths.
+Drawing an ordinary path directly
+or reusing a cached pattern tile does not spend this allowance. This limit is
+independent of `max_resolved_elements`.
+
 The limits are configured on the `FPDF` instance:
 
 ```python
@@ -41,6 +49,7 @@ pdf = FPDF()
 pdf.svg_limits = SVGLimits(
     max_use_depth=64,
     max_resolved_elements=500_000,
+    max_reused_path_segments=1_000_000,
 )
 ```
 
@@ -57,6 +66,7 @@ pdf = FPDF()
 pdf.svg_limits = SVGLimits(
     max_use_depth=None,
     max_resolved_elements=None,
+    max_reused_path_segments=None,
 )
 ```
 
