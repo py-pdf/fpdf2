@@ -5960,3 +5960,27 @@ def test_svg_root_transform_does_not_depend_on_the_document_unit(unit):
     # the translation is 30 x 10 points, whatever the unit it is written in
     assert float(match[2]) * pdf.k == pytest.approx(30, abs=0.01)
     assert float(match[3]) * pdf.k == pytest.approx(10, abs=0.01)
+
+
+@pytest.mark.parametrize(
+    "viewbox, size",
+    [("0 0 0 0", {"w": 50}), ("0 0 0 0", {"h": 50}), ("0 0 100 0", {"h": 50})],
+)
+def test_svg_image_with_zero_size_viewbox_and_one_dimension(viewbox, size):
+    pdf = FPDF()
+    pdf.add_page()
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{viewbox}"><rect width="5" height="5"/></svg>'
+    info = pdf.image(BytesIO(svg.encode()), **size)
+    # nothing is rendered, as in browsers
+    assert 0 in (info.rendered_width, info.rendered_height)
+    assert b" re" not in bytes(pdf.pages[1].contents)
+
+
+@pytest.mark.parametrize("viewbox", ["0 0 0 0", "0 0 100 0", "0 0 0 100"])
+@pytest.mark.parametrize("size", [{"w": 50}, {"h": 50}, {"w": 50, "h": 50}])
+def test_svg_image_with_zero_size_viewbox_keeping_aspect_ratio(viewbox, size):
+    pdf = FPDF()
+    pdf.add_page()
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{viewbox}"><rect width="5" height="5"/></svg>'
+    pdf.image(BytesIO(svg.encode()), keep_aspect_ratio=True, **size)
+    assert b" re" not in bytes(pdf.pages[1].contents)
