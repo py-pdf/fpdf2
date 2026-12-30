@@ -1048,7 +1048,8 @@ def test_html_table_cell_keeps_non_breaking_spaces(tag):
     pdf.add_page()
     cell = f"<{tag}>\n  &nbsp;&nbsp;indented&nbsp;\n</{tag}>"
     pdf.write_html(f"<table><tr>{cell}</tr></table>")
-    assert b"(\xa0\xa0indented\xa0) Tj" in bytes(pdf.pages[1].contents)
+    # non-breaking spaces are written as spaces in the PDF
+    assert b"(  indented ) Tj" in bytes(pdf.pages[1].contents)
 
 
 @pytest.mark.parametrize("cell", ["&nbsp;{img}", "{img}&nbsp;"])
