@@ -2379,6 +2379,15 @@
       "contributions": [
         "translation"
       ]
+    },
+    {
+      "login": "Rafaelrr5",
+      "name": "Rafael Rocha ",
+      "avatar_url": "https://avatars.githubusercontent.com/u/49845067?v=4",
+      "profile": "https://rocharafael.netlify.app",
+      "contributions": [
+        "code"
+      ]
     }
   ],
   "contributorsPerLine": 7,
