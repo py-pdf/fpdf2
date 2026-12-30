@@ -1017,7 +1017,9 @@ def test_html_table_with_linked_img():
     assert [annot.get_object()["/A"]["/URI"] for annot in annots] == [url]
 
 
-@pytest.mark.parametrize("align", ["middle", "justify", "bogus"])
+@pytest.mark.parametrize(
+    "align", ["middle", "justify", "bogus", "", "   ", "X", "X_CENTER"]
+)
 def test_html_table_invalid_align_is_ignored(align, tmp_path):
     def render(attributes):
         pdf = FPDF()
