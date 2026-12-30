@@ -470,7 +470,11 @@ class SVGLimits:
     max_resolved_elements: int | None = 100_000
     "Maximum number of elements allowed after resolving SVG control flow and instantiating pattern tiles."
 
+    max_reused_path_segments: int | None = 250_000
+    "Maximum path segments reused by SVG references, clipping and new pattern tiles."
+
     def __post_init__(self) -> None:
+        self._validate_limit("max_reused_path_segments", self.max_reused_path_segments)
         self._validate_limit("max_use_depth", self.max_use_depth)
         self._validate_limit("max_resolved_elements", self.max_resolved_elements)
 
@@ -478,6 +482,21 @@ class SVGLimits:
     def _validate_limit(name: str, value: int | None) -> None:
         if value is not None and value <= 0:
             raise ValueError(f"{name} must be a positive integer or None")
+
+
+def _path_segment_count(item: Any) -> int:
+    """Count drawing commands, including any clip copied with the drawing."""
+    if isinstance(item, PaintedPath):
+        item = item.get_graphics_context()
+    if not isinstance(item, GraphicsContext):
+        return 0
+    count = _path_segment_count(item.clipping_path) if item.clipping_path else 0
+    for child in item.path_items:
+        if isinstance(child, (GraphicsContext, PaintedPath)):
+            count += _path_segment_count(child)
+        else:
+            count += 1
+    return count
 
 
 def _resolved_element_cost(item: Any) -> int:
@@ -1357,12 +1376,15 @@ class SVGPatternPaint(PatternPaint):
         attributes: dict[str, str],
         svg: "SVGObject",
         record_resolved_elements: Callable[[int], None],
+        record_reused_segments: Callable[[int], None],
     ) -> None:
         # SVG definitions bind to a document only when _tile_for() creates a tile.
         self._colored = True
         self.group = group
         self._tile_cost = _resolved_element_cost(group)
+        self._tile_segments = _path_segment_count(group)
         self._record_resolved_elements = record_resolved_elements
+        self._record_reused_segments = record_reused_segments
         self.attributes = attributes
         self.svg = svg
         self.units = GradientUnits.coerce(
@@ -1463,6 +1485,7 @@ class SVGPatternPaint(PatternPaint):
         )
         # Charge before cloning and rendering the resolved pattern contents.
         self._record_resolved_elements(self._tile_cost)
+        self._record_reused_segments(self._tile_segments)
         tile = PatternPaint(catalog, width, height, width, height, matrix)
         wrapper = GraphicsContext()
         wrapper.transform = content_matrix
@@ -2977,8 +3000,9 @@ class SVGObject:
         """Build shapes and gradients together for the current SVG viewport."""
         svg_text = self._svg_text
         self._resolved_element_count = 0
+        self._reused_segments = 0
         self.cross_references: dict[str, Any] = {}
-        self._cross_reference_costs: dict[str, int] = {}
+        self._cross_reference_costs: dict[str, tuple[int, int]] = {}
         self.symbol_info: dict[str, SymbolInfo] = {}
         # the (order in the stylesheets, declarations) of each rule
         self.css_class_styles: dict[str, list[tuple[int, dict[str, Any]]]] = {}
@@ -3076,7 +3100,20 @@ class SVGObject:
         if key:
             key = "#" + key if not key.startswith("#") else key
             self.cross_references[key] = referenced
-            self._cross_reference_costs[key] = _resolved_element_cost(referenced)
+            self._cross_reference_costs[key] = (
+                _resolved_element_cost(referenced),
+                _path_segment_count(referenced),
+            )
+
+    def _record_reused_segments(self, count: int) -> None:
+        limit = self.svg_limits.max_reused_path_segments
+        if limit is None:
+            return
+        if self._reused_segments + count > limit:
+            raise FPDFSvgLimitExceeded(
+                f"SVG exceeds max_reused_path_segments limit ({limit})"
+            )
+        self._reused_segments += count
 
     def _record_resolved_elements(self, count: int) -> None:
         max_resolved_elements = self.svg_limits.max_resolved_elements
@@ -4086,7 +4123,11 @@ class SVGObject:
                 },
             )
             paint = SVGPatternPaint(
-                group, dict(element.attrib), self, self._record_resolved_elements
+                group,
+                dict(element.attrib),
+                self,
+                self._record_resolved_elements,
+                self._record_reused_segments,
             )
             self.pattern_definitions[pattern_id] = paint
             return deepcopy(paint)
@@ -4583,7 +4624,7 @@ class SVGObject:
             self._build_group_child(GraphicsContext(), self._elements_by_id[ref], {})
         try:
             referenced = self.cross_references[ref]
-            referenced_cost = self._cross_reference_costs[ref]
+            referenced_cost, segments = self._cross_reference_costs[ref]
         except KeyError:
             # Browsers draw nothing for it, and the rest of the image
             LOGGER.warning("Ignoring <use> of nonexistent ref id %s", ref)
@@ -4599,6 +4640,7 @@ class SVGObject:
             self.update_xref(xref.attrib.get("id"), pdf_group)
             return pdf_group
         self._record_resolved_elements(1 + referenced_cost)
+        self._record_reused_segments(segments)
         use_style = {**(inherited_style or {}), **style_map}
         _resolve_inherited_baseline(use_style, inherited_style)
         use_baseline = use_style.get("dominant-baseline")
@@ -5725,18 +5767,24 @@ class SVGObject:
             )
             return
         clipping_path = self.cross_references.get(clipping_path_id)
+        clip_cost = self._cross_reference_costs.get(clipping_path_id)
         if self._needs_other_viewport(element):
             # build its shapes again, for the viewport where it is applied
             saved = self.cross_references.pop(clipping_path_id, None)
             self.build_clip_path_tag(element)
             clipping_path = self.cross_references.pop(clipping_path_id, None)
-            if saved is not None:
+            rebuilt_cost = self._cross_reference_costs.pop(clipping_path_id, None)
+            if saved is not None and clip_cost is not None:
                 self.cross_references[clipping_path_id] = saved
+                self._cross_reference_costs[clipping_path_id] = clip_cost
+            clip_cost = rebuilt_cost
         if clipping_path is None:
             # A <clipPath> without any shape it can clip with, such as one without
             # children or with only a <g>, is empty: it clips the whole element away
             clipping_path = ClippingPath()
             clipping_path.rectangle(0, 0, 0, 0)
+        elif clip_cost is not None:
+            self._record_reused_segments(clip_cost[1])
         stylable.clipping_path = clipping_path
 
     @force_nodocument
