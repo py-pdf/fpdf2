@@ -3974,27 +3974,50 @@ def test_svg_image_opacity_and_style(style_attr, caplog):
 
 
 @pytest.mark.parametrize(
-    "aspect_ratio_attr",
+    "aspect_ratio, width, height, x, y",
     [
-        'preserveAspectRatio="xMidYMid slice"',
-        'preserveAspectRatio="xMinYMin slice"',
+        ("xMidYMin slice", 100, 50, 10, 20),
+        ("xMidYMid slice", 100, 50, 10, -5),
+        ("xMidYMax slice", 100, 50, 10, -30),
+        ("xMinYMid slice", 50, 100, 10, 20),
+        ("defer xMidYMid slice", 50, 100, -15, 20),
+        ("xMaxYMid slice", 50, 100, -40, 20),
     ],
 )
-def test_svg_image_preserve_aspect_ratio_unsupported_mode_warning(
-    aspect_ratio_attr, caplog
-):
-    pdf = fpdf.FPDF()
+def test_svg_image_slice(aspect_ratio, width, height, x, y, caplog):
+    pdf = FPDF()
     pdf.add_page()
     svg = (
-        '<svg width="200" height="200" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">'
-        f'<image href="{TINY_PNG_DATA_URI}" x="10" y="20" width="100" height="50" {aspect_ratio_attr}/>'
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">'
+        f'<image href="{TINY_PNG_DATA_URI}" x="10" y="20" width="{width}" height="{height}" '
+        f'preserveAspectRatio="{aspect_ratio}"/>'
         "</svg>"
     )
     with caplog.at_level("WARNING"):
-        pdf.image(BytesIO(svg.encode()))
-    assert "slice mode" in caplog.text
+        pdf.image(BytesIO(svg.encode()), w=100)
+    assert "preserveAspectRatio" not in caplog.text
     content = pdf.pages[1].contents.decode("latin1")
-    assert "50.00 0 0 -50.00" in content
+    # The square image fills the larger side, clipped to its original viewport.
+    assert f"10 20 {width} {height} re W" in content
+    assert f"100.00 0 0 -100.00 {x:.2f} {y + 100:.2f} cm" in content
+
+
+@pytest.mark.parametrize(
+    "overflow", ['overflow="visible"', 'style="overflow: visible"']
+)
+def test_svg_image_slice_visible_overflow(overflow):
+    pdf = FPDF()
+    pdf.add_page()
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">'
+        f'<image href="{TINY_PNG_DATA_URI}" x="10" y="20" width="100" height="50" '
+        f'preserveAspectRatio="xMidYMid slice" {overflow}/>'
+        "</svg>"
+    )
+    pdf.image(BytesIO(svg.encode()), w=100)
+    content = bytes(pdf.pages[1].contents)
+    assert b"10 20 100 50 re W" not in content
+    assert b"100.00 0 0 -100.00 10.00 95.00 cm" in content
 
 
 @pytest.mark.parametrize(
@@ -4050,7 +4073,10 @@ def test_svg_image_aspect_ratio_alignment():
     ) == draw('<image href="' + TINY_PNG_DATA_URI + '" y="50" width="50" height="50"/>')
 
 
-@pytest.mark.parametrize("value", ["xMaxYTypo meet", "xMaxYMinn", "xmaxymin", "xMax"])
+@pytest.mark.parametrize(
+    "value",
+    ["xMaxYTypo meet", "xMaxYMinn", "xmaxymin", "xMax", "xMidYMid meet slice"],
+)
 def test_svg_image_invalid_aspect_ratio_alignment(value, caplog):
     def draw(attribute):
         pdf = FPDF()

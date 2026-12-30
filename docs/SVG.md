@@ -248,7 +248,10 @@ logging.getLogger("fpdf.svg").propagate = False
 - groups (`<g>`)
 - paths (`<path>`)
 - basic shapes (`<rect>`, `<circle>`, `<ellipse>`, `<line>`, `<polyline>`, `<polygon>`)
-- `<image>` elements (raster images with `transform`, `style`, `opacity`, and `preserveAspectRatio="none"`)
+- `<image>` elements (raster images with `transform`, `style`, `opacity` and `preserveAspectRatio`).
+  By default, `xMidYMid meet` centers the whole image inside the specified rectangle.
+  Use `xMidYMid slice` to fill the rectangle and crop the excess equally on both sides,
+  `xMinYMin slice` to keep the top left corner, or `none` to stretch the image.
 - basic cross-references, with `defs` tags anywhere in the SVG code
 - basic `<switch>` elements, selecting the first child without conditional processing attributes
 - stroke & fill coloring and opacity
