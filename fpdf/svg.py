@@ -2715,18 +2715,11 @@ class SVGObject:
         self.image_cache = image_cache  # Needed to render images
         self.resource_access_policy = resource_access_policy
         self.svg_limits = svg_limits or SVGLimits()
-        self._svg_text = svg_text
         self._convert_svg(_viewport)
 
     def _convert_svg(self, viewport: Optional[tuple[float, float]]) -> None:
-        """
-        Convert the SVG text. The size of the viewport of an SVG whose width or height
-        is a percentage or omitted is known when the SVG is drawn, which converts it
-        again with that size if it needs it.
-        """
+        """Build shapes and gradients together for the current SVG viewport."""
         svg_text = self._svg_text
-        self._viewport_hint = viewport
-        self._needs_viewport = False
         self._resolved_element_count = 0
         self.cross_references: dict[str, Any] = {}
         self._cross_reference_costs: dict[str, int] = {}
@@ -3283,21 +3276,9 @@ class SVGObject:
         """
         if units == GradientUnits.OBJECT_BOUNDING_BOX:
             return 1.0, 1.0
-        if self.viewbox:
-            return self.viewbox[2], self.viewbox[3]
-        width, height = float(self.width or 300), float(self.height or 150)
-        # a percentage of the viewport, and the viewport itself when there is no size,
-        # which are only known when the SVG is drawn
-        width_is_open = self.width is None or isinstance(self.width, Percent)
-        height_is_open = self.height is None or isinstance(self.height, Percent)
-        if width_is_open or height_is_open:
-            self._needs_viewport = True
-            if self._viewport_hint is not None:
-                if width_is_open:
-                    width = self._viewport_hint[0]
-                if height_is_open:
-                    height = self._viewport_hint[1]
-        return width, height
+        # FPDF.image() can override even an absolute width or height.
+        # Resolve percentages against the same viewport as the shapes.
+        return self.pattern_viewport
 
     @force_nodocument
     @staticmethod
@@ -4067,17 +4048,7 @@ class SVGObject:
         transform = Transform.identity()
 
         if not self.viewbox and self.pattern_viewport != (vp_width, vp_height):
-            # The percentages of the shapes are of this viewport, not of the one
-            # their geometry was built with, from a width or height that was a
-            # percentage too: build them again
-            SVGObject.__init__(
-                self,
-                self._svg_text,
-                self.image_cache,
-                self.resource_access_policy,
-                self.svg_limits,
-                _viewport=(float(vp_width), float(vp_height)),
-            )
+            self._convert_svg((float(vp_width), float(vp_height)))
 
         if self.viewbox:
             vx, vy, vw, vh = self.viewbox
@@ -4118,15 +4089,6 @@ class SVGObject:
         if scale != 1:
             # the transforms above are in user units, the unit of the document is last
             transform = transform @ Transform.scaling(1 / scale)
-
-        if (
-            self._needs_viewport
-            and not self.viewbox
-            and self._viewport_hint != (vp_width, vp_height)
-        ):
-            # the gradients that take a percentage of the viewport were converted
-            # before its size was known, so they are converted again with it
-            self._convert_svg((vp_width, vp_height))
 
         self.pattern_viewport = (
             (self.viewbox[2], self.viewbox[3])

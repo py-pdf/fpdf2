@@ -5001,6 +5001,32 @@ def test_svg_percentage_in_user_space_of_a_percentage_sized_svg(
 
 
 @pytest.mark.parametrize(
+    "size, direction, coords",
+    [
+        ('width="100"', "", "0 0 400 0"),
+        ('height="100"', 'x2="0%" y2="100%"', "0 0 0 200"),
+        ('width="100" height="50%"', "", "0 0 400 0"),
+        ('width="50%" height="100"', 'x2="0%" y2="100%"', "0 0 0 200"),
+    ],
+)
+def test_svg_gradient_uses_image_viewport(size, direction, coords):
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" {size}><defs>'
+        f'<linearGradient id="g" gradientUnits="userSpaceOnUse" {direction}>'
+        '<stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/>'
+        "</linearGradient></defs>"
+        '<rect width="100%" height="100%" fill="url(#g)"/></svg>'
+    )
+    pdf = fpdf.FPDF(unit="pt")
+    pdf.compress = False
+    pdf.add_page()
+    pdf.image(BytesIO(svg.encode()), x=0, y=0, w=400, h=200)
+    output = bytes(pdf.output()).decode("latin-1")
+    assert "0 0 400 200 re" in output
+    assert f"/Coords [{coords}]" in output
+
+
+@pytest.mark.parametrize(
     "offsets, bounds",
     [
         # two stops at the same offset make a hard edge
