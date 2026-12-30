@@ -832,3 +832,24 @@ def test_tcols_write_link():
 
     assert len(links(write_all)) == 2
     assert links(write_all) == links(write_all_in_paragraph)
+
+
+@pytest.mark.parametrize("method", ["text_columns", "write_html"])
+def test_text_in_the_bottom_margin_of_footer(tmp_path, method):
+    def render(bottom_margin):
+        class PDF(FPDF):
+            def footer(self):
+                self.set_y(-15)
+                if method == "write_html":
+                    self.write_html("<p>Footer</p>")
+                else:
+                    self.text_columns(text="Footer").render()
+
+        pdf = PDF()
+        pdf.set_auto_page_break(True, margin=bottom_margin)
+        pdf.set_font("Helvetica", size=12)
+        pdf.add_page()
+        return pdf
+
+    # without a bottom margin, the footer is above the page break trigger
+    assert_pdf_equal(render(20), render(0), tmp_path)
