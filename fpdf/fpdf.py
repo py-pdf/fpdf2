@@ -239,6 +239,19 @@ class ToCPlaceholder(NamedTuple):
     allow_extra_pages: bool = False
 
 
+class _DeferredFooter(NamedTuple):
+    page: PDFPage
+    gstate: StateStackType
+    x: float
+    y: float
+    w: float
+    h: float
+    w_pt: float
+    h_pt: float
+    orientation: PageOrientation
+    font_is_set_on_page: bool
+
+
 class _PageNumberPlaceholder(NamedTuple):
     target_page: PDFPage
     page_label: bool
@@ -448,6 +461,10 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         self._toc_gstate: Optional[StateStackType] = None
         self._toc_allow_page_insertion = False
         self._toc_inserted_pages = 0  # number of pages inserted
+        # Footers deferred until an expanding ToC has been inserted, so
+        # that page_no() / get_page_label() report final page numbers:
+        self._deferred_footers: list[_DeferredFooter] = []
+        self._rendering_deferred_footers = False
         # dict of Output Intents, with keys beings their subtypes:
         self._output_intents: dict[Name, OutputIntentDictionary] = {}
 
@@ -1399,6 +1416,36 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         # END Page header
 
     def _render_footer(self) -> None:
+        tocp = self.toc_placeholder
+        if (
+            tocp is not None
+            and tocp.allow_extra_pages
+            and not self._writing_disabled
+            and not self._rendering_deferred_footers
+            and self.page > tocp.start_page
+            and self.page in self.pages
+            and (type(self).footer is not FPDF.footer or "footer" in self.__dict__)
+        ):
+            # Extra ToC pages are inserted at output time and shift every
+            # following page, so a footer rendered now would see the wrong
+            # page_no() / get_page_label(). Defer it until the ToC has been
+            # inserted and the pages reordered, capturing the graphics
+            # state and page geometry it would have been rendered with.
+            self._deferred_footers.append(
+                _DeferredFooter(
+                    page=self.pages[self.page],
+                    gstate=self._get_current_graphics_state(),
+                    x=self.x,
+                    y=self.y,
+                    w=self.w,
+                    h=self.h,
+                    w_pt=self.w_pt,
+                    h_pt=self.h_pt,
+                    orientation=self.cur_orientation,
+                    font_is_set_on_page=self.current_font_is_set_on_page,
+                )
+            )
+            return
         self.in_footer = True
         if self.toc_placeholder:
             # The ToC is rendered AFTER the footer,
@@ -1410,6 +1457,53 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             self._end_local_context()
             self._pop_local_stack()
         self.in_footer = False
+
+    def _render_deferred_footers(self) -> None:
+        if not self._deferred_footers:
+            return
+        # Map each page object to its final index, after reordering:
+        final_index = {id(page): index for index, page in self.pages.items()}
+        saved = (
+            self.page,
+            self.x,
+            self.y,
+            self.w,
+            self.h,
+            self.w_pt,
+            self.h_pt,
+            self.cur_orientation,
+            self.current_font_is_set_on_page,
+        )
+        self._rendering_deferred_footers = True
+        try:
+            for deferred in self._deferred_footers:
+                self.page = final_index[id(deferred.page)]
+                self.x, self.y = deferred.x, deferred.y
+                self.w, self.h = deferred.w, deferred.h
+                self.w_pt, self.h_pt = deferred.w_pt, deferred.h_pt
+                self.cur_orientation = deferred.orientation
+                self.current_font_is_set_on_page = (
+                    deferred.font_is_set_on_page
+                )
+                self._push_local_stack(new=deferred.gstate)
+                try:
+                    self._render_footer()
+                finally:
+                    self._pop_local_stack()
+        finally:
+            self._rendering_deferred_footers = False
+            self._deferred_footers = []
+            (
+                self.page,
+                self.x,
+                self.y,
+                self.w,
+                self.h,
+                self.w_pt,
+                self.h_pt,
+                self.cur_orientation,
+                self.current_font_is_set_on_page,
+            ) = saved
 
     def _beginpage(
         self,
@@ -7023,6 +7117,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 key = (indices_remap.get(page_number, page_number), resource_type)
                 new_resources_per_page[key] = resource
             self._resource_catalog.resources_per_page = new_resources_per_page
+        # Footers deferred while the ToC could still grow are rendered
+        # now that every page has its final index and label:
+        self._render_deferred_footers()
         # Reset gstate (after rendering of footer)
         while self._is_current_graphics_state_nested():
             self._pop_local_stack()
@@ -7401,9 +7498,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 including the current one that will. As many page breaks as the value of this argument
                 will occur immediately after calling this method.
             allow_extra_pages (bool): If set to `True`, allows for an unlimited number of
-                extra pages in the ToC, which may cause discrepancies with pre-rendered
-                page numbers. For consistent numbering, using page labels to create a
-                separate numbering style for the ToC is recommended.
+                extra pages in the ToC. Footers of the following pages are then rendered
+                after the ToC has been inserted, so that `page_no()` and
+                `get_page_label()` in `footer()` report the final page numbers.
             reset_page_indices (bool): Whether to reset the pages indices after the ToC. Default to True.
         """
         if pages < 1:
