@@ -6980,8 +6980,12 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 if tocp.reset_page_indices is False:
                     page.get_page_label().st = page_index  # type: ignore[union-attr]
             assert len(new_pages) == 0, f"#new_pages: {len(new_pages)}"
-            # Fix links:
-            for dest in self.links.values():
+            # Fix links & named destinations, taking care to update only once those shared by both:
+            destinations = {
+                id(dest): dest
+                for dest in (*self.links.values(), *self.named_destinations.values())
+            }
+            for dest in destinations.values():
                 assert dest.page_number is not None
                 new_index = indices_remap.get(dest.page_number)
                 if new_index is not None:
@@ -7564,13 +7568,14 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         if not font_face:
             yield
             return
-        prev_font = (self.font_family, self.font_style, self.font_size_pt)
+        # the emphasis, as font_style does not include underline and strikethrough
+        prev_font = (self.font_family, self.emphasis.style, self.font_size_pt)
         self.set_font(
             font_face.family or self.font_family,
             (
                 font_face.emphasis.style
                 if font_face.emphasis is not None
-                else self.font_style
+                else self.emphasis.style
             ),
             font_face.size_pt or self.font_size_pt,
         )
