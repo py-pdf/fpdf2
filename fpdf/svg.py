@@ -4661,20 +4661,27 @@ class SVGObject:
             x = length(xref.attrib.get("x", "0"), 0)
             y = length(xref.attrib.get("y", "0"), 1)
             placement_transform = Transform.translation(x=x, y=y)
-        # Note that we currently do not support "width" & "height" with % in <use>
         symbol_info = self.symbol_info.get(ref)
         if symbol_info:
             _, _, vw, vh = symbol_info.viewbox
-            width = (
-                resolve_optional_length(xref.attrib.get("width"))
-                or symbol_info.width
-                or vw
-            )
-            height = (
-                resolve_optional_length(xref.attrib.get("height"))
-                or symbol_info.height
-                or vh
-            )
+            # without a size on the <use> or on the <symbol>, the symbol takes 100% of
+            # the viewport
+            length = _em_length(viewport=self.pattern_viewport)
+
+            def size(attribute: str, declared: Optional[float], axis: int) -> float:
+                value = xref.attrib.get(attribute, "").strip()
+                if value.endswith("%"):
+                    return length(value, axis)
+                resolved = resolve_optional_length(value)
+                if resolved is None:
+                    resolved = declared
+                return self.pattern_viewport[axis] if resolved is None else resolved
+
+            width = size("width", symbol_info.width, 0)
+            height = size("height", symbol_info.height, 1)
+            if not width or not height:  # a zero disables the rendering of the symbol
+                self.update_xref(xref.attrib.get("id"), pdf_group)
+                return pdf_group
             # The viewBox of the symbol, a unit square in the group, is fitted in
             # the width and height of the <use> with the preserveAspectRatio of the
             # symbol: not stretched, and aligned, by default

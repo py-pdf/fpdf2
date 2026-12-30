@@ -5083,6 +5083,38 @@ def test_svg_clip_path_with_a_scale_that_rounds():
     assert b"16666.6667" not in content
 
 
+def test_svg_use_symbol_without_size():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert draw(
+        '<symbol id="s" viewBox="0 0 10 10"><rect width="5" height="5"/></symbol><use href="#s"/>'
+    ) == draw(
+        '<symbol id="s" viewBox="0 0 10 10"><rect width="5" height="5"/></symbol><use'
+        ' href="#s" width="200" height="100"/>'
+    )
+    assert draw(
+        '<symbol id="s" viewBox="0 0 10 10"><rect width="5" height="5"/></symbol><use'
+        ' href="#s" width="50%" height="50%"/>'
+    ) == draw(
+        '<symbol id="s" viewBox="0 0 10 10"><rect width="5" height="5"/></symbol><use'
+        ' href="#s" width="100" height="50"/>'
+    )
+    # a zero is not a missing size, and spaces around a percentage do not matter
+    symbol = '<symbol id="s" viewBox="0 0 10 10"><rect width="5" height="5"/></symbol>'
+    for dimension in ("width", "height"):
+        for zero in ("0", "0%"):
+            # no rectangle is drawn
+            assert b" re" not in draw(f'{symbol}<use href="#s" {dimension}="{zero}"/>')
+        assert draw(f'{symbol}<use href="#s" {dimension}=" 50% "/>') == draw(
+            f'{symbol}<use href="#s" {dimension}="50%"/>'
+        )
+
+
 def test_svg_root_clip_path_keeps_the_root_transform():
     content = _clipped_content(
         '<clipPath id="c"><rect width="20" height="20"/></clipPath>',
