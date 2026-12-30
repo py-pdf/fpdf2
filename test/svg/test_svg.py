@@ -1,4 +1,5 @@
 # pylint: disable=no-self-use, protected-access
+from datetime import datetime, timezone
 import io
 from io import BytesIO
 from pathlib import Path
@@ -5251,6 +5252,43 @@ def test_svg_symbol_overflow(preserve, overflow, clipped):
         h=100,
     )
     assert (b" W n" in bytes(pdf.output())) == clipped
+
+
+def test_svg_root_custom_properties():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert draw(
+        "<style>:root { --main: #ff0000 } rect { fill: var(--main) }</style><rect"
+        ' width="40" height="40" />'
+    ) == draw('<rect width="40" height="40" fill="#ff0000"/>')
+    assert draw(
+        '<style>:root { --main: #00ff00 }</style><rect width="40" height="40"'
+        ' style="fill: var(--main)"/>'
+    ) == draw('<rect width="40" height="40" style="fill: #00ff00"/>')
+
+    # :root is not a nested <svg>, which inherits from its own ancestors: a nested
+    # <svg> is not drawn, but a pattern defined in one is
+    def paint(color):
+        pdf = FPDF()
+        pdf.compress = False
+        pdf.creation_date = datetime(2000, 1, 1, tzinfo=timezone.utc)
+        pdf.add_page()
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">'
+            "<style>:root { --main: #ff0000 }</style>"
+            '<g style="--main: #0000ff"><svg><pattern id="p" width="1" height="1">'
+            f'<rect width="40" height="40" fill="{color}"/></pattern></svg></g>'
+            '<rect width="40" height="40" fill="url(#p)"/></svg>'
+        )
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.output())
+
+    assert paint("var(--main)") == paint("#0000ff")
 
 
 @pytest.mark.parametrize(

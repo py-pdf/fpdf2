@@ -2367,6 +2367,7 @@ class CSSCompoundSelector(NamedTuple):
     ids: tuple[str, ...]
     classes: frozenset[str]
     attributes: tuple[CSSAttributeSelector, ...] = ()
+    is_root: bool = False  # :root, the outermost <svg> only
 
     def matches(self, element: "Element", attributes: Mapping[str, str]) -> bool:
         if self.element_name not in (None, "*") and (
@@ -2378,6 +2379,13 @@ class CSSCompoundSelector(NamedTuple):
         return self.classes <= set(element.attrib.get("class", "").split()) and all(
             attribute.matches(attributes) for attribute in self.attributes
         )
+
+
+# :root is the outermost <svg> element, with the specificity of a pseudo-class
+_CSS_ROOT_SELECTOR: tuple[tuple[CSSCompoundSelector, ...], tuple[int, int, int]] = (
+    (CSSCompoundSelector("", "svg", (), frozenset(), is_root=True),),
+    (0, 1, 0),
+)
 
 
 def _parse_css_selector(
@@ -3216,7 +3224,11 @@ class SVGObject:
                             (order, declarations)
                         )
                     else:
-                        parsed = _parse_css_selector(selector)
+                        parsed = (
+                            _CSS_ROOT_SELECTOR
+                            if selector.strip().lower() == ":root"
+                            else _parse_css_selector(selector)
+                        )
                         if parsed is not None:
                             self.css_selector_rules.append(
                                 (*parsed, declarations, order)
@@ -3241,7 +3253,7 @@ class SVGObject:
                 compound = compounds[index]
                 result = compound.matches(
                     element, self._pattern_attributes.get(element, element.attrib)
-                )
+                ) and not (compound.is_root and element in self._pattern_parents)
                 if result and index > 0:
                     parent = self._selector_parent(element)
                     if parent is None:
