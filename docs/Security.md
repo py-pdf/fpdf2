@@ -143,6 +143,25 @@ uses internal references, such as `<use href="#shape">`, can still be rejected
 by SVG complexity limits even when `resource_access_policy` allows no external
 resources.
 
+## Remote image downloads
+
+By default, `fpdf2` accepts up to 32 MiB per HTTP(S) image response, including
+images referenced from HTML and SVG. Larger responses raise
+`FPDFResourceAccessError` before image decoding. The limit applies even when
+the server omits the content length. It does not limit decoded image size,
+local files, or the combined size of all images in a document.
+
+Configure the process-wide limit in bytes at application startup:
+
+```python
+from fpdf.image_parsing import SETTINGS
+
+SETTINGS.max_download_bytes = 8 * 1024 * 1024  # 8 MiB per image
+```
+
+Set it to `None` only for trusted sources. The network timeout is independent
+of the download size limit.
+
 ## Recommended usage
 
 When an application may handle user-provided or partially trusted content, prefer keeping the document-wide `resource_access_policy` restrictive and using per-call overrides only for specific trusted resources.
