@@ -2266,3 +2266,10 @@ def test_html_ampersand_in_last_word(html, expected):
     pdf.write_html(html)
     page = PdfReader(BytesIO(pdf.output())).pages[0]
     assert page.extract_text() == expected  # pylint: disable=no-member
+
+
+@pytest.mark.parametrize("img", ['<img src="">', '<img src=" ">', "<img src>"])
+def test_html_img_with_empty_source_is_ignored(img, tmp_path):
+    assert_pdf_equal(
+        render_html(f"<p>a{img}b</p>"), render_html("<p>a<img>b</p>"), tmp_path
+    )
