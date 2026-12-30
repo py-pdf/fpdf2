@@ -803,3 +803,32 @@ def test_text_columns_zero_gutter():
     with pdf.text_columns(ncols=2, gutter=0) as columns:
         cols = columns._cols  # pylint: disable=protected-access
     assert cols[0].right == cols[1].left
+
+
+def test_tcols_write_link():
+    "The link applies to its own text only, as with Paragraph.write()"
+
+    def links(write_all):
+        pdf = FPDF()
+        pdf.add_page()
+        pdf.set_font("Helvetica", size=12)
+        internal_link = pdf.add_link(page=1)
+        with pdf.text_columns() as cols:
+            write_all(cols, internal_link)
+        return [
+            (annot.rect, annot.a.serialize() if annot.a else annot.dest)
+            for annot in pdf.pages[1].annots
+        ]
+
+    def write_all(target, internal_link):
+        target.write("See the ")
+        target.write("documentation", link="https://py-pdf.github.io/fpdf2/")
+        target.write(" or go back to the ")
+        target.write("first page", link=internal_link)
+
+    def write_all_in_paragraph(cols, internal_link):
+        with cols.paragraph() as paragraph:
+            write_all(paragraph, internal_link)
+
+    assert len(links(write_all)) == 2
+    assert links(write_all) == links(write_all_in_paragraph)

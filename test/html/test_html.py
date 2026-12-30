@@ -856,10 +856,12 @@ def test_html_font_css_font_size(tmp_path, html, equivalent):
         '<font size="-3">text</font>',
         '<font style="font-size: -5px">text</font>',
         '<font size="inf">text</font>',
+        '<font size="+2">text</font>',
+        '<font size=" +1">text</font>',
     ],
 )
 def test_html_font_negative_size_is_ignored(tmp_path, html):
-    "Like browsers, a negative or infinite font size is ignored: the current size is kept."
+    "A negative, relative or infinite font size is ignored: the current size is kept."
     pdf = FPDF()
     pdf.add_page()
     pdf.write_html(html)
@@ -2276,3 +2278,10 @@ def test_html_img_alt():
     reader = PdfReader(BytesIO(pdf.output()))
     figures = reader.root_object["/StructTreeRoot"]["/K"][0]["/K"]
     assert [figure["/Alt"] for figure in figures] == ["Red & blue"]
+
+
+@pytest.mark.parametrize("img", ['<img src="">', '<img src=" ">', "<img src>"])
+def test_html_img_with_empty_source_is_ignored(img, tmp_path):
+    assert_pdf_equal(
+        render_html(f"<p>a{img}b</p>"), render_html("<p>a<img>b</p>"), tmp_path
+    )

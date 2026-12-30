@@ -7564,13 +7564,14 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         if not font_face:
             yield
             return
-        prev_font = (self.font_family, self.font_style, self.font_size_pt)
+        # the emphasis, as font_style does not include underline and strikethrough
+        prev_font = (self.font_family, self.emphasis.style, self.font_size_pt)
         self.set_font(
             font_face.family or self.font_family,
             (
                 font_face.emphasis.style
                 if font_face.emphasis is not None
-                else self.font_style
+                else self.emphasis.style
             ),
             font_face.size_pt or self.font_size_pt,
         )
