@@ -56,7 +56,7 @@ in non-backward-compatible ways.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L1184-L1269" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L1184-L1276" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def apply_styles(
     stylable: PaintedPath | GraphicsContext,
@@ -143,7 +143,14 @@ in non-backward-compatible ways.</p>
     # in SVG 2 transform is also a CSS property, which wins over the attribute
     tfstr = declared(&#34;transform&#34;)
     if tfstr:
-        stylable.transform = convert_transforms(tfstr)</code></pre>
+        transform = convert_transforms(tfstr)
+        origin = _transform_origin(declared(&#34;transform-origin&#34;), font_size)
+        if origin:
+            x, y = origin
+            transform = (
+                Transform.translation(-x, -y) @ transform @ Transform.translation(x, y)
+            )
+        stylable.transform = transform</code></pre>
 </details>
 <div class="desc"><p>Apply the known styles from <code>svg_element</code> to the pdf path/group <code>stylable</code>.
 A fill or stroke of currentColor takes <code>current_color</code>, the color property, when
@@ -158,7 +165,7 @@ without one.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L1451-L1510" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L1511-L1570" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def apply_svg_transform_to_user_space_gradients(
@@ -230,7 +237,7 @@ def apply_svg_transform_to_user_space_gradients(
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L860-L872" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L860-L872" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def clamp_float(min_val: float, max_val: float) -&gt; Callable[[str], float]:
@@ -255,7 +262,7 @@ def clamp_float(min_val: float, max_val: float) -&gt; Callable[[str], float]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L827-L833" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L827-L833" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def convert_dash_length(incoming: str) -&gt; float:
@@ -274,7 +281,7 @@ def convert_dash_length(incoming: str) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L836-L847" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L836-L847" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def convert_dasharray(dasharray: str) -&gt; Optional[list[float]]:
@@ -301,7 +308,7 @@ and the line is not drawn.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L850-L857" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L850-L857" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def convert_miterlimit(incoming: str) -&gt; float:
@@ -321,7 +328,7 @@ def convert_miterlimit(incoming: str) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L817-L824" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L817-L824" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def convert_stroke_width(incoming: str) -&gt; Optional[float]:
@@ -341,7 +348,7 @@ def convert_stroke_width(incoming: str) -&gt; Optional[float]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L2645-L2742" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L2705-L2802" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def convert_transforms(tfstr: str) -&gt; Transform:
@@ -451,7 +458,7 @@ def convert_transforms(tfstr: str) -&gt; Transform:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L875-L882" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L875-L882" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def inheritable(
@@ -471,7 +478,7 @@ def inheritable(
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L885-L896" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L885-L896" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def optional(
@@ -495,7 +502,7 @@ def optional(
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L513-L524" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L513-L524" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def parse_viewbox(viewbox: str) -&gt; tuple[float, float, float, float]:
@@ -519,7 +526,7 @@ def parse_viewbox(viewbox: str) -&gt; tuple[float, float, float, float]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L527-L540" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L527-L540" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def resolve_angle(angle_str: str, default_unit: str = &#34;deg&#34;) -&gt; float:
@@ -545,7 +552,7 @@ def resolve_angle(angle_str: str, default_unit: str = &#34;deg&#34;) -&gt; float
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L505-L510" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L505-L510" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def resolve_optional_length(length_str: Optional[str]) -&gt; Optional[float]:
@@ -563,7 +570,7 @@ def resolve_optional_length(length_str: Optional[str]) -&gt; Optional[float]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L958-L969" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L958-L969" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def svg_line_join(joinstr: str) -&gt; str:
@@ -591,7 +598,7 @@ as in browsers that do not support them; JPEXS Free Flash Decompiler writes
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L930-L935" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L930-L935" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def svg_opacity(opacitystr: str) -&gt; Any:
@@ -609,7 +616,7 @@ def svg_opacity(opacitystr: str) -&gt; Any:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L899-L914" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L899-L914" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def svg_paint(colorstr: Optional[str]) -&gt; Any:
@@ -637,7 +644,7 @@ def svg_paint(colorstr: Optional[str]) -&gt; Any:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L2820-L2838" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L2880-L2898" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def svg_path_converter(pdf_path: PaintedPath, svg_path: str) -&gt; None:
@@ -668,7 +675,7 @@ def svg_path_converter(pdf_path: PaintedPath, svg_path: str) -&gt; None:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L580-L604" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L580-L604" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def svgcolor(colorstr: str) -&gt; DeviceRGB | DeviceGray:
@@ -705,7 +712,7 @@ def svgcolor(colorstr: str) -&gt; DeviceRGB | DeviceGray:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L566-L572" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L566-L572" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def without_ns(qualified_tag: str) -&gt; str:
@@ -724,7 +731,7 @@ def without_ns(qualified_tag: str) -&gt; str:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L543-L551" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L543-L551" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def xmlns(space: str, name: str) -&gt; str:
@@ -745,7 +752,7 @@ def xmlns(space: str, name: str) -&gt; str:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L554-L563" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L554-L563" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def xmlns_lookup(space: str, *names: str) -&gt; dict[str, str]:
@@ -773,7 +780,7 @@ def xmlns_lookup(space: str, *names: str) -&gt; dict[str, str]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L2274-L2301" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L2334-L2361" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class CSSAttributeSelector(NamedTuple):
     name: str
@@ -816,7 +823,7 @@ def xmlns_lookup(space: str, *names: str) -&gt; dict[str, str]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L2274-L2301" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L2334-L2361" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class CSSAttributeSelector(NamedTuple):
     name: str
@@ -854,7 +861,7 @@ def xmlns_lookup(space: str, *names: str) -&gt; dict[str, str]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L2274-L2301" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L2334-L2361" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class CSSAttributeSelector(NamedTuple):
     name: str
@@ -892,7 +899,7 @@ def xmlns_lookup(space: str, *names: str) -&gt; dict[str, str]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L2274-L2301" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L2334-L2361" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class CSSAttributeSelector(NamedTuple):
     name: str
@@ -930,7 +937,7 @@ def xmlns_lookup(space: str, *names: str) -&gt; dict[str, str]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L2274-L2301" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L2334-L2361" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class CSSAttributeSelector(NamedTuple):
     name: str
@@ -973,7 +980,7 @@ def xmlns_lookup(space: str, *names: str) -&gt; dict[str, str]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L2280-L2301" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L2340-L2361" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def matches(self, attributes: Mapping[str, str]) -&gt; bool:
     actual = attributes.get(self.name)
@@ -1010,7 +1017,7 @@ def xmlns_lookup(space: str, *names: str) -&gt; dict[str, str]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L2304-L2320" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L2364-L2380" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class CSSCompoundSelector(NamedTuple):
     combinator: str  # &#34; &#34; for a descendant, &#34;&gt;&#34; for a child, &#34;&#34; for the first one
@@ -1042,7 +1049,7 @@ def xmlns_lookup(space: str, *names: str) -&gt; dict[str, str]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L2304-L2320" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L2364-L2380" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class CSSCompoundSelector(NamedTuple):
     combinator: str  # &#34; &#34; for a descendant, &#34;&gt;&#34; for a child, &#34;&#34; for the first one
@@ -1069,7 +1076,7 @@ def xmlns_lookup(space: str, *names: str) -&gt; dict[str, str]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L2304-L2320" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L2364-L2380" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class CSSCompoundSelector(NamedTuple):
     combinator: str  # &#34; &#34; for a descendant, &#34;&gt;&#34; for a child, &#34;&#34; for the first one
@@ -1096,7 +1103,7 @@ def xmlns_lookup(space: str, *names: str) -&gt; dict[str, str]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L2304-L2320" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L2364-L2380" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class CSSCompoundSelector(NamedTuple):
     combinator: str  # &#34; &#34; for a descendant, &#34;&gt;&#34; for a child, &#34;&#34; for the first one
@@ -1123,7 +1130,7 @@ def xmlns_lookup(space: str, *names: str) -&gt; dict[str, str]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L2304-L2320" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L2364-L2380" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class CSSCompoundSelector(NamedTuple):
     combinator: str  # &#34; &#34; for a descendant, &#34;&gt;&#34; for a child, &#34;&#34; for the first one
@@ -1150,7 +1157,7 @@ def xmlns_lookup(space: str, *names: str) -&gt; dict[str, str]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L2304-L2320" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L2364-L2380" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class CSSCompoundSelector(NamedTuple):
     combinator: str  # &#34; &#34; for a descendant, &#34;&gt;&#34; for a child, &#34;&#34; for the first one
@@ -1182,7 +1189,7 @@ def xmlns_lookup(space: str, *names: str) -&gt; dict[str, str]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L2311-L2320" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L2371-L2380" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def matches(self, element: &#34;Element&#34;, attributes: Mapping[str, str]) -&gt; bool:
     if self.element_name not in (None, &#34;*&#34;) and (
@@ -1207,7 +1214,7 @@ def xmlns_lookup(space: str, *names: str) -&gt; dict[str, str]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L451-L453" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L451-L453" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 class Percent(float):
@@ -1227,7 +1234,7 @@ class Percent(float):
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L5983-L6088" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L6080-L6185" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class SVGImage(NamedTuple):
     href: str
@@ -1348,7 +1355,7 @@ class Percent(float):
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L5983-L6088" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L6080-L6185" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class SVGImage(NamedTuple):
     href: str
@@ -1464,7 +1471,7 @@ class Percent(float):
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L6069-L6071" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L6166-L6168" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def end_point(self) -&gt; Point:
@@ -1477,7 +1484,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L5983-L6088" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L6080-L6185" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class SVGImage(NamedTuple):
     href: str
@@ -1593,7 +1600,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L5983-L6088" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L6080-L6185" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class SVGImage(NamedTuple):
     href: str
@@ -1709,7 +1716,7 @@ def end_point(self) -&gt; Point:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L5993-L5996" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L6090-L6093" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def is_image_mask(self) -&gt; bool:
@@ -1723,7 +1730,7 @@ def is_image_mask(self) -&gt; bool:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L5983-L6088" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L6080-L6185" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class SVGImage(NamedTuple):
     href: str
@@ -1839,7 +1846,7 @@ def is_image_mask(self) -&gt; bool:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L5983-L6088" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L6080-L6185" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class SVGImage(NamedTuple):
     href: str
@@ -1955,7 +1962,7 @@ def is_image_mask(self) -&gt; bool:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L5983-L6088" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L6080-L6185" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class SVGImage(NamedTuple):
     href: str
@@ -2071,7 +2078,7 @@ def is_image_mask(self) -&gt; bool:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L5983-L6088" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L6080-L6185" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class SVGImage(NamedTuple):
     href: str
@@ -2187,7 +2194,7 @@ def is_image_mask(self) -&gt; bool:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L5983-L6088" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L6080-L6185" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class SVGImage(NamedTuple):
     href: str
@@ -2308,7 +2315,7 @@ def is_image_mask(self) -&gt; bool:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L6074-L6088" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L6171-L6185" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def bounding_box(self, start: Point) -&gt; tuple[BoundingBox, Point]:
     x0 = self.x
@@ -2335,7 +2342,7 @@ def is_image_mask(self) -&gt; bool:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L6012-L6067" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L6109-L6164" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def render(
@@ -2406,7 +2413,7 @@ def render(
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L456-L478" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L456-L478" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class SVGLimits:
@@ -2455,7 +2462,7 @@ should only be done for SVG input from trusted sources.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L2841-L5980" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L2901-L6077" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class SVGObject:
     &#34;&#34;&#34;
@@ -3001,6 +3008,21 @@ should only be done for SVG input from trusted sources.</p></div>
                 source = keywords.get(str(paint).strip().lower())
                 if source is not None and context[source] is not None:
                     style_map[attr] = context[source]
+        words = _transform_origin_words(
+            style_map.get(&#34;transform-origin&#34;, tag.attrib.get(&#34;transform-origin&#34;))
+        )
+        viewport = getattr(self, &#34;pattern_viewport&#34;, None)
+        if words and viewport:
+            # The percentages need the viewport of the element, known here; em and ex
+            # are left to apply_styles(), which knows its font size
+            length = _em_length(viewport=viewport)
+            try:
+                style_map[&#34;transform-origin&#34;] = &#34; &#34;.join(
+                    str(length(word, axis)) if word.endswith(&#34;%&#34;) else word
+                    for axis, word in enumerate(words)
+                )
+            except ValueError:
+                pass  # apply_styles() ignores it
         declared_order = style_map.get(&#34;paint-order&#34;)
         if isinstance(declared_order, str) and not _is_valid_paint_order(
             declared_order
@@ -5119,12 +5141,26 @@ should only be done for SVG input from trusted sources.</p></div>
                 clipping_path_shape = shape_builder(
                     shape, True, font_size=font_size, viewport=self.pattern_viewport
                 )
-            apply_styles(clipping_path_shape, shape, style_map)
+            apply_styles(
+                clipping_path_shape,
+                shape,
+                style_map,
+                font_size=self._shape_font_size(
+                    style_map, font_style or self._ancestors_font_style(shape)
+                ),
+            )
         elif shape.tag in xmlns_lookup(&#34;svg&#34;, &#34;path&#34;):
             self._record_resolved_elements(1)
             style_map = self._style_map_for(shape)
             clipping_path_shape = _SVGClippingPath()
-            apply_styles(clipping_path_shape, shape, style_map)
+            apply_styles(
+                clipping_path_shape,
+                shape,
+                style_map,
+                font_size=self._shape_font_size(
+                    style_map, font_style or self._ancestors_font_style(shape)
+                ),
+            )
             clipping_path_shape.paint_rule = PathPaintRule.DONT_PAINT
             svg_path = shape.attrib.get(&#34;d&#34;)
             if svg_path is not None:
@@ -5296,7 +5332,15 @@ should only be done for SVG input from trusted sources.</p></div>
 
         if has_transform or has_opacity or has_clip:
             wrapper = GraphicsContext()
-            apply_styles(wrapper, image, style_map, allow_fill_and_stroke=False)
+            apply_styles(
+                wrapper,
+                image,
+                style_map,
+                allow_fill_and_stroke=False,
+                font_size=self._shape_font_size(
+                    style_map, self._ancestors_font_style(image)
+                ),
+            )
             self.apply_clipping_path(wrapper, image, style_map)
             wrapper.add_item(svg_image, clone=False)
             result: SVGImage | GraphicsContext = wrapper
@@ -5634,7 +5678,7 @@ A converted <code><a title="fpdf.svg.SVGObject" href="#fpdf.svg.SVGObject">SVGOb
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L5563-L5600" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L5652-L5689" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def apply_clipping_path(
@@ -5684,7 +5728,7 @@ def apply_clipping_path(
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L5436-L5445" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L5511-L5520" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def build_clip_path_tag(self, clip_path: &#34;Element&#34;) -&gt; None:
@@ -5706,7 +5750,7 @@ def build_clip_path_tag(self, clip_path: &#34;Element&#34;) -&gt; None:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L5447-L5462" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L5522-L5537" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def build_clipping_path(
@@ -5734,7 +5778,7 @@ def build_clipping_path(
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L5007-L5067" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L5082-L5142" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def build_group(
@@ -5807,7 +5851,7 @@ def build_group(
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L5602-L5688" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L5691-L5785" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def build_image(self, image: &#34;Element&#34;) -&gt; &#34;SVGImage | GraphicsContext&#34;:
@@ -5887,7 +5931,15 @@ def build_image(self, image: &#34;Element&#34;) -&gt; &#34;SVGImage | GraphicsCo
 
     if has_transform or has_opacity or has_clip:
         wrapper = GraphicsContext()
-        apply_styles(wrapper, image, style_map, allow_fill_and_stroke=False)
+        apply_styles(
+            wrapper,
+            image,
+            style_map,
+            allow_fill_and_stroke=False,
+            font_size=self._shape_font_size(
+                style_map, self._ancestors_font_style(image)
+            ),
+        )
         self.apply_clipping_path(wrapper, image, style_map)
         wrapper.add_item(svg_image, clone=False)
         result: SVGImage | GraphicsContext = wrapper
@@ -5906,7 +5958,7 @@ def build_image(self, image: &#34;Element&#34;) -&gt; &#34;SVGImage | GraphicsCo
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L5295-L5325" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L5370-L5400" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def build_path(
@@ -5949,7 +6001,7 @@ def build_path(
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L5399-L5434" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L5474-L5509" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def build_shape(
@@ -5997,7 +6049,7 @@ def build_shape(
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L5240-L5293" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L5315-L5368" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def build_switch(
@@ -6066,7 +6118,7 @@ skipped, which allows a following unconditional fallback to be rendered.</p></di
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L4382-L4427" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L4457-L4502" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def build_symbol(
@@ -6124,7 +6176,7 @@ def build_symbol(
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L5690-L5980" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L5787-L6077" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def build_text(
@@ -6430,7 +6482,7 @@ def build_text(
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L4429-L4664" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L4504-L4739" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def build_xref(
@@ -6678,7 +6730,7 @@ def build_xref(
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L4102-L4124" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L4177-L4199" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def convert_graphics(self, root_tag: &#34;Element&#34;) -&gt; None:
@@ -6713,7 +6765,7 @@ def convert_graphics(self, root_tag: &#34;Element&#34;) -&gt; None:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L4285-L4325" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L4360-L4400" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def draw_to_page(
     self,
@@ -6780,7 +6832,7 @@ written.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L4061-L4100" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L4136-L4175" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def extract_shape_info(self, root_tag: &#34;Element&#34;) -&gt; None:
@@ -6832,7 +6884,7 @@ def extract_shape_info(self, root_tag: &#34;Element&#34;) -&gt; None:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L4329-L4380" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L4404-L4455" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def handle_defs(self, defs: &#34;Element&#34;) -&gt; None:
@@ -6896,7 +6948,7 @@ def handle_defs(self, defs: &#34;Element&#34;) -&gt; None:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L4126-L4148" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L4201-L4223" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def transform_to_page_viewport(
     self, pdf: &#34;FPDF&#34;, align_viewbox: bool = True
@@ -6948,7 +7000,7 @@ The same thing as <code><a title="fpdf.svg.SVGObject.transform_to_rect_viewport"
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L4150-L4283" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L4225-L4358" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def transform_to_rect_viewport(
     self,
@@ -7126,7 +7178,7 @@ converted from the SVG, scaled to the given viewport size.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L2989-L2994" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L3049-L3054" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 def update_xref(self, key: Optional[str], referenced: Any) -&gt; None:
@@ -7147,7 +7199,7 @@ def update_xref(self, key: Optional[str], referenced: Any) -&gt; None:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L1287-L1448" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L1347-L1508" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class SVGPatternPaint(PatternPaint):
     &#34;&#34;&#34;Deferred SVG tile definition resolved in the referencing object&#39;s space.&#34;&#34;&#34;
@@ -7343,7 +7395,7 @@ def update_xref(self, key: Optional[str], referenced: Any) -&gt; None:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L1440-L1443" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L1500-L1503" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def emit_fill(
     self, catalog: &#34;ResourceCatalog&#34;, bbox: Optional[BoundingBox] = None
@@ -7359,7 +7411,7 @@ def update_xref(self, key: Optional[str], referenced: Any) -&gt; None:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L1445-L1448" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L1505-L1508" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def emit_stroke(
     self, catalog: &#34;ResourceCatalog&#34;, bbox: Optional[BoundingBox] = None
@@ -7387,7 +7439,7 @@ def update_xref(self, key: Optional[str], referenced: Any) -&gt; None:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L2441-L2636" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L2501-L2696" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@force_nodocument
 class ShapeBuilder:
@@ -7618,7 +7670,7 @@ to the viewport.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L2445-L2454" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L2505-L2514" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@staticmethod
 def new_path(
@@ -7662,7 +7714,7 @@ and percentages to the viewport.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L495-L502" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L495-L502" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class SymbolInfo(NamedTuple):
     &#34;&#34;&#34;Reusable SVG &lt;symbol&gt; sizing metadata.&#34;&#34;&#34;
@@ -7685,7 +7737,7 @@ and percentages to the viewport.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L495-L502" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L495-L502" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class SymbolInfo(NamedTuple):
     &#34;&#34;&#34;Reusable SVG &lt;symbol&gt; sizing metadata.&#34;&#34;&#34;
@@ -7703,7 +7755,7 @@ and percentages to the viewport.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L495-L502" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L495-L502" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class SymbolInfo(NamedTuple):
     &#34;&#34;&#34;Reusable SVG &lt;symbol&gt; sizing metadata.&#34;&#34;&#34;
@@ -7721,7 +7773,7 @@ and percentages to the viewport.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L495-L502" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L495-L502" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class SymbolInfo(NamedTuple):
     &#34;&#34;&#34;Reusable SVG &lt;symbol&gt; sizing metadata.&#34;&#34;&#34;
@@ -7739,7 +7791,7 @@ and percentages to the viewport.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L495-L502" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L495-L502" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class SymbolInfo(NamedTuple):
     &#34;&#34;&#34;Reusable SVG &lt;symbol&gt; sizing metadata.&#34;&#34;&#34;
@@ -7757,7 +7809,7 @@ and percentages to the viewport.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/svg.py#L495-L502" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/e5bf7c36f58ac569179a686007ee0a9f5ca154ee/fpdf/svg.py#L495-L502" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class SymbolInfo(NamedTuple):
     &#34;&#34;&#34;Reusable SVG &lt;symbol&gt; sizing metadata.&#34;&#34;&#34;
