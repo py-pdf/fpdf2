@@ -2486,6 +2486,18 @@ class OutputProducer:
             LOGGER.debug("- %s: %s", label, _sizeof_fmt(section_size))
 
 
+# Map the image unit square in PDF coordinates (origin at bottom left).
+_EXIF_TRANSFORMS = {
+    2: "-1 0 0 1 1 0 cm ",
+    3: "-1 0 0 -1 1 1 cm ",
+    4: "1 0 0 -1 0 1 cm ",
+    5: "0 -1 -1 0 1 1 cm ",
+    6: "0 -1 1 0 0 1 cm ",
+    7: "0 1 1 0 0 0 cm ",
+    8: "0 1 -1 0 1 0 cm ",
+}
+
+
 def stream_content_for_raster_image(
     info: RasterImageInfo,
     x: float,
@@ -2495,6 +2507,7 @@ def stream_content_for_raster_image(
     keep_aspect_ratio: bool = False,
     scale: float = 1,
     pdf_height_to_flip: Optional[float] = None,
+    orientation: int = 1,
 ) -> str:
     if keep_aspect_ratio:
         x, y, w, h = info.scale_inside_box(x, y, w, h)
@@ -2507,7 +2520,7 @@ def stream_content_for_raster_image(
     return (
         f"q {w * scale:.2f} 0 0 {stream_h * scale:.2f}"
         f" {x * scale:.2f} {stream_y * scale:.2f} cm"
-        f" /I{info['i']} Do Q"
+        f" {_EXIF_TRANSFORMS.get(orientation, '')}/I{info['i']} Do Q"
     )
 
 

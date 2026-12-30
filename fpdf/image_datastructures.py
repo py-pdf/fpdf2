@@ -66,6 +66,9 @@ class ImageInfo(dict[str, object]):
 class RasterImageInfo(ImageInfo):
     "Information about a raster image used in the PDF document"
 
+    # Keep JPEG metadata out of the PDF image dictionary. Only parse it on request.
+    jpeg_exif: bytes | None = None
+
     def size_in_document_units(
         self, w: float, h: float, scale: float = 1
     ) -> tuple[float, float]:
