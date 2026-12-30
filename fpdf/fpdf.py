@@ -7353,7 +7353,10 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         LOGGER.debug("Starting unbreakable block")
         yield recorder
         y_scroll = recorder.y - prev_y + (recorder.page - prev_page) * self.eph
-        if prev_y + y_scroll > self.page_break_trigger or recorder.page > prev_page:
+        # there is no page break in footer(), as in FPDF.will_page_break()
+        if not self.in_footer and (
+            prev_y + y_scroll > self.page_break_trigger or recorder.page > prev_page
+        ):
             LOGGER.debug("Performing page jump due to unbreakable height")
             recorder.rewind()
             # pylint: disable=protected-access
