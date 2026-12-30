@@ -1388,10 +1388,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             self._out(fc.serialize().lower())
         self.text_color = tc
 
-        if stretching != 100:  # Restore stretching
-            self.set_stretching(stretching)
-        if char_spacing != 0:
-            self.set_char_spacing(char_spacing)
+        self.set_stretching(stretching)  # Restore stretching
+        self.set_char_spacing(char_spacing)
         if dash_pattern != dict(dash=0, gap=0, phase=0):
             self._write_dash_pattern(
                 dash_pattern["dash"], dash_pattern["gap"], dash_pattern["phase"]
