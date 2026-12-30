@@ -267,6 +267,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * [`FlexTemplate`](https://py-pdf.github.io/fpdf2/fpdf/template.html#fpdf.template.FlexTemplate) now renders numeric values of text elements: `0` is no longer left blank and other numbers no longer raise `AttributeError`
 * [`FPDF.text_columns()`](https://py-pdf.github.io/fpdf2/TextColumns.html) now accepts `gutter=0`: it was silently replaced by the default of 10
 * `FPDF.write_html()` no longer drops the text at the end of the HTML when it has an `&` in its last word, as in `write_html("I love R&D")`, which wrote nothing at all
+* `FPDF.start_section()`: the bookmark of a section whose title does not fit on the page now opens the next page, where the title is, instead of the bottom of the previous one, and this new page keeps the orientation and format of the previous one
 * `FPDF.image()` now keeps the transparency of a RGB, grayscale or black & white PNG without alpha channel that makes one color transparent (`tRNS` chunk), as PNG optimizers write them: the transparent pixels were drawn with that color
 * [`FPDF.use_font_face()`](https://py-pdf.github.io/fpdf2/fpdf/fpdf.html#fpdf.fpdf.FPDF.use_font_face), and so tables and styled section titles, no longer drop the underline and strikethrough of the current font: they stayed off for all the text written afterwards
 * reading `template[name]` for an element without a default text, such as one with an empty `text` column in a CSV file, now returns `None` instead of raising `KeyError: 'text'`
