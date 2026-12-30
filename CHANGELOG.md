@@ -280,6 +280,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * [`FPDF.use_font_face()`](https://py-pdf.github.io/fpdf2/fpdf/fpdf.html#fpdf.fpdf.FPDF.use_font_face), and so tables and styled section titles, no longer drop the underline and strikethrough of the current font: they stayed off for all the text written afterwards
 * reading `template[name]` for an element without a default text, such as one with an empty `text` column in a CSV file, now returns `None` instead of raising `KeyError: 'text'`
 * `FPDF.write_html()` no longer loses the bullet or number, and the indentation, of a list item that starts with a paragraph, `<li><p>...</p></li>`, as Markdown libraries generate for lists with blank lines between the items
+* images with transparency keep it with `FPDF.set_image_filter("LZWDecode")`, as with the default `FlateDecode`: they were drawn opaque
 ### Changed
 * `TableOfContents` renders about three times faster: the dots between a title and its page number are no longer added and measured one by one. It also no longer hangs with a font whose dot has no width - thanks to @ItsLimitlezz
 * `FPDF.multi_cell()`, `FPDF.write()`, `FPDF.write_html()` and text regions lay out text faster (about twice as fast for plain paragraphs): line breaking no longer measures the whole current line again for every character it adds, unless text shaping is enabled - thanks to @felipe1fan
