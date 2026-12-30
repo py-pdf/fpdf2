@@ -4322,6 +4322,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 stacklevel=get_stack_level(),
             )
             border = 1
+        if isinstance(border, str):
+            border = border.upper()
         new_x = XPos.coerce(new_x)
         new_y = YPos.coerce(new_y)
         align = Align.coerce(align)
@@ -5643,6 +5645,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
 
         padding = Padding.new(padding)
         wrapmode = WrapMode.coerce(wrapmode)
+        if isinstance(border, str):
+            border = border.upper()
 
         if split_only:
             warnings.warn(
