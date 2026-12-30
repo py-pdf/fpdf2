@@ -472,6 +472,12 @@ Result:
 
 ![](table_with_images_and_img_fill_width.jpg)
 
+A textual description of the image can be provided, for accessibility purposes:
+
+```python
+row.cell(img="shirt.png", alt_text="Blue shirt")
+```
+
 ## Adding links to cells
 
 ```python

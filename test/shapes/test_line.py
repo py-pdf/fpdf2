@@ -4,6 +4,7 @@ from pytest import warns
 
 import fpdf
 from test.conftest import assert_pdf_equal
+from fpdf import FPDF
 
 HERE = Path(__file__).resolve().parent
 
@@ -90,6 +91,16 @@ def test_line_width_below_zero(width):
         ValueError, match="Line width must be zero or a positive number"
     ):
         pdf.set_line_width(width)
+
+
+def test_dashed_line_keeps_dash_pattern():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_dash_pattern(dash=3, gap=1, phase=2)
+    with pytest.warns(DeprecationWarning):
+        pdf.dashed_line(10, 10, 60, 10)
+    assert pdf.dash_pattern == {"dash": 3, "gap": 1, "phase": 2}
+    assert bytes(pdf.pages[1].contents).rstrip().endswith(b"[8.504 2.835] 5.669 d")
 
 
 @pytest.mark.parametrize("width", [float("nan"), float("inf")])
