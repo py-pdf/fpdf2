@@ -311,10 +311,8 @@ class Table:
             # We avoid having the heading rows alone on a page - issue #1391
             # pylint: disable=protected-access
             self._fpdf._perform_page_break_if_need_be(  # pyright: ignore[reportPrivateUsage]
-                sum(
-                    rows_info[i].pagebreak_height
-                    for i in range(self._num_heading_rows + 1)
-                )
+                sum(info.height for info in rows_info[: self._num_heading_rows])
+                + rows_info[self._num_heading_rows].pagebreak_height
                 + self._gutter_height * self._num_heading_rows
             )
         for i in range(len(self.rows)):

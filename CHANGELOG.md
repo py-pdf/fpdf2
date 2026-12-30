@@ -67,6 +67,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FlexTemplate` and `Template` created with an empty list of elements no longer fail on `render()` and on `in` with `AttributeError: 'FlexTemplate' object has no attribute 'elements'`
 * `FlexTemplate.render(scale=...)` now also scales the line height of `W` (write) elements: the lines of a text that wraps overlapped each other when the template was enlarged
 * text with several font sizes on one line, in `FPDF.write_html()` and text regions: underlines, strikethroughs and the clickable areas of links are now placed from the baseline of the line, and drawn with the thickness of their own font size; an underline could cross the text or be as thick as the one of the title above it
+* `FPDF.table()` with a cell spanning several heading rows no longer starts on a new page when it fits on the current one: the height of the merged rows was counted twice
 * `FPDF.table()` now fills the cells with black for `cell_fill_color=0`, instead of not filling them - thanks to @RavSinghChandan
 * a markdown link whose URL contains parentheses, such as `[Python](https://en.wikipedia.org/wiki/Python_(programming_language))`, is now rendered as a link instead of being written as literal text
 * `FPDF.write_html()`: the space below headings and `<title>` no longer depends on the unit of the document: with `unit="pt"` it was 2.8 times, and with `unit="in"` 25 times smaller than, what it is with `unit="mm"`
