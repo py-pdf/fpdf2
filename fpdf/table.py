@@ -236,11 +236,13 @@ class Table:
             else:
                 self._width = self._fpdf.epw
         elif self._col_widths and isinstance(self._col_widths, NumberClass):
-            if self._cols_count * self._col_widths != self._width:
+            if not math.isclose(self._cols_count * self._col_widths, self._width):
                 raise ValueError(
                     f"Invalid value provided width={self._width} should be a multiple of col_widths={self._col_widths}"
                 )
-        if self._width > self._fpdf.epw:
+        if self._width > self._fpdf.epw and not math.isclose(
+            self._width, self._fpdf.epw
+        ):
             raise ValueError(
                 f"Invalid value provided width={self._width}: effective page width is {self._fpdf.epw}"
             )
