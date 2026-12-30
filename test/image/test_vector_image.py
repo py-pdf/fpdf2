@@ -160,6 +160,20 @@ def test_svg_image_from_bytesio(tmp_path):
     assert_pdf_equal(pdf, HERE / "svg_image_from_bytesio.pdf", tmp_path)
 
 
+def test_svg_image_from_file_object(tmp_path):
+    svg_path = tmp_path / "square.svg"
+    svg_path.write_bytes(
+        b'<svg width="180" height="180" xmlns="http://www.w3.org/2000/svg">'
+        b'  <rect x="60" y="60" width="60" height="60"/>'
+        b"</svg>"
+    )
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    with svg_path.open("rb") as svg_file:
+        pdf.image(svg_file)
+    assert_pdf_equal(pdf, HERE / "svg_image_from_bytesio.pdf", tmp_path)
+
+
 def test_svg_image_from_bytes(tmp_path):
     pdf = fpdf.FPDF()
     pdf.add_page()
