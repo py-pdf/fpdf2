@@ -56,7 +56,7 @@ in non-backward-compatible ways.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/88411a0de58fa22fb897652ddeaf633f5f634c67/fpdf/html.py#L310-L328" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/30c1e7d2b487fa7cd5014943d9d456c45fbe7b6f/fpdf/html.py#L313-L331" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def color_as_decimal(
     color: Optional[str] = &#34;#000000&#34;,
@@ -88,7 +88,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/88411a0de58fa22fb897652ddeaf633f5f634c67/fpdf/html.py#L1911-L1926" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/30c1e7d2b487fa7cd5014943d9d456c45fbe7b6f/fpdf/html.py#L1930-L1945" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def ol_prefix(ol_type: str, index: int) -&gt; int | str:
     if ol_type == &#34;1&#34;:
@@ -116,7 +116,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/88411a0de58fa22fb897652ddeaf633f5f634c67/fpdf/html.py#L355-L370" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/30c1e7d2b487fa7cd5014943d9d456c45fbe7b6f/fpdf/html.py#L358-L373" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def parse_css_style(style_attr: str) -&gt; dict[str, str]:
     &#34;&#34;&#34;Parse `style=&#34;...&#34;` HTML attributes, and return a dict of key-value&#34;&#34;&#34;
@@ -144,7 +144,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/88411a0de58fa22fb897652ddeaf633f5f634c67/fpdf/html.py#L1893-L1908" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/30c1e7d2b487fa7cd5014943d9d456c45fbe7b6f/fpdf/html.py#L1912-L1927" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def ul_prefix(ul_type: str, is_ttf_font: bool) -&gt; str:
     # Like browsers, the keywords are case-insensitive: type=&#34;DISC&#34; is a disc
@@ -178,7 +178,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/88411a0de58fa22fb897652ddeaf633f5f634c67/fpdf/html.py#L439-L1864" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/30c1e7d2b487fa7cd5014943d9d456c45fbe7b6f/fpdf/html.py#L456-L1883" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class HTML2FPDF(HTMLParser):
     &#34;Render basic HTML to FPDF&#34;
@@ -784,6 +784,8 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
                 link = self.pdf.add_link(page=1)
                 self.pdf.links[link].top = self.pdf.pages[1].dimensions()[1]
                 self.href = link
+            elif self.href.startswith(&#34;#&#34;) and &#34;%&#34; in self.href:
+                self.href = HTMLFragment(self.href[1:], encrypt=True)
             else:
                 try:
                     page = int(self.href)
@@ -1673,7 +1675,7 @@ mapping of HTML tag names to numeric values representing their horizontal left i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/88411a0de58fa22fb897652ddeaf633f5f634c67/fpdf/html.py#L1863-L1864" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/30c1e7d2b487fa7cd5014943d9d456c45fbe7b6f/fpdf/html.py#L1882-L1883" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def error(self, message: str) -&gt; None:
     raise RuntimeError(message)</code></pre>
@@ -1687,7 +1689,7 @@ mapping of HTML tag names to numeric values representing their horizontal left i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/88411a0de58fa22fb897652ddeaf633f5f634c67/fpdf/html.py#L1812-L1821" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/30c1e7d2b487fa7cd5014943d9d456c45fbe7b6f/fpdf/html.py#L1831-L1840" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def feed(self, data: str) -&gt; None:
     super().feed(data)
@@ -1711,7 +1713,7 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/88411a0de58fa22fb897652ddeaf633f5f634c67/fpdf/html.py#L837-L980" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/30c1e7d2b487fa7cd5014943d9d456c45fbe7b6f/fpdf/html.py#L854-L997" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def handle_data(self, data: str) -&gt; None:
     if self._in_style_or_script:
@@ -1867,7 +1869,7 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/88411a0de58fa22fb897652ddeaf633f5f634c67/fpdf/html.py#L1627-L1770" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/30c1e7d2b487fa7cd5014943d9d456c45fbe7b6f/fpdf/html.py#L1646-L1789" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def handle_endtag(self, tag: str) -&gt; None:
     if self.td_th is not None:
@@ -2023,7 +2025,7 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/88411a0de58fa22fb897652ddeaf633f5f634c67/fpdf/html.py#L1007-L1625" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/30c1e7d2b487fa7cd5014943d9d456c45fbe7b6f/fpdf/html.py#L1024-L1644" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -&gt; None:
     self._pre_started = False
@@ -2061,6 +2063,8 @@ as you want (may include '\n').</p></div>
             link = self.pdf.add_link(page=1)
             self.pdf.links[link].top = self.pdf.pages[1].dimensions()[1]
             self.href = link
+        elif self.href.startswith(&#34;#&#34;) and &#34;%&#34; in self.href:
+            self.href = HTMLFragment(self.href[1:], encrypt=True)
         else:
             try:
                 page = int(self.href)
@@ -2654,7 +2658,7 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/88411a0de58fa22fb897652ddeaf633f5f634c67/fpdf/html.py#L1823-L1843" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/30c1e7d2b487fa7cd5014943d9d456c45fbe7b6f/fpdf/html.py#L1842-L1862" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def put_link(self, text: str) -&gt; None:
     &#34;Insert a hyperlink&#34;
@@ -2687,7 +2691,7 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/88411a0de58fa22fb897652ddeaf633f5f634c67/fpdf/html.py#L1846-L1860" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/30c1e7d2b487fa7cd5014943d9d456c45fbe7b6f/fpdf/html.py#L1865-L1879" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render_toc(self, pdf: &#34;FPDF&#34;, outline: list[OutlineSection]) -&gt; None:
     &#34;This method can be overridden by subclasses to customize the Table of Contents style.&#34;
@@ -2709,6 +2713,80 @@ as you want (may include '\n').</p></div>
 </dd>
 </dl>
 </dd>
+<dt id="fpdf.html.HTMLFragment"><code class="flex name class">
+<span>class <span class="ident">HTMLFragment</span></span>
+<span>(</span><span>content: str, encrypt: bool = False)</span>
+</code></dt>
+<dd>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+<a href="https://github.com/py-pdf/fpdf2/blob/30c1e7d2b487fa7cd5014943d9d456c45fbe7b6f/fpdf/html.py#L442-L453" class="git-link" target="_blank">Browse git</a>
+</summary>
+<pre><code class="python">class HTMLFragment(PDFString):
+    &#34;&#34;&#34;A percent-encoded HTML target that may refer to a later anchor.&#34;&#34;&#34;
+
+    def resolve(self, names: Container[str]) -&gt; PDFString:
+        if self in names:
+            return self
+        decoded = unquote(self)
+        if decoded in names:
+            return PDFString(decoded, encrypt=True)
+        raise FPDFException(
+            f&#34;Named destination &#39;{self}&#39; was referenced but never set with set_link(name=...)&#34;
+        )</code></pre>
+</details>
+<div class="desc"><p>A percent-encoded HTML target that may refer to a later anchor.</p></div>
+<h3>Ancestors</h3>
+<ul class="hlist">
+<li><a title="fpdf.syntax.PDFString" href="syntax.html#fpdf.syntax.PDFString">PDFString</a></li>
+<li>builtins.str</li>
+</ul>
+<h3>Class variables</h3>
+<dl>
+<dt id="fpdf.html.HTMLFragment.USE_HEX_ENCODING"><code class="name">var <span class="ident">USE_HEX_ENCODING</span></code></dt>
+<dd>
+<p class="inheritance">
+<em>Inherited from:</em>
+<code><a title="fpdf.syntax.PDFString" href="syntax.html#fpdf.syntax.PDFString">PDFString</a></code>.<code><a title="fpdf.syntax.PDFString.USE_HEX_ENCODING" href="syntax.html#fpdf.syntax.PDFString.USE_HEX_ENCODING">USE_HEX_ENCODING</a></code>
+</p>
+<div class="desc inherited"><p>The type of the None singleton.</p></div>
+</dd>
+<dt id="fpdf.html.HTMLFragment.encrypt"><code class="name">var <span class="ident">encrypt</span> : bool</code></dt>
+<dd>
+<p class="inheritance">
+<em>Inherited from:</em>
+<code><a title="fpdf.syntax.PDFString" href="syntax.html#fpdf.syntax.PDFString">PDFString</a></code>.<code><a title="fpdf.syntax.PDFString.encrypt" href="syntax.html#fpdf.syntax.PDFString.encrypt">encrypt</a></code>
+</p>
+<div class="desc inherited"><p>Setting this to False can reduce the encoded strings size,
+but then there can be a risk of badly encoding some unicode strings - cf. issue #458</p></div>
+</dd>
+</dl>
+<h3>Methods</h3>
+<dl>
+<dt id="fpdf.html.HTMLFragment.resolve"><code class="name flex">
+<span>def <span class="ident">resolve</span></span>(<span>self, names: Container[str]) ‑> <a title="fpdf.syntax.PDFString" href="syntax.html#fpdf.syntax.PDFString">PDFString</a></span>
+</code></dt>
+<dd>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+<a href="https://github.com/py-pdf/fpdf2/blob/30c1e7d2b487fa7cd5014943d9d456c45fbe7b6f/fpdf/html.py#L445-L453" class="git-link" target="_blank">Browse git</a>
+</summary>
+<pre><code class="python">def resolve(self, names: Container[str]) -&gt; PDFString:
+    if self in names:
+        return self
+    decoded = unquote(self)
+    if decoded in names:
+        return PDFString(decoded, encrypt=True)
+    raise FPDFException(
+        f&#34;Named destination &#39;{self}&#39; was referenced but never set with set_link(name=...)&#34;
+    )</code></pre>
+</details>
+<div class="desc"></div>
+</dd>
+</dl>
+</dd>
 <dt id="fpdf.html.HTMLMixin"><code class="flex name class">
 <span>class <span class="ident">HTMLMixin</span></span>
 <span>(</span><span>*args: Any, **kwargs: Any)</span>
@@ -2717,7 +2795,7 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/88411a0de58fa22fb897652ddeaf633f5f634c67/fpdf/html.py#L1929-L1944" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/30c1e7d2b487fa7cd5014943d9d456c45fbe7b6f/fpdf/html.py#L1948-L1963" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class HTMLMixin:
     &#34;&#34;&#34;
@@ -2774,6 +2852,14 @@ You can now directly use the <code>FPDF.write_html()</code> method</p></div>
 <li><code><a title="fpdf.html.HTML2FPDF.handle_starttag" href="#fpdf.html.HTML2FPDF.handle_starttag">handle_starttag</a></code></li>
 <li><code><a title="fpdf.html.HTML2FPDF.put_link" href="#fpdf.html.HTML2FPDF.put_link">put_link</a></code></li>
 <li><code><a title="fpdf.html.HTML2FPDF.render_toc" href="#fpdf.html.HTML2FPDF.render_toc">render_toc</a></code></li>
+</ul>
+</li>
+<li>
+<h4><code><a title="fpdf.html.HTMLFragment" href="#fpdf.html.HTMLFragment">HTMLFragment</a></code></h4>
+<ul class="">
+<li><code><a title="fpdf.html.HTMLFragment.USE_HEX_ENCODING" href="syntax.html#fpdf.html.HTMLFragment.USE_HEX_ENCODING">USE_HEX_ENCODING</a></code></li>
+<li><code><a title="fpdf.html.HTMLFragment.encrypt" href="syntax.html#fpdf.html.HTMLFragment.encrypt">encrypt</a></code></li>
+<li><code><a title="fpdf.html.HTMLFragment.resolve" href="#fpdf.html.HTMLFragment.resolve">resolve</a></code></li>
 </ul>
 </li>
 <li>
