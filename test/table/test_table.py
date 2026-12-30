@@ -12,6 +12,7 @@ from fpdf.enums import (
     TableBorderStyle,
     TableCellFillMode,
     TableCellStyle,
+    TableSpan,
     TextEmphasis,
 )
 from fpdf.fonts import FontFace
@@ -665,6 +666,44 @@ def test_table_with_gutter_and_width(tmp_path):
     with pdf.table(TABLE_DATA, width=150, gutter_height=3, gutter_width=3):
         pass
     assert_pdf_equal(pdf, HERE / "table_with_gutter_and_width.pdf", tmp_path)
+
+
+def test_table_span_placeholder_after_colspan(tmp_path):
+    "TableSpan.COL widens the cell before it, also after a cell with a colspan"
+    pdf = FPDF()
+    pdf.set_font("Times", size=16)
+    pdf.add_page()
+    with pdf.table() as table:
+        table.row(["1", "2", "3", "4", "5"])
+        row = table.row()
+        row.cell("A", colspan=2)
+        row.cell("B")
+        row.cell("C")
+        row.cell(TableSpan.COL)
+        row = table.row()
+        row.cell("D", colspan=2, rowspan=2)
+        row.cell("E")
+        row.cell(TableSpan.COL)
+        row.cell("F", rowspan=2)
+        row = table.row()
+        row.cell("G")
+        row.cell(TableSpan.COL)
+    expected = FPDF()
+    expected.set_font("Times", size=16)
+    expected.add_page()
+    with expected.table() as table:
+        table.row(["1", "2", "3", "4", "5"])
+        row = table.row()
+        row.cell("A", colspan=2)
+        row.cell("B")
+        row.cell("C", colspan=2)
+        row = table.row()
+        row.cell("D", colspan=2, rowspan=2)
+        row.cell("E", colspan=2)
+        row.cell("F", rowspan=2)
+        row = table.row()
+        row.cell("G", colspan=2)
+    assert_pdf_equal(pdf, expected, tmp_path)
 
 
 def test_table_with_colspan_and_gutter(tmp_path):  # issue 808
