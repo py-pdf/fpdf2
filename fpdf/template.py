@@ -846,6 +846,8 @@ class FlexTemplate:
             for element in sorted_elements:
                 ele = element.copy()  # don't want to modify the callers original
                 ele["text"] = self.texts.get(ele["name"].lower(), ele.get("text", ""))
+                if ele["text"] is None:  # as an empty text
+                    ele["text"] = ""
                 if isinstance(ele["text"], Number) and ele["type"].upper() != "I":
                     ele["text"] = str(ele["text"])
                 # Apply scale/offset to the starting cursor once, for the first
