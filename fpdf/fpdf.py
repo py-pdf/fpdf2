@@ -1671,7 +1671,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         # normalized is parameter for internal use
         s = s if normalized else self.normalize_text(s)
         return sum(
-            frag.get_width() for frag in self._preload_bidirectional_text(s, markdown)
+            frag.get_width(initial_cs=i != 0)
+            for i, frag in enumerate(self._preload_bidirectional_text(s, markdown))
         )
 
     def set_line_width(self, width: float) -> None:
