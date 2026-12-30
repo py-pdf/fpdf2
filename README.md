@@ -450,6 +450,7 @@ This library could only exist thanks to the dedication of many volunteers around
     </tr>
     <tr>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/Thakonkert"><img src="https://avatars.githubusercontent.com/u/134798948?v=4&size=100" width="100px" height="100px" alt="Thakonkert Kongkaen"/><br /><sub><b>Thakonkert Kongkaen</b></sub></a><br /><a href="#translation-Thakonkert" title="Translation">🌍</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://rocharafael.netlify.app"><img src="https://avatars.githubusercontent.com/u/49845067?v=4&size=100" width="100px" height="100px" alt="Rafael Rocha "/><br /><sub><b>Rafael Rocha </b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=Rafaelrr5" title="Code">💻</a></td>
     </tr>
   </tbody>
 </table>
