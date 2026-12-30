@@ -244,6 +244,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * Count newly rendered SVG pattern tiles toward the SVG complexity limit.
 * `FPDF.add_link()` and `FPDF.set_link()` now require a finite numeric `zoom` or the default `"null"` value, preventing invalid zoom strings from altering the generated PDF structure.
 * Reject Windows UNC and device paths when loading images, including images referenced from HTML and SVG, to prevent a resource access policy bypass.
+* `FlexTemplate.parse_json()` now reads a short color such as `#f00` as red: it was silently drawn blue-green - thanks to @RavSinghChandan
 * `FPDF.write_html()`: a comment in the text of a table cell, such as `<td>a<!-- note -->b</td>`, no longer raises `NotImplementedError: Unsupported nested HTML tags inside <td> element`; like in browsers, the comment is not shown and the text of the cell goes on
 * `Template.parse_csv()` and `Template.parse_json()` now skip the byte order mark of a UTF-8 file, as Excel writes it: the name of the first CSV element started with it, so that element could not be set, and a JSON file failed with `JSONDecodeError` - thanks to @RavSinghChandan
 * [text columns](https://py-pdf.github.io/fpdf2/TextColumns.html): `.image()` called with only a `width` no longer fails with `UnboundLocalError: cannot access local variable 'native_w'`, and an image inserted with only a `height` is no longer distorted: the other dimension is now calculated from the image ratio, as `FPDF.image()` does

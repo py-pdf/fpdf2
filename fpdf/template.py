@@ -44,6 +44,14 @@ def _rgb_as_str(col: int) -> str:
     return f"{r / 255:.3f} {g / 255:.3f} {b / 255:.3f} rg"
 
 
+def _parse_hex_color(value: str) -> int:
+    """The number of a "#rrggbb" color, or of its "#rgb" shorthand, as in CSS."""
+    digits = value[1:]
+    if len(digits) == 3:
+        digits = "".join(digit * 2 for digit in digits)
+    return int(digits, 16)
+
+
 class FlexTemplate:
     """
     A flexible templating class.
@@ -223,18 +231,18 @@ class FlexTemplate:
                 fgval = d.get("foreground")
                 if fgval and isinstance(fgval, str):
                     if fgval.lower().startswith("#"):
-                        d["foreground"] = int(fgval[1:], 16)
+                        d["foreground"] = _parse_hex_color(fgval)
                     else:
                         raise ValueError(
-                            "If foreground is a string, it must have the form '#rrggbb'."
+                            "If foreground is a string, it must have the form '#rrggbb' or '#rgb'."
                         )
                 bgval = d.get("background")
                 if bgval and isinstance(bgval, str):
                     if bgval.lower().startswith("#"):
-                        d["background"] = int(bgval[1:], 16)
+                        d["background"] = _parse_hex_color(bgval)
                     else:
                         raise ValueError(
-                            "If background is a string, it must have the form '#rrggbb'."
+                            "If background is a string, it must have the form '#rrggbb' or '#rgb'."
                         )
             self.load_elements(data)
 
