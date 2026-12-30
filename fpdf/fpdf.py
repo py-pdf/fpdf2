@@ -179,7 +179,7 @@ from .svg import (
     apply_svg_transform_to_user_space_gradients,
 )
 from .syntax import DestinationXYZ, Name, PDFArray, PDFDate, PDFString
-from .table import Table, draw_box_borders
+from .table import Table, TextRun, draw_box_borders
 from .text_region import TextColumns, TextRegionMixin
 from .transitions import Transition
 from .unicode_font_utils import suggest_unicode_font_for_error
@@ -4839,10 +4839,16 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         """ "
         Break the text into bidirectional segments and preload font styles for each fragment
         """
-        if not self.text_shaping:
-            return self._preload_font_styles(text, markdown, _initial_emphasis)
         # Markdown is parsed first, as its syntax is not drawn and must not change the order.
         styled_frags = self._preload_font_styles(text, markdown, _initial_emphasis)
+        return self._split_bidirectional_fragments(styled_frags, text)
+
+    def _split_bidirectional_fragments(
+        self, styled_frags: Sequence[Fragment], text: str
+    ) -> Sequence[Fragment]:
+        "Break the fragments of this text into bidirectional segments"
+        if not self.text_shaping:
+            return styled_frags
         # A line is ordered with its page numbers and labels, as far as they are known.
         drawn_texts: list[str] = []
         for frag in styled_frags:
@@ -5001,6 +5007,38 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             self.set_font(style=prev_font_style)
             self.page = page
         return styled_txt_frags
+
+    def _preload_text_runs(self, text_runs: Sequence[TextRun]) -> Sequence[Fragment]:
+        "Convert a text whose parts have their own style and link to fragments"
+        fragments: list[Fragment] = []
+        base_emphasis = self.emphasis
+        prev_page = self.page
+        # As in _preload_font_styles(), this must not write anything on the page:
+        self.page = 0
+        try:
+            for run in text_runs:
+                font_face = run.font_face
+                self._push_local_stack()
+                self.set_font(
+                    font_face.family or self.font_family,
+                    base_emphasis | (font_face.emphasis or TextEmphasis.NONE),
+                    font_face.size_pt or self.font_size_pt,
+                )
+                if font_face.color is not None:
+                    self.set_text_color(font_face.color)
+                self.char_vpos = run.char_vpos
+                run_fragments = self._preload_font_styles(
+                    self.normalize_text(run.text).replace("\r", ""), markdown=False
+                )
+                self._pop_local_stack()
+                for frag in run_fragments:
+                    frag.link = run.link
+                fragments.extend(run_fragments)
+        finally:
+            self.page = prev_page
+        return self._split_bidirectional_fragments(
+            fragments, "".join(frag.string for frag in fragments)
+        )
 
     def get_fallback_font(self, char: str, style: str = "") -> Optional[str]:
         """
@@ -5590,6 +5628,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         output: str | MethodReturnValue = MethodReturnValue.PAGE_BREAK,
         center: bool = False,
         padding: int | Sequence[int] | Padding = 0,
+        _text_runs: Optional[Sequence[TextRun]] = None,
     ) -> MultiCellResult:
         """
         This method allows printing text with line breaks. They can be automatic
@@ -5687,6 +5726,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                     output=MethodReturnValue.LINES if split_only else output,
                     center=center,
                     padding=padding,
+                    _text_runs=_text_runs,
                 )
         if not self.font_family:
             raise FPDFException("No font set, you need to call set_font() beforehand")
@@ -5780,6 +5820,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             markdown,
             print_sh,
             wrapmode,
+            _text_runs,
         )
 
         if not text_lines:  # ensure we display at least one cell - cf. issue #349
@@ -5854,7 +5895,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 fill=False,  # already rendered
                 link=link,
                 padding=Padding(0, padding.right, 0, padding.left),
-                prevent_font_change=markdown,
+                prevent_font_change=markdown or bool(_text_runs),
             )
             if list_offsets and (not is_last_line or new_x == XPos.LEFT):
                 self.x = list_x
@@ -5923,20 +5964,23 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         markdown: bool,
         print_sh: bool,
         wrapmode: WrapMode,
+        text_runs: Optional[Sequence[TextRun]] = None,
     ) -> tuple[list[TextLine], list[float], list[bool]]:
         """
         Break a normalized text into lines, before rendering them.
+        If `text_runs` is provided, `text` & `markdown` are ignored.
         The 2nd & 3rd values returned are empty if the text has no Markdown list.
         """
-        if markdown and self.MARKDOWN_BULLET_REGEX.search(text):
+        if not text_runs and markdown and self.MARKDOWN_BULLET_REGEX.search(text):
             return self._break_markdown_list(
                 text, width, clearance_margins, align, print_sh, wrapmode
             )
-        styled_text_fragments = (
-            self._preload_bidirectional_text(text, markdown)
-            if self.text_shaping
-            else self._preload_font_styles(text, markdown)
-        )
+        if text_runs:
+            styled_text_fragments = self._preload_text_runs(text_runs)
+        elif self.text_shaping:
+            styled_text_fragments = self._preload_bidirectional_text(text, markdown)
+        else:
+            styled_text_fragments = self._preload_font_styles(text, markdown)
         multi_line_break = MultiLineBreak(
             styled_text_fragments,
             width,
