@@ -1266,7 +1266,67 @@ def apply_styles(
     # in SVG 2 transform is also a CSS property, which wins over the attribute
     tfstr = declared("transform")
     if tfstr:
-        stylable.transform = convert_transforms(tfstr)
+        transform = convert_transforms(tfstr)
+        origin = _transform_origin(declared("transform-origin"), font_size)
+        if origin:
+            x, y = origin
+            transform = (
+                Transform.translation(-x, -y) @ transform @ Transform.translation(x, y)
+            )
+        stylable.transform = transform
+
+
+def _transform_origin_words(value: Optional[str]) -> Optional[tuple[str, str]]:
+    """
+    The horizontal and vertical lengths of a transform-origin, its keywords replaced
+    by the percentages they stand for, or None if the declaration is invalid.
+    """
+    words = (value or "").lower().split()
+    if len(words) == 3:
+        # the offset along the z axis changes nothing in 2D, but it must be a length
+        try:
+            _em_length()(words.pop())
+        except ValueError:
+            return None
+    if not 1 <= len(words) <= 2:
+        return None
+    horizontal = {"left": "0", "center": "50%", "right": "100%"}
+    vertical = {"top": "0", "center": "50%", "bottom": "100%"}
+    if len(words) == 1:
+        words = (
+            ["center", words[0]]
+            if words[0] in ("top", "bottom")
+            else [words[0], "center"]
+        )
+    elif words[0] in ("top", "bottom") or words[1] in ("left", "right"):
+        # only two keywords can be given in either order, not a keyword and a length
+        if not all(word in horizontal or word in vertical for word in words):
+            return None
+        words.reverse()
+    x, y = words
+    if x in vertical and x not in horizontal or y in horizontal and y not in vertical:
+        return None
+    return horizontal.get(x, x), vertical.get(y, y)
+
+
+def _transform_origin(
+    value: Optional[str],
+    font_size_pt: Optional[float] = None,
+    viewport: Optional[tuple[float, float]] = None,
+) -> Optional[tuple[float, float]]:
+    """
+    The point that the transform-origin property gives, in user units, or None if it
+    cannot be read. Percentages need the viewport: as the transform-box of SVG
+    elements is view-box by default, they are relative to it.
+    """
+    words = _transform_origin_words(value)
+    if words is None:
+        return None
+    length = _em_length(font_size_pt, viewport)
+    try:
+        return length(words[0], 0), length(words[1], 1)
+    except ValueError:
+        return None
 
 
 @force_nodocument
@@ -2307,6 +2367,7 @@ class CSSCompoundSelector(NamedTuple):
     ids: tuple[str, ...]
     classes: frozenset[str]
     attributes: tuple[CSSAttributeSelector, ...] = ()
+    is_root: bool = False  # :root, the outermost <svg> only
 
     def matches(self, element: "Element", attributes: Mapping[str, str]) -> bool:
         if self.element_name not in (None, "*") and (
@@ -2318,6 +2379,13 @@ class CSSCompoundSelector(NamedTuple):
         return self.classes <= set(element.attrib.get("class", "").split()) and all(
             attribute.matches(attributes) for attribute in self.attributes
         )
+
+
+# :root is the outermost <svg> element, with the specificity of a pseudo-class
+_CSS_ROOT_SELECTOR: tuple[tuple[CSSCompoundSelector, ...], tuple[int, int, int]] = (
+    (CSSCompoundSelector("", "svg", (), frozenset(), is_root=True),),
+    (0, 1, 0),
+)
 
 
 def _parse_css_selector(
@@ -2886,6 +2954,11 @@ class SVGObject:
         self.image_cache = image_cache  # Needed to render images
         self.resource_access_policy = resource_access_policy
         self.svg_limits = svg_limits or SVGLimits()
+        self._convert_svg(_viewport)
+
+    def _convert_svg(self, viewport: Optional[tuple[float, float]]) -> None:
+        """Build shapes and gradients together for the current SVG viewport."""
+        svg_text = self._svg_text
         self._resolved_element_count = 0
         self.cross_references: dict[str, Any] = {}
         self._cross_reference_costs: dict[str, int] = {}
@@ -2973,8 +3046,8 @@ class SVGObject:
             if self.viewbox
             else (float(self.width or 300), float(self.height or 150))
         )
-        if _viewport is not None:
-            self.pattern_viewport = _viewport
+        if viewport is not None:
+            self.pattern_viewport = viewport
         # the viewport of the shapes outside a <symbol>
         self._document_viewport = self.pattern_viewport
         self._check_svg_limits(svg_tree)
@@ -3151,7 +3224,11 @@ class SVGObject:
                             (order, declarations)
                         )
                     else:
-                        parsed = _parse_css_selector(selector)
+                        parsed = (
+                            _CSS_ROOT_SELECTOR
+                            if selector.strip().lower() == ":root"
+                            else _parse_css_selector(selector)
+                        )
                         if parsed is not None:
                             self.css_selector_rules.append(
                                 (*parsed, declarations, order)
@@ -3176,7 +3253,7 @@ class SVGObject:
                 compound = compounds[index]
                 result = compound.matches(
                     element, self._pattern_attributes.get(element, element.attrib)
-                )
+                ) and not (compound.is_root and element in self._pattern_parents)
                 if result and index > 0:
                     parent = self._selector_parent(element)
                     if parent is None:
@@ -3377,6 +3454,21 @@ class SVGObject:
                 source = keywords.get(str(paint).strip().lower())
                 if source is not None and context[source] is not None:
                     style_map[attr] = context[source]
+        words = _transform_origin_words(
+            style_map.get("transform-origin", tag.attrib.get("transform-origin"))
+        )
+        viewport = getattr(self, "pattern_viewport", None)
+        if words and viewport:
+            # The percentages need the viewport of the element, known here; em and ex
+            # are left to apply_styles(), which knows its font size
+            length = _em_length(viewport=viewport)
+            try:
+                style_map["transform-origin"] = " ".join(
+                    str(length(word, axis)) if word.endswith("%") else word
+                    for axis, word in enumerate(words)
+                )
+            except ValueError:
+                pass  # apply_styles() ignores it
         declared_order = style_map.get("paint-order")
         if isinstance(declared_order, str) and not _is_valid_paint_order(
             declared_order
@@ -3446,16 +3538,34 @@ class SVGObject:
                 style_map.pop(key, None)
 
     @force_nodocument
+    def _gradient_viewport(self, units: GradientUnits) -> tuple[float, float]:
+        """
+        The size that 100% is in the coordinates of a gradient: 1 for the bounding
+        box of the shape, the size of the viewport for the user space.
+        """
+        if units == GradientUnits.OBJECT_BOUNDING_BOX:
+            return 1.0, 1.0
+        # FPDF.image() can override even an absolute width or height.
+        # Resolve percentages against the same viewport as the shapes.
+        return self.pattern_viewport
+
+    @force_nodocument
     @staticmethod
-    def _convert_gradient_coordinate(value: str, default: str = "0") -> float:
-        """Convert SVG gradient coordinate (percentage or number) to float."""
+    def _convert_gradient_coordinate(
+        value: str, default: str = "0", percent_of: float = 1.0
+    ) -> float:
+        """
+        Convert SVG gradient coordinate (percentage or number) to float.
+        A percentage is a fraction of percent_of: 1 for an objectBoundingBox
+        gradient, the size of the viewport for a userSpaceOnUse one.
+        """
         if value is None or value == "":
             value = default
 
         value = value.strip()
 
         if value.endswith("%"):
-            coordinate = float(value[:-1]) / 100.0
+            coordinate = float(value[:-1]) / 100.0 * percent_of
         else:
             try:
                 coordinate = float(value)
@@ -3662,16 +3772,17 @@ class SVGObject:
         x2 = attrs.get("x2", "100%")
         y2 = attrs.get("y2", "0%")
 
-        x1_val = self._convert_gradient_coordinate(x1, "0")
-        y1_val = self._convert_gradient_coordinate(y1, "0")
-        x2_val = self._convert_gradient_coordinate(x2, "1")
-        y2_val = self._convert_gradient_coordinate(y2, "0")
-
         units_str = attrs.get("gradientUnits", "objectBoundingBox")
         if units_str == "userSpaceOnUse":
             units = GradientUnits.USER_SPACE_ON_USE
         else:
             units = GradientUnits.OBJECT_BOUNDING_BOX
+        width, height = self._gradient_viewport(units)
+
+        x1_val = self._convert_gradient_coordinate(x1, "0", width)
+        y1_val = self._convert_gradient_coordinate(y1, "0", height)
+        x2_val = self._convert_gradient_coordinate(x2, "1", width)
+        y2_val = self._convert_gradient_coordinate(y2, "0", height)
 
         spread_str = attrs.get("spreadMethod", "pad")
         try:
@@ -3742,25 +3853,28 @@ class SVGObject:
         fy = attrs.get("fy", cy)
         fr = attrs.get("fr", "0%")
 
-        cx_val = self._convert_gradient_coordinate(cx, "0.5")
-        cy_val = self._convert_gradient_coordinate(cy, "0.5")
-        r_val = self._convert_gradient_coordinate(r, "0.5")
-        fx_val = self._convert_gradient_coordinate(fx, str(cx_val))
-        fy_val = self._convert_gradient_coordinate(fy, str(cy_val))
-        fr_val = self._convert_gradient_coordinate(fr, "0")
-
-        if r_val < 0:
-            LOGGER.warning(
-                "Radial gradient '%s' has invalid radius %s, skipping", grad_id, r_val
-            )
-            return
-
         units_str = attrs.get("gradientUnits", "objectBoundingBox")
         units = (
             GradientUnits.USER_SPACE_ON_USE
             if units_str == "userSpaceOnUse"
             else GradientUnits.OBJECT_BOUNDING_BOX
         )
+        width, height = self._gradient_viewport(units)
+        # the percentage of a length that is neither horizontal nor vertical
+        diagonal = math.sqrt((width * width + height * height) / 2)
+
+        cx_val = self._convert_gradient_coordinate(cx, "0.5", width)
+        cy_val = self._convert_gradient_coordinate(cy, "0.5", height)
+        r_val = self._convert_gradient_coordinate(r, "0.5", diagonal)
+        fx_val = self._convert_gradient_coordinate(fx, str(cx_val), width)
+        fy_val = self._convert_gradient_coordinate(fy, str(cy_val), height)
+        fr_val = self._convert_gradient_coordinate(fr, "0", diagonal)
+
+        if r_val < 0:
+            LOGGER.warning(
+                "Radial gradient '%s' has invalid radius %s, skipping", grad_id, r_val
+            )
+            return
 
         spread_str = attrs.get("spreadMethod", "pad")
         try:
@@ -4204,17 +4318,7 @@ class SVGObject:
         transform = Transform.identity()
 
         if not self.viewbox and self.pattern_viewport != (vp_width, vp_height):
-            # The percentages of the shapes are of this viewport, not of the one
-            # their geometry was built with, from a width or height that was a
-            # percentage too: build them again
-            SVGObject.__init__(
-                self,
-                self._svg_text,
-                self.image_cache,
-                self.resource_access_policy,
-                self.svg_limits,
-                _viewport=(float(vp_width), float(vp_height)),
-            )
+            self._convert_svg((float(vp_width), float(vp_height)))
 
         if self.viewbox:
             vx, vy, vw, vh = self.viewbox
@@ -4569,20 +4673,27 @@ class SVGObject:
             x = length(xref.attrib.get("x", "0"), 0)
             y = length(xref.attrib.get("y", "0"), 1)
             placement_transform = Transform.translation(x=x, y=y)
-        # Note that we currently do not support "width" & "height" with % in <use>
         symbol_info = self.symbol_info.get(ref)
         if symbol_info:
             _, _, vw, vh = symbol_info.viewbox
-            width = (
-                resolve_optional_length(xref.attrib.get("width"))
-                or symbol_info.width
-                or vw
-            )
-            height = (
-                resolve_optional_length(xref.attrib.get("height"))
-                or symbol_info.height
-                or vh
-            )
+            # without a size on the <use> or on the <symbol>, the symbol takes 100% of
+            # the viewport
+            length = _em_length(viewport=self.pattern_viewport)
+
+            def size(attribute: str, declared: Optional[float], axis: int) -> float:
+                value = xref.attrib.get(attribute, "").strip()
+                if value.endswith("%"):
+                    return length(value, axis)
+                resolved = resolve_optional_length(value)
+                if resolved is None:
+                    resolved = declared
+                return self.pattern_viewport[axis] if resolved is None else resolved
+
+            width = size("width", symbol_info.width, 0)
+            height = size("height", symbol_info.height, 1)
+            if not width or not height:  # a zero disables the rendering of the symbol
+                self.update_xref(xref.attrib.get("id"), pdf_group)
+                return pdf_group
             # The viewBox of the symbol, a unit square in the group, is fitted in
             # the width and height of the <use> with the preserveAspectRatio of the
             # symbol: not stretched, and aligned, by default
@@ -5483,12 +5594,26 @@ class SVGObject:
                 clipping_path_shape = shape_builder(
                     shape, True, font_size=font_size, viewport=self.pattern_viewport
                 )
-            apply_styles(clipping_path_shape, shape, style_map)
+            apply_styles(
+                clipping_path_shape,
+                shape,
+                style_map,
+                font_size=self._shape_font_size(
+                    style_map, font_style or self._ancestors_font_style(shape)
+                ),
+            )
         elif shape.tag in xmlns_lookup("svg", "path"):
             self._record_resolved_elements(1)
             style_map = self._style_map_for(shape)
             clipping_path_shape = _SVGClippingPath()
-            apply_styles(clipping_path_shape, shape, style_map)
+            apply_styles(
+                clipping_path_shape,
+                shape,
+                style_map,
+                font_size=self._shape_font_size(
+                    style_map, font_style or self._ancestors_font_style(shape)
+                ),
+            )
             clipping_path_shape.paint_rule = PathPaintRule.DONT_PAINT
             svg_path = shape.attrib.get("d")
             if svg_path is not None:
@@ -5660,7 +5785,15 @@ class SVGObject:
 
         if has_transform or has_opacity or has_clip:
             wrapper = GraphicsContext()
-            apply_styles(wrapper, image, style_map, allow_fill_and_stroke=False)
+            apply_styles(
+                wrapper,
+                image,
+                style_map,
+                allow_fill_and_stroke=False,
+                font_size=self._shape_font_size(
+                    style_map, self._ancestors_font_style(image)
+                ),
+            )
             self.apply_clipping_path(wrapper, image, style_map)
             wrapper.add_item(svg_image, clone=False)
             result: SVGImage | GraphicsContext = wrapper
