@@ -6105,3 +6105,61 @@ def test_svg_image_with_zero_size_viewbox_keeping_aspect_ratio(viewbox, size):
     svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{viewbox}"><rect width="5" height="5"/></svg>'
     pdf.image(BytesIO(svg.encode()), keep_aspect_ratio=True, **size)
     assert b" re" not in bytes(pdf.pages[1].contents)
+
+
+def test_svg_clip_path_with_several_shapes():
+    # it clips with the area covered by any of its shapes, not only by the last one
+    assert b"0 0 m 10 10 20 20 re 0 0 m 60 60 30 30 re W n" in _clipped_content(
+        '<clipPath id="c"><rect x="10" y="10" width="20" height="20"/>'
+        '<rect x="60" y="60" width="30" height="30"/></clipPath>'
+    )
+
+
+def test_svg_clip_path_with_several_shapes_and_transforms():
+    content = _clipped_content(
+        '<clipPath id="c" transform="translate(5)"><rect width="20" height="20"/>'
+        '<rect width="10" height="10" transform="translate(40 40)"/></clipPath>'
+    )
+    clip = content[: content.index(b" W n")]
+    assert b"5 0 m 25 0 l 25 20 l 5 20 l h" in clip
+    assert b"45 40 m 55 40 l 55 50 l 45 50 l h" in clip
+
+
+def test_svg_clip_path_with_several_styled_shapes():
+    # no operator that sets a color or a graphics state is allowed inside a path
+    shapes = '<rect width="20" height="20"{0}/><circle cx="60" cy="60" r="20"{0}/>'
+    style = ' fill="blue" stroke="red" stroke-width="5" opacity="0.5"'
+    contents = [
+        _clipped_content(f'<clipPath id="c">{shapes.format(attrs)}</clipPath>')
+        for attrs in (style, "")
+    ]
+    styled, plain = (
+        content[content.index(b"stream") : content.index(b"endstream")]
+        for content in contents
+    )
+    assert styled == plain
+
+
+def test_svg_clip_path_with_several_shapes_and_clip_rule():
+    frame = '<path clip-rule="evenodd" d="M0 0H50V50H0zM10 10H40V40H10z"/>'
+    square = '<rect x="60" y="60" width="30" height="30"/>'
+    content = _clipped_content(f'<clipPath id="c">{frame}{square}</clipPath>')
+    assert b"60 60 30 30 re W* n" in content
+
+
+@pytest.mark.parametrize(
+    "empty",
+    [
+        '<rect width="0" height="9"/>',
+        '<rect width="9" height="9" transform="scale(0)"/>',
+    ],
+)
+def test_svg_clip_path_with_several_shapes_without_area(empty):
+    square = '<rect x="10" y="10" width="20" height="20"/>'
+    # a shape without area adds nothing to the other ones
+    content = _clipped_content(f'<clipPath id="c">{square}{empty}</clipPath>')
+    assert b"0 0 m 10 10 20 20 re W n" in content
+    # and if none has an area, everything is clipped away
+    content = _clipped_content(f'<clipPath id="c">{empty}{empty}</clipPath>')
+    assert b"re W n" not in content
+    assert b" W n" in content

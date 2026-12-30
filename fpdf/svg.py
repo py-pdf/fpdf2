@@ -14,7 +14,7 @@ import colorsys
 import logging
 import math
 import re
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from copy import copy, deepcopy
 from dataclasses import dataclass
 from os import PathLike
@@ -26,6 +26,7 @@ from typing import (
     Mapping,
     NamedTuple,
     Optional,
+    Sequence,
     cast,
 )
 
@@ -62,8 +63,10 @@ from .drawing_primitives import (
     force_nodocument,
 )
 from .enums import (
+    ClippingPathIntersectionRule,
     GradientSpreadMethod,
     GradientUnits,
+    IntersectionRule,
     PathPaintRule,
     ResourceAccessPolicy,
     StrokeCapStyle,
@@ -2521,6 +2524,74 @@ class _SVGClippingPath(ClippingPath):
                 )
         finally:
             self._root_graphics_context.transform = transform
+
+
+@force_nodocument
+class _SVGClippingPathUnion(ClippingPath):
+    """
+    The clipping path of a `<clipPath>` with several shapes, which clips with the area
+    covered by any of them, as in SVG. PDF intersects successive clipping paths, so the
+    shapes are subpaths of a single one, that all use the same rule: a point covered by
+    several shapes is left out where evenodd or opposite directions cancel them out.
+    """
+
+    __slots__ = ("shapes",)
+
+    def __init__(self, shapes: Sequence[PaintedPath] = ()) -> None:
+        super().__init__()
+        self.shapes = list(shapes)
+        rules = [shape.style.intersection_rule for shape in self.shapes]
+        self.style.intersection_rule = (
+            IntersectionRule.EVENODD
+            if IntersectionRule.EVENODD in rules
+            else IntersectionRule.NONZERO
+        )
+        for shape in self.shapes:
+            # The style of the shapes does not matter, and once the first subpath is
+            # started, no operator that sets a color or a graphics state is allowed
+            shape.get_graphics_context().style = GraphicsStyle()
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> "_SVGClippingPathUnion":
+        copied: _SVGClippingPathUnion = super().__deepcopy__(memo)
+        copied.shapes = deepcopy(self.shapes, memo)
+        return copied
+
+    def render(
+        self,
+        resource_registry: Any,
+        style: GraphicsStyle,
+        last_item: Any,
+        initial_point: Any,
+    ) -> tuple[str, Any, Any]:
+        render_list: list[str] = []
+        for shape in self.shapes:
+            context = shape.get_graphics_context()
+            transform = context.transform
+            if transform and transform.a * transform.d == transform.b * transform.c:
+                continue  # it collapses the shape, that has no area to clip with
+            context.transform = None
+            try:
+                with points_transformed_by(transform) if transform else nullcontext():
+                    rendered, last_item, initial_point = context.build_render_list(
+                        resource_registry,
+                        style,
+                        last_item,
+                        initial_point,
+                        _push_stack=False,
+                    )
+            finally:
+                context.transform = transform
+            render_list.extend(rendered)
+        if not render_list:
+            empty = ClippingPath()
+            empty.rectangle(0, 0, 0, 0)
+            return empty.render(resource_registry, style, last_item, initial_point)
+        assert isinstance(self.style.intersection_rule, IntersectionRule)
+        render_list.append(
+            ClippingPathIntersectionRule[self.style.intersection_rule.name].value
+        )
+        render_list.append(PathPaintRule.DONT_PAINT.value)
+        return " ".join(render_list), last_item, initial_point
 
 
 @force_nodocument
@@ -5567,25 +5638,30 @@ class SVGObject:
             "transform", clip_path.attrib.get("transform")
         )
         transform = convert_transforms(tfstr) if tfstr else None
-        for child in clip_path:
-            self.build_clipping_path(child, clip_id, transform)
+        shapes = [
+            shape
+            for child in clip_path
+            if (shape := self.build_clipping_path(child, transform)) is not None
+        ]
+        if len(shapes) == 1:
+            self.update_xref(clip_id, shapes[0])
+        elif shapes:
+            self.update_xref(clip_id, _SVGClippingPathUnion(shapes))
 
     @force_nodocument
     def build_clipping_path(
         self,
         shape: "Element",
-        clip_id: Optional[str],
         clip_path_transform: Optional[Transform] = None,
-    ) -> None:
+    ) -> Optional[PaintedPath]:
         clipping_path_shape = self._clipping_path_shape(shape)
-        if clipping_path_shape is not None:
-            if clip_path_transform is not None:
-                # the transform of the <clipPath> applies after the one of its child
-                transform = clip_path_transform
-                if clipping_path_shape.transform:
-                    transform = clipping_path_shape.transform @ transform
-                clipping_path_shape.transform = transform
-            self.update_xref(clip_id, clipping_path_shape)
+        if clipping_path_shape is not None and clip_path_transform is not None:
+            # the transform of the <clipPath> applies after the one of its child
+            transform = clip_path_transform
+            if clipping_path_shape.transform:
+                transform = clipping_path_shape.transform @ transform
+            clipping_path_shape.transform = transform
+        return clipping_path_shape
 
     def _clipping_path_shape(
         self,
