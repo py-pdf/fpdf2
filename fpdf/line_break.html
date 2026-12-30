@@ -61,7 +61,7 @@ in non-backward-compatible ways.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L674-L885" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L674-L885" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class CurrentLine:
     def __init__(
@@ -287,7 +287,7 @@ normally, instead of triggering a line break. Default: False</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L710-L715" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L710-L715" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def width(self) -&gt; float:
@@ -308,7 +308,7 @@ def width(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L732-L813" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L732-L813" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def add_character(
     self,
@@ -402,7 +402,7 @@ def width(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L859-L885" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L859-L885" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def automatic_break(self, align: Align) -&gt; tuple[int, int, TextLine]:
     assert self.automatic_break_possible()
@@ -441,7 +441,7 @@ def width(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L856-L857" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L856-L857" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def automatic_break_possible(self) -&gt; bool:
     return self.hyphen_break_hint is not None or self.space_break_hint is not None</code></pre>
@@ -455,7 +455,7 @@ def width(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L841-L854" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L841-L854" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def manual_break(
     self, align: Align, trailing_nl: bool = False, trailing_form_feed: bool = False
@@ -481,7 +481,7 @@ def width(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L815-L828" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L815-L828" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def trim_trailing_spaces(self) -&gt; None:
     if not self.fragments:
@@ -507,7 +507,7 @@ def width(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L717-L730" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L717-L730" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def width_with(self, fragment: Fragment, characters: list[str]) -&gt; float:
     &#34;&#34;&#34;
@@ -537,7 +537,7 @@ shaped together, because adjacent characters can change each other's width.</p><
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L75-L425" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L75-L425" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Fragment:
     &#34;&#34;&#34;
@@ -903,7 +903,7 @@ shaped together, because adjacent characters can change each other's width.</p><
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L158-L160" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L158-L160" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def char_spacing(self) -&gt; float:
@@ -916,7 +916,7 @@ def char_spacing(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L190-L192" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L190-L192" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def char_vpos(self) -&gt; CharVPos:
@@ -929,7 +929,7 @@ def char_vpos(self) -&gt; CharVPos:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L174-L176" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L174-L176" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def draw_color(self) -&gt; Optional[DeviceRGB | DeviceGray | DeviceCMYK]:
@@ -942,7 +942,7 @@ def draw_color(self) -&gt; Optional[DeviceRGB | DeviceGray | DeviceCMYK]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L178-L180" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L178-L180" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def fill_color(self) -&gt; Optional[DeviceRGB | DeviceGray | DeviceCMYK]:
@@ -955,7 +955,7 @@ def fill_color(self) -&gt; Optional[DeviceRGB | DeviceGray | DeviceCMYK]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L114-L118" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L114-L118" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def font(self) -&gt; CoreFont | TTFFont:
@@ -970,7 +970,7 @@ def font(self) -&gt; CoreFont | TTFFont:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L132-L134" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L132-L134" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def font_family(self) -&gt; str:
@@ -983,7 +983,7 @@ def font_family(self) -&gt; str:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L150-L152" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L150-L152" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def font_size(self) -&gt; float:
@@ -996,7 +996,7 @@ def font_size(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L136-L148" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L136-L148" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def font_size_pt(self) -&gt; float:
@@ -1019,7 +1019,7 @@ def font_size_pt(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L154-L156" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L154-L156" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def font_stretching(self) -&gt; float:
@@ -1032,7 +1032,7 @@ def font_stretching(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L128-L130" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L128-L130" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def font_style(self) -&gt; str:
@@ -1045,7 +1045,7 @@ def font_style(self) -&gt; str:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L221-L224" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L221-L224" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def fragment_level(self) -&gt; int:
@@ -1059,7 +1059,7 @@ def fragment_level(self) -&gt; int:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L124-L126" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L124-L126" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def is_ttf_font(self) -&gt; bool:
@@ -1072,7 +1072,7 @@ def is_ttf_font(self) -&gt; bool:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L194-L207" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L194-L207" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def lift(self) -&gt; float:
@@ -1096,7 +1096,7 @@ def lift(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L186-L188" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L186-L188" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def line_width(self) -&gt; float:
@@ -1109,7 +1109,7 @@ def line_width(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L170-L172" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L170-L172" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def strikethrough(self) -&gt; bool:
@@ -1122,7 +1122,7 @@ def strikethrough(self) -&gt; bool:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L209-L211" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L209-L211" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def string(self) -&gt; str:
@@ -1135,7 +1135,7 @@ def string(self) -&gt; str:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L182-L184" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L182-L184" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def text_color(self) -&gt; Optional[DeviceRGB | DeviceGray | DeviceCMYK]:
@@ -1148,7 +1148,7 @@ def text_color(self) -&gt; Optional[DeviceRGB | DeviceGray | DeviceCMYK]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L162-L164" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L162-L164" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def text_mode(self) -&gt; TextMode:
@@ -1161,7 +1161,7 @@ def text_mode(self) -&gt; TextMode:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L217-L219" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L217-L219" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def text_shaping_parameters(self) -&gt; Optional[dict[str, Any]]:
@@ -1174,7 +1174,7 @@ def text_shaping_parameters(self) -&gt; Optional[dict[str, Any]]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L166-L168" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L166-L168" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def underline(self) -&gt; bool:
@@ -1187,7 +1187,7 @@ def underline(self) -&gt; bool:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L213-L215" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L213-L215" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def width(self) -&gt; float:
@@ -1205,7 +1205,7 @@ def width(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L104-L112" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L104-L112" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def clone(
     self, characters: list[str] | str = &#34;&#34;, link: Optional[int | str] = None
@@ -1226,7 +1226,7 @@ def width(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L289-L298" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L289-L298" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_character_width(
     self, character: str, print_sh: bool = False, initial_cs: bool = True
@@ -1248,7 +1248,7 @@ def width(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L241-L279" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L241-L279" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_width(
     self,
@@ -1311,7 +1311,7 @@ precedence over the start/end arguments.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L281-L287" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L281-L287" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def has_same_style(self, other: &#34;Fragment&#34;) -&gt; bool:
     &#34;&#34;&#34;Returns if 2 fragments are equivalent other than the characters/string&#34;&#34;&#34;
@@ -1330,7 +1330,7 @@ precedence over the start/end arguments.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L300-L315" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L300-L315" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render_pdf_text(
     self,
@@ -1358,7 +1358,7 @@ precedence over the start/end arguments.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L419-L425" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L419-L425" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render_pdf_text_core(self, frag_ws: float, current_ws: float) -&gt; str:
     ret = &#34;&#34;
@@ -1377,7 +1377,7 @@ precedence over the start/end arguments.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L317-L355" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L317-L355" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render_pdf_text_ttf(self, frag_ws: float, word_spacing: float) -&gt; str:
     assert isinstance(self.font, TTFFont)
@@ -1428,7 +1428,7 @@ precedence over the start/end arguments.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L357-L417" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L357-L417" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render_with_text_shaping(
     self, pos_x: float, pos_y: float, h: float, word_spacing: float
@@ -1501,7 +1501,7 @@ precedence over the start/end arguments.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L226-L227" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L226-L227" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def trim(self, index: int) -&gt; None:
     self.characters = self.characters[:index]</code></pre>
@@ -1518,7 +1518,7 @@ precedence over the start/end arguments.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L661-L671" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L661-L671" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class HyphenHint(NamedTuple):
     original_fragment_index: int
@@ -1544,7 +1544,7 @@ precedence over the start/end arguments.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L661-L671" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L661-L671" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class HyphenHint(NamedTuple):
     original_fragment_index: int
@@ -1565,7 +1565,7 @@ precedence over the start/end arguments.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L661-L671" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L661-L671" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class HyphenHint(NamedTuple):
     original_fragment_index: int
@@ -1586,7 +1586,7 @@ precedence over the start/end arguments.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L661-L671" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L661-L671" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class HyphenHint(NamedTuple):
     original_fragment_index: int
@@ -1607,7 +1607,7 @@ precedence over the start/end arguments.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L661-L671" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L661-L671" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class HyphenHint(NamedTuple):
     original_fragment_index: int
@@ -1628,7 +1628,7 @@ precedence over the start/end arguments.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L661-L671" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L661-L671" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class HyphenHint(NamedTuple):
     original_fragment_index: int
@@ -1649,7 +1649,7 @@ precedence over the start/end arguments.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L661-L671" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L661-L671" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class HyphenHint(NamedTuple):
     original_fragment_index: int
@@ -1670,7 +1670,7 @@ precedence over the start/end arguments.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L661-L671" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L661-L671" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class HyphenHint(NamedTuple):
     original_fragment_index: int
@@ -1691,7 +1691,7 @@ precedence over the start/end arguments.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L661-L671" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L661-L671" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class HyphenHint(NamedTuple):
     original_fragment_index: int
@@ -1712,7 +1712,7 @@ precedence over the start/end arguments.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L661-L671" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L661-L671" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class HyphenHint(NamedTuple):
     original_fragment_index: int
@@ -1733,7 +1733,7 @@ precedence over the start/end arguments.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L661-L671" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L661-L671" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class HyphenHint(NamedTuple):
     original_fragment_index: int
@@ -1759,7 +1759,7 @@ precedence over the start/end arguments.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L888-L1156" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L888-L1156" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class MultiLineBreak:
     def __init__(
@@ -2075,7 +2075,7 @@ at the beginning will be skipped. Default value: False.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L948-L961" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L948-L961" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_line(self) -&gt; Optional[TextLine]:
     start = (self.fragment_index, self.character_index)
@@ -2104,7 +2104,7 @@ at the beginning will be skipped. Default value: False.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L593-L631" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L593-L631" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class PageNumberSubstitutionFragment(TotalPagesSubstitutionFragment):
     &#34;&#34;&#34;A text fragment resolved against a page after ToC insertion is complete.&#34;&#34;&#34;
@@ -2172,7 +2172,7 @@ at the beginning will be skipped. Default value: False.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L612-L626" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L612-L626" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def clone(
     self, characters: list[str] | str = &#34;&#34;, link: Optional[int | str] = None
@@ -2220,7 +2220,7 @@ ensuring that the placeholder is distinct and does not …</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L628-L631" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L628-L631" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_replacement_text(self) -&gt; str:
     if self.page_label:
@@ -2281,7 +2281,7 @@ to render the fragment with the preserved rendering state …</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L39-L42" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L39-L42" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class PageNumberTarget(Protocol):
     def index(self) -&gt; int: ...  # pragma: no cover  # pragma: no branch
@@ -2328,7 +2328,7 @@ Protocol classes can be generic, they are defined as::</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L42-L42" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L42-L42" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_label(self) -&gt; str: ...  # pragma: no cover  # pragma: no branch</code></pre>
 </details>
@@ -2341,7 +2341,7 @@ Protocol classes can be generic, they are defined as::</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L40-L40" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L40-L40" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def index(self) -&gt; int: ...  # pragma: no cover  # pragma: no branch</code></pre>
 </details>
@@ -2357,7 +2357,7 @@ Protocol classes can be generic, they are defined as::</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L652-L658" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L652-L658" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class SpaceHint(NamedTuple):
     original_fragment_index: int
@@ -2379,7 +2379,7 @@ Protocol classes can be generic, they are defined as::</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L652-L658" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L652-L658" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class SpaceHint(NamedTuple):
     original_fragment_index: int
@@ -2396,7 +2396,7 @@ Protocol classes can be generic, they are defined as::</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L652-L658" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L652-L658" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class SpaceHint(NamedTuple):
     original_fragment_index: int
@@ -2413,7 +2413,7 @@ Protocol classes can be generic, they are defined as::</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L652-L658" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L652-L658" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class SpaceHint(NamedTuple):
     original_fragment_index: int
@@ -2430,7 +2430,7 @@ Protocol classes can be generic, they are defined as::</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L652-L658" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L652-L658" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class SpaceHint(NamedTuple):
     original_fragment_index: int
@@ -2447,7 +2447,7 @@ Protocol classes can be generic, they are defined as::</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L652-L658" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L652-L658" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class SpaceHint(NamedTuple):
     original_fragment_index: int
@@ -2464,7 +2464,7 @@ Protocol classes can be generic, they are defined as::</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L652-L658" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L652-L658" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class SpaceHint(NamedTuple):
     original_fragment_index: int
@@ -2486,7 +2486,7 @@ Protocol classes can be generic, they are defined as::</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L634-L649" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L634-L649" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextLine(NamedTuple):
     fragments: Sequence[Fragment]
@@ -2517,7 +2517,7 @@ Protocol classes can be generic, they are defined as::</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L634-L649" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L634-L649" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextLine(NamedTuple):
     fragments: Sequence[Fragment]
@@ -2543,7 +2543,7 @@ Protocol classes can be generic, they are defined as::</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L634-L649" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L634-L649" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextLine(NamedTuple):
     fragments: Sequence[Fragment]
@@ -2569,7 +2569,7 @@ Protocol classes can be generic, they are defined as::</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L634-L649" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L634-L649" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextLine(NamedTuple):
     fragments: Sequence[Fragment]
@@ -2595,7 +2595,7 @@ Protocol classes can be generic, they are defined as::</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L634-L649" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L634-L649" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextLine(NamedTuple):
     fragments: Sequence[Fragment]
@@ -2621,7 +2621,7 @@ Protocol classes can be generic, they are defined as::</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L634-L649" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L634-L649" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextLine(NamedTuple):
     fragments: Sequence[Fragment]
@@ -2647,7 +2647,7 @@ Protocol classes can be generic, they are defined as::</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L634-L649" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L634-L649" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextLine(NamedTuple):
     fragments: Sequence[Fragment]
@@ -2673,7 +2673,7 @@ Protocol classes can be generic, they are defined as::</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L634-L649" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L634-L649" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextLine(NamedTuple):
     fragments: Sequence[Fragment]
@@ -2699,7 +2699,7 @@ Protocol classes can be generic, they are defined as::</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L634-L649" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L634-L649" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextLine(NamedTuple):
     fragments: Sequence[Fragment]
@@ -2725,7 +2725,7 @@ Protocol classes can be generic, they are defined as::</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L634-L649" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L634-L649" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextLine(NamedTuple):
     fragments: Sequence[Fragment]
@@ -2751,7 +2751,7 @@ Protocol classes can be generic, they are defined as::</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L634-L649" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L634-L649" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextLine(NamedTuple):
     fragments: Sequence[Fragment]
@@ -2782,7 +2782,7 @@ Protocol classes can be generic, they are defined as::</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L647-L649" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L647-L649" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_ordered_fragments(self) -&gt; list[Fragment]:
     &#34;Return the fragments in the order they are drawn, from left to right&#34;
@@ -2800,7 +2800,7 @@ Protocol classes can be generic, they are defined as::</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L428-L590" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L428-L590" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TotalPagesSubstitutionFragment(Fragment):
     &#34;&#34;&#34;
@@ -2999,7 +2999,7 @@ output is being produced.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L460-L470" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L460-L470" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def clone(
     self, characters: list[str] | str = &#34;&#34;, link: Optional[int | str] = None
@@ -3032,7 +3032,7 @@ output is being produced.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L493-L499" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L493-L499" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_placeholder_string(self) -&gt; str:
     &#34;&#34;&#34;
@@ -3057,7 +3057,7 @@ within the document.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L482-L491" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L482-L491" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_width(
     self,
@@ -3083,7 +3083,7 @@ within the document.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L472-L480" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L472-L480" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def has_same_style(self, other: Fragment) -&gt; bool:
     # With text shaping, the alias is a single character. Two of them must not be
@@ -3104,7 +3104,7 @@ within the document.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L501-L511" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L501-L511" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render_pdf_text(self, *args: Any, **kwargs: Any) -&gt; str:
     &#34;&#34;&#34;
@@ -3130,7 +3130,7 @@ the necessary information and graphic state for the final substitution rendering
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/62f0bdacb2f0d1598d25a46620a9808dff77571c/fpdf/line_break.py#L533-L583" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/fcd3418c45f0116a4b2f7522ff56a50313dcb026/fpdf/line_break.py#L533-L583" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render_text_substitution(self, replacement_text: str) -&gt; str:
     &#34;&#34;&#34;
