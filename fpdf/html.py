@@ -34,7 +34,7 @@ from .errors import FPDFException
 from .fonts import FontFace, TextStyle
 from .outline import OutlineSection
 from .syntax import PDFString
-from .table import Cell, Row, Table
+from .table import Cell, Row, Table, check_column_count
 from .util import (
     get_scale_factor,
     int2roman,
@@ -1604,6 +1604,7 @@ class HTML2FPDF(HTMLParser):
             if len(self.table.rows) == 1:
                 # a cell that spans several columns gives each of them an equal part
                 span = _parse_html_span(attrs_dict.get("colspan"))
+                check_column_count(len(self.first_row_widths) + span)
                 if cell_width is None:
                     self.first_row_widths.extend([None] * span)
                 else:
