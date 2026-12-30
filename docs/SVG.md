@@ -261,6 +261,7 @@ In `<style>` tags, you can combine element names, `*`, IDs and classes (for exam
 Attribute selectors can test for an attribute or match its value, as in `rect[data-status="active"]`.
 Avoid `{`, `}`, `@media` and `/*` in these values: they can break the rule or change what it matches.
 A space selects descendants and `>` selects direct children.
+`+` selects the element right after another, as in `.a + rect`, and `~` any later sibling, as in `.a ~ rect`.
 For example, this Mermaid rule colors rectangles anywhere inside a `.node` under `#mermaid-svg`:
 
 ```css
@@ -287,7 +288,7 @@ There are some common SVG features that are currently **unsupported**, but that 
 - embedded non-image content (including nested SVGs)
 - `<textPath>`
 - many standard attributes
-- sibling combinators and external CSS files
+- external CSS files
 
 {==
 
