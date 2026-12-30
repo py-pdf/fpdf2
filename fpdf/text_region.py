@@ -226,14 +226,16 @@ class Paragraph:
     def ln(self, h: Optional[float] = None) -> None:
         if not self.pdf.font_family:
             raise FPDFException("No font set, you need to call set_font() beforehand")
-        if h is None:
-            h = self.pdf.font_size * self.line_height
         fragment = self.pdf._preload_font_styles(  # pyright: ignore[reportPrivateUsage]
             "\n", markdown=False
         )[  # pyright: ignore[reportPrivateUsage]
             0
         ]
-        fragment.graphics_state.font_size_pt = h * fragment.k
+        if h is not None:
+            # The height of a line is its font size multiplied by line_height
+            fragment.graphics_state.font_size_pt = (
+                h * fragment.k / (self.line_height or 1)
+            )
         self._text_fragments.append(fragment)
 
     def build_lines(self, print_sh: bool) -> list[LineWrapper]:
