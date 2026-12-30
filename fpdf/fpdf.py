@@ -7262,7 +7262,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         _check_coordinate("y", y)
         if not (math.isfinite(w) and math.isfinite(h)):
             raise ValueError(f"Clip dimensions must be finite numbers: w={w}, h={h}")
-        prev_font_set = self.current_font_is_set_on_page
+        # registered like a local context, for a page break to close and reopen it
+        self._push_local_stack()
         self._out(
             (
                 f"q {x * self.k:.2f} {(self.h - y - h) * self.k:.2f} {w * self.k:.2f} "
@@ -7273,7 +7274,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             yield
         finally:
             self._out("Q")
-            self.current_font_is_set_on_page = prev_font_set
+            self._pop_local_stack()
 
     @check_page
     @contextmanager
@@ -7294,14 +7295,15 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         _check_coordinate("y", y)
         if not (math.isfinite(w) and math.isfinite(h)):
             raise ValueError(f"Clip dimensions must be finite numbers: w={w}, h={h}")
-        prev_font_set = self.current_font_is_set_on_page
+        # registered like a local context, for a page break to close and reopen it
+        self._push_local_stack()
         self._out("q")
         self._draw_ellipse(x, y, w, h, "W n")
         try:
             yield
         finally:
             self._out("Q")
-            self.current_font_is_set_on_page = prev_font_set
+            self._pop_local_stack()
 
     @check_page
     @contextmanager
