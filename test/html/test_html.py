@@ -2412,3 +2412,20 @@ def test_html_img_with_empty_source_is_ignored(img, tmp_path):
     assert_pdf_equal(
         render_html(f"<p>a{img}b</p>"), render_html("<p>a<img>b</p>"), tmp_path
     )
+
+
+def test_html_div_starts_a_new_line(tmp_path):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(
+        "<div>first</div>\n<div><b>second</b></div>third"
+        "<div>fourth<br></div><div>&nbsp;</div><div>sixth</div>"
+        "<ul><li><div>item</div><div>more</div></li></ul>"
+    )
+    expected = FPDF()
+    expected.add_page()
+    expected.write_html(
+        "first<br><b>second</b><br>third<br>fourth<br>&nbsp;<br>sixth"
+        "<ul><li>item<br>more</li></ul>"
+    )
+    assert_pdf_equal(pdf, expected, tmp_path)
