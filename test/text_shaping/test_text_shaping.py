@@ -1,4 +1,7 @@
+import re
 from pathlib import Path
+
+import pytest
 
 from fpdf import FPDF
 from fpdf.enums import MethodReturnValue
@@ -260,6 +263,33 @@ def test_multilingual_string(tmp_path):
     pdf.set_text_shaping(True)
     pdf.cell(text="Khmer: សួស្តី ពិភពលោក")
     assert_pdf_equal(pdf, HERE / "multilingual_string.pdf", tmp_path)
+
+
+@pytest.mark.parametrize(
+    "font_name, text, expected",
+    [
+        # A vowel sign drawn before or after its consonant:
+        ("Mangal 400.ttf", "हिन्दी", ["हि", "दी"]),
+        ("KhmerOS.ttf", "ខ្មែរ", ["ខ្មែ"]),
+        # A mark that is a glyph of its own, next to the letter that holds the text:
+        ("SBL_Hbrw.ttf", "שָׁלוֹם", [""]),
+        # One glyph per character:
+        ("NotoNaskhArabic-Regular.ttf", "مَرْحَبًا", []),
+    ],
+)
+def test_characters_drawn_with_several_glyphs(font_name, text, expected):  # issue #2270
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.add_font(family="font", fname=HERE / font_name)
+    pdf.set_font("font", size=30)
+    pdf.set_text_shaping(True)
+    pdf.cell(text=text)
+
+    contents = pdf.pages[1].contents.decode("latin-1")
+    actual_texts = re.findall(r"/Span <</ActualText <FEFF(\w*)>>> BDC", contents)
+    assert [bytes.fromhex(t).decode("utf-16-be") for t in actual_texts] == expected
+    assert contents.count("BDC") == contents.count("EMC") == len(expected)
+    assert pdf.pdf_version == ("1.5" if expected else "1.3")
 
 
 def test_unicode_script_codes():

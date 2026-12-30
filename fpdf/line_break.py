@@ -10,7 +10,9 @@ Usage documentation at: <https://py-pdf.github.io/fpdf2/LineBreaks.html>
 """
 
 import warnings
-from itertools import takewhile
+from collections import defaultdict
+from itertools import groupby, takewhile
+from operator import itemgetter
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -375,11 +377,16 @@ class Fragment:
             )
 
         char_spacing = self.char_spacing * (self.font_stretching / 100) / self.k
-        for i, ti in enumerate(
-            self.font.shape_text(
-                self.string, self.font_size_pt, self.text_shaping_parameters
-            )
-        ):
+        glyphs = self.font.shape_text(
+            self.string, self.font_size_pt, self.text_shaping_parameters
+        )
+        actual_texts = self._get_actual_texts(glyphs)
+        for i, ti in enumerate(glyphs):
+            if i in actual_texts:
+                if text:
+                    ret += f"({text}) Tj "
+                    text = ""
+                ret += actual_texts[i]
             if ti["mapped_char"] is None:  # Missing glyph
                 continue
             char = self.font.escape_text(chr(ti["mapped_char"]))
@@ -414,7 +421,37 @@ class Fragment:
 
         if text:
             ret += f"({text}) Tj"
+        if len(glyphs) in actual_texts:
+            ret += f" {actual_texts[len(glyphs)]}"
         return ret
+
+    @staticmethod
+    def _get_actual_texts(glyphs: Sequence[dict[str, Any]]) -> dict[int, str]:
+        """
+        Find the characters drawn with several glyphs, that cannot be read back from them.
+        Return the operators to insert before the glyphs at the given indexes, to provide
+        an /ActualText that is used to copy, search or read the text aloud.
+        """
+        operators: dict[int, str] = defaultdict(str)
+
+        def add_span(start: int, end: int, text: str) -> None:
+            encoded_text = text.encode("utf-16-be", "surrogatepass").hex().upper()
+            operators[start] += f"/Span <</ActualText <FEFF{encoded_text}>>> BDC "
+            operators[end] += "EMC "
+
+        start = 0
+        for _, group in groupby(glyphs, key=itemgetter("cluster")):
+            cluster = list(group)
+            end = start + len(cluster)
+            if sum(ti["x_advance"] != 0 for ti in cluster) > 1:
+                add_span(start, end, "".join(ti["text"] for ti in cluster))
+            else:
+                # Marks above or below a single letter
+                for i, ti in enumerate(cluster, start):
+                    if not ti["text"]:
+                        add_span(i, i + 1, "")
+            start = end
+        return operators
 
     def render_pdf_text_core(self, frag_ws: float, current_ws: float) -> str:
         ret = ""

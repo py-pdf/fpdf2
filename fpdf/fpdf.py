@@ -4667,6 +4667,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 )
                 if r_text:
                     sl.append(r_text)
+                    if "/ActualText" in r_text:
+                        self._set_min_pdf_version("1.5")
 
                 frag_width = frag.get_width(
                     initial_cs=i != 0
