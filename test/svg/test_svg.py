@@ -5709,3 +5709,15 @@ def test_svg_root_transform_does_not_depend_on_the_document_unit(unit):
     # the translation is 30 x 10 points, whatever the unit it is written in
     assert float(match[2]) * pdf.k == pytest.approx(30, abs=0.01)
     assert float(match[3]) * pdf.k == pytest.approx(10, abs=0.01)
+
+
+def test_svg_same_dash_pattern_as_group():
+    pdf = fpdf.FPDF(unit="pt")
+    pdf.add_page()
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+        '<g stroke="red" stroke-dasharray="4 2" stroke-dashoffset="1">'
+        '<path stroke-dasharray="4 2" d="M10 10 L90 90"/></g></svg>'
+    )
+    pdf.image(BytesIO(svg.encode()), x=0, y=0, w=100)
+    assert b" gs [4 2] 1 d 10 10 m 90 90 l" in pdf.pages[1].contents
