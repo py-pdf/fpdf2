@@ -1838,3 +1838,21 @@ def test_split_multicell_default_font_and_size():
     explicit = FlexTemplate(pdf, [dict(element, font="helvetica", size=10)])
     assert lines == explicit.split_multicell(text, "a")
     assert len(lines) > 1
+
+
+@pytest.mark.parametrize("key", ["font", "align", "wrapmode"])
+def test_flextemplate_none_is_like_an_absent_key(key):
+    element = {"name": "a", "type": "T", "x1": 10, "y1": 10, "x2": 60, "y2": 20}
+    element["text"] = "hello world " * 5
+    element["multiline"] = True
+    outputs, lines = [], []
+    for extra in ({}, {key: None}):
+        pdf = FPDF()
+        pdf.creation_date = EPOCH
+        pdf.add_page()
+        template = FlexTemplate(pdf, [{**element, **extra}])
+        lines.append(template.split_multicell(element["text"], "a"))
+        template.render()
+        outputs.append(pdf.output())
+    assert outputs[0] == outputs[1]
+    assert lines[0] == lines[1]

@@ -387,7 +387,8 @@ class FlexTemplate:
         if element.get("italic"):
             style += "I"
         # an element without a font or a size is rendered with those of _text()
-        family = (element.get("font", "helvetica") or "").strip().lower()
+        family = element.get("font")
+        family = ("helvetica" if family is None else family).strip().lower()
         fontkey = family + style
         if fontkey not in self.splitting_pdf.fonts:
             font = self.pdf.fonts.get(fontkey)
@@ -426,10 +427,10 @@ class FlexTemplate:
             w=w_cell,
             h=h_cell,
             text=str(text),
-            align=element.get("align", ""),
+            align=element.get("align") or "",
             dry_run=True,
             output="LINES",
-            wrapmode=element.get("wrapmode", "WORD"),
+            wrapmode=element.get("wrapmode") or WrapMode.WORD,
         )
 
     def _text(
@@ -845,6 +846,9 @@ class FlexTemplate:
         with self.pdf.local_context():
             for element in sorted_elements:
                 ele = element.copy()  # don't want to modify the callers original
+                for key in ("font", "align", "wrapmode"):
+                    if ele.get(key) is None:  # e.g. null in a JSON file
+                        ele.pop(key, None)
                 ele["text"] = self.texts.get(ele["name"].lower(), ele.get("text", ""))
                 if isinstance(ele["text"], Number) and ele["type"].upper() != "I":
                     ele["text"] = str(ele["text"])
