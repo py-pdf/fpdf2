@@ -22,6 +22,7 @@ from io import BytesIO
 
 from fontTools import subset as ftsubset
 
+from .actions import GoToAction
 from .annotations import AnnotationDict, PDFAnnotation
 from .drawing import ImageSoftMask, PaintSoftMask
 from .drawing_primitives import Transform
@@ -1179,9 +1180,10 @@ class OutputProducer:
                     # Only add to page_dests if it's a Destination object (not a string/PDFString)
                     if hasattr(annot.dest, "page_number"):
                         page_dests.append(annot.dest)
-                if annot.a and hasattr(annot.a, "dest"):
+                # The page of a GoToRemoteAction is in another document
+                if isinstance(annot.a, GoToAction):
                     # Only add to page_dests if it's a Destination object (not a string/PDFString)
-                    if hasattr(annot.a.dest, "page_number"):
+                    if isinstance(annot.a.dest, DestinationXYZ):
                         page_dests.append(annot.a.dest)
                 for dest in page_dests:
                     if dest.page_number > len(page_objs):
