@@ -6110,7 +6110,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         img: Optional[str] = None,
         img_fill_width: bool = False,
         ncols: int = 1,
-        gutter: Optional[float] = 10,
+        gutter: Optional[float] = None,
         balance: bool = False,
         text_align: Optional[Align | str] = "LEFT",
         line_height: Optional[float] = 1,
@@ -6124,7 +6124,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         Args:
             text (str, optional): A first piece of text to insert.
             ncols (int, optional): the number of columns to create. (Default: 1).
-            gutter (float, optional): The distance between the columns. (Default: 10).
+            gutter (float, optional): The distance between the columns. (Default: 10 mm).
             balance: (bool, optional): Specify whether multiple columns should end at approximately
                 the same height, if they don't fill the page. (Default: False)
             text_align (Align or str, optional): The alignment of the text within the region.
@@ -6146,7 +6146,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             img=img,
             img_fill_width=img_fill_width,
             ncols=ncols,
-            gutter=10 if gutter is None else gutter,
+            gutter=gutter,
             balance=balance,
             text_align=text_align,
             line_height=line_height,

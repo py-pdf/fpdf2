@@ -791,7 +791,7 @@ class TextColumns(TextRegion, TextColumnarMixin):
         pdf: "FPDF",
         *args: Any,
         ncols: int = 1,
-        gutter: float = 10,
+        gutter: Optional[float] = None,
         balance: bool = False,
         **kwargs: Any,
     ) -> None:
@@ -799,6 +799,8 @@ class TextColumns(TextRegion, TextColumnarMixin):
             raise ValueError(
                 f"'ncols' parameter must be equal or greater than 1: {ncols}"
             )
+        if gutter is None:
+            gutter = 10 * get_scale_factor("mm") / pdf.k
         if not math.isfinite(gutter) or gutter < 0:
             raise ValueError(
                 f"'gutter' parameter must be equal or greater than 0: {gutter}"
