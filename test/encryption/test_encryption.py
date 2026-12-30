@@ -409,7 +409,8 @@ def test_encrypted_embedded_file_names_are_sorted(encryption_method):
     pdf = FPDF()
     pdf.set_encryption(owner_password="fpdf2", encryption_method=encryption_method)
     pdf.add_page()
-    basenames = ["b.txt", "ภาค.txt", "é.txt", "aé.txt", "a.txt"]
+    # U+00A0 is another character in PDFDocEncoding:
+    basenames = ["b.txt", "ภาค.txt", "é.txt", "aé.txt", "a.txt", "a\u00a0b.txt"]
     for basename in basenames:
         pdf.embed_file(basename=basename, bytes=b"")
     reader = PdfReader(BytesIO(pdf.output()))

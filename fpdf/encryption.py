@@ -15,8 +15,6 @@ import logging
 import math
 import stringprep
 import unicodedata
-from binascii import hexlify
-from codecs import BOM_UTF16_BE
 from os import urandom
 from typing import TYPE_CHECKING, Callable, Iterator, Optional, Sequence
 
@@ -28,6 +26,7 @@ from .syntax import (
     PDFString,
     build_obj_dict,
     create_dictionary_string as pdf_dict,
+    encode_text_string,
 )
 
 # try to use cryptography for AES encryption
@@ -227,11 +226,8 @@ class StandardSecurityHandler:
         if self.encryption_method == EncryptionMethod.NO_ENCRYPTION:
             return PDFString(string, encrypt=False).serialize()
         LOGGER.debug("Encrypting string: %s", string)
-        try:
-            string.encode("latin-1")
-            return f"<{bytes(self.encrypt_bytes(string.encode('latin-1'), obj_id)).hex().upper()}>"
-        except UnicodeEncodeError:
-            return f'<{hexlify(bytearray(self.encrypt_bytes(BOM_UTF16_BE + string.encode("utf-16-be"), obj_id))).decode("latin-1")}>'
+        encrypted = bytes(self.encrypt_bytes(encode_text_string(string), obj_id))
+        return f"<{encrypted.hex().upper()}>"
 
     def encrypt_stream(self, stream: bytes | bytearray, obj_id: int) -> bytes:
         if self.encryption_method == EncryptionMethod.NO_ENCRYPTION:

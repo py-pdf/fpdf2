@@ -14,7 +14,6 @@ import re
 
 # pylint: disable=protected-access
 from abc import ABC, abstractmethod
-from codecs import BOM_UTF16_BE
 from collections import OrderedDict, defaultdict
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -27,7 +26,6 @@ from .annotations import AnnotationDict, PDFAnnotation
 from .drawing import ImageSoftMask, PaintSoftMask
 from .drawing_primitives import Transform
 from .enums import (
-    EncryptionMethod,
     OutputIntentSubType,
     PageLabelStyle,
     PDFResourceType,
@@ -54,6 +52,7 @@ from .syntax import (
     build_obj_dict,
     create_dictionary_string as pdf_dict,
     create_list_string as pdf_list,
+    encode_text_string,
     iobj_ref as pdf_ref,
 )
 from .util import int2roman, trim_trailing_zeros
@@ -445,27 +444,6 @@ class PDFICCProfile(PDFContentStream):
         super().__init__(contents=contents, compress=True)
         self.n = n
         self.alternate = Name(alternate)
-
-
-def _name_tree_key(
-    name: str, security_handler: Optional["StandardSecurityHandler"]
-) -> bytes:
-    """
-    The bytes of `name` once decrypted by a reader:
-    the keys of a name tree must be sorted by them.
-    """
-    if name.isascii():
-        return name.encode("ascii")
-    if (
-        security_handler
-        and security_handler.encryption_method != EncryptionMethod.NO_ENCRYPTION
-    ):
-        # cf. StandardSecurityHandler.encrypt_string()
-        try:
-            return name.encode("latin-1")
-        except UnicodeEncodeError:
-            pass
-    return BOM_UTF16_BE + name.encode("utf-16-be")
 
 
 def _page_label_letters(n: int) -> str:
@@ -2364,9 +2342,7 @@ class OutputProducer:
                     # the keys of a name tree must be sorted by their bytes
                     for embedded_file in sorted(
                         fpdf.embedded_files,
-                        key=lambda ef: _name_tree_key(
-                            ef.basename(), fpdf._security_handler
-                        ),
+                        key=lambda ef: encode_text_string(ef.basename()),
                     )
                 ]
                 names_dict_entries["/EmbeddedFiles"] = pdf_dict(
