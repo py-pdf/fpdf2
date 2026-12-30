@@ -2148,6 +2148,16 @@ def test_html_img_percentage_width(width, ratio):
     assert pdf.y - pdf.t_margin == pytest.approx(pdf.epw * ratio)
 
 
+@pytest.mark.parametrize("width", ["-50%", "abc%"])
+def test_html_img_invalid_percentage_width(width, tmp_path):
+    img = HERE / "../image/png_images/c636287a4d7cb1a36362f7f236564cef.png"
+    assert_pdf_equal(
+        render_html(f'<img src="{img}" width="{width}">'),
+        render_html(f'<img src="{img}">'),
+        tmp_path,
+    )
+
+
 def render_html(html):
     pdf = FPDF()
     pdf.add_page()
