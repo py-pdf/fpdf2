@@ -1191,3 +1191,19 @@ def test_toc_default_level_indent_does_not_depend_on_the_unit(unit):
     assert lefts["Section"] - lefts["Chapter"] == pytest.approx(
         7.5 * 72 / 25.4, abs=0.01
     )
+
+
+def test_start_section_destination_after_page_break():
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=12)
+    pdf.set_section_title_styles(TextStyle("Helvetica", "B", 24))
+    pdf.add_page(orientation="landscape")
+    pdf.set_y(-pdf.b_margin - 5)  # not enough space left for the title
+    pdf.start_section("Title")
+    assert pdf.page == 2
+    assert pdf.w > pdf.h, "the new page must keep the orientation"
+    reader = PdfReader(BytesIO(pdf.output()))
+    assert "Title" in reader.pages[1].extract_text()  # pylint: disable=no-member
+    destination = reader.outline[0]
+    assert reader.get_destination_page_number(destination) == 1
+    assert destination.top == pytest.approx(pdf.h_pt - pdf.t_margin * pdf.k, abs=0.01)
