@@ -887,6 +887,38 @@ def test_toc_extra_pages_defer_page_numbers_until_after_reordering(
     )
 
 
+def test_toc_extra_pages_footer_page_numbers():  # cf. issue 1343
+    class CustomFPDF(FPDF):
+        def footer(self):
+            self.set_y(-15)
+            self.set_font("Helvetica", size=8)
+            self.cell(
+                w=0,
+                h=10,
+                text=f"Page {self.page_no()} of {{nb}}",
+                align="C",
+            )
+            self.set_font("Helvetica", size=12)
+
+    pdf = CustomFPDF()
+    pdf.set_font("Helvetica", size=12)
+    pdf.add_page()
+    pdf.start_section("Test", level=0)
+    pdf.insert_toc_placeholder(
+        TableOfContents().render_toc, allow_extra_pages=True
+    )
+    for i in range(1, 56):
+        if i > 1:
+            pdf.add_page()
+        pdf.start_section(f"Section {i}", level=1)
+        p(pdf, f"Section {i}")
+
+    reader = PdfReader(BytesIO(pdf.output()))
+    assert len(reader.pages) == 57
+    for page_number, page in enumerate(reader.pages, start=1):
+        assert f"Page {page_number} of 57" in page.extract_text()
+
+
 def test_table_of_contents_without_extra_pages_uses_current_page_labels():
     pdf = FPDF()
     pdf.set_font("Helvetica")
