@@ -821,7 +821,8 @@ class FlexTemplate:
             style += "U"
         pdf.set_font(font, style, size * scale)
         pdf.set_xy(x1, y1)
-        line_height = 5 * get_scale_factor("mm") / pdf.k  # 5 mm in any unit
+        # 5 mm in any unit, scaled like the font
+        line_height = 5 * get_scale_factor("mm") / pdf.k * scale
         pdf.write(line_height, text, link)
 
     def render(

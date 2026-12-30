@@ -177,3 +177,40 @@ def test_disable_complexity_limits() -> None:
     )
 
     assert svg.base_group is not None
+
+
+# pylint: disable=protected-access
+@pytest.mark.parametrize(
+    "css, expected",
+    [
+        ("", ""),
+        (".a{/* x */fill:red}", ".a{fill:red}"),
+        ("/**/.a/* {} */{}", ".a{}"),
+        ("a/* one\ntwo *//**/b", "ab"),
+        (".a{}/* x", ".a{}/* x"),
+        ("/*/.a{}", "/*/.a{}"),
+        ("/* x */.a{}/* y", ".a{}/* y"),
+    ],
+)
+def test_strip_css_comments(css: str, expected: str) -> None:
+    assert fpdf.svg._strip_css_comments(css) == expected
+
+
+def test_css_comments_in_stylesheet() -> None:
+    assert fpdf.svg._extract_css_rules("/* rect{fill:blue} */ .a{fill:/* x */red}") == [
+        (".a", {"fill": "red"})
+    ]
+
+
+def test_css_unterminated_comment_scanned_once() -> None:
+    class Stylesheet(str):
+        searches = 0
+
+        def find(self, sub: str, *args: int) -> int:
+            if sub == "*/":
+                self.searches += 1
+            return super().find(sub, *args)
+
+    css = Stylesheet("/* a /* b /* c")
+    assert fpdf.svg._strip_css_comments(css) == css
+    assert css.searches == 1

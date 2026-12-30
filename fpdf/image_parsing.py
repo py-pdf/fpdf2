@@ -94,9 +94,26 @@ SUPPORTED_IMAGE_FILTERS = ("AUTO", "FlateDecode", "DCTDecode", "JPXDecode", "LZW
 SETTINGS = ImageSettings()
 
 
+_IPV4_COMPATIBLE = ipaddress.IPv6Network("::/96")
+_NAT64_WELL_KNOWN = ipaddress.IPv6Network("64:ff9b::/96")
+_NAT64_LOCAL = ipaddress.IPv6Network("64:ff9b:1::/48")
+
+
 def _resource_scope_for_ip(
     address: ipaddress.IPv4Address | ipaddress.IPv6Address,
 ) -> tuple[ResourceAccessPolicy, str]:
+    if isinstance(address, ipaddress.IPv6Address):
+        # Classify mapped addresses consistently across Python versions.
+        mapped = address.ipv4_mapped
+        if mapped is not None:
+            address = mapped
+        elif address in _NAT64_LOCAL:
+            # RFC 8215 reserves the whole prefix for local translation.
+            return ResourceAccessPolicy.REMOTE_PRIVATE, "private"
+        elif address in _IPV4_COMPATIBLE or address in _NAT64_WELL_KNOWN:
+            # Both /96 formats carry the IPv4 destination in the last 32 bits.
+            if not ipaddress.IPv4Address(address.packed[-4:]).is_global:
+                return ResourceAccessPolicy.REMOTE_PRIVATE, "private"
     if address.is_global:
         return ResourceAccessPolicy.REMOTE_PUBLIC, "public"
     return ResourceAccessPolicy.REMOTE_PRIVATE, "private"
