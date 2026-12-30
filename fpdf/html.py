@@ -1042,10 +1042,12 @@ class HTML2FPDF(HTMLParser):
                 self.href = link
             else:
                 name = self.href[1:]
+                destination = self.pdf.named_destinations.get(name)
                 if (
                     self.href.startswith("#")
                     and name.lower() == "top"
-                    and name not in self.pdf.named_destinations
+                    # missing, or a placeholder left by FPDF.link() on page 0
+                    and (destination is None or not destination.page_number)
                 ):
                     # Like browsers, "#top" is the top of the document, unless an
                     # element has this id: its anchor then moves the destination

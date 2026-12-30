@@ -1261,6 +1261,24 @@ def test_html_link_to_top_without_an_element_of_this_id(name):
     assert destination.top == pytest.approx(pdf.h * pdf.k)
 
 
+def test_html_link_to_top_after_an_unresolved_link_to_it():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.link(10, 10, 10, 10, "#top")
+    pdf.write_html('<a href="#top">Back to top</a>')
+    pdf.output()
+    assert pdf.named_destinations["top"].page_number == 1
+
+
+def test_html_link_to_top_keeps_a_destination_already_set():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.add_page()
+    pdf.set_link(name="top")
+    pdf.write_html('<a href="#top">go</a>')
+    assert pdf.named_destinations["top"].page_number == 2
+
+
 @pytest.mark.parametrize(
     "html",
     [
