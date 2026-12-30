@@ -134,7 +134,7 @@ from .errors import (
 )
 from .fonts import CORE_FONTS, CoreFont, FontFace, TextStyle, TitleStyle, TTFFont
 from .graphics_state import GraphicsStateMixin, StateStackType
-from .html import HTML2FPDF
+from .html import HTML2FPDF, HTMLFragment
 from .image_datastructures import (
     ImageCache,
     ImageFilter,
@@ -3349,7 +3349,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         if link:
             if isinstance(link, str):
                 # Check if this is a named destination (prefixed with '#')
-                if link.startswith("#"):
+                if isinstance(link, HTMLFragment):
+                    dest = link
+                elif link.startswith("#"):
                     dest_name = link[1:]  # Remove the '#' prefix
                     # If the named destination doesn't exist yet, create a placeholder
                     # destination pointing to page 0 (which doesn't exist)

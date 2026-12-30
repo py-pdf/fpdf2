@@ -1200,6 +1200,69 @@ def test_html_link_to_an_anchor_in_the_document(target):
     assert pdf.named_destinations["sec"].page_number == 1
 
 
+@pytest.mark.parametrize(
+    "fragment, target",
+    [
+        ("%E7%AB%A0%E8%8A%82", '<h2 id="章节">Chapter</h2>'),
+        ("C++%2F17", '<a name="C++/17">C++</a>'),
+        ("rate%2520", '<p id="rate%20">Rate</p>'),
+    ],
+)
+def test_html_link_to_a_percent_encoded_anchor(fragment, target):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(f'<a href="#{fragment}">Go</a>')
+    pdf.add_page()
+    pdf.write_html(target)
+    reader = PdfReader(BytesIO(pdf.output()))
+    name = reader.get_page(0)["/Annots"][0].get_object()["/Dest"]
+    assert reader.get_destination_page_number(reader.named_destinations[name]) == 1
+
+
+def test_html_link_prefers_an_exact_fragment_match():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html('<a href="#a%2Fb">Go</a><p id="a/b">Decoded</p>')
+    pdf.add_page()
+    pdf.write_html('<p id="a%2Fb">Literal</p>')
+    reader = PdfReader(BytesIO(pdf.output()))
+    name = reader.get_page(0)["/Annots"][0].get_object()["/Dest"]
+    assert reader.get_destination_page_number(reader.named_destinations[name]) == 1
+
+
+@pytest.mark.parametrize("text", ["", "Go"])
+@pytest.mark.parametrize("manual_first", [True, False])
+def test_html_fragment_does_not_change_a_manual_link(text, manual_first):
+    pdf = FPDF()
+    pdf.add_page()
+    if manual_first:
+        pdf.link(1, 1, 10, 10, "#a%2Fb")
+    pdf.write_html(f'<a href="#a%2Fb">{text}</a><p id="a/b">Decoded</p>')
+    if not manual_first:
+        pdf.link(1, 1, 10, 10, "#a%2Fb")
+    with pytest.raises(FPDFException, match="a%2Fb"):
+        pdf.output()
+
+
+def test_empty_html_link_requires_no_destination():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html('<a href="#a%2Fb"></a>')
+    reader = PdfReader(BytesIO(pdf.output()))
+    assert not reader.get_page(0).get("/Annots")
+    assert not reader.named_destinations
+
+
+def test_html_link_does_not_decode_a_fragment_twice():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(
+        '<a href="#a%252Fb">Go</a><a href="#a%2Fb">Go</a><p id="a/b">End</p>'
+    )
+    with pytest.raises(FPDFException, match="a%252Fb"):
+        pdf.output()
+
+
 def test_html_link_to_an_anchor_on_a_later_page():
     pdf = FPDF()
     pdf.add_page()
