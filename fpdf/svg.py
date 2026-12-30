@@ -5730,9 +5730,10 @@ class SVGObject:
             0 if size == "auto" else length(size, axis)
             for axis, size in enumerate(sizes)
         )
-        # unlike "auto", a size of zero disables rendering, as for a <rect>
+        # An explicit non-positive size cannot define a drawable viewport.
+        # Keep the zero sentinel for "auto" so we can use the intrinsic size.
         if any(
-            size != "auto" and resolved == 0
+            size != "auto" and resolved <= 0
             for size, resolved in zip(sizes, (width, height))
         ):
             empty = GraphicsContext()

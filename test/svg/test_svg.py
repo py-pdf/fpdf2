@@ -3705,9 +3705,11 @@ def test_svg_image_percentages():
         'width="0%" height="0%"',
         'width="0" height="50"',
         'width="50" height="0px"',
+        'width="-50" height="50" preserveAspectRatio="xMidYMid slice"',
+        'width="50" height="-50" preserveAspectRatio="xMidYMid slice"',
     ],
 )
-def test_svg_image_of_zero_size_is_not_rendered(size):
+def test_svg_image_of_nonpositive_size_is_not_rendered(size):
     pdf = FPDF()
     pdf.add_page()
     svg = (
@@ -3918,6 +3920,7 @@ def test_svg_image_length_units(unit, scale):
         ('width="auto" height="30"', (0, 30)),
         ('width="AUTO" height="auto"', (0, 0)),
         ('width="40" height=" auto "', (40, 0)),
+        ('width="40" height="auto" preserveAspectRatio="xMidYMid slice"', (40, 0)),
     ],
 )
 def test_svg_image_size_auto(size, expected):
@@ -4018,6 +4021,28 @@ def test_svg_image_slice_visible_overflow(overflow):
     content = bytes(pdf.pages[1].contents)
     assert b"10 20 100 50 re W" not in content
     assert b"100.00 0 0 -100.00 10.00 95.00 cm" in content
+
+
+def test_svg_image_slice_with_transform_and_clip_path():
+    pdf = FPDF()
+    pdf.add_page()
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">'
+        '<defs><clipPath id="c"><rect x="30" width="20" height="120"/></clipPath></defs>'
+        f'<image href="{TINY_PNG_DATA_URI}" x="10" y="20" width="100" height="50" '
+        'transform="translate(4 7)" clip-path="url(#c)" preserveAspectRatio="xMidYMid slice"/>'
+        "</svg>"
+    )
+    pdf.image(BytesIO(svg.encode()), w=100)
+    content = bytes(pdf.pages[1].contents)
+    # Both clips apply in the image's local coordinates.
+    assert (
+        content.index(b"1 0 0 1 4 7 cm")
+        < content.index(b"30 0 20 120 re W")
+        < content.index(b"10 20 100 50 re W")
+        < content.index(b"100.00 0 0 -100.00 10.00 95.00 cm")
+        < content.index(b"/I1 Do")
+    )
 
 
 @pytest.mark.parametrize(
