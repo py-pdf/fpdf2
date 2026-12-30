@@ -51,7 +51,7 @@ def test_html_img_alt_text():
         pdf.write_html(html)
         data = bytes(pdf.output())
         assert b"/StructTreeRoot" in data
-        assert b"/Alt (Red square)" in data
+        assert data.count(b"/Alt (Red square)") == 1
 
 
 def test_html_features(tmp_path):

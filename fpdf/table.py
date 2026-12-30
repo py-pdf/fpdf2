@@ -565,7 +565,7 @@ class Table:
                 h=img_height,
                 keep_aspect_ratio=True,
                 link=cell.link,
-                    alt_text=cell.img_alt_text,
+                alt_text=None if height_query_only else cell.img_alt_text,
             )
 
             img_height = (
