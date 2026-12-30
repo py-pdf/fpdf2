@@ -2322,7 +2322,9 @@ class CSSCompoundSelector(NamedTuple):
 
 
 # :root is the outermost <svg> element, with the specificity of a pseudo-class
-_CSS_ROOT_SELECTOR = (
+_CSS_ROOT_SELECTOR: tuple[
+    tuple[CSSCompoundSelector, ...], tuple[int, int, int]
+] = (
     (CSSCompoundSelector("", "svg", (), frozenset(), is_root=True),),
     (0, 1, 0),
 )
