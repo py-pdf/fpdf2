@@ -2331,6 +2331,51 @@ def test_html_ampersand_in_last_word(html, expected):
     assert page.extract_text() == expected  # pylint: disable=no-member
 
 
+@pytest.mark.parametrize(
+    "with_p, without_p",
+    [
+        (
+            "<ul><li><p>a</p></li><li><p>b</p></li></ul>",
+            "<ul><li>a</li><li>b</li></ul>",
+        ),
+        (
+            # as generated from Markdown when there are blank lines between the items:
+            "<ol>\n<li>\n<p>a</p>\n<ul>\n<li>\n<p>b</p>\n</li>\n</ul>\n</li>\n<li>\n<p>c</p>\n</li>\n</ol>",
+            "<ol><li>a<ul><li>b</li></ul></li><li>c</li></ol>",
+        ),
+        (
+            f"<ol><li><p>{LOREM_IPSUM[:300]}</p></li></ol>",
+            f"<ol><li>{LOREM_IPSUM[:300]}</li></ol>",
+        ),
+        (
+            '<ul><li><p style="line-height: 2">a</p></li></ul>',
+            '<ul style="line-height: 2"><li>a</li></ul>',
+        ),
+        (
+            '<ul type="none"><li><p>a</p></li></ul>',
+            '<ul type="none"><li>a</li></ul>',
+        ),
+        # the bullet is not given to a block that is not the start of an item:
+        ("<ul><li>a</li></ul><p>b</p>", "<ul><li><p>a</p></li></ul><p>b</p>"),
+        ("<ul><li></li></ul><p>b</p>", "<ul></ul><p>b</p>"),
+        (
+            '<ul type="none"><li>a</li></ul><p>b</p>',
+            '<ul type="none"><li><p>a</p></li></ul><p>b</p>',
+        ),
+    ],
+)
+def test_html_list_item_starting_with_a_paragraph(tmp_path, with_p, without_p):
+    "<li><p>...</p></li> has the same bullet and indentation as <li>...</li>"
+    same_margin = {"li": TextStyle(l_margin=5, t_margin=3), "p": TextStyle(t_margin=3)}
+    pdfs = []
+    for html in (with_p, without_p):
+        pdf = FPDF()
+        pdf.add_page()
+        pdf.write_html(html, tag_styles=same_margin)
+        pdfs.append(pdf)
+    assert_pdf_equal(pdfs[0], pdfs[1], tmp_path)
+
+
 def test_html_img_alt():
     pdf = FPDF()
     pdf.add_page()

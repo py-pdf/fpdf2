@@ -559,6 +559,8 @@ class HTML2FPDF(HTMLParser):
         self._tags_stack: list[str] = []
         self._column = self.pdf.text_columns(skip_leading_spaces=True)
         self._paragraph: Optional["Paragraph"] = self._column.paragraph()
+        # paragraph with the indentation and bullet of the last <li>
+        self._li_paragraph: Optional["Paragraph"] = None
         # <pre>-related properties:
         self._pre_formatted = False  # preserve whitespace while True.
         # nothing written yet to <pre>, remove one initial nl:
@@ -735,6 +737,7 @@ class HTML2FPDF(HTMLParser):
         indent: float | Align = 0,
         bullet: Optional[str] = None,
     ) -> None:
+        prev_paragraph = self._paragraph
         self._end_paragraph()
         self.align = align
         if isinstance(indent, Align):
@@ -771,6 +774,23 @@ class HTML2FPDF(HTMLParser):
             indent=indent,
             bullet_string=bullet or "",
         )
+        if bullet is not None:
+            self._li_paragraph = self._paragraph
+        elif (
+            prev_paragraph
+            and prev_paragraph is self._li_paragraph
+            and not prev_paragraph.rendered_flag
+        ):
+            # <li><p>...</p></li>: the text of the item starts in this new paragraph,
+            # so it takes over the indentation and the bullet, if there is one
+            self._paragraph.indent += prev_paragraph.indent
+            pending = prev_paragraph.bullet
+            if pending and pending.text_line:
+                pending.text_line = pending.text_line._replace(
+                    height=pending.fragments[0].font_size * self._paragraph.line_height
+                )
+                self._paragraph.bullet = pending
+            self._li_paragraph = self._paragraph
         self._paragraph.anchors.extend(self._pending_anchors)
         self._pending_anchors.clear()
         self.pdf.font_family = prev_family
