@@ -154,6 +154,7 @@ _WS_CHARS = "".join(
     )
 )
 _WS_SUB_PAT = re.compile(f"[{_WS_CHARS}]+")
+_WS_TRIM_PAT = re.compile(f"^[{_WS_CHARS}]+|[{_WS_CHARS}]+$")  # keeps non-breaking
 
 COLOR_DICT = {
     "black": "#000000",
@@ -847,7 +848,9 @@ class HTML2FPDF(HTMLParser):
                 return
         if self.td_th is not None:
             raw_data = data
-            data = data.strip()
+            # like browsers, keep the non-breaking spaces around the text of a cell;
+            # a chunk made of spaces only, of any kind, is still ignored
+            data = _WS_TRIM_PAT.sub("", data) if data.strip() else ""
             if self.td_th.get("text_continues"):
                 # the text of the cell was only split by a comment (or a processing
                 # instruction or declaration), which is not displayed: like browsers,
@@ -859,7 +862,7 @@ class HTML2FPDF(HTMLParser):
                 cell = self.table_row.cells[index]
                 assert isinstance(cell, Cell)
                 self.table_row.cells[index] = replace(
-                    cell, text=self.td_th["raw_text"].strip()
+                    cell, text=_WS_TRIM_PAT.sub("", self.td_th["raw_text"])
                 )
                 return
             if not data:

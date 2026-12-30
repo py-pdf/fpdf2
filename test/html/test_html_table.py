@@ -1038,3 +1038,28 @@ def test_html_table_with_img_alt(ext):
     assert [figure["/Alt"] for figure in figures] == ["Red & blue", "Café"]
     assert [figure["/K"] for figure in figures] == [[0], [1]]
     assert data.count(b"/MCID") == 2
+
+
+@pytest.mark.parametrize("tag", ["td", "th"])
+def test_html_table_cell_keeps_non_breaking_spaces(tag):
+    pdf = FPDF()
+    pdf.set_compression(False)
+    pdf.set_font("helvetica", size=12)
+    pdf.add_page()
+    cell = f"<{tag}>\n  &nbsp;&nbsp;indented&nbsp;\n</{tag}>"
+    pdf.write_html(f"<table><tr>{cell}</tr></table>")
+    assert b"(\xa0\xa0indented\xa0) Tj" in bytes(pdf.pages[1].contents)
+
+
+@pytest.mark.parametrize("cell", ["&nbsp;{img}", "{img}&nbsp;"])
+def test_html_table_cell_with_img_and_non_breaking_space(cell, tmp_path):
+    img = f'<img src="{HERE.parent / "image/png_images/c636287a4d7cb1a36362f7f236564cef.png"}">'
+
+    def render(content):
+        pdf = FPDF()
+        pdf.set_font("helvetica", size=12)
+        pdf.add_page()
+        pdf.write_html(f"<table><tr><td>{content}</td></tr></table>")
+        return pdf
+
+    assert_pdf_equal(render(cell.format(img=img)), render(img), tmp_path)
