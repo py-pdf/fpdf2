@@ -1,6 +1,7 @@
 import io
 from pathlib import Path
 
+import pytest
 from PIL import Image
 
 from fpdf import FPDF, drawing
@@ -110,3 +111,25 @@ def test_page_background(tmp_path):
     add_page_without_background(pdf)
 
     assert_pdf_equal(pdf, HERE / "page_background.pdf", tmp_path)
+
+
+@pytest.mark.parametrize("kind", ["Path", "bytes", "file"])
+def test_page_background_as_path_bytes_or_file(tmp_path, kind):
+    def render(background):
+        pdf = FPDF()
+        pdf.set_page_background(background)
+        pdf.add_page()
+        pdf.add_page()
+        with pdf.unbreakable():  # copies the state of the document
+            pass
+        return pdf
+
+    with open(imgpath, "rb") as image_file:
+        background = {
+            "Path": Path(imgpath),
+            "bytes": Path(imgpath).read_bytes(),
+            "file": image_file,
+        }[kind]
+        pdf = render(background)
+    expected = render(io.BytesIO(Path(imgpath).read_bytes()))
+    assert_pdf_equal(pdf, expected, tmp_path)
