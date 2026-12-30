@@ -1,4 +1,5 @@
 # pylint: disable=no-self-use, protected-access
+from datetime import datetime, timezone
 import io
 from io import BytesIO
 from pathlib import Path
@@ -4719,6 +4720,82 @@ def test_svg_stroke_width_of_a_tspan_is_the_one_of_its_text():
     assert widths.count(b"3") == 2
 
 
+def test_svg_transform_origin():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert draw(
+        '<rect x="10" y="10" width="40" height="40" transform="rotate(45)"'
+        ' transform-origin="30 30"/>'
+    ) == draw(
+        '<rect x="10" y="10" width="40" height="40" transform="translate(30 30)'
+        ' rotate(45) translate(-30 -30)"/>'
+    )
+    assert draw(
+        '<rect x="10" y="10" width="40" height="40" transform="scale(0.5)"'
+        ' transform-origin="center"/>'
+    ) == draw(
+        '<rect x="10" y="10" width="40" height="40" transform="translate(100 50)'
+        ' scale(0.5) translate(-100 -50)"/>'
+    )
+    assert draw(
+        '<rect x="10" y="10" width="40" height="40" style="transform: rotate(90deg);'
+        ' transform-origin: 25% top"/>'
+    ) == draw(
+        '<rect x="10" y="10" width="40" height="40" transform="translate(50 0) rotate(90)'
+        ' translate(-50 0)"/>'
+    )
+    assert draw(
+        '<g transform="rotate(10)" transform-origin="40 40"><rect x="10" y="10"'
+        ' width="40" height="40" transform="scale(2)"/></g>'
+    ) == draw(
+        '<g transform="translate(40 40) rotate(10) translate(-40 -40)"><rect x="10"'
+        ' y="10" width="40" height="40" transform="scale(2)"/></g>'
+    )
+
+
+def test_svg_transform_origin_em_and_invalid_values():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    def rect(origin, attributes=""):
+        return (
+            f'<rect width="40" height="40" transform="scale(2)" {attributes}'
+            f' transform-origin="{origin}"/>'
+        )
+
+    # em is relative to the font size of the element, which can be inherited
+    assert draw(rect("1em 0", 'font-size="32px"')) == draw(
+        rect("32px 0", 'font-size="32px"')
+    )
+    group = '<g font-size="32px">{}</g>'
+    assert draw(group.format(rect("1em 0"))) == draw(group.format(rect("32px 0")))
+    assert draw(rect("1em 0")) == draw(rect("16px 0"))
+
+    no_origin = draw('<rect width="40" height="40" transform="scale(2)"/>')
+    for invalid in (
+        "left right",
+        "top top",
+        "bottom 10",
+        "10 left",
+        "center center garbage",
+        "10 10 50%",
+        "10 10 0 0",
+    ):
+        assert draw(rect(invalid)) == no_origin, invalid
+    # the third value, along the z axis, is allowed
+    assert draw(rect("10px 20px 0px")) == draw(rect("10px 20px"))
+    assert draw(rect("top left")) == draw(rect("left top"))
+
+
 def test_svg_stroke_width_of_the_svg_element():
     svg = (
         '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" '
@@ -5007,6 +5084,38 @@ def test_svg_clip_path_with_a_scale_that_rounds():
     assert b"16666.6667" not in content
 
 
+def test_svg_use_symbol_without_size():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert draw(
+        '<symbol id="s" viewBox="0 0 10 10"><rect width="5" height="5"/></symbol><use href="#s"/>'
+    ) == draw(
+        '<symbol id="s" viewBox="0 0 10 10"><rect width="5" height="5"/></symbol><use'
+        ' href="#s" width="200" height="100"/>'
+    )
+    assert draw(
+        '<symbol id="s" viewBox="0 0 10 10"><rect width="5" height="5"/></symbol><use'
+        ' href="#s" width="50%" height="50%"/>'
+    ) == draw(
+        '<symbol id="s" viewBox="0 0 10 10"><rect width="5" height="5"/></symbol><use'
+        ' href="#s" width="100" height="50"/>'
+    )
+    # a zero is not a missing size, and spaces around a percentage do not matter
+    symbol = '<symbol id="s" viewBox="0 0 10 10"><rect width="5" height="5"/></symbol>'
+    for dimension in ("width", "height"):
+        for zero in ("0", "0%"):
+            # no rectangle is drawn
+            assert b" re" not in draw(f'{symbol}<use href="#s" {dimension}="{zero}"/>')
+        assert draw(f'{symbol}<use href="#s" {dimension}=" 50% "/>') == draw(
+            f'{symbol}<use href="#s" {dimension}="50%"/>'
+        )
+
+
 def test_svg_root_clip_path_keeps_the_root_transform():
     content = _clipped_content(
         '<clipPath id="c"><rect width="20" height="20"/></clipPath>',
@@ -5145,6 +5254,43 @@ def test_svg_symbol_overflow(preserve, overflow, clipped):
     assert (b" W n" in bytes(pdf.output())) == clipped
 
 
+def test_svg_root_custom_properties():
+    def draw(body):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert draw(
+        "<style>:root { --main: #ff0000 } rect { fill: var(--main) }</style><rect"
+        ' width="40" height="40" />'
+    ) == draw('<rect width="40" height="40" fill="#ff0000"/>')
+    assert draw(
+        '<style>:root { --main: #00ff00 }</style><rect width="40" height="40"'
+        ' style="fill: var(--main)"/>'
+    ) == draw('<rect width="40" height="40" style="fill: #00ff00"/>')
+
+    # :root is not a nested <svg>, which inherits from its own ancestors: a nested
+    # <svg> is not drawn, but a pattern defined in one is
+    def paint(color):
+        pdf = FPDF()
+        pdf.compress = False
+        pdf.creation_date = datetime(2000, 1, 1, tzinfo=timezone.utc)
+        pdf.add_page()
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">'
+            "<style>:root { --main: #ff0000 }</style>"
+            '<g style="--main: #0000ff"><svg><pattern id="p" width="1" height="1">'
+            f'<rect width="40" height="40" fill="{color}"/></pattern></svg></g>'
+            '<rect width="40" height="40" fill="url(#p)"/></svg>'
+        )
+        pdf.image(io.BytesIO(svg.encode()), w=100)
+        return bytes(pdf.output())
+
+    assert paint("var(--main)") == paint("#0000ff")
+
+
 @pytest.mark.parametrize(
     "properties",
     [
@@ -5185,6 +5331,111 @@ def test_svg_css_var_gradient_stops(stop, color):
         '</linearGradient><rect width="5" height="5" fill="url(#g)"/></svg>'
     ).draw_to_page(pdf)
     assert f"/C0 [{color}]" in bytes(pdf.output()).decode("latin-1")
+
+
+@pytest.mark.parametrize(
+    "gradient, units, coords",
+    [
+        (
+            '<linearGradient id="g" gradientUnits="{}" x1="20%" x2="80%">',
+            "userSpaceOnUse",
+            (40, 0, 160, 0),
+        ),
+        (
+            '<linearGradient id="g" gradientUnits="{}" y1="10%" y2="50%">',
+            "userSpaceOnUse",
+            (0, 10, 200, 50),
+        ),
+        # the default coordinates are percentages as well
+        (
+            '<linearGradient id="g" gradientUnits="{}">',
+            "userSpaceOnUse",
+            (0, 0, 200, 0),
+        ),
+        (
+            '<radialGradient id="g" gradientUnits="{}">',
+            "userSpaceOnUse",
+            (100, 50, 0, 100, 50, 79.05694150420949),
+        ),
+        (
+            '<radialGradient id="g" gradientUnits="{}" cx="25%" cy="75%" r="10%" fx="30%">',
+            "userSpaceOnUse",
+            (60, 75, 0, 50, 75, 15.811388300841896),
+        ),
+        # in the bounding box of a shape, a percentage is a fraction of 1
+        (
+            '<linearGradient id="g" gradientUnits="{}" x1="20%" x2="80%">',
+            "objectBoundingBox",
+            (0.2, 0, 0.8, 0),
+        ),
+    ],
+)
+def test_svg_gradient_percentages_in_user_space(gradient, units, coords):
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" '
+        'viewBox="0 0 200 100"><defs>'
+        + gradient.format(units)
+        + '<stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/>'
+        + ("</linearGradient>" if "linear" in gradient else "</radialGradient>")
+        + '</defs><rect width="5" height="5" fill="url(#g)"/></svg>'
+    )
+    assert svg.gradient_definitions["#g"].gradient.coords == pytest.approx(coords)
+
+
+@pytest.mark.parametrize(
+    "size, viewports, coords",
+    [
+        ('width="100%" height="100%"', [(400, 200)], (0, 0, 400, 0)),
+        ('width="50%" height="100%"', [(400, 200)], (0, 0, 200, 0)),
+        # the size of the viewport that the SVG is drawn to is the one that counts
+        ('width="100%" height="100%"', [(400, 200), (600, 300)], (0, 0, 600, 0)),
+        # an absolute size does not depend on the viewport
+        ('width="100" height="100"', [(400, 200)], (0, 0, 100, 0)),
+        # without a size, the SVG takes the size of the viewport
+        ("", [(400, 200)], (0, 0, 400, 0)),
+        ("", [(400, 200), (600, 300)], (0, 0, 600, 0)),
+        ('height="100"', [(400, 200)], (0, 0, 400, 0)),
+        ('width="100"', [(400, 200)], (0, 0, 100, 0)),
+    ],
+)
+def test_svg_percentage_in_user_space_of_a_percentage_sized_svg(
+    size, viewports, coords
+):
+    svg = fpdf.svg.SVGObject(
+        f'<svg xmlns="http://www.w3.org/2000/svg" {size}><defs>'
+        '<linearGradient id="g" gradientUnits="userSpaceOnUse">'
+        '<stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/>'
+        '</linearGradient></defs><rect width="5" height="5" fill="url(#g)"/></svg>'
+    )
+    for width, height in viewports:
+        svg.transform_to_rect_viewport(1, width, height)
+    assert svg.gradient_definitions["#g"].gradient.coords == pytest.approx(coords)
+
+
+@pytest.mark.parametrize(
+    "size, direction, coords",
+    [
+        ('width="100"', "", "0 0 400 0"),
+        ('height="100"', 'x2="0%" y2="100%"', "0 0 0 200"),
+        ('width="100" height="50%"', "", "0 0 400 0"),
+        ('width="50%" height="100"', 'x2="0%" y2="100%"', "0 0 0 200"),
+    ],
+)
+def test_svg_gradient_uses_image_viewport(size, direction, coords):
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" {size}><defs>'
+        f'<linearGradient id="g" gradientUnits="userSpaceOnUse" {direction}>'
+        '<stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/>'
+        "</linearGradient></defs>"
+        '<rect width="100%" height="100%" fill="url(#g)"/></svg>'
+    )
+    pdf = fpdf.FPDF(unit="pt")
+    pdf.compress = False
+    pdf.add_page()
+    pdf.image(BytesIO(svg.encode()), x=0, y=0, w=400, h=200)
+    output = bytes(pdf.output()).decode("latin-1")
+    assert "0 0 400 200 re" in output
+    assert f"/Coords [{coords}]" in output
 
 
 @pytest.mark.parametrize(
@@ -5709,3 +5960,27 @@ def test_svg_root_transform_does_not_depend_on_the_document_unit(unit):
     # the translation is 30 x 10 points, whatever the unit it is written in
     assert float(match[2]) * pdf.k == pytest.approx(30, abs=0.01)
     assert float(match[3]) * pdf.k == pytest.approx(10, abs=0.01)
+
+
+@pytest.mark.parametrize(
+    "viewbox, size",
+    [("0 0 0 0", {"w": 50}), ("0 0 0 0", {"h": 50}), ("0 0 100 0", {"h": 50})],
+)
+def test_svg_image_with_zero_size_viewbox_and_one_dimension(viewbox, size):
+    pdf = FPDF()
+    pdf.add_page()
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{viewbox}"><rect width="5" height="5"/></svg>'
+    info = pdf.image(BytesIO(svg.encode()), **size)
+    # nothing is rendered, as in browsers
+    assert 0 in (info.rendered_width, info.rendered_height)
+    assert b" re" not in bytes(pdf.pages[1].contents)
+
+
+@pytest.mark.parametrize("viewbox", ["0 0 0 0", "0 0 100 0", "0 0 0 100"])
+@pytest.mark.parametrize("size", [{"w": 50}, {"h": 50}, {"w": 50, "h": 50}])
+def test_svg_image_with_zero_size_viewbox_keeping_aspect_ratio(viewbox, size):
+    pdf = FPDF()
+    pdf.add_page()
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{viewbox}"><rect width="5" height="5"/></svg>'
+    pdf.image(BytesIO(svg.encode()), keep_aspect_ratio=True, **size)
+    assert b" re" not in bytes(pdf.pages[1].contents)
