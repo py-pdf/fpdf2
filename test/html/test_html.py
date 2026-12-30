@@ -2268,6 +2268,18 @@ def test_html_ampersand_in_last_word(html, expected):
     assert page.extract_text() == expected  # pylint: disable=no-member
 
 
+def test_html_img_alt():
+    pdf = FPDF()
+    pdf.add_page()
+    img = HERE.parent / "image/png_images/c636287a4d7cb1a36362f7f236564cef.png"
+    pdf.write_html(
+        f'<img src="{img}" alt="Red &amp; blue"><img src="{img}" alt=""><img src="{img}">'
+    )
+    reader = PdfReader(BytesIO(pdf.output()))
+    figures = reader.root_object["/StructTreeRoot"]["/K"][0]["/K"]
+    assert [figure["/Alt"] for figure in figures] == ["Red & blue"]
+
+
 @pytest.mark.parametrize("img", ['<img src="">', '<img src=" ">', "<img src>"])
 def test_html_img_with_empty_source_is_ignored(img, tmp_path):
     assert_pdf_equal(
