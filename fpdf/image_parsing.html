@@ -51,7 +51,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/07c704f1e6f5c793270ff06b379e390beabf8532/fpdf/image_parsing.py#L983-L1010" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/f7f7d29a2901549f07c7dcae156358a49bf5acdb/fpdf/image_parsing.py#L1016-L1043" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def ccitt_payload_location_from_pil(img: &#34;PILImage&#34;) -&gt; tuple[int, int]:
     &#34;&#34;&#34;
@@ -91,7 +91,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/07c704f1e6f5c793270ff06b379e390beabf8532/fpdf/image_parsing.py#L1173-L1183" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/f7f7d29a2901549f07c7dcae156358a49bf5acdb/fpdf/image_parsing.py#L1206-L1216" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def clear_table() -&gt; tuple[dict[bytes, int], int, int, int]:
     &#34;&#34;&#34;
@@ -114,7 +114,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/07c704f1e6f5c793270ff06b379e390beabf8532/fpdf/image_parsing.py#L694-L955" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/f7f7d29a2901549f07c7dcae156358a49bf5acdb/fpdf/image_parsing.py#L727-L988" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_img_info(
     filename: str | BinaryIO | Path,
@@ -397,7 +397,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/07c704f1e6f5c793270ff06b379e390beabf8532/fpdf/image_parsing.py#L612-L636" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/f7f7d29a2901549f07c7dcae156358a49bf5acdb/fpdf/image_parsing.py#L645-L669" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_svg_info(
     filename: str,
@@ -434,7 +434,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/07c704f1e6f5c793270ff06b379e390beabf8532/fpdf/image_parsing.py#L578-L609" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/f7f7d29a2901549f07c7dcae156358a49bf5acdb/fpdf/image_parsing.py#L611-L642" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@no_type_check
 def is_iccp_valid(iccp: bytes, filename: str | Path, image_mode: str) -&gt; bool:
@@ -478,7 +478,7 @@ def is_iccp_valid(iccp: bytes, filename: str | Path, image_mode: str) -&gt; bool
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/07c704f1e6f5c793270ff06b379e390beabf8532/fpdf/image_parsing.py#L523-L558" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/f7f7d29a2901549f07c7dcae156358a49bf5acdb/fpdf/image_parsing.py#L556-L591" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def load_image(
     filename: str | Path | BinaryIO,
@@ -510,7 +510,7 @@ def is_iccp_valid(iccp: bytes, filename: str | Path, image_mode: str) -&gt; bool
         with opener.open(
             filename, timeout=SETTINGS.network_timeout
         ) as url_file:  # nosec B310
-            return BytesIO(url_file.read())
+            return _read_remote_image(url_file)
     elif filename.startswith(&#34;data:&#34;):
         return _decode_data_uri(filename)
     _validate_resource_access(filename, resource_access_policy)
@@ -528,7 +528,7 @@ It always return a BytesIO buffer.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/07c704f1e6f5c793270ff06b379e390beabf8532/fpdf/image_parsing.py#L1130-L1170" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/f7f7d29a2901549f07c7dcae156358a49bf5acdb/fpdf/image_parsing.py#L1163-L1203" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def pack_codes_into_bytes(codes: Iterable[int]) -&gt; bytes:
     &#34;&#34;&#34;
@@ -582,7 +582,7 @@ The bit-width starts at 9 bits and expands as needed.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/07c704f1e6f5c793270ff06b379e390beabf8532/fpdf/image_parsing.py#L378-L507" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/f7f7d29a2901549f07c7dcae156358a49bf5acdb/fpdf/image_parsing.py#L386-L515" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def preload_image(
     image_cache: ImageCache,
@@ -741,7 +741,7 @@ and an instance of a subclass of <code>ImageInfo</code>.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/07c704f1e6f5c793270ff06b379e390beabf8532/fpdf/image_parsing.py#L1013-L1063" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/f7f7d29a2901549f07c7dcae156358a49bf5acdb/fpdf/image_parsing.py#L1046-L1096" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def transcode_monochrome(img: &#34;PILImage&#34;) -&gt; bytes:
     &#34;&#34;&#34;
@@ -804,25 +804,31 @@ and an instance of a subclass of <code>ImageInfo</code>.</p></div>
 <dl>
 <dt id="fpdf.image_parsing.ImageSettings"><code class="flex name class">
 <span>class <span class="ident">ImageSettings</span></span>
-<span>(</span><span>compression_level: int = -1, network_timeout: float | None = 10.0)</span>
+<span>(</span><span>compression_level: int = -1,<br>network_timeout: float | None = 10.0,<br>max_download_bytes: int | None = 33554432)</span>
 </code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/07c704f1e6f5c793270ff06b379e390beabf8532/fpdf/image_parsing.py#L84-L89" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/f7f7d29a2901549f07c7dcae156358a49bf5acdb/fpdf/image_parsing.py#L84-L91" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass
 class ImageSettings:
     # Passed to zlib.compress() - In range 0-9 - Default is currently equivalent to 6:
     compression_level: int = -1
     # Applied to remote HTTP(S) image fetches. Set to None to use the Python default.
-    network_timeout: float | None = 10.0</code></pre>
+    network_timeout: float | None = 10.0
+    # Maximum bytes per HTTP(S) response. None disables the size limit.
+    max_download_bytes: int | None = 32 * 1024 * 1024</code></pre>
 </details>
-<div class="desc"><p>ImageSettings(compression_level: int = -1, network_timeout: float | None = 10.0)</p></div>
+<div class="desc"><p>ImageSettings(compression_level: int = -1, network_timeout: float | None = 10.0, max_download_bytes: int | None = 33554432)</p></div>
 <h3>Instance variables</h3>
 <dl>
 <dt id="fpdf.image_parsing.ImageSettings.compression_level"><code class="name">var <span class="ident">compression_level</span> : int</code></dt>
+<dd>
+<div class="desc"><p>The type of the None singleton.</p></div>
+</dd>
+<dt id="fpdf.image_parsing.ImageSettings.max_download_bytes"><code class="name">var <span class="ident">max_download_bytes</span> : int | None</code></dt>
 <dd>
 <div class="desc"><p>The type of the None singleton.</p></div>
 </dd>
@@ -840,7 +846,7 @@ class ImageSettings:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/07c704f1e6f5c793270ff06b379e390beabf8532/fpdf/image_parsing.py#L958-L980" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/f7f7d29a2901549f07c7dcae156358a49bf5acdb/fpdf/image_parsing.py#L991-L1013" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class temp_attr:
     &#34;&#34;&#34;
@@ -900,6 +906,7 @@ class ImageSettings:
 <h4><code><a title="fpdf.image_parsing.ImageSettings" href="#fpdf.image_parsing.ImageSettings">ImageSettings</a></code></h4>
 <ul class="">
 <li><code><a title="fpdf.image_parsing.ImageSettings.compression_level" href="#fpdf.image_parsing.ImageSettings.compression_level">compression_level</a></code></li>
+<li><code><a title="fpdf.image_parsing.ImageSettings.max_download_bytes" href="#fpdf.image_parsing.ImageSettings.max_download_bytes">max_download_bytes</a></code></li>
 <li><code><a title="fpdf.image_parsing.ImageSettings.network_timeout" href="#fpdf.image_parsing.ImageSettings.network_timeout">network_timeout</a></code></li>
 </ul>
 </li>
