@@ -110,6 +110,8 @@ pdf.resource_access_policy = (
 The policy applies globally to the `FPDF` instance and affects all resource loading performed through that document, including nested resources referenced from HTML or SVG.
 
 By default, `fpdf2` restricts resource loading to local files and remote HTTP(S) resources that resolve to public network addresses. Access to private, loopback, and link-local network targets is blocked.
+For IPv4-mapped and IPv4-compatible IPv6 addresses and the well-known NAT64 prefix (`64:ff9b::/96`), the embedded IPv4 address must also be public.
+The local-use NAT64 prefix (`64:ff9b:1::/48`) requires `REMOTE_PRIVATE`. Network-specific translation prefixes cannot be inferred from DNS answers alone.
 On Windows, UNC and device paths are rejected under every resource access policy.
 
 ## Per-call override with `image()`

@@ -246,12 +246,21 @@ def test_reject_windows_network_svg_image():
         pdf.image(svg)
 
 
-def test_load_image_allows_public_remote_by_default():
+@pytest.mark.parametrize(
+    "address",
+    [
+        "93.184.216.34",
+        "2606:4700:4700::1111",
+        "::ffff:93.184.216.34",
+        "64:ff9b::93.184.216.34",
+    ],
+)
+def test_load_image_allows_public_remote_by_default(address):
     opener = MockOpener(PNG_BYTES)
     with (
         patch(
             "fpdf.image_parsing.socket.getaddrinfo",
-            return_value=_mock_addrinfo_for("93.184.216.34"),
+            return_value=_mock_addrinfo_for(address),
         ),
         patch(
             "fpdf.image_parsing.build_opener",
@@ -266,13 +275,30 @@ def test_load_image_allows_public_remote_by_default():
     assert opener.last_timeout == fpdf.image_parsing.SETTINGS.network_timeout
 
 
-def test_load_image_blocks_private_remote_by_default():
-    with patch(
-        "fpdf.image_parsing.socket.getaddrinfo",
-        return_value=_mock_addrinfo_for("127.0.0.1"),
+@pytest.mark.parametrize(
+    "address",
+    [
+        "127.0.0.1",
+        "::1",
+        "::ffff:100.64.0.1",
+        "::ffff:192.168.1.1",
+        "::127.0.0.1",
+        "64:ff9b::169.254.1.1",
+        "64:ff9b:1::93.184.216.34",
+    ],
+)
+@pytest.mark.parametrize("other_addresses", [(), ("93.184.216.34",)])
+def test_load_image_blocks_private_remote_by_default(address, other_addresses):
+    with (
+        patch(
+            "fpdf.image_parsing.socket.getaddrinfo",
+            return_value=_mock_addrinfo_for(*other_addresses, address),
+        ),
+        patch("fpdf.image_parsing.socket.create_connection") as connect,
+        pytest.raises(fpdf.FPDFResourceAccessError, match="private address"),
     ):
-        with pytest.raises(fpdf.FPDFResourceAccessError):
-            fpdf.image_parsing.load_image("http://private.example/image.png")
+        fpdf.image_parsing.load_image("http://private.example/image.png")
+    connect.assert_not_called()
 
 
 def test_load_image_blocks_private_redirect_by_default():
@@ -421,14 +447,21 @@ def test_svg_preload_preserves_resource_access_error_for_blocked_redirect():
             )
 
 
-def test_image_per_call_policy_override_allows_private_remote():
+@pytest.mark.parametrize(
+    "address, policy",
+    [
+        ("127.0.0.1", fpdf.ResourceAccessPolicy.ALL),
+        ("64:ff9b::192.168.1.1", fpdf.ResourceAccessPolicy.REMOTE_PRIVATE),
+    ],
+)
+def test_image_per_call_policy_override_allows_private_remote(address, policy):
     pdf = fpdf.FPDF()
     pdf.resource_access_policy = fpdf.ResourceAccessPolicy.NONE
     pdf.add_page()
     with (
         patch(
             "fpdf.image_parsing.socket.getaddrinfo",
-            return_value=_mock_addrinfo_for("127.0.0.1"),
+            return_value=_mock_addrinfo_for(address),
         ),
         patch(
             "fpdf.image_parsing.build_opener",
@@ -442,7 +475,7 @@ def test_image_per_call_policy_override_allows_private_remote():
             x=10,
             y=10,
             w=10,
-            resource_access_policy=fpdf.ResourceAccessPolicy.ALL,
+            resource_access_policy=policy,
         )
 
 
