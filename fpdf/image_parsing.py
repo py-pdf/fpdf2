@@ -492,7 +492,19 @@ def preload_image(
 
 def _is_svg(bytes_: bytes) -> bool:
     bytes_ = bytes_.removeprefix(b"\xef\xbb\xbf").lstrip(b" \t\r\n")
-    return bool(re.match(rb"(?:<\?xml[ \t\r\n]|<svg[ \t\r\n/>])", bytes_))
+    if re.match(rb"<\?xml[ \t\r\n]", bytes_):
+        return True
+    # comments may come before the DOCTYPE and the <svg> element
+    start = 0
+    while bytes_.startswith(b"<!--", start):
+        end = bytes_.find(b"-->", start + 4)
+        if end < 0:
+            return False
+        start = end + 3
+        while bytes_[start : start + 1] in (b" ", b"\t", b"\r", b"\n"):
+            start += 1
+    root = rb"<svg[ \t\r\n/>]|<!DOCTYPE[ \t\r\n]+svg[ \t\r\n>\[]"
+    return bool(re.compile(root).match(bytes_, start))
 
 
 def _is_pil_image(obj: Any) -> TypeGuard[PILImage]:
