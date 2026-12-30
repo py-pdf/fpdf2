@@ -2388,6 +2388,15 @@
       "contributions": [
         "code"
       ]
+    },
+    {
+      "login": "rodrigomcps",
+      "name": "Rodrigo Campos",
+      "avatar_url": "https://avatars.githubusercontent.com/u/96419632?v=4",
+      "profile": "https://dourensystems.com",
+      "contributions": [
+        "code"
+      ]
     }
   ],
   "contributorsPerLine": 7,
