@@ -1,6 +1,8 @@
 from pathlib import Path
 import warnings
 
+import pytest
+
 from fpdf import FPDF, HTML2FPDF
 from test.conftest import assert_pdf_equal
 
@@ -263,3 +265,25 @@ def test_html_toc_with_custom_rendering(tmp_path):  # issue 240 & 670
         <h6>Level 6</h6>
         <p>paragraph</p>""")
     assert_pdf_equal(pdf, HERE / "html_toc_with_custom_rendering.pdf", tmp_path)
+
+
+@pytest.mark.parametrize(
+    "html,name",
+    (
+        ("<h1>Chapter <i>One</i></h1>", "Chapter One"),
+        ('<h1>A <b>B</b> <font color="red">C</font></h1>', "A B C"),
+        ("<h1>first<br>second</h1>", "first second"),
+        (
+            '<h1><a href="https://py-pdf.github.io/fpdf2/">link</a> text</h1>',
+            "link text",
+        ),
+        ('<h1><a href="https://py-pdf.github.io/fpdf2/">link</a></h1>', "link"),
+    ),
+)
+def test_html_heading_is_a_single_outline_section(html, name):
+    pdf = FPDF()
+    pdf.set_font("helvetica")
+    pdf.add_page()
+    pdf.write_html(html + "<h1>Next</h1>")
+    # pylint: disable=protected-access
+    assert [section.name for section in pdf._outline] == [name, "Next"]

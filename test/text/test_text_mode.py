@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 from fpdf import FPDF, TextMode
@@ -62,7 +63,48 @@ def test_clip_text_modes(tmp_path):
     assert_pdf_equal(pdf, HERE / "clip_text_modes.pdf", tmp_path)
 
 
+@pytest.mark.parametrize("mode", [mode for mode in TextMode if mode != TextMode.FILL])
+@pytest.mark.parametrize("method", ["cell", "text"])
+def test_text_mode_does_not_leak(method, mode):
+    def write(pdf, text):
+        if method == "cell":
+            pdf.cell(text=text)
+        else:
+            pdf.text(x=10, y=20, text=text)
+
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    pdf.text_mode = mode
+    write(pdf, "Before")
+    pdf.text_mode = TextMode.FILL
+    write(pdf, "After")
+    before, after = pdf.pages[1].contents.decode().split("(Before) Tj")
+    assert re.findall(r"(\d) Tr", before)[-1] == str(int(mode))
+    assert re.findall(r"(\d) Tr", after.partition("(After) Tj")[0])[-1:] == ["0"]
+
+
 def test_invalid_text_mode():
     pdf = FPDF()
     with pytest.raises(ValueError):
         pdf.text_mode = "DUMMY"
+
+
+@pytest.mark.parametrize(
+    "unit,width", [("pt", 5.67), ("mm", 2), ("cm", 0.2), ("in", 0.0787)]
+)
+@pytest.mark.parametrize("method", ["cell", "text"])
+def test_stroke_text_mode_line_width_in_points(method, unit, width):
+    # The same 2 mm outline width, expressed in each document unit, must be
+    # written to the page in points, like set_line_width() writes it:
+    pdf = FPDF(unit=unit)
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=100)
+    pdf.set_line_width(width)
+    pdf.text_mode = TextMode.STROKE
+    if method == "cell":
+        pdf.cell(text="Hello")
+    else:
+        pdf.text(x=10, y=20, text="Hello")
+    widths = re.findall(r"([\d.]+) w\b", pdf.pages[1].contents.decode())
+    assert widths[-1] == "5.67"

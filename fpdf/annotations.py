@@ -8,6 +8,12 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any, Optional, Sequence
 
 from .actions import Action
+from .drawing_primitives import (
+    DeviceCMYK,
+    DeviceGray,
+    DeviceRGB,
+    convert_to_device_color,
+)
 from .enums import (
     AnnotationFlag,
     AnnotationName,
@@ -31,6 +37,7 @@ from .util import trim_trailing_zeros
 
 if TYPE_CHECKING:
     from .encryption import StandardSecurityHandler
+    from .output import PDFOptionalContentGroup
 
 # cf. https://docs.verapdf.org/validation/pdfa-part1/#rule-653-2
 DEFAULT_ANNOT_FLAGS = (AnnotationFlag.PRINT,)
@@ -48,7 +55,9 @@ class AnnotationMixin:
         contents: Optional[str] = None,
         dest: Optional[Destination | PDFString] = None,
         action: Optional[Action] = None,
-        color: Optional[tuple[float, float, float]] = None,
+        color: Optional[
+            tuple[float, float, float] | str | DeviceRGB | DeviceGray | DeviceCMYK
+        ] = None,
         modification_time: Optional[datetime] = None,
         title: Optional[str] = None,
         quad_points: Optional[Sequence[float]] = None,
@@ -87,7 +96,12 @@ class AnnotationMixin:
         self.contents = PDFString(contents, encrypt=True) if contents else None
         self.a = action
         self.dest = dest
-        self.c = PDFArray(color).serialize() if color else None
+        self.c: Optional[str]
+        if isinstance(color, (str, DeviceRGB, DeviceGray, DeviceCMYK)):
+            # a hex string would otherwise be written one character at a time
+            self.c = PDFArray(convert_to_device_color(color).colors).serialize()
+        else:
+            self.c = PDFArray(color).serialize() if color else None
         self.t = PDFString(title, encrypt=True) if title else None
         self.m = PDFDate(modification_time, encrypt=True) if modification_time else None
         self.quad_points = (
@@ -120,6 +134,16 @@ class AnnotationMixin:
         self.a_p = None
         self._appearance_stream = appearance_stream
         self._appearance_bbox = (width, height)
+        # Optional Content Group (/OC <ref>): filled in at output time when the
+        # annotation was created inside a presentation_step() context.
+        self.o_c: Optional["PDFOptionalContentGroup"] = None
+        self._ocg_name: Optional[str] = None
+
+    def optional_content_group(self) -> Optional[str]:
+        return self._ocg_name
+
+    def set_optional_content_group(self, name: Optional[str]) -> None:
+        self._ocg_name = name
 
 
 class PDFAnnotation(AnnotationMixin, PDFObject):
@@ -154,6 +178,8 @@ class AnnotationDict(AnnotationMixin):
         "a_p",
         "_appearance_stream",
         "_appearance_bbox",
+        "o_c",
+        "_ocg_name",
     )
 
     def serialize(

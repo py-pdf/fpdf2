@@ -198,8 +198,23 @@ def normalize_stops(
 def merge_near_duplicates(
     pairs: Sequence[tuple[float, Color | str]],
 ) -> Sequence[tuple[float, Color | str]]:
-    out: list[tuple[float, Color | str]] = []
+    # Stops at the same position draw a hard edge from the first color to the last one.
+    # The colors in between have no width, so they are dropped: nudging each of them
+    # would put some on the same position again, and the last of those would win.
+    grouped: list[tuple[float, Color | str]] = []
+    group_size = 0
     for u, col in pairs:
+        if grouped and FloatTolerance.equal(grouped[-1][0], u):
+            if group_size > 1:
+                grouped.pop()
+            grouped.append((u, col))
+            group_size += 1
+        else:
+            grouped.append((u, col))
+            group_size = 1
+
+    out: list[tuple[float, Color | str]] = []
+    for index, (u, col) in enumerate(grouped):
         if out and FloatTolerance.equal(out[-1][0], u):
             prev_u, prev_col = out[-1]
             if prev_col == col:
@@ -208,11 +223,17 @@ def merge_near_duplicates(
                 continue
 
             step = max(FloatTolerance.TOLERANCE * 10, 1e-6)
+            if len(out) > 1:
+                # stay above the stop before, else it would be merged away in turn
+                step = min(step, (prev_u - out[-2][0]) / 2)
             nudged_prev = prev_u - step
             if FloatTolerance.greater_equal(nudged_prev, 0.0):
                 out[-1] = (nudged_prev, prev_col)
                 out.append((u, col))
             else:
+                if index + 1 < len(grouped):
+                    # A forward nudge must stay below the next distinct stop.
+                    step = min(step, (grouped[index + 1][0] - u) / 2)
                 nudged = u + step
                 if nudged > 1.0:
                     nudged = 1.0
@@ -440,11 +461,15 @@ class Shading(PDFObject):
     ):
         super().__init__()
         self.shading_type = shading_type
-        self.background = (
-            f'[{" ".join(format_number(c) for c in background.colors)}]'
-            if background
-            else None
-        )
+        self.background = None
+        if background:
+            # DeviceGray.colors repeats the gray level, but DeviceGray takes one value
+            components = (
+                background.colors[:1]
+                if color_space == "DeviceGray"
+                else background.colors
+            )
+            self.background = f'[{" ".join(format_number(c) for c in components)}]'
         self.color_space = Name(color_space)
         self.coords = coords
         self._functions = functions
@@ -478,7 +503,8 @@ class Gradient(ABC):
     ):
         self.color_space, self.colors, self._alphas = self._convert_colors(colors)
         self.background = None
-        if background:
+        # not "if background": black can be passed as the grey level 0
+        if background is not None:
             bg = (
                 convert_to_device_color(background)
                 if isinstance(background, (str, *ColorClass, *NumberClass))
@@ -495,6 +521,10 @@ class Gradient(ABC):
                     bg = DeviceRGB(bg.g, bg.g, bg.g)
                 elif isinstance(bg, DeviceCMYK):
                     raise ValueError("Can't mix CMYK background with non-CMYK gradient")
+            elif isinstance(bg, DeviceGray):
+                bg = DeviceCMYK(0, 0, 0, 1 - bg.g)
+            elif isinstance(bg, DeviceRGB):
+                raise ValueError("Can't mix RGB background with CMYK gradient")
             self.background = bg
         self.extend_before = extend_before
         self.extend_after = extend_after

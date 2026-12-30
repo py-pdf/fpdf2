@@ -129,6 +129,44 @@ with pdf.table(v_align=VAlign.M) as table:
     row.cell(f"custom v-align", v_align="TOP")
 ```
 
+## Rotating text in cells
+
+_New in [:octicons-tag-24: 2.9.1](https://github.com/py-pdf/fpdf2/blob/master/CHANGELOG.md)_
+
+The text of a cell can be rotated with `rotate=90`, to be read from bottom to top,
+or `rotate=-90`, to be read from top to bottom.
+This is notably useful to have long headings on top of narrow columns:
+```python
+from fpdf import FPDF
+
+pdf = FPDF()
+pdf.add_page()
+pdf.set_font("Helvetica", size=14)
+with pdf.table(col_widths=(40, 10, 10, 10), width=100, text_align="CENTER") as table:
+    row = table.row()
+    row.cell("Name", v_align="BOTTOM")
+    for heading in ("Vegetarian menu", "Parking space", "Paid"):
+        row.cell(heading, rotate=90, v_align="BOTTOM")
+    table.row(("Jules Smith", "x", "", "x"))
+    table.row(("Mary Ramos", "", "x", ""))
+pdf.output("table_with_rotated_headings.pdf")
+```
+
+Result:
+
+![](table_with_rotated_headings.png)
+
+`align` and `v_align` still refer to the horizontal and vertical positions in the cell.
+Without padding, the `c_margin` parameter controls the margins on the four sides of the rotated text.
+
+A few things to know:
+
+* the row height grows with the length of the rotated text, which is only broken into several lines
+  where it contains a newline (`\n`). An exception is raised if those lines do not fit in the width of the cell
+* a cell `link` follows the rotated text, but the clickable areas of Markdown links do not,
+  as with [`FPDF.rotation()`](Transformations.md)
+* only 90 and -90 degrees are supported, and images cannot be rotated
+
 ## Setting row height
 First, `line_height` can be provided to set the height of every individual line of text:
 ```python
@@ -433,6 +471,12 @@ pass `img_fill_width=True` to `.cell()`:
 Result:
 
 ![](table_with_images_and_img_fill_width.jpg)
+
+A textual description of the image can be provided, for accessibility purposes:
+
+```python
+row.cell(img="shirt.png", alt_text="Blue shirt")
+```
 
 ## Adding links to cells
 

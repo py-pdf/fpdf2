@@ -166,7 +166,7 @@ pdf.output("html_helvetica.pdf")
 * `<center>` for aligning
 * `<a>`: links (and `href` attribute) to a file, URL, or page number.
 * `<pre>` & `<code>` tags
-* `<img>`: images (and `src`, `width`, `height` attributes)
+* `<img>`: images (and `src`, `alt`, `width`, `height` attributes)
 * `<ol>`, `<ul>`, `<li>`: ordered, unordered and list items (can be nested)
 * `<dl>`, `<dt>`, `<dd>`: description list, title, details (can be nested)
 * `<sup>`, `<sub>`: superscript and subscript text
@@ -200,6 +200,7 @@ Top of a new page.
 For example:
 
 * `<table>` cells can contain `<td><b><em>nested tags forming a single text block</em></b></td>`, but **not** `<td><b>arbitrarily</b> nested <em>tags</em></td>` - _cf._ [issue #845](https://github.com/py-pdf/fpdf2/issues/845)
+* a `<br>` in a `<table>` cell starts a new line of the cell: `<td>first line<br>second line</td>`, as long as the text after it has the same style as the text before it
 
 You can also check the currently open GitHub issues with the tag `html`:
 [label:html is:open](https://github.com/py-pdf/fpdf2/issues?q=is%3Aopen+label%3Ahtml)

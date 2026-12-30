@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from fpdf import FPDF, FontFace, HTMLMixin, TextStyle, TitleStyle
 from fpdf.drawing import DeviceRGB
 from fpdf.errors import FPDFException, PDFAComplianceError
 from fpdf.html import ol_prefix, ul_prefix
+from fpdf.text_region import Paragraph
 from fpdf.util import int_to_letters
 from test.conftest import assert_pdf_equal, LOREM_IPSUM, assert_same_file
 
@@ -206,6 +208,36 @@ def test_html_strikethrough(tmp_path):
     assert_pdf_equal(pdf, HERE / "html_strikethrough.pdf", tmp_path)
 
 
+def test_html_strikethrough_ends_with_del_end_tag(tmp_path):
+    "<del> is rendered like <s>: the text after its end tag is not struck through"
+    html = (
+        "<{tag}>old</{tag}> price"
+        "<p>some <b><{tag}>old</{tag}> bold</b> text</p>"
+        "<ul><li><{tag}>done</{tag}> item</li></ul>"
+        "last line"
+    )
+    pdf_del, pdf_s = FPDF(), FPDF()
+    for pdf, tag in ((pdf_del, "del"), (pdf_s, "s")):
+        pdf.add_page()
+        pdf.write_html(html.format(tag=tag))
+    assert_pdf_equal(pdf_del, pdf_s, tmp_path)
+
+
+def test_html_text_decoration_with_several_font_sizes(tmp_path):
+    "Underlines, strikethroughs & link areas follow the size of their own text"
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(
+        '<p><font size="40">Total</font> <u>underlined</u> <s>struck</s>'
+        ' <a href="https://py-pdf.github.io/fpdf2/">link</a></p>'
+        '<p><u>small</u> <font size="40"><u>big</u> <s>big</s>'
+        ' <a href="https://py-pdf.github.io/fpdf2/">link</a></font></p>'
+    )
+    assert_pdf_equal(
+        pdf, HERE / "html_text_decoration_with_several_font_sizes.pdf", tmp_path
+    )
+
+
 def test_html_customize_ul(tmp_path):
     html = """<ul>
         <li><b>term1</b>: definition1</li>
@@ -249,6 +281,16 @@ def test_html_li_tag_indent_deprecated(tmp_path):
         pdf.write_html("<ul><li>item 2</li></ul>", li_tag_indent=50)
         pdf.write_html("<ul><li>item 3</li></ul>", li_tag_indent=60)
     assert_pdf_equal(pdf, HERE / "html_li_tag_indent.pdf", tmp_path)
+
+
+@pytest.mark.parametrize("style", ["B", "I", "BIU", "S"])
+def test_html_keeps_font_emphasis(style):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica", style=style)
+    emphasis = pdf.emphasis
+    pdf.write_html("<p>Hello</p>")
+    assert pdf.emphasis == emphasis
 
 
 def test_html_ol_start_and_type(tmp_path):
@@ -814,10 +856,12 @@ def test_html_font_css_font_size(tmp_path, html, equivalent):
         '<font size="-3">text</font>',
         '<font style="font-size: -5px">text</font>',
         '<font size="inf">text</font>',
+        '<font size="+2">text</font>',
+        '<font size=" +1">text</font>',
     ],
 )
 def test_html_font_negative_size_is_ignored(tmp_path, html):
-    "Like browsers, a negative or infinite font size is ignored: the current size is kept."
+    "A negative, relative or infinite font size is ignored: the current size is kept."
     pdf = FPDF()
     pdf.add_page()
     pdf.write_html(html)
@@ -837,12 +881,12 @@ def test_html_table_bgcolor_without_hash(tmp_path):
     assert_pdf_equal(pdf, expected, tmp_path)
 
 
-def test_html_color_without_hash_needs_six_hex_digits():
+def test_html_color_without_hash_needs_six_hex_digits(caplog):
     pdf = FPDF()
     pdf.add_page()
     for color in ("f00", "ff000", "gg0000"):
-        with pytest.raises(ValueError):
-            pdf.write_html(f'<font color="{color}">red</font>')
+        pdf.write_html(f'<font color="{color}">red</font>')
+        assert f'Ignoring invalid CSS color "{color}"' in caplog.text
 
 
 @pytest.mark.parametrize(
@@ -2141,3 +2185,103 @@ def test_html_scientific_dimensions_match_decimals(
         pdf.write_html(template.format(value=value, image=image))
         pdfs.append(pdf)
     assert_pdf_equal(pdfs[0], pdfs[1], tmp_path)
+
+
+def test_html_does_not_go_through_previous_paragraphs_again(monkeypatch):
+    laid_out = []
+    build_lines = Paragraph.build_lines
+
+    def record(paragraph, *args, **kwargs):
+        laid_out.append(paragraph)
+        return build_lines(paragraph, *args, **kwargs)
+
+    monkeypatch.setattr(Paragraph, "build_lines", record)
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html("<p>Hello</p>" * 100)
+    # Only the last paragraph is checked again for more text:
+    assert len(laid_out) <= 2 * len(set(laid_out))
+
+
+@pytest.mark.parametrize("tag", ("h1", "h6"))
+@pytest.mark.parametrize("unit", ("pt", "cm", "in"))
+def test_html_heading_spacing_does_not_depend_on_unit(unit, tag):
+    positions = []
+    for document_unit in ("mm", unit):
+        pdf = FPDF(unit=document_unit)
+        pdf.add_page()
+        pdf.set_font("helvetica")
+        pdf.write_html(f"<{tag}>Title</{tag}><p>Text</p>")
+        positions.append(pdf.y * pdf.k)
+    assert positions[1] == pytest.approx(positions[0])
+
+
+@pytest.mark.parametrize(
+    "html, plain",
+    [
+        ('<font color="#12">a</font>', "<font>a</font>"),
+        ('<font color="nocolor">a</font>', "<font>a</font>"),
+        ('<h1 color="#zz0000">a</h1>', "<h1>a</h1>"),
+        (
+            '<table><tr><td bgcolor="n/a">a</td></tr></table>',
+            "<table><tr><td>a</td></tr></table>",
+        ),
+        (
+            '<table><tr bgcolor="#ff0000"><td bgcolor="n/a">a</td></tr></table>',
+            '<table><tr bgcolor="#ff0000"><td>a</td></tr></table>',
+        ),
+        (
+            '<table><tr bgcolor="n/a"><td>a</td></tr></table>',
+            "<table><tr><td>a</td></tr></table>",
+        ),
+    ],
+)
+def test_html_invalid_color_attribute_is_ignored(caplog, html, plain):
+    outputs = []
+    for source in (html, plain):
+        pdf = FPDF()
+        pdf.creation_date = datetime(2000, 1, 1, tzinfo=timezone.utc)
+        pdf.add_page()
+        pdf.set_font("helvetica")
+        pdf.write_html(source)
+        outputs.append(bytes(pdf.output()))
+    assert "Ignoring invalid CSS color" in caplog.text
+    assert outputs[0] == outputs[1]
+
+
+@pytest.mark.parametrize(
+    "html, expected",
+    [
+        ("I love R&D", "I love R&D"),
+        ("<p>Terms</p>Q&A", "Terms\nQ&A"),
+        ("<b>AT&T", "AT&T"),
+        ("Fish &", "Fish &"),
+        ("2026 &copy", "2026 ©"),
+    ],
+)
+def test_html_ampersand_in_last_word(html, expected):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica")
+    pdf.write_html(html)
+    page = PdfReader(BytesIO(pdf.output())).pages[0]
+    assert page.extract_text() == expected  # pylint: disable=no-member
+
+
+def test_html_img_alt():
+    pdf = FPDF()
+    pdf.add_page()
+    img = HERE.parent / "image/png_images/c636287a4d7cb1a36362f7f236564cef.png"
+    pdf.write_html(
+        f'<img src="{img}" alt="Red &amp; blue"><img src="{img}" alt=""><img src="{img}">'
+    )
+    reader = PdfReader(BytesIO(pdf.output()))
+    figures = reader.root_object["/StructTreeRoot"]["/K"][0]["/K"]
+    assert [figure["/Alt"] for figure in figures] == ["Red & blue"]
+
+
+@pytest.mark.parametrize("img", ['<img src="">', '<img src=" ">', "<img src>"])
+def test_html_img_with_empty_source_is_ignored(img, tmp_path):
+    assert_pdf_equal(
+        render_html(f"<p>a{img}b</p>"), render_html("<p>a<img>b</p>"), tmp_path
+    )

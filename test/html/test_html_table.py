@@ -1,6 +1,8 @@
+from io import BytesIO
 from pathlib import Path
 
 import pytest
+from pypdf import PdfReader
 
 from fpdf import FPDF, FPDFException, HTML2FPDF, TextStyle
 from fpdf.actions import URIAction
@@ -754,6 +756,140 @@ def test_html_table_widths_do_not_shrink_with_cellspacing(monkeypatch):
     assert sum(widths.values()) + 30 == pytest.approx(pdf.epw)
 
 
+def _cell_texts(monkeypatch, html):
+    "The text of the cells of the single row of a write_html() table"
+    rows = []
+    original_row = Table.row
+
+    def row(self, *args, **kwargs):
+        rows.append(original_row(self, *args, **kwargs))
+        return rows[-1]
+
+    monkeypatch.setattr(Table, "row", row)
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(f"<table><tr>{html}</tr></table>")
+    assert len(rows) == 1
+    return [cell.text for cell in rows[0].cells if hasattr(cell, "text")]
+
+
+@pytest.mark.parametrize(
+    "html, texts",
+    [
+        ("<td>a<br>b</td><td>c</td>", ["a\nb", "c"]),
+        ("<td>a<br/>b<br />c</td>", ["a\nb\nc"]),
+        ("<td>a<br><br>b</td>", ["a\n\nb"]),
+        ("<td><br>a</td>", ["\na"]),
+        ("<td>a<br></td>", ["a"]),
+        ("<th>a<br>b</th>", ["a\nb"]),
+        ("<td><b>a<br>b</b></td>", ["a\nb"]),
+        ('<td colspan="2">a<br>b</td>', ["a\nb"]),
+    ],
+)
+def test_html_table_cell_with_br(monkeypatch, html, texts):
+    "Like browsers, a <br> in a table cell starts a new line of the cell."
+    assert _cell_texts(monkeypatch, html)[: len(texts)] == texts
+
+
+def test_html_table_cell_with_br_renders():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html("<table><tr><td>a<br>b</td></tr></table>")
+    page = PdfReader(BytesIO(pdf.output())).pages[0]
+    text = page.extract_text()  # pylint: disable=no-member
+    assert ["a", "b"] == text.split()
+
+
+@pytest.mark.parametrize(
+    "html, tag",
+    [
+        ("<td><b>a</b><br>b</td>", "br"),
+        ("<td>a<br><b>b</b></td>", "b"),
+    ],
+)
+def test_html_table_cell_with_br_and_another_style(html, tag):
+    "A cell has a single style: text after a <br> with another style is still unsupported."
+    pdf = FPDF()
+    pdf.add_page()
+    with pytest.raises(NotImplementedError) as error:
+        pdf.write_html(f"<table><tr>{html}</tr></table>")
+    assert str(error.value) == (
+        f"Unsupported nested HTML tags inside <td> element: <{tag}>"
+    )
+
+
+@pytest.mark.parametrize(
+    "html, tag",
+    [
+        (
+            '<td><a href="/first">First</a><br><a href="/second">Second</a></td>',
+            "a",
+        ),
+        (
+            '<td><font size="10">First</font><br><font size="20">Second</font></td>',
+            "font",
+        ),
+        (
+            '<td><font color="red">First</font><br><font color="blue">Second</font></td>',
+            "font",
+        ),
+    ],
+)
+def test_html_table_cell_with_br_and_another_link_or_font(html, tag):
+    """
+    A cell has a single link and a single style: text after a <br> in the same tags,
+    but with another link or font, is still unsupported.
+    """
+    pdf = FPDF()
+    pdf.add_page()
+    with pytest.raises(NotImplementedError) as error:
+        pdf.write_html(f"<table><tr>{html}</tr></table>")
+    assert str(error.value) == (
+        f"Unsupported nested HTML tags inside <td> element: <{tag}>"
+    )
+
+
+@pytest.mark.parametrize(
+    "html, texts",
+    [
+        (
+            '<td><a href="/first">First</a><br><a href="/first">Second</a></td>',
+            ["First\nSecond"],
+        ),
+        (
+            '<td><font size="10">First</font><br><font size="10">Second</font></td>',
+            ["First\nSecond"],
+        ),
+    ],
+)
+def test_html_table_cell_with_br_and_the_same_link_or_font(monkeypatch, html, texts):
+    "Text after a <br> with the same link and style goes on in the same cell."
+    assert _cell_texts(monkeypatch, html)[: len(texts)] == texts
+
+
+@pytest.mark.parametrize(
+    ("html", "text"),
+    [
+        ("<td>a<!-- note -->b</td>", "<td>ab</td>"),
+        ("<td>a <!-- note --> b</td>", "<td>a  b</td>"),
+        ("<td> a<!-- x --> <!-- y -->b <!-- z --></td>", "<td>a b</td>"),
+        ("<th>Total<!-- 2026 --> (EUR)</th>", "<th>Total (EUR)</th>"),
+        ("<td>A\n<!-- note -->B</td>", "<td>A\nB</td>"),
+        ("<td>A<!-- note -->\nB</td>", "<td>A\nB</td>"),
+        ("<td>A<!-- x -->\n<!-- y -->B</td>", "<td>A\nB</td>"),
+    ],
+)
+def test_html_table_cell_text_split_by_a_comment(html, text, tmp_path):
+    "Like browsers, a comment in the text of a cell is not shown and the text goes on."
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(f"<table><tr>{html}<td>next</td></tr></table>")
+    expected = FPDF()
+    expected.add_page()
+    expected.write_html(f"<table><tr>{text}<td>next</td></tr></table>")
+    assert_pdf_equal(pdf, expected, tmp_path)
+
+
 @pytest.mark.parametrize(
     "html_without_cell_end_tags",
     (
@@ -865,3 +1001,40 @@ def test_html_table_thead_without_end_tag(next_section, tmp_path):
     expected.add_page()
     expected.write_html(html.format("</thead>"))
     assert_pdf_equal(pdf, expected, tmp_path)
+
+
+def test_html_table_with_linked_img():
+    pdf = FPDF()
+    pdf.set_font("helvetica")
+    pdf.add_page()
+    url = "https://py-pdf.github.io/fpdf2/"
+    img = HERE.parent / "image/png_images/c636287a4d7cb1a36362f7f236564cef.png"
+    pdf.write_html(
+        f'<table><tr><td><a href="{url}"><img src="{img}"></a></td>'
+        f'<td><img src="{img}"></td></tr></table>'
+    )
+    annots = PdfReader(BytesIO(pdf.output())).pages[0]["/Annots"]
+    assert [annot.get_object()["/A"]["/URI"] for annot in annots] == [url]
+
+
+@pytest.mark.parametrize("ext", ["png", "svg"])
+def test_html_table_with_img_alt(ext):
+    img = {
+        "png": HERE.parent / "image/png_images/c636287a4d7cb1a36362f7f236564cef.png",
+        "svg": HERE.parent / "svg/svg_sources/SVG_logo.svg",
+    }[ext]
+    pdf = FPDF()
+    pdf.set_compression(False)
+    pdf.add_page()
+    pdf.write_html(
+        f'<table><tr><td><img src="{img}" alt="Red &amp; blue"></td>'
+        f'<td><img src="{img}" alt="Café"></td>'
+        f'<td><img src="{img}" alt=""></td><td><img src="{img}"></td></tr></table>'
+    )
+    data = pdf.output()
+    reader = PdfReader(BytesIO(data))
+    # each image is described once, although table cells are rendered twice
+    figures = reader.root_object["/StructTreeRoot"]["/K"][0]["/K"]
+    assert [figure["/Alt"] for figure in figures] == ["Red & blue", "Café"]
+    assert [figure["/K"] for figure in figures] == [[0], [1]]
+    assert data.count(b"/MCID") == 2

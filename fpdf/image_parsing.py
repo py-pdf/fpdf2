@@ -432,11 +432,15 @@ def preload_image(
         raster_name, img = name, None
     elif _is_pil_image(name):
         _reject_eps_image(name)
+        # Before tobytes(), that loads the image
+        has_color_key = _has_color_key(name)
         bytes_ = name.tobytes()
         img_hash = hashlib.new("md5", usedforsecurity=False)  # nosec B324
         # Pillow's raw samples do not describe the shape or how to interpret them.
         img_hash.update(
-            repr((name.mode, name.size, name.info.get("transparency"))).encode()
+            repr(
+                (name.mode, name.size, name.info.get("transparency"), has_color_key)
+            ).encode()
         )
         if name.palette is not None:
             img_hash.update(name.palette.mode.encode())
@@ -555,8 +559,8 @@ def _is_svg_data_uri(name: str) -> bool:
 
 
 @no_type_check
-def is_iccp_valid(iccp: bytes, filename: str | Path) -> bool:
-    "Checks the validity of an ICC profile"
+def is_iccp_valid(iccp: bytes, filename: str | Path, image_mode: str) -> bool:
+    "Checks the validity of an ICC profile for an image in the given Pillow mode"
     try:
         profile: "ImageCmsProfile" = ImageCms.getOpenProfile(BytesIO(iccp))
     except ImageCms.PyCMSError:
@@ -568,6 +572,21 @@ def is_iccp_valid(iccp: bytes, filename: str | Path) -> bool:
             "Unsupported color space %s in ICC Profile of file %s - cf. issue #711",
             color_space,
             filename,
+        )
+        return False
+    # Pillow keeps the profile of an image that it converts to another mode:
+    if image_mode == "CMYK":
+        image_color_space = "CMYK"
+    elif image_mode in ("1", "L", "LA"):
+        image_color_space = "GRAY"
+    else:
+        image_color_space = "RGB"
+    if color_space != image_color_space:
+        LOGGER.info(
+            "Ignoring the %s ICC Profile of file %s, as its image is in mode %s",
+            color_space,
+            filename,
+            image_mode,
         )
         return False
     return True
@@ -616,6 +635,37 @@ def _from_16_bit_grayscale(img: "PILImage") -> "PILImage":
     above = img.point(lambda value: value * 255 + (-key * 255)).convert("L")
     below = img.point(lambda value: value * -255 + key * 255).convert("L")
     return Image.merge("LA", (gray, ImageChops.lighter(above, below)))
+
+
+def _is_16_bit_rgb_png(img: "PILImage") -> bool:
+    """
+    Pillow opens 16-bit RGB PNG files in mode "RGB". The raw mode of the tile tells them
+    apart, but only until the pixels are loaded: this is remembered on the image,
+    so that inserting it again gives the same result.
+    """
+    tile = getattr(img, "tile", None)
+    if tile and "16" in str(tile[0][3]):
+        setattr(img, "_fpdf2_is_16_bit", True)
+    return getattr(img, "_fpdf2_is_16_bit", False)
+
+
+def _has_color_key(img: "PILImage") -> bool:
+    """
+    Whether this is a PNG image without alpha channel, but with a color key:
+    a tRNS chunk that makes all the pixels of one color transparent.
+    """
+    # Pillow also sets "transparency" on the result of convert("RGB"), that has no format
+    if img.format != "PNG" or img.mode not in ("1", "L", "RGB"):
+        return False
+    key: int | tuple[int, ...] | None = img.info.get("transparency")
+    if key is None:
+        return False
+    # The key of a 16-bit RGB image cannot be compared with the 8-bit pixels of Pillow.
+    # A key above 255 reveals such an image if it was already loaded.
+    return (
+        not _is_16_bit_rgb_png(img)
+        and (key if isinstance(key, int) else max(key)) <= 255
+    )
 
 
 def _reject_eps_image(img: "PILImage") -> None:
@@ -677,6 +727,9 @@ def get_img_info(
     if is_16_bit_grayscale:
         img = _from_16_bit_grayscale(img)
         img_altered = True
+    elif image_filter in ("AUTO", "FlateDecode") and _has_color_key(img):
+        img = img.convert("RGBA" if img.mode == "RGB" else "LA")
+        img_altered = True
     if dims:
         img = img.resize(dims, resample=RESAMPLE)  # type: ignore[arg-type]
         img_altered = True
@@ -694,6 +747,9 @@ def get_img_info(
 
     if img.mode in ("P", "PA") and image_filter != "FlateDecode":
         img = img.convert("RGBA")
+    elif img.mode == "1" and image_filter in ("DCTDecode", "JPXDecode"):
+        # JPEG samples have 8 bits, and Pillow cannot save a 1-bit image as JPEG 2000
+        img = img.convert("L")
 
     if img.mode not in ("1", "L", "LA", "RGB", "RGBA", "P", "PA", "CMYK"):
         img = img.convert("RGBA")
@@ -709,7 +765,7 @@ def get_img_info(
 
     iccp = None
     if "icc_profile" in img.info:
-        if is_iccp_valid(img.info["icc_profile"], filename):
+        if is_iccp_valid(img.info["icc_profile"], filename, img.mode):
             iccp = img.info["icc_profile"]
 
     if img_raw_data is not None and not img_altered:
@@ -840,6 +896,8 @@ def get_img_info(
     elif img.mode == "CMYK":
         dpn, bpc, colspace = 4, 8, "DeviceCMYK"
         info["data"] = _to_data(img, image_filter)
+        # Pillow inverts the values of a CMYK image when saving it as a JPEG:
+        jpeg_inverted = image_filter == "DCTDecode"
     elif img.mode == "RGB":
         dpn, bpc, colspace = 3, 8, "DeviceRGB"
         info["data"] = _to_data(img, image_filter)
@@ -855,7 +913,7 @@ def get_img_info(
 
     dp = f"/Predictor 15 /Colors {dpn} /Columns {w}"
 
-    if img.mode == "1":
+    if image_filter == "CCITTFaxDecode":
         dp = f"/BlackIs1 true /Columns {w} /K -1 /Rows {h}"
 
     if not is_pil_img:

@@ -6,12 +6,15 @@ import logging
 import unicodedata
 from collections import deque
 from dataclasses import dataclass, replace
+from itertools import pairwise
 from operator import itemgetter
-from typing import Optional, TypedDict
+from typing import Callable, Iterable, Optional, Sequence, TypedDict, TypeVar
 
 from .enums import TextDirection
 
 LOGGER = logging.getLogger(__name__)
+
+T = TypeVar("T")
 
 MAX_DEPTH: int = 125
 
@@ -148,6 +151,9 @@ BIDI_BRACKETS: dict[str, dict[str, str]] = {
     "｢": {"pair": "｣", "type": "o"},
     "｣": {"pair": "｢", "type": "c"},
 }
+
+# Explicit formatting characters and boundary neutrals, removed by rule X9
+X9_REMOVED_CLASSES = ("RLE", "LRE", "RLO", "LRO", "PDF", "BN")
 
 
 class BidiCharacter:
@@ -559,7 +565,9 @@ class BidiParagraph:
     __slots__ = (
         "text",
         "alias",
+        "aliases",
         "sentinel",
+        "sentinels",
         "base_direction",
         "debug",
         "preserve_bn_chars",
@@ -574,21 +582,34 @@ class BidiParagraph:
         debug: bool = False,
         preserve_bn_chars: bool = False,
         alias: Optional[str] = None,
+        aliases: Optional[Sequence[str]] = None,
     ) -> None:
         self.alias = alias
+        self.aliases = tuple(
+            sorted(
+                set(([alias] if alias else []) + list(aliases or ())),
+                key=len,
+                reverse=True,
+            )
+        )
         self.sentinel: Optional[str] = None
-        if alias and alias in text:
+        self.sentinels: dict[str, str] = {}
+        for alias_to_protect in self.aliases:
+            if alias_to_protect not in text:
+                continue
             for cand in self.SENTINEL_CANDIDATES:
-                if cand not in text:
-                    self.sentinel = cand
+                if cand not in text and cand not in self.sentinels:
+                    self.sentinels[cand] = alias_to_protect
+                    if alias_to_protect == alias:
+                        self.sentinel = cand
                     break
-            if self.sentinel is None:
+            else:
                 LOGGER.warning(
                     "No unused sentinel is available to protect the page-count alias "
                     "during bidirectional text processing; continuing without alias protection."
                 )
-            else:
-                text = text.replace(alias, self.sentinel)
+                continue
+            text = text.replace(alias_to_protect, cand)
 
         self.text = text
         self.base_direction = (
@@ -609,8 +630,7 @@ class BidiParagraph:
 
     def get_characters_with_embedding_level(self) -> list[BidiCharacter]:
         # Calculate embedding level for each character after breaking isolating runs.
-        # Only used on conformance testing
-        self.reorder_resolved_levels()
+        self.reset_whitespace_levels()
         return self.characters
 
     def get_reordered_characters(self) -> tuple[BidiCharacter, ...]:
@@ -622,9 +642,12 @@ class BidiParagraph:
     def get_reordered_string(self) -> str:
         "Used for conformance validation"
         s = "".join(c.character for c in self.reorder_resolved_levels())
-        if self.alias and self.sentinel:
-            s = s.replace(self.sentinel, self.alias)
-        return s
+        return self._restore_aliases(s)
+
+    def _restore_aliases(self, text: str) -> str:
+        for sentinel_character, alias in self.sentinels.items():
+            text = text.replace(sentinel_character, alias)
+        return text
 
     def get_bidi_fragments(self) -> tuple[tuple[str, TextDirection], ...]:
         return self.split_bidi_fragments()
@@ -747,16 +770,7 @@ class BidiParagraph:
             if new_bidi_class:
                 bidi_char.bidi_class = new_bidi_class
             if (
-                bidi_char.bidi_class
-                not in (
-                    "RLE",
-                    "LRE",
-                    "RLO",
-                    "LRO",
-                    "PDF",
-                    "BN",
-                )
-                or self.preserve_bn_chars
+                bidi_char.bidi_class not in X9_REMOVED_CLASSES or self.preserve_bn_chars
             ):  # X9
                 if bidi_char.bidi_class == "B":
                     bidi_char.embedding_level = self.base_embedding_level
@@ -764,11 +778,19 @@ class BidiParagraph:
                     bidi_char.embedding_level = current_status.embedding_level
                 results.append(bidi_char)
 
-        if not results:
-            self.characters = []
-            return
         self.characters = results
-        calculate_isolate_runs(results)
+        # The characters X9 removes are preserved for shaping and line breaking, but they take
+        # no part in the next rules (UAX #9, section 5.2).
+        resolved = [c for c in results if c.bidi_class not in X9_REMOVED_CLASSES]
+        if resolved:
+            calculate_isolate_runs(resolved)
+        if len(resolved) != len(results):
+            # Keep the following character's level if it matches, as a joiner may shape it.
+            # Otherwise use the preceding character's level to avoid splitting the text.
+            for left, right in pairwise(resolved):
+                for item in results[left.character_index + 1 : right.character_index]:
+                    if item.embedding_level != right.embedding_level:
+                        item.embedding_level = left.embedding_level
 
     def split_bidi_fragments(self) -> tuple[tuple[str, TextDirection], ...]:
         bidi_fragments: list[tuple[str, TextDirection]] = []
@@ -779,11 +801,7 @@ class BidiParagraph:
         for c in self.characters:
             if c.get_direction_from_level() != current_direction:
                 if current_fragment:
-                    frag_text = (
-                        current_fragment.replace(self.sentinel, self.alias)
-                        if self.alias and self.sentinel
-                        else current_fragment
-                    )
+                    frag_text = self._restore_aliases(current_fragment)
                     bidi_fragments.append(
                         (
                             frag_text,
@@ -798,11 +816,7 @@ class BidiParagraph:
                 current_direction = c.get_direction_from_level()
             current_fragment += c.character
         if current_fragment:
-            frag_text = (
-                current_fragment.replace(self.sentinel, self.alias)
-                if self.alias and self.sentinel
-                else current_fragment
-            )
+            frag_text = self._restore_aliases(current_fragment)
             bidi_fragments.append(
                 (
                     frag_text,
@@ -816,10 +830,12 @@ class BidiParagraph:
         return tuple(bidi_fragments)
 
     def reorder_resolved_levels(self) -> tuple[BidiCharacter, ...]:
+        self.reset_whitespace_levels()
+        return tuple(reorder_by_level(self.characters, lambda c: c.embedding_level))
+
+    def reset_whitespace_levels(self) -> None:
         before_separator = True
         end_of_line = True
-        max_level = 0
-        min_odd_level = 999
         for bidi_char in reversed(self.characters):
             # Rule L1. Reset the embedding level of segment separators, paragraph separators,
             # and any adjacent whitespace.
@@ -827,7 +843,7 @@ class BidiParagraph:
                 bidi_char.embedding_level = self.base_embedding_level
                 before_separator = True
             elif bidi_char.original_bidi_class in (
-                "BN",
+                *X9_REMOVED_CLASSES,
                 "WS",
                 "FSI",
                 "LRI",
@@ -840,31 +856,22 @@ class BidiParagraph:
                 before_separator = False
                 end_of_line = False
 
-            if bidi_char.embedding_level > max_level:
-                max_level = bidi_char.embedding_level
-            if (
-                bidi_char.embedding_level % 2 != 0
-                and bidi_char.embedding_level < min_odd_level
-            ):
-                min_odd_level = bidi_char.embedding_level
 
-        # Rule L2. From the highest level found in the text to the lowest odd level on each line,
-        # reverse any contiguous sequence of characters that are at that level or higher.
-        reordered_paragraph = self.characters.copy()
-        for level in range(max_level, min_odd_level - 1, -1):
-            temp_results: list[BidiCharacter] = []
-            rev: list[BidiCharacter] = []
-            for bidi_char in reordered_paragraph:
-                if bidi_char.embedding_level >= level:
-                    rev.append(bidi_char)
-                else:
-                    if rev:
-                        rev.reverse()
-                        temp_results += rev
-                        rev = []
-                    temp_results.append(bidi_char)
-            if rev:
-                rev.reverse()
-                temp_results += rev
-            reordered_paragraph = temp_results
-        return tuple(reordered_paragraph)
+def reorder_by_level(items: Iterable[T], get_level: Callable[[T], int]) -> list[T]:
+    """
+    Rule L2. For each level from the highest down to 1, reverse every contiguous sequence of
+    characters, or of text fragments, at that level or higher.
+    """
+    reordered = list(items)
+    max_level = max((get_level(item) for item in reordered), default=0)
+    for level in range(max_level, 0, -1):
+        temp_results: list[T] = []
+        rev: list[T] = []
+        for item in reordered:
+            if get_level(item) >= level:
+                rev.append(item)
+            else:
+                temp_results += [*reversed(rev), item]
+                rev = []
+        reordered = [*temp_results, *reversed(rev)]
+    return reordered

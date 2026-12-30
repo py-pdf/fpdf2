@@ -1,8 +1,12 @@
+from io import BytesIO
 from pathlib import Path
+from test.conftest import assert_pdf_equal
+from typing import cast
 
 import pytest
+from pypdf import PageObject, PdfReader
+
 import fpdf
-from test.conftest import assert_pdf_equal
 
 HERE = Path(__file__).resolve().parent
 
@@ -157,6 +161,18 @@ def test_alias_in_middle_with_shaping(tmp_path):
     assert_pdf_equal(pdf, HERE / "alias_in_middle_with_shaping.pdf", tmp_path)
 
 
+def test_adjacent_aliases_with_shaping():
+    """Both page counts are printed, whether they fit on the same line or not."""
+    pdf = fpdf.FPDF()
+    pdf.add_font("Quicksand", style="", fname=HERE / "fonts" / "Quicksand-Regular.otf")
+    pdf.add_page()
+    pdf.set_font("Quicksand", size=24)
+    pdf.set_text_shaping(True)
+    for width in (pdf.epw, pdf.get_string_width("{nb}") + 2 * pdf.c_margin):
+        pdf.multi_cell(w=width, text="{nb}{nb}", new_x="LMARGIN", new_y="NEXT")
+    assert pdf.pages[1].contents.count(b"::placeholder:") == 4
+
+
 def test_alias_in_middle_with_shaping_many_pages(tmp_path):
     pdf = fpdf.FPDF()
     pdf.add_font("Quicksand", style="", fname=HERE / "fonts" / "Quicksand-Regular.otf")
@@ -207,6 +223,99 @@ def test_alias_in_rtl_text(tmp_path):  # issue #1925
         pdf.cell(text="אבג {nb} דהו")
 
     assert_pdf_equal(pdf, HERE / "alias_in_rtl_text.pdf", tmp_path)
+
+
+def test_page_number_placeholders_in_rtl_text_shaping():
+    pdf = fpdf.FPDF()
+    pdf.add_font("SBL_Hbrw", fname=HERE / "text_shaping" / "SBL_Hbrw.ttf")
+    pdf.set_font("SBL_Hbrw", size=18)
+    pdf.set_text_shaping(True, direction="rtl")
+    for _ in range(12):
+        pdf.add_page()
+        pdf.cell(
+            text=(
+                f"עמוד {pdf.page_no_placeholder(dummy_width_string='00')} / "
+                f"{pdf.page_label_placeholder(dummy_width_string='00')} סוף"
+            )
+        )
+
+    reader = PdfReader(BytesIO(pdf.output()))
+    assert len(reader.pages) == 12
+    for page_number, page in enumerate(reader.pages, start=1):
+        page_text = page.extract_text()
+        assert str(page_number) in page_text
+        assert "::page-number-placeholder:" not in page_text
+
+
+def test_page_number_placeholder_after_ltr_text_shaping():
+    pdf = fpdf.FPDF()
+    pdf.add_font("Quicksand", fname=HERE / "fonts" / "Quicksand-Regular.otf")
+    pdf.set_font("Quicksand", size=18)
+    pdf.set_text_shaping(True)
+    pdf.add_page()
+    pdf.cell(text=f"Page {pdf.page_no_placeholder()}")
+
+    page = cast(PageObject, PdfReader(BytesIO(pdf.output())).pages[0])
+    page_text = page.extract_text()  # pylint: disable=no-member
+    assert "Page1" in page_text.replace("\x00", "").replace(" ", "")
+
+
+@pytest.mark.parametrize(
+    ("label_style", "label_prefix", "dummy_width_string", "texts"),
+    [
+        ("D", None, "#", ("See עמוד {} now", "صفحة {}/70")),
+        ("D", None, "000", ("See עמוד {} now", "صفحة {}/70")),
+        ("R", None, "000", ("See עמוד {} now", "صفحة {}/70")),
+        ("A", "10", "10G", ("עמודים 7-{}", "صفحات 7/{}")),
+    ],
+)
+def test_page_number_placeholder_order_in_bidi_text(
+    label_style, label_prefix, dummy_width_string, texts
+):
+    """A page number is ordered like the same text without a placeholder."""
+
+    def get_drawn_text(use_placeholder):
+        pdf = fpdf.FPDF()
+        pdf.add_font("DejaVu", fname=HERE / "fonts" / "DejaVuSans.ttf")
+        pdf.set_font("DejaVu", size=18)
+        pdf.set_text_shaping(True)
+        pdf.add_page(label_style=label_style, label_prefix=label_prefix, label_start=7)
+        label = (
+            pdf.page_label_placeholder(dummy_width_string=dummy_width_string)
+            if use_placeholder
+            else pdf.get_page_label()
+        )
+        for text in texts:
+            pdf.cell(text=text.format(label), new_x="LEFT", new_y="NEXT")
+        page = cast(PageObject, PdfReader(BytesIO(pdf.output())).pages[0])
+        return page.extract_text().replace(" ", "")  # pylint: disable=no-member
+
+    assert get_drawn_text(use_placeholder=True) == get_drawn_text(use_placeholder=False)
+
+
+@pytest.mark.parametrize(
+    ("label", "text", "drawn_first"),
+    [
+        ("1-A-10", "{} - מבוא", "1-A-10"),
+        ("Ü-10", "{} - מבוא", "Ü-10"),
+        ("פרק 10", "{} - Intro", "Intro"),
+        ("10A", "See עמודים 7-{} now", "See7-10A"),
+        ("10A", "See עמוד {} now", "See10A"),
+        ("[10A]", "See מבוא{} for details.", "Seeמבוא[10A]"),
+    ],
+)
+def test_page_label_placeholder_position(label, text, drawn_first):
+    """A page label can set the direction of its line, and is placed as one piece."""
+    pdf = fpdf.FPDF()
+    pdf.add_font("DejaVu", fname=HERE / "fonts" / "DejaVuSans.ttf")
+    pdf.set_font("DejaVu", size=18)
+    pdf.set_text_shaping(True)
+    pdf.add_page(label_prefix=label)
+    pdf.cell(text=text.format(pdf.page_label_placeholder(dummy_width_string=label)))
+    page = cast(PageObject, PdfReader(BytesIO(pdf.output())).pages[0])
+    drawn_text = page.extract_text().replace(" ", "")  # pylint: disable=no-member
+    assert drawn_text.startswith(drawn_first)
+    assert "10" in drawn_text
 
 
 def test_alias_in_rtl_text_custom_alias(tmp_path):  # issue #1925

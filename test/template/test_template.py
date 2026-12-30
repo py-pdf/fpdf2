@@ -1,3 +1,4 @@
+import locale
 from pathlib import Path
 from pytest import mark, raises, warns
 import qrcode
@@ -714,6 +715,35 @@ def test_template_wrapmode(tmp_path):
     assert_pdf_equal(tmpl, HERE / "template_wrapmode.pdf", tmp_path)
 
 
+@mark.parametrize("encoding", ["utf-8", "UTF8", "locale"])
+def test_template_csv_and_json_with_a_byte_order_mark(tmp_path, monkeypatch, encoding):
+    monkeypatch.setattr(locale, "getencoding", lambda: "utf-8")
+    # as written by Excel for "CSV UTF-8"
+    csv_path = tmp_path / "bom.csv"
+    csv_path.write_text("name,T,10,10,50,20\n", encoding="utf-8-sig")
+    tmpl = Template()
+    tmpl.parse_csv(csv_path, encoding=encoding)
+    assert tmpl.keys == ["name"]
+
+    json_path = tmp_path / "bom.json"
+    json_path.write_text(
+        '[{"name": "name", "type": "T", "x1": 10, "y1": 10, "x2": 50, "y2": 20}]',
+        encoding="utf-8-sig",
+    )
+    tmpl = Template()
+    tmpl.parse_json(json_path, encoding=encoding)
+    assert tmpl.keys == ["name"]
+
+
+def test_template_csv_with_the_locale_encoding(tmp_path, monkeypatch):
+    monkeypatch.setattr(locale, "getencoding", lambda: "cp1252")
+    csv_path = tmp_path / "locale.csv"
+    csv_path.write_text("na\u00efve,T,10,10,50,20\n", encoding="cp1252")
+    tmpl = Template()
+    tmpl.parse_csv(csv_path, encoding="locale")
+    assert tmpl.keys == ["na\u00efve"]
+
+
 @mark.parametrize("blank", ["\n", ",,,,,,\n", "  \n"])
 def test_template_csv_with_blank_rows(tmp_path, blank):
     # an empty line, or a row of empty fields, as spreadsheets export
@@ -724,3 +754,24 @@ def test_template_csv_with_blank_rows(tmp_path, blank):
     tmpl = Template()
     tmpl.parse_csv(csv_path)
     assert tmpl.keys == ["first", "second"]
+
+
+def test_template_with_no_elements():
+    tmpl = Template(elements=[])
+    tmpl.add_page()
+    tmpl.render()
+
+    assert not tmpl.keys
+    assert "a" not in tmpl
+
+
+def test_template_getitem_of_element_without_default_text(tmp_path):
+    """An element with no text can be read before a value is set for it."""
+    csv_file = tmp_path / "template.csv"
+    csv_file.write_text("title,T,10,10,100,20,helvetica,12\n", encoding="utf-8")
+    tmpl = Template()
+    tmpl.parse_csv(csv_file, encoding="utf-8")
+    assert "title" in tmpl
+    assert tmpl["title"] is None
+    tmpl["title"] = "new title"
+    assert tmpl["title"] == "new title"

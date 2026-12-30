@@ -14,10 +14,20 @@ import colorsys
 import logging
 import math
 import re
+from contextlib import contextmanager
 from copy import copy, deepcopy
 from dataclasses import dataclass
 from os import PathLike
-from typing import TYPE_CHECKING, Any, Callable, NamedTuple, Optional
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Callable,
+    Generator,
+    Mapping,
+    NamedTuple,
+    Optional,
+    cast,
+)
 
 # nosemgrep: python.lang.security.use-defused-xml.use-defused-xml
 from xml.etree.ElementTree import fromstring as parse_xml_str  # nosec B405
@@ -39,6 +49,7 @@ from .drawing import (
     PatternPaint,
     Text,
     TextRun,
+    points_transformed_by,
 )
 from .drawing_primitives import (
     Color,
@@ -60,7 +71,11 @@ from .enums import (
 from .errors import FPDFSvgLimitExceeded
 from .image_datastructures import ImageCache, VectorImageInfo
 from .output import stream_content_for_raster_image
-from .pattern import shape_linear_gradient, shape_radial_gradient
+from .pattern import (
+    merge_near_duplicates,
+    shape_linear_gradient,
+    shape_radial_gradient,
+)
 
 # pylint: disable=unused-import
 from .util import absolute_length_units  # pyright: ignore[reportUnusedImport]
@@ -362,6 +377,44 @@ def _overrides(earlier: str, later: str) -> bool:
     return not (_split_important(earlier)[1] and not _split_important(later)[1])
 
 
+# font: [style || variant || weight] size[/line-height] family
+_FONT_SHORTHAND_RE = re.compile(
+    (
+        r"\s*(?P<prefix>(?:(?:italic|oblique|normal|small-caps|bold|bolder|lighter|[1-9]00)\s+)*)"
+        r"(?P<size>(?:\d*\.)?\d+(?:px|pt|pc|mm|cm|in|q|em|ex|%)"
+        r"|xx-small|x-small|small|medium|large|x-large|xx-large|smaller|larger)"
+        r"(?:\s*/\s*[\w.%]+)?\s+(?P<family>\S.*?)\s*"
+    ),
+    re.IGNORECASE,
+)
+
+
+def _expand_font_shorthand(value: str) -> dict[str, str]:
+    """
+    The longhand properties set by a CSS font shorthand. A value that is not
+    understood, such as "inherit", is kept as it is, so it sets none of them.
+    """
+    shorthand, important = _split_important(value)
+    match = _FONT_SHORTHAND_RE.fullmatch(shorthand)
+    if match is None:
+        return {"font": value}
+    words = match["prefix"].lower().split()
+    declarations = {
+        "font-style": next((w for w in words if w in ("italic", "oblique")), "normal"),
+        "font-weight": next(
+            (w for w in words if w.startswith("bold") or w.isdigit()), "normal"
+        ),
+        "font-size": match["size"],
+        "font-family": match["family"],
+    }
+    if important:
+        return {key: f"{val} !important" for key, val in declarations.items()}
+    return declarations
+
+
+_CLIP_RULE_VALUES = ("nonzero", "evenodd", "inherit", "initial", "unset", "revert")
+
+
 def _parse_css_declarations(style: str) -> dict[str, str]:
     """
     The declarations of a style attribute or CSS rule, with their "!important" flags.
@@ -370,7 +423,12 @@ def _parse_css_declarations(style: str) -> dict[str, str]:
     """
     declarations: dict[str, str] = {}
     for declaration in style.split(";"):
-        for key, value in html.parse_css_style(declaration).items():
+        parsed = html.parse_css_style(declaration)
+        if "font" in parsed:
+            parsed = _expand_font_shorthand(parsed["font"])
+        for key, value in parsed.items():
+            if _is_invalid_declaration(key, value):
+                continue
             if key not in declarations or _overrides(declarations[key], value):
                 declarations[key] = value
     return declarations
@@ -469,7 +527,7 @@ def parse_viewbox(viewbox: str) -> tuple[float, float, float, float]:
 @force_nodocument
 def resolve_angle(angle_str: str, default_unit: str = "deg") -> float:
     """Convert an angle value to our canonical angle unit, radians"""
-    m = unit_splitter.match(angle_str)
+    m = unit_splitter.fullmatch(angle_str.strip())
     if m is None:
         raise ValueError(f"Unable to parse '{angle_str}' as an angle")
     value, unit = m.groups()
@@ -743,6 +801,19 @@ def _split_top_level_commas(value: str) -> list[str]:
     return parts
 
 
+def _resolve_percentages(value: str, viewport: tuple[float, float]) -> str:
+    """
+    Replace the percentages of a list of lengths, as a stroke-dasharray, with that
+    share of the normalized diagonal of the viewport, as SVG defines them.
+    """
+    length = _em_length(viewport=viewport)
+    return " ".join(
+        str(length(item)) if item.endswith("%") else item
+        for item in NUMBER_SPLIT.split(value.strip())
+        if item
+    )
+
+
 @force_nodocument
 def convert_stroke_width(incoming: str) -> Optional[float]:
     val = resolve_length(incoming)
@@ -843,6 +914,19 @@ def svg_paint(colorstr: Optional[str]) -> Any:
     return optional(colorstr, svgcolor)
 
 
+# the reference can be quoted, and then it can hold a ")", as in url('a(1).svg#x')
+_URL_PAINT_RE = re.compile(
+    r"""\s*url\(\s*(?:"[^"]*"|'[^']*'|[^)]*)\s*\)\s*(?P<fallback>\S.*)?$""",
+    re.DOTALL,
+)
+
+
+def _url_paint_fallback(value: str) -> Optional[str]:
+    """The fallback paint after a url() reference, such as the blue in "url(#id) blue"."""
+    match = _URL_PAINT_RE.match(value)
+    return match.group("fallback") if match else None
+
+
 @force_nodocument
 def svg_opacity(opacitystr: str) -> Any:
     """A fill-opacity or stroke-opacity, which can be that of the context element."""
@@ -883,6 +967,37 @@ def svg_line_join(joinstr: str) -> str:
     if joinstr.strip().lower() in ("miter-clip", "arcs"):
         return "miter"
     return joinstr
+
+
+# the initial values of the properties of svg_attr_map, which the CSS-wide keyword
+# initial stands for
+_INITIAL_STYLE_VALUES = {
+    "fill": "black",
+    "fill-rule": "nonzero",
+    "fill-opacity": "1",
+    "stroke": "none",
+    "stroke-width": "1",
+    "stroke-dasharray": "none",
+    "stroke-dashoffset": "0",
+    "stroke-linecap": "butt",
+    "stroke-linejoin": "miter",
+    "stroke-miterlimit": "4",
+    "stroke-opacity": "1",
+}
+
+
+def _css_wide_keyword(name: str, value: str) -> str:
+    """
+    The value of a property that the CSS-wide keyword stands for: unset is inherit for
+    the properties of svg_attr_map, which are all inherited, and initial is the
+    initial value of the property. Another value is unchanged.
+    """
+    keyword = value.strip().lower()
+    if keyword == "unset":
+        return "inherit"
+    if keyword == "initial":
+        return _INITIAL_STYLE_VALUES.get(name, value)
+    return value
 
 
 # this is mostly SVG 1.1 stuff. SVG 2 changed some of this and the documentation is much
@@ -964,6 +1079,22 @@ def _resolve_inherited_color(
             style["color"] = parent_color
 
 
+def _own_paint(
+    svg_element: "Element", attr: str, style_map: dict[str, Any]
+) -> Optional[str]:
+    """A paint property set on an element, with unset and initial resolved."""
+    own = _get_attr_or_style(svg_element, attr, style_map)
+    return None if own is None else _css_wide_keyword(attr, own)
+
+
+def _own_paint_is_inherited(
+    svg_element: "Element", attr: str, style_map: dict[str, Any]
+) -> bool:
+    """Whether the fill or stroke of an element is not set, or inherit or unset."""
+    own = _own_paint(svg_element, attr, style_map)
+    return own is None or own.strip().lower() == "inherit"
+
+
 def _with_inherited_current_color(
     style_map: dict[str, Any],
     svg_element: "Element",
@@ -979,9 +1110,75 @@ def _with_inherited_current_color(
         attr: "currentColor"
         for attr in ("fill", "stroke")
         if _is_current_color(inherited_style.get(attr))
-        and _get_attr_or_style(svg_element, attr, style_map) in (None, "inherit")
+        and _own_paint_is_inherited(svg_element, attr, style_map)
     }
     return {**style_map, **inherited_paints} if inherited_paints else style_map
+
+
+# Not a CSS property: where the stroke-width of the ancestors of an element is kept for
+# it, apart from the styles that apply_styles() reads, so that a group does not write
+# the width of its ancestors to itself.
+_INHERITED_STROKE_WIDTH = "inherited-stroke-width"
+
+
+def _with_inherited_stroke_width(
+    style_map: dict[str, Any],
+    svg_element: "Element",
+    inherited_style: Optional[dict[str, Any]],
+) -> dict[str, Any]:
+    """
+    The stroke-width that the ancestors of an element give it, when the element sets
+    its own stroke: that gives a stroke a width of 1 unless the element has one, which
+    would hide the width of the ancestors.
+    """
+    width = (inherited_style or {}).get(_INHERITED_STROKE_WIDTH)
+    if width is None or _get_attr_or_style(svg_element, "stroke-width", style_map):
+        return style_map
+    stroke = _get_attr_or_style(svg_element, "stroke", style_map)
+    if stroke is None or stroke.strip().lower() in ("none", "inherit"):
+        return style_map
+    return {**style_map, "stroke-width": width}
+
+
+def _with_stroke_width_of_container(
+    merged_style: dict[str, Any],
+    local_style: dict[str, Any],
+    element: "Element",
+    inherited_style: Optional[dict[str, Any]],
+) -> dict[str, Any]:
+    """
+    The same as _with_inherited_stroke_width() for a <g> or <switch>, whose stroke is
+    painted with their own width by the shapes that set neither of them.
+    """
+    style = _with_inherited_stroke_width(local_style, element, inherited_style)
+    if style is local_style:
+        return merged_style
+    return {**merged_style, "stroke-width": style["stroke-width"]}
+
+
+def _carry_stroke_width(
+    element: "Element",
+    local_style: dict[str, Any],
+    stylable: PaintedPath | GraphicsContext,
+    merged_style: dict[str, Any],
+    inherited_style: Optional[dict[str, Any]],
+) -> None:
+    """
+    Pass the stroke-width of a group to its descendants as a computed length, once
+    apply_styles() has read it, for _with_inherited_stroke_width().
+    """
+    value = _get_attr_or_style(element, "stroke-width", local_style)
+    if value is None:
+        return
+    parent_width = (inherited_style or {}).get(_INHERITED_STROKE_WIDTH)
+    width = stylable.style.stroke_width
+    if value.strip().lower() == "inherit" or isinstance(width, InheritType):
+        if parent_width is None:
+            merged_style.pop(_INHERITED_STROKE_WIDTH, None)
+        else:
+            merged_style[_INHERITED_STROKE_WIDTH] = parent_width
+    else:
+        merged_style[_INHERITED_STROKE_WIDTH] = f"{width or 0}pt"
 
 
 def apply_styles(
@@ -1023,7 +1220,12 @@ def apply_styles(
 
     if allow_fill_and_stroke:
         for attr_name, converter in svg_attr_map.items():
+            # a shape of a <clipPath> clips by its clip-rule: its fill-rule is not read
+            if attr_name == "fill-rule" and isinstance(stylable, ClippingPath):
+                continue
             attr_value = declared(attr_name)
+            if isinstance(attr_value, str):
+                attr_value = _css_wide_keyword(attr_name, attr_value)
             if (
                 current_color is not None
                 and attr_name in ("fill", "stroke")
@@ -1037,13 +1239,25 @@ def apply_styles(
                     if font_size is None:
                         continue
                     attr_value = f"{_em_length(font_size)(attr_value.strip())}pt"
+            if (
+                attr_name in ("stroke-width", "stroke-dasharray")
+                and computed_style is None
+                and isinstance(attr_value, str)
+                and "%" in attr_value
+            ):
+                continue  # it needs the viewport: see SVGObject._style_map_for()
             if attr_value is not None:
                 setattr(stylable.style, *converter(attr_value))
 
     # handle this separately for now
     opacity_str = declared("opacity")
-    # "inherit" keeps the opacity of the parent, as when the property is not set
-    if opacity_str is not None and opacity_str.strip().lower() != "inherit":
+    # opacity is not inherited, but a child cannot undo the opacity of its parent: so
+    # inherit, unset and initial leave the opacities as when the property is not set
+    if opacity_str is not None and opacity_str.strip().lower() not in (
+        "inherit",
+        "unset",
+        "initial",
+    ):
         # out-of-range values are clamped, as for fill-opacity and stroke-opacity
         opacity = clamp_float(0.0, 1.0)(opacity_str)
         stylable.style.fill_opacity = opacity
@@ -1296,6 +1510,64 @@ def apply_svg_transform_to_user_space_gradients(
                             transform_paint(paint)
 
 
+def _without_paint(path: PaintedPath, paint: str) -> None:
+    """Remove the fill or stroke of a path, also from the runs of its text."""
+    attr = f"{paint}_color"
+    setattr(path.style, attr, None)
+    items = path.get_graphics_context().path_items
+    for index, item in enumerate(items):
+        if isinstance(item, Text):
+            items[index] = item._replace(skip_unpainted_runs=True)
+            for run in item.text_runs:
+                if (
+                    run.run_style is not None
+                    and getattr(run.run_style, attr) is not GraphicsStyle.INHERIT
+                ):
+                    setattr(run.run_style, attr, None)
+
+
+def _paints_fill_and_stroke(style: GraphicsStyle, run: Optional[TextRun]) -> bool:
+    """
+    Whether a path, or a run of a text, may paint both a fill and a stroke: their
+    order only shows then. A paint that is inherited counts as painted.
+    """
+    for attr in ("fill_color", "stroke_color"):
+        value = GraphicsStyle.INHERIT
+        if run is not None and run.run_style is not None:
+            value = getattr(run.run_style, attr)
+        if value is GraphicsStyle.INHERIT:
+            value = getattr(style, attr)
+        if value is None:
+            return False
+    return True
+
+
+def _without_run_paints(
+    path: PaintedPath,
+    run_orders: tuple[bool, ...],
+    stroke_first: bool,
+    paints: tuple[str, ...],
+) -> None:
+    """Remove paints from the runs of a text that have a paint-order of this kind."""
+    items = path.get_graphics_context().path_items
+    for item_index, item in enumerate(items):
+        if isinstance(item, Text):
+            runs = list(item.text_runs)
+            for index, run in enumerate(runs):
+                if run_orders[index] is stroke_first:
+                    style = deepcopy(run.run_style) or GraphicsStyle()
+                    for paint in paints:
+                        setattr(style, f"{paint}_color", None)
+                    runs[index] = run._replace(run_style=style)
+            items[item_index] = item._replace(
+                text_runs=tuple(runs), skip_unpainted_runs=True
+            )
+
+
+def _is_hidden_visibility(visibility: Any) -> bool:
+    return str(visibility).strip().lower() in ("hidden", "collapse")
+
+
 def _preserve_ws(style_map: dict[str, Any], tag: "Element") -> bool:
     # CSS ‘white-space’ wins; otherwise XML’s xml:space
     ws = (style_map.get("white-space") or "").strip()
@@ -1426,6 +1698,73 @@ def _resolve_relative_font_size(
     style_map["font-size"] = f"{number * factor * parent_size}pt"
 
 
+# the values of dominant-baseline that place a text differently from its
+# alphabetic baseline; the others, such as auto, keep it
+DOMINANT_BASELINES = (
+    "middle",
+    "central",
+    "mathematical",
+    "hanging",
+    "text-before-edge",
+    "text-top",
+    "text-after-edge",
+    "text-bottom",
+    "ideographic",
+)
+
+
+# the other values of dominant-baseline: they place a text on its alphabetic baseline
+_OTHER_BASELINES = ("auto", "alphabetic", "initial")
+
+
+def _is_invalid_declaration(name: str, value: str) -> bool:
+    """
+    Whether a stylesheet or inline declaration is to be dropped, so that it does not
+    hide a valid one that comes before it in the cascade.
+    """
+    if name not in ("clip-rule", "dominant-baseline"):
+        return False
+    value = _split_important(value)[0].strip().lower()
+    if name == "clip-rule":
+        return value not in _CLIP_RULE_VALUES and "var(" not in value
+    # a var() is only known once substituted
+    return "var(" not in value and value not in (
+        *DOMINANT_BASELINES,
+        *_OTHER_BASELINES,
+        "inherit",
+        "unset",
+    )
+
+
+def _resolve_inherited_baseline(
+    style: dict[str, Any], inherited_style: Optional[dict[str, Any]]
+) -> None:
+    """
+    A dominant-baseline of inherit or unset is the one of the parent, as in this
+    library the baseline is inherited, and so is an invalid one, which is ignored.
+    """
+    value = style.get("dominant-baseline")
+    if not isinstance(value, str):
+        return
+    keyword = value.strip().lower()
+    if keyword in ("inherit", "unset") or (
+        keyword not in DOMINANT_BASELINES and keyword not in _OTHER_BASELINES
+    ):
+        parent_value = (inherited_style or {}).get("dominant-baseline")
+        if parent_value is None:
+            style.pop("dominant-baseline")
+        else:
+            style["dominant-baseline"] = parent_value
+
+
+def _dominant_baseline(style: dict[str, Any]) -> Optional[str]:
+    """The dominant-baseline of a text, as Mermaid sets it to center labels."""
+    value = style.get("dominant-baseline")
+    if isinstance(value, str) and value.strip().lower() in DOMINANT_BASELINES:
+        return value.strip().lower()
+    return None
+
+
 def _resolve_relative_letter_spacing(
     style_map: dict[str, Any], inherited_style: Optional[dict[str, Any]]
 ) -> None:
@@ -1523,12 +1862,28 @@ def _font_size_pt(font_size: Optional[str]) -> float:
         return resolve_length("16px")
 
 
-def _em_length(font_size_pt: Optional[float] = None) -> Callable[[str], float]:
-    """resolve_length(), with em and ex relative to a font size in pt (16px if None), as in CSS."""
+def _em_length(
+    font_size_pt: Optional[float] = None,
+    viewport: Optional[tuple[float, float]] = None,
+) -> Callable[..., float]:
+    """
+    resolve_length(), with em and ex relative to a font size in pt (16px if None), as
+    in CSS, and, with a viewport, a percentage of its width (axis 0), its height
+    (axis 1) or its normalized diagonal (axis None), as in SVG.
+    """
     if font_size_pt is None:
         font_size_pt = _font_size_pt(None)
 
-    def resolve(length_str: str) -> float:
+    def resolve(length_str: str, axis: Optional[int] = None) -> float:
+        if viewport is not None and length_str.strip().endswith("%"):
+            if axis is None:
+                size = math.sqrt((viewport[0] ** 2 + viewport[1] ** 2) / 2)
+            else:
+                size = viewport[axis]
+            resolved = float(length_str.strip()[:-1]) / 100 * size
+            if not math.isfinite(resolved):
+                raise ValueError(f"Length {length_str!r} is not a finite number")
+            return resolved
         match = unit_splitter.fullmatch(length_str)
         unit = match.group("unit").lower() if match else None
         if match is None or unit not in ("em", "ex"):
@@ -1801,6 +2156,27 @@ def _strip_css_at_statements(css_text: str) -> str:
     return "".join(kept)
 
 
+def _split_css_selector_list(selector_block: str) -> Generator[str, None, None]:
+    """Split at commas outside brackets, parentheses and quotes."""
+    start = depth = 0
+    quote = ""
+    for match in re.finditer(r"""\\.|[][(),'"]""", selector_block, re.DOTALL):
+        char = match.group()
+        if quote:
+            if char == quote:
+                quote = ""
+        elif depth and char in ("'", '"'):
+            quote = char
+        elif char in ("[", "("):
+            depth += 1
+        elif char in ("]", ")") and depth:
+            depth -= 1
+        elif char == "," and not depth:
+            yield selector_block[start : match.start()]
+            start = match.end()
+    yield selector_block[start:]
+
+
 def _extract_css_rules(css_text: str) -> list[tuple[str, dict[str, Any]]]:
     """The (selector, declarations) of each rule of a stylesheet, one per selector."""
     rules: list[tuple[str, dict[str, Any]]] = []
@@ -1821,25 +2197,245 @@ def _extract_css_rules(css_text: str) -> list[tuple[str, dict[str, Any]]]:
                 normalized[key] = norm_value
         if not normalized:
             continue
-        for selector in selector_block.split(","):
+        for selector in _split_css_selector_list(selector_block):
             rules.append((selector.strip(), dict(normalized)))
     return rules
 
 
-def _extract_css_class_styles(css_text: str) -> list[tuple[str, dict[str, Any]]]:
-    styles: list[tuple[str, dict[str, Any]]] = []
-    for selector, declarations in _extract_css_rules(css_text):
-        if not selector.startswith("."):
-            continue
-        class_name = selector[1:].split(":", 1)[0].strip()
-        if not class_name:
-            continue
-        styles.append((class_name, declarations))
-    return styles
+# the paints of the paint-order property, in their usual order
+_PAINTS = ("fill", "stroke", "markers")
+
+
+def _is_valid_paint_order(value: str) -> bool:
+    """Whether a paint-order is normal, a CSS-wide keyword, or distinct paints."""
+    tokens = value.lower().split()
+    if len(tokens) == 1 and tokens[0] in ("normal", "inherit", "unset", "initial"):
+        return True
+    return (
+        0 < len(tokens) <= len(_PAINTS)
+        and all(token in _PAINTS for token in tokens)
+        and len(set(tokens)) == len(tokens)
+    )
+
+
+def _stroke_first(value: Optional[str]) -> Optional[bool]:
+    """
+    Whether a paint-order paints the stroke before the fill, as in
+    paint-order="markers stroke fill" of Inkscape; None for a value that is not set,
+    or that is inherit or unset, which the parent supplies.
+    """
+    if value is None or not _is_valid_paint_order(value):
+        return None
+    tokens = value.lower().split()
+    if tokens[0] in ("inherit", "unset"):
+        return None
+    # the paints that are not given follow in their usual order
+    order = [token for token in tokens if token in _PAINTS]
+    order += [paint for paint in _PAINTS if paint not in order]
+    return order.index("stroke") < order.index("fill")
+
+
+def _resolve_inherited_paint_order(
+    style: dict[str, Any], inherited_style: Optional[dict[str, Any]]
+) -> None:
+    """A paint-order of inherit or unset is the one of the parent."""
+    value = style.get("paint-order")
+    if isinstance(value, str) and value.strip().lower() in ("inherit", "unset"):
+        parent_value = (inherited_style or {}).get("paint-order")
+        if parent_value is None:
+            del style["paint-order"]
+        else:
+            style["paint-order"] = parent_value
 
 
 # A universal selector or an element name, such as "*" or "rect"
 CSS_TYPE_SELECTOR_RE = re.compile(r"\*|[A-Za-z][\w-]*")
+# A class selector, with or without a pseudo-class, such as .a or .a:hover
+CSS_CLASS_SELECTOR_RE = re.compile(r"\.[\w-]+(?::.*)?", re.DOTALL)
+CSS_ID_OR_CLASS_SELECTOR_RE = re.compile(r"[#.][\w-]+")
+CSS_COMBINATOR_RE = re.compile(r"\s*>\s*|\s+")
+# CSS identifiers without escapes, and the five CSS whitespace characters.
+_CSS_IDENTIFIER_START = r"a-zA-Z_\x80-\U0010ffff"
+_CSS_IDENTIFIER = rf"(?:--|-?[{_CSS_IDENTIFIER_START}])[-0-9{_CSS_IDENTIFIER_START}]*"
+_CSS_WHITESPACE = r"[\t\n\f\r ]"
+CSS_ATTRIBUTE_SELECTOR_RE = re.compile(
+    rf"\[{_CSS_WHITESPACE}*({_CSS_IDENTIFIER}){_CSS_WHITESPACE}*"
+    rf"(?:([~|^$*]?=){_CSS_WHITESPACE}*"
+    rf"(?:({_CSS_IDENTIFIER})|\"([^\"\\\n\r\f]*)\"|'([^'\\\n\r\f]*)')"
+    rf"(?:{_CSS_WHITESPACE}*([iIsS]))?{_CSS_WHITESPACE}*)?\]"
+)
+CSS_WHITESPACE_RE = re.compile(rf"{_CSS_WHITESPACE}+")
+_ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
+# longer selectors are ignored, so that matching them stays fast
+_MAX_CSS_COMPOUND_SELECTORS = 32
+_MAX_CSS_ATTRIBUTE_SELECTORS = 32
+
+
+class CSSAttributeSelector(NamedTuple):
+    name: str
+    operator: Optional[str]
+    value: str
+    case_insensitive: bool
+
+    def matches(self, attributes: Mapping[str, str]) -> bool:
+        actual = attributes.get(self.name)
+        if actual is None:
+            return False
+        if self.operator is None:
+            return True
+        value = self.value
+        if self.case_insensitive:
+            actual = actual.translate(_ASCII_LOWER)
+            value = value.translate(_ASCII_LOWER)
+        if self.operator == "=":
+            return actual == value
+        if self.operator == "|=":
+            return actual == value or actual.startswith(value + "-")
+        if self.operator == "~=":
+            return bool(value) and value in CSS_WHITESPACE_RE.split(actual)
+        matches_substring = {
+            "^=": actual.startswith,
+            "$=": actual.endswith,
+            "*=": actual.__contains__,
+        }[self.operator]
+        return bool(value) and matches_substring(value)
+
+
+class CSSCompoundSelector(NamedTuple):
+    combinator: str  # " " for a descendant, ">" for a child, "" for the first one
+    element_name: Optional[str]
+    ids: tuple[str, ...]
+    classes: frozenset[str]
+    attributes: tuple[CSSAttributeSelector, ...] = ()
+
+    def matches(self, element: "Element", attributes: Mapping[str, str]) -> bool:
+        if self.element_name not in (None, "*") and (
+            without_ns(element.tag) != self.element_name
+        ):
+            return False
+        if any(element.attrib.get("id") != element_id for element_id in self.ids):
+            return False
+        return self.classes <= set(element.attrib.get("class", "").split()) and all(
+            attribute.matches(attributes) for attribute in self.attributes
+        )
+
+
+def _parse_css_selector(
+    selector: str,
+) -> Optional[tuple[tuple[CSSCompoundSelector, ...], tuple[int, int, int]]]:
+    """
+    The compound selectors and specificity, or None for an unsupported selector.
+    Read each compound from its optional element name through its ids, classes and
+    attributes, then consume the combinator before the next compound.
+    """
+    selector = selector.strip()
+    compounds: list[CSSCompoundSelector] = []
+    class_specificity = 0
+    combinator = ""
+    pos = 0
+    while pos < len(selector):
+        if len(compounds) == _MAX_CSS_COMPOUND_SELECTORS:
+            return None
+        start = pos
+        type_match = CSS_TYPE_SELECTOR_RE.match(selector, pos)
+        element_name = type_match.group() if type_match else None
+        if type_match:
+            pos = type_match.end()
+        ids: list[str] = []
+        classes: list[str] = []
+        attributes: list[CSSAttributeSelector] = []
+        while pos < len(selector):
+            simple_match = CSS_ID_OR_CLASS_SELECTOR_RE.match(selector, pos)
+            if simple_match:
+                part = simple_match.group()
+                (ids if part[0] == "#" else classes).append(part[1:])
+                pos = simple_match.end()
+            elif selector[pos] == "[":
+                attribute_match = CSS_ATTRIBUTE_SELECTOR_RE.match(selector, pos)
+                if attribute_match is None:
+                    return None
+                name, operator, identifier, double_quoted, single_quoted, flag = (
+                    attribute_match.groups()
+                )
+                attributes.append(
+                    CSSAttributeSelector(
+                        name,
+                        operator,
+                        identifier or double_quoted or single_quoted or "",
+                        flag in ("i", "I"),
+                    )
+                )
+                pos = attribute_match.end()
+            else:
+                break
+        if pos == start:
+            return None
+        # A repeated class counts each time, as in .a.a.
+        class_specificity += len(classes) + len(attributes)
+        compounds.append(
+            CSSCompoundSelector(
+                combinator,
+                element_name,
+                tuple(ids),
+                frozenset(classes),
+                tuple(attributes),
+            )
+        )
+        if pos == len(selector):
+            break
+        separator = CSS_COMBINATOR_RE.match(selector, pos)
+        if separator is None or separator.end() == len(selector):
+            return None
+        combinator = separator.group().strip() or " "
+        pos = separator.end()
+    if (
+        not compounds
+        or sum(len(compound.attributes) for compound in compounds)
+        > _MAX_CSS_ATTRIBUTE_SELECTORS
+    ):
+        return None
+    specificity = (
+        sum(len(compound.ids) for compound in compounds),
+        class_specificity,
+        sum(compound.element_name not in (None, "*") for compound in compounds),
+    )
+    return tuple(compounds), specificity
+
+
+@force_nodocument
+class _SVGClippingPath(ClippingPath):
+    """
+    A clipping path whose own transform, as in `<path transform="..."/>`, moves its
+    points but not what is drawn after it, as in SVG.
+    """
+
+    __slots__ = ()
+
+    def render(
+        self,
+        resource_registry: Any,
+        style: GraphicsStyle,
+        last_item: Any,
+        initial_point: Any,
+    ) -> tuple[str, Any, Any]:
+        transform = self._root_graphics_context.transform
+        if transform is None:
+            return super().render(resource_registry, style, last_item, initial_point)
+        if transform.a * transform.d == transform.b * transform.c:
+            # A transform that collapses the path leaves no area to clip with
+            empty = ClippingPath()
+            empty.rectangle(0, 0, 0, 0)
+            return empty.render(resource_registry, style, last_item, initial_point)
+        # The points are transformed here, instead of with a cm operator to undo
+        # afterwards: a matrix and its inverse, once rounded, may not cancel out
+        self._root_graphics_context.transform = None
+        try:
+            with points_transformed_by(transform):
+                return super().render(
+                    resource_registry, style, last_item, initial_point
+                )
+        finally:
+            self._root_graphics_context.transform = transform
 
 
 @force_nodocument
@@ -1853,7 +2449,7 @@ class ShapeBuilder:
         """Create a new path with the appropriate styles."""
         path = PaintedPath()
         if clipping_path:
-            path = ClippingPath()
+            path = _SVGClippingPath()
         apply_styles(path, tag, font_size=font_size)
         return path
 
@@ -1863,22 +2459,26 @@ class ShapeBuilder:
         tag: "Element",
         clipping_path: bool = False,
         font_size: Optional[float] = None,
+        viewport: Optional[tuple[float, float]] = None,
     ) -> PaintedPath:
-        """Convert an SVG <rect> into a PDF path; em and ex are relative to font_size."""
-        length = _em_length(font_size)
+        """
+        Convert an SVG <rect> into a PDF path; em and ex are relative to font_size,
+        and percentages to the viewport.
+        """
+        length = _em_length(font_size, viewport)
         # svg rect is wound clockwise
-        x = length(tag.attrib.get("x", "0"))
-        y = length(tag.attrib.get("y", "0"))
+        x = length(tag.attrib.get("x", "0"), 0)
+        y = length(tag.attrib.get("y", "0"), 1)
         width_str = tag.attrib.get("width") or "0"
-        if width_str.endswith("%"):
+        if width_str.endswith("%") and viewport is None:
             width: Percent | float = Percent(width_str[:-1])
         else:
-            width = length(width_str)
+            width = length(width_str, 0)
         height_str = tag.attrib.get("height") or "0"
-        if height_str.endswith("%"):
+        if height_str.endswith("%") and viewport is None:
             height: Percent | float = Percent(height_str[:-1])
         else:
-            height = length(height_str)
+            height = length(height_str, 1)
         rx_str = tag.attrib.get("rx") or "auto"
         ry_str = tag.attrib.get("ry") or "auto"
 
@@ -1893,12 +2493,12 @@ class ShapeBuilder:
         if rx_str == ry_str == "auto":
             rx = ry = 0
         elif rx_str == "auto":
-            rx = ry = length(ry_str)
+            rx = ry = length(ry_str, 1)
         elif ry_str == "auto":
-            ry = rx = length(rx_str)
+            ry = rx = length(rx_str, 0)
         else:
-            rx = length(rx_str)
-            ry = length(ry_str)
+            rx = length(rx_str, 0)
+            ry = length(ry_str, 1)
 
         if (width < 0) or (height < 0) or (rx < 0) or (ry < 0):
             raise ValueError(f"bad rect {tag}")
@@ -1921,11 +2521,15 @@ class ShapeBuilder:
         tag: "Element",
         clipping_path: bool = False,
         font_size: Optional[float] = None,
+        viewport: Optional[tuple[float, float]] = None,
     ) -> PaintedPath:
-        """Convert an SVG <circle> into a PDF path; em and ex are relative to font_size."""
-        length = _em_length(font_size)
-        cx = length(tag.attrib.get("cx", "0"))
-        cy = length(tag.attrib.get("cy", "0"))
+        """
+        Convert an SVG <circle> into a PDF path; em and ex are relative to font_size,
+        and percentages to the viewport.
+        """
+        length = _em_length(font_size, viewport)
+        cx = length(tag.attrib.get("cx", "0"), 0)
+        cy = length(tag.attrib.get("cy", "0"), 1)
         r = length(tag.attrib.get("r", "0"))
 
         path = cls.new_path(tag, clipping_path, font_size)
@@ -1941,11 +2545,15 @@ class ShapeBuilder:
         tag: "Element",
         clipping_path: bool = False,
         font_size: Optional[float] = None,
+        viewport: Optional[tuple[float, float]] = None,
     ) -> PaintedPath:
-        """Convert an SVG <ellipse> into a PDF path; em and ex are relative to font_size."""
-        length = _em_length(font_size)
-        cx = length(tag.attrib.get("cx", "0"))
-        cy = length(tag.attrib.get("cy", "0"))
+        """
+        Convert an SVG <ellipse> into a PDF path; em and ex are relative to
+        font_size, and percentages to the viewport.
+        """
+        length = _em_length(font_size, viewport)
+        cx = length(tag.attrib.get("cx", "0"), 0)
+        cy = length(tag.attrib.get("cy", "0"), 1)
 
         rx_str = tag.attrib.get("rx") or "auto"
         ry_str = tag.attrib.get("ry") or "auto"
@@ -1956,12 +2564,12 @@ class ShapeBuilder:
             return path
 
         if rx_str == "auto":
-            rx = ry = length(ry_str)
+            rx = ry = length(ry_str, 1)
         elif ry_str == "auto":
-            rx = ry = length(rx_str)
+            rx = ry = length(rx_str, 0)
         else:
-            rx = length(rx_str)
-            ry = length(ry_str)
+            rx = length(rx_str, 0)
+            ry = length(ry_str, 1)
 
         path.ellipse(cx, cy, rx, ry)
         return path
@@ -1972,16 +2580,18 @@ class ShapeBuilder:
         tag: "Element",
         clipping_path: bool = False,
         font_size: Optional[float] = None,
+        viewport: Optional[tuple[float, float]] = None,
     ) -> PaintedPath:
         """
         Convert an SVG <line> into a PDF path. In a <clipPath>, it has no area, so it
-        clips everything away. em and ex are relative to font_size.
+        clips everything away. em and ex are relative to font_size, and percentages
+        to the viewport.
         """
-        length = _em_length(font_size)
-        x1 = length(tag.attrib.get("x1", "0"))
-        y1 = length(tag.attrib.get("y1", "0"))
-        x2 = length(tag.attrib.get("x2", "0"))
-        y2 = length(tag.attrib.get("y2", "0"))
+        length = _em_length(font_size, viewport)
+        x1 = length(tag.attrib.get("x1", "0"), 0)
+        y1 = length(tag.attrib.get("y1", "0"), 1)
+        x2 = length(tag.attrib.get("x2", "0"), 0)
+        y2 = length(tag.attrib.get("y2", "0"), 1)
 
         path = cls.new_path(tag, clipping_path, font_size)
         path.move_to(x1, y1)
@@ -2142,6 +2752,10 @@ def _reads_as_path(svg_path: str) -> bool:
     return bool(pen.first_is_move)
 
 
+_STOP_OFFSET_RE = re.compile(
+    r"([-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?)(%)?"
+)
+
 # The numbers and arc flags of path data, read as fontTools reads them
 _PATH_NUMBER_RE = re.compile(
     r"[-+]?(?:(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?|\.[0-9]+(?:[eE][-+]?[0-9]+)?)"
@@ -2264,7 +2878,11 @@ class SVGObject:
         image_cache: Optional[ImageCache] = None,
         resource_access_policy: ResourceAccessPolicy = ResourceAccessPolicy.DEFAULT,
         svg_limits: Optional[SVGLimits] = None,
+        _viewport: Optional[tuple[float, float]] = None,
     ) -> None:
+        # _viewport is for transform_to_rect_viewport(), which builds the shapes again
+        # when the size of an SVG without a viewBox is only known by then
+        self._svg_text = svg_text
         self.image_cache = image_cache  # Needed to render images
         self.resource_access_policy = resource_access_policy
         self.svg_limits = svg_limits or SVGLimits()
@@ -2272,9 +2890,30 @@ class SVGObject:
         self.cross_references: dict[str, Any] = {}
         self._cross_reference_costs: dict[str, int] = {}
         self.symbol_info: dict[str, SymbolInfo] = {}
-        self.css_class_styles: dict[str, dict[str, Any]] = {}
+        # the (order in the stylesheets, declarations) of each rule
+        self.css_class_styles: dict[str, list[tuple[int, dict[str, Any]]]] = {}
         # rules of "*" and element names, such as matplotlib's * { stroke-linejoin: round }
-        self.css_type_styles: dict[str, dict[str, Any]] = {}
+        self.css_type_styles: dict[str, list[tuple[int, dict[str, Any]]]] = {}
+        # rules of the other selectors with ids, classes and combinators, such as
+        # Mermaid's #mermaid-svg .node rect, with their specificity and order
+        self.css_selector_rules: list[
+            tuple[
+                tuple[CSSCompoundSelector, ...],
+                tuple[int, int, int],
+                dict[str, Any],
+                int,
+            ]
+        ] = []
+        self._selector_rules_cache: dict[
+            "Element", list[tuple[tuple[int, int, int], int, dict[str, Any]]]
+        ] = {}
+        self._selector_memos: dict[
+            int,
+            tuple[dict[tuple[int, "Element"], bool], dict[tuple[int, "Element"], bool]],
+        ] = {}
+        # the element a <use> is copying: selectors do not match above it
+        self._shadow_root: Optional["Element"] = None
+        self._shadow_differs_cache: dict["Element", bool] = {}
         self.gradient_definitions: dict[str, GradientPaint] = (
             {}
         )  # Store parsed gradients by ID
@@ -2309,6 +2948,11 @@ class SVGObject:
         self._context_paints: list[tuple["Element", dict[str, Optional[str]]]] = []
         self._context_paint_cache: dict["Element", bool] = {}
         self._em_lengths_cache: dict["Element", bool] = {}
+        self._stroke_cache: dict["Element", bool] = {}
+        self._text_cache: dict["Element", bool] = {}
+        self._percent_lengths_cache: dict["Element", bool] = {}
+        # the paint-order of each run of the texts being built, by id of the path
+        self._text_run_orders: dict[int, tuple[bool, ...]] = {}
         # the gradients already parsed when a url() referenced them
         self._looked_up_gradients: set[str] = set()
         self._elements_by_id = {
@@ -2316,9 +2960,12 @@ class SVGObject:
             for element in svg_tree.iter()
             if element.attrib.get("id")
         }
-        self._pattern_parents = {
+        self._pattern_parents: dict[Element, Optional[Element]] = {
             child: parent for parent in svg_tree.iter() for child in parent
         }
+        # what selectors match in the copy of a <pattern>, instead of the attributes
+        # that it takes from the one it refers to
+        self._pattern_attributes: dict[Element, dict[str, str]] = {}
         self._collect_css_styles(svg_tree)
         self.extract_shape_info(svg_tree)
         self.pattern_viewport = (
@@ -2326,13 +2973,12 @@ class SVGObject:
             if self.viewbox
             else (float(self.width or 300), float(self.height or 150))
         )
+        if _viewport is not None:
+            self.pattern_viewport = _viewport
+        # the viewport of the shapes outside a <symbol>
+        self._document_viewport = self.pattern_viewport
         self._check_svg_limits(svg_tree)
-        # A <use> of an element that is itself hidden draws nothing.
-        self._hidden_references = {
-            "#" + element.attrib["id"]
-            for element in svg_tree.iter()
-            if element.attrib.get("id") and self._is_display_none(element)
-        }
+        self._reference_display_none: dict[str, bool] = {}
         self.convert_graphics(svg_tree)
 
     @force_nodocument
@@ -2490,21 +3136,150 @@ class SVGObject:
         projected_cost(root_tag)
 
     def _collect_css_styles(self, root_tag: "Element") -> None:
+        order = 0
         for node in root_tag.iter():
             if node.tag in xmlns_lookup("svg", "style"):
                 css_text = "".join(node.itertext() or [])
-                for class_name, declarations in _extract_css_class_styles(css_text):
-                    existing = self.css_class_styles.setdefault(class_name, {})
-                    for key, value in declarations.items():
-                        # a later rule does not override an !important declaration
-                        if key not in existing or _overrides(existing[key], value):
-                            existing[key] = value
                 for selector, declarations in _extract_css_rules(css_text):
                     if CSS_TYPE_SELECTOR_RE.fullmatch(selector):
-                        existing = self.css_type_styles.setdefault(selector, {})
-                        for key, value in declarations.items():
-                            if key not in existing or _overrides(existing[key], value):
-                                existing[key] = value
+                        self.css_type_styles.setdefault(selector, []).append(
+                            (order, declarations)
+                        )
+                    elif CSS_CLASS_SELECTOR_RE.fullmatch(selector):
+                        class_name = selector[1:].split(":", 1)[0].strip()
+                        self.css_class_styles.setdefault(class_name, []).append(
+                            (order, declarations)
+                        )
+                    else:
+                        parsed = _parse_css_selector(selector)
+                        if parsed is not None:
+                            self.css_selector_rules.append(
+                                (*parsed, declarations, order)
+                            )
+                    order += 1
+
+    def _selector_matches(self, rule_index: int, tag: "Element") -> bool:
+        """
+        Whether a selector rule matches an element, through its ancestors. What is known
+        of each element is kept, so that matching takes linear time in their number.
+        """
+        compounds = self.css_selector_rules[rule_index][0]
+        # whether compounds[:index + 1] match, with the last one on an element, and
+        # whether they match on an ancestor of it
+        matched, ancestor_matched = self._selector_memos.setdefault(
+            rule_index, ({}, {})
+        )
+
+        def matches(index: int, element: "Element") -> bool:
+            key = (index, element)
+            if key not in matched:
+                compound = compounds[index]
+                result = compound.matches(
+                    element, self._pattern_attributes.get(element, element.attrib)
+                )
+                if result and index > 0:
+                    parent = self._selector_parent(element)
+                    if parent is None:
+                        result = False
+                    elif compound.combinator == ">":
+                        result = matches(index - 1, parent)
+                    else:
+                        result = matches(index - 1, parent) or ancestor_matches(
+                            index - 1, parent
+                        )
+                matched[key] = result
+            return matched[key]
+
+        def ancestor_matches(index: int, element: "Element") -> bool:
+            chain: list["Element"] = []
+            node = element
+            while (index, node) not in ancestor_matched:
+                parent = self._selector_parent(node)
+                chain.append(node)
+                if parent is None:
+                    result = False
+                    break
+                if matches(index, parent):
+                    result = True
+                    break
+                node = parent
+            else:
+                result = ancestor_matched[(index, node)]
+            for node in chain:
+                ancestor_matched[(index, node)] = result
+            return result
+
+        return matches(len(compounds) - 1, tag)
+
+    def _selector_parent(self, element: "Element") -> Optional["Element"]:
+        """The parent that selectors see: none above the element a <use> copies."""
+        if element is self._shadow_root:
+            return None
+        return self._pattern_parents.get(element)
+
+    @contextmanager
+    def _in_shadow_tree(self, root: "Element") -> Generator[None, None, None]:
+        """Match the selectors as in the copy of an element that a <use> draws."""
+        saved = (self._shadow_root, self._selector_rules_cache, self._selector_memos)
+        self._shadow_root = root
+        self._selector_rules_cache, self._selector_memos = {}, {}
+        try:
+            yield
+        finally:
+            (
+                self._shadow_root,
+                self._selector_rules_cache,
+                self._selector_memos,
+            ) = saved
+
+    def _shadow_tree_differs(self, element: "Element") -> bool:
+        """
+        Whether the selector rules of an element or a descendant are not the same in
+        the copy that a <use> draws, as one of them matches through an ancestor.
+        """
+        if not self.css_selector_rules:
+            return False
+        if element not in self._shadow_differs_cache:
+            in_document = [self._selector_rules_for(node) for node in element.iter()]
+            with self._in_shadow_tree(element):
+                in_copy = [self._selector_rules_for(node) for node in element.iter()]
+            self._shadow_differs_cache[element] = in_document != in_copy
+        return self._shadow_differs_cache[element]
+
+    def _selector_rules_for(
+        self, tag: "Element"
+    ) -> list[tuple[tuple[int, int, int], int, dict[str, Any]]]:
+        """The (specificity, order, declarations) of the selector rules of an element."""
+        if tag not in self._selector_rules_cache:
+            self._selector_rules_cache[tag] = [
+                (specificity, order, declarations)
+                for index, (_, specificity, declarations, order) in enumerate(
+                    self.css_selector_rules
+                )
+                if self._selector_matches(index, tag)
+            ]
+        return self._selector_rules_cache[tag]
+
+    def _is_hidden(self, tag: "Element", inherited_style: dict[str, Any]) -> bool:
+        """
+        Whether a shape or an image is not drawn, by its visibility. A <text> and a
+        <use> are not drawn as a whole: their text runs and the content they reference
+        have each their own visibility.
+        """
+        if tag.tag not in (xmlns_lookup("svg", "path", "image") | shape_tags):
+            return False
+        visibility = self._style_map_for(tag).get(
+            "visibility", inherited_style.get("visibility")
+        )
+        return _is_hidden_visibility(visibility)
+
+    def _hide_reference_if_hidden(self, tag: "Element") -> None:
+        """
+        A <use> of an element with a visibility of its own that hides it draws nothing,
+        whatever the visibility of the <use>.
+        """
+        if tag.attrib.get("id") and self._is_hidden(tag, {}):
+            self.update_xref(tag.attrib["id"], GraphicsContext())
 
     def _is_display_none(self, tag: "Element") -> bool:
         display = _get_attr_or_style(tag, "display", self._style_map_for(tag))
@@ -2523,28 +3298,44 @@ class SVGObject:
         def apply_rules(rules: dict[str, Any]) -> None:
             for key, declared in rules.items():
                 value, is_important = _split_important(declared)
-                if key in important and not is_important:
+                if (key in important and not is_important) or (
+                    (key == "paint-order" and not _is_valid_paint_order(value))
+                    or _is_invalid_declaration(key, value)
+                ):
                     continue
                 style_map[key] = value
                 if is_important:
                     important.add(key)
 
-        # as in CSS, a class rule wins over an element rule, which wins over "*"
-        for selector in ("*", without_ns(tag.tag)):
-            type_styles = self.css_type_styles.get(selector)
-            if type_styles:
-                apply_rules(type_styles)
+        # as in CSS, the rules apply by specificity, then in order: a class rule wins
+        # over an element rule, which wins over "*"
+        rules: list[tuple[tuple[int, int, int], int, dict[str, Any]]] = []
+        for selector, specificity in (
+            ("*", (0, 0, 0)),
+            (without_ns(tag.tag), (0, 0, 1)),
+        ):
+            for order, declarations in self.css_type_styles.get(selector, ()):
+                rules.append((specificity, order, declarations))
         if self.css_class_styles:
             class_attr = tag.attrib.get("class")
             if class_attr:
-                for class_name in class_attr.split():
-                    class_styles = self.css_class_styles.get(class_name)
-                    if class_styles:
-                        apply_rules(class_styles)
+                for class_name in dict.fromkeys(class_attr.split()):
+                    for order, declarations in self.css_class_styles.get(
+                        class_name, ()
+                    ):
+                        rules.append(((0, 1, 0), order, declarations))
+        if self.css_selector_rules:
+            rules.extend(self._selector_rules_for(tag))
+        rules.sort(key=lambda rule: rule[:2])
+        for _, _, declarations in rules:
+            apply_rules(declarations)
         inline = _parse_css_declarations(tag.attrib.get("style", ""))
         for key, declared in inline.items():
             value, is_important = _split_important(declared)
-            if key in important and not is_important:
+            if (key in important and not is_important) or (
+                (key == "paint-order" and not _is_valid_paint_order(value))
+                or _is_invalid_declaration(key, value)
+            ):
                 continue
             norm_value = _normalize_css_value(value)
             if norm_value is not None:
@@ -2552,13 +3343,16 @@ class SVGObject:
             elif key in style_map:
                 style_map.pop(key, None)
         inheritable_attrs = (
+            "dominant-baseline",
             "color",
             "font-family",
             "font-size",
             "font-style",
             "font-weight",
             "letter-spacing",
+            "paint-order",
             "text-anchor",
+            "visibility",
             "white-space",
         )
         for attr in inheritable_attrs:
@@ -2566,8 +3360,16 @@ class SVGObject:
                 norm_value = _normalize_css_value(tag.attrib.get(attr))
                 if norm_value is not None:
                     style_map.setdefault(attr, norm_value)
+        if str(style_map.get("visibility", "")).strip().lower() == "inherit":
+            style_map.pop("visibility")
         if substitute_vars:
             self._substitute_css_vars(tag, style_map)
+        viewport = getattr(self, "pattern_viewport", None)
+        if viewport is not None:
+            for name in ("stroke-width", "stroke-dasharray"):
+                length_list = style_map.get(name, tag.attrib.get(name))
+                if isinstance(length_list, str) and "%" in length_list:
+                    style_map[name] = _resolve_percentages(length_list, viewport)
         if resolve_context and self._context_paints:
             context = self._context_paints[-1][1]
             for attr, keywords in _CONTEXT_PAINT_KEYWORDS.items():
@@ -2575,6 +3377,11 @@ class SVGObject:
                 source = keywords.get(str(paint).strip().lower())
                 if source is not None and context[source] is not None:
                     style_map[attr] = context[source]
+        declared_order = style_map.get("paint-order")
+        if isinstance(declared_order, str) and not _is_valid_paint_order(
+            declared_order
+        ):
+            del style_map["paint-order"]  # an invalid attribute
         return style_map
 
     def _custom_properties(self, tag: "Element") -> dict[str, Optional[str]]:
@@ -2668,13 +3475,16 @@ class SVGObject:
     def _parse_gradient_stops(
         gradient_element: "Element",
         style_map_for: Optional[Callable[["Element"], dict[str, Any]]] = None,
+        color_for: Optional[Callable[["Element"], Optional[str]]] = None,
     ) -> list[tuple[float, DeviceRGB | DeviceGray]]:
         """
         Parse <stop> children of a gradient element. With style_map_for, the styles
         of a stop come from the stylesheets and its style, with each var() replaced.
+        With color_for, a stop-color of currentColor is the color of the stop.
         """
         stops: list[tuple[float, DeviceRGB | DeviceGray]] = []
         opacity_converter = clamp_float(0.0, 1.0)
+        previous_offset = 0.0
 
         for stop_element in gradient_element:
             tag_name = without_ns(stop_element.tag)
@@ -2682,13 +3492,20 @@ class SVGObject:
                 continue
 
             # The initial value of offset is 0
-            offset_str = stop_element.attrib.get("offset", "0").strip()
-            if offset_str.endswith("%"):
-                offset = float(offset_str[:-1]) / 100.0
-            else:
-                offset = float(offset_str)
+            # An offset that is not a number or a percentage is invalid, so it keeps
+            # the initial value
+            offset_match = _STOP_OFFSET_RE.fullmatch(
+                stop_element.attrib.get("offset", "0").strip()
+            )
+            offset = 0.0
+            if offset_match:
+                offset = float(offset_match.group(1))
+                if offset_match.group(2):
+                    offset /= 100.0
 
-            offset = max(0.0, min(1.0, offset))
+            # an offset below that of the previous stop is that of the previous stop
+            offset = max(previous_offset, min(1.0, offset))
+            previous_offset = offset
 
             stop_color = None
             stop_opacity = 1.0
@@ -2716,6 +3533,8 @@ class SVGObject:
 
             if stop_color is None:
                 stop_color = stop_element.attrib.get("stop-color", "black")
+            if _is_current_color(stop_color):
+                stop_color = (color_for(stop_element) if color_for else None) or "black"
 
             try:
                 color_obj = svgcolor(_light_color(stop_color))
@@ -2735,7 +3554,27 @@ class SVGObject:
                 LOGGER.warning("Could not parse stop color '%s': %s", stop_color, e)
                 continue
 
-        return stops
+        # stops with the same offset make a hard edge, instead of the last one winning
+        return cast(
+            list[tuple[float, DeviceRGB | DeviceGray]],
+            list(merge_near_duplicates(stops)),
+        )
+
+    @force_nodocument
+    def _inherited_color(self, element: "Element") -> Optional[str]:
+        """The color property of an element, or of its nearest ancestor that sets one."""
+        node: Optional["Element"] = element
+        while node is not None:
+            # the declaration that wins, as an inline one wins over an attribute; the
+            # parent is asked only when that declaration is inherit or currentColor
+            color = _get_attr_or_style(node, "color", self._style_map_for(node))
+            if color is not None and color.strip().lower() not in (
+                "currentcolor",
+                "inherit",
+            ):
+                return color
+            node = self._pattern_parents.get(node)
+        return None
 
     @force_nodocument
     @staticmethod
@@ -2850,7 +3689,9 @@ class SVGObject:
                 LOGGER.warning("Could not parse gradientTransform: %s", e)
 
         stops = (
-            self._parse_gradient_stops(stops_element, self._style_map_for)
+            self._parse_gradient_stops(
+                stops_element, self._style_map_for, self._inherited_color
+            )
             if stops_element is not None
             else []
         )
@@ -2858,6 +3699,9 @@ class SVGObject:
         if not stops:
             LOGGER.warning("Linear gradient '%s' has no valid stops, skipping", grad_id)
             return
+        if (x1_val, y1_val) == (x2_val, y2_val):
+            # the area is painted with the color of the last stop
+            stops = stops[-1:]
 
         gradient = shape_linear_gradient(
             x1=x1_val,
@@ -2905,7 +3749,7 @@ class SVGObject:
         fy_val = self._convert_gradient_coordinate(fy, str(cy_val))
         fr_val = self._convert_gradient_coordinate(fr, "0")
 
-        if r_val <= 0:
+        if r_val < 0:
             LOGGER.warning(
                 "Radial gradient '%s' has invalid radius %s, skipping", grad_id, r_val
             )
@@ -2933,13 +3777,21 @@ class SVGObject:
                 LOGGER.warning("Could not parse gradientTransform: %s", e)
 
         stops = (
-            self._parse_gradient_stops(stops_element, self._style_map_for)
+            self._parse_gradient_stops(
+                stops_element, self._style_map_for, self._inherited_color
+            )
             if stops_element is not None
             else []
         )
         if not stops:
             LOGGER.warning("Radial gradient '%s' has no valid stops, skipping", grad_id)
             return
+        if r_val == 0:
+            # the area is painted with the color of the last stop
+            stops = stops[-1:]
+            r_val = 1.0
+            # the focal circle goes too, or the replacement may not cover the shape
+            fx_val, fy_val, fr_val = cx_val, cy_val, 0.0
 
         gradient = shape_radial_gradient(
             cx=cx_val,
@@ -2974,6 +3826,7 @@ class SVGObject:
         if element is None:
             return None
         resolved = deepcopy(element)
+        self._pattern_attributes[resolved] = element.attrib
         href = element.attrib.get(
             "href", element.attrib.get("{http://www.w3.org/1999/xlink}href")
         )
@@ -3006,6 +3859,13 @@ class SVGObject:
                 for child in list(resolved):
                     resolved.remove(child)
                 resolved.extend(deepcopy(list(template)))
+        # The copy has the ancestors of the pattern, and its own children have it as
+        # their parent, so that selectors such as "pattern rect" or "g > rect" match
+        # inside a tile
+        self._pattern_parents[resolved] = self._pattern_parents.get(element)
+        self._pattern_parents.update(
+            {child: parent for parent in resolved.iter() for child in parent}
+        )
         return resolved
 
     def _get_pattern_paint(self, pattern_id: str) -> Optional[SVGPatternPaint]:
@@ -3051,19 +3911,28 @@ class SVGObject:
                         inherited[attr] = value
                 _resolve_relative_font_size(inherited, parent_style)
                 _resolve_relative_letter_spacing(inherited, parent_style)
+                _resolve_inherited_baseline(inherited, parent_style)
                 _resolve_relative_stroke_width(inherited)
                 _resolve_inherited_color(inherited, parent_style)
+                _resolve_inherited_paint_order(inherited, parent_style)
+            if "stroke-width" in inherited:
+                inherited[_INHERITED_STROKE_WIDTH] = inherited["stroke-width"]
             empty = copy(element)
             empty.attrib = {}
             apply_styles(group, empty, inherited)
-            self._apply_gradient_paint(group, empty, inherited)
+            self._apply_gradient_paint(
+                group,
+                empty,
+                inherited,
+                current_color=_current_color(inherited, None),
+            )
             self.build_group(
                 element,
                 group,
                 {
                     key: value
                     for key, value in inherited.items()
-                    if key in (*font_keys, "color")
+                    if key in (*font_keys, "color", _INHERITED_STROKE_WIDTH)
                     or (
                         key in ("fill", "stroke")
                         and self._extract_gradient_id(value) in self._pattern_elements
@@ -3103,6 +3972,7 @@ class SVGObject:
         stylable: PaintedPath | GraphicsContext,
         svg_element: "Element",
         style_map: Optional[dict[str, Any]] = None,
+        current_color: Optional[str] = None,
     ) -> None:
         """Apply gradient paint to fill or stroke if a url(#gradientId) reference is found."""
         fill_value = _get_attr_or_style(svg_element, "fill", style_map)
@@ -3134,6 +4004,16 @@ class SVGObject:
                 else:
                     paint = self._get_pattern_paint(pattern_id)
                     setattr(stylable.style, attr + "_color", paint)
+            elif value and (
+                pattern_id is None or pattern_id not in self._gradient_elements
+            ):
+                # the paint server does not exist: the fallback paint, as in
+                # fill="url(#missing) blue", is used instead
+                fallback = _url_paint_fallback(value)
+                if fallback and _is_current_color(fallback) and current_color:
+                    fallback = current_color
+                if fallback:
+                    setattr(stylable.style, attr + "_color", svg_paint(fallback))
 
     def _apply_inherited_pattern(
         self, path: PaintedPath, element: "Element", inherited: dict[str, Any]
@@ -3141,7 +4021,7 @@ class SVGObject:
         """Bind inherited pattern URLs at the actual painted shape, not its group."""
         local_style = self._style_map_for(element)
         for attr in ("fill", "stroke"):
-            local_value = _get_attr_or_style(element, attr, local_style)
+            local_value = _own_paint(element, attr, local_style)
             if local_value not in (None, "inherit"):
                 continue
             value = inherited.get(attr)
@@ -3213,6 +4093,8 @@ class SVGObject:
             self.build_group(root_tag, base_group)
 
         self.base_group = base_group
+        # the transform of the <svg> itself, which the viewport transforms keep
+        self._root_transform: Optional[Transform] = base_group.transform
 
     def transform_to_page_viewport(
         self, pdf: "FPDF", align_viewbox: bool = True
@@ -3245,6 +4127,7 @@ class SVGObject:
         height: float | Percent,
         align_viewbox: bool = True,
         ignore_svg_top_attrs: bool = False,
+        points_per_unit: float = 1,
     ) -> tuple[float, float, GraphicsContext]:
         """
         Size the converted SVG paths to an arbitrarily sized viewport.
@@ -3263,6 +4146,9 @@ class SVGObject:
             ignore_svg_top_attrs (bool): ignore <svg> top attributes like "width", "height"
                 or "preserveAspectRatio" when figuring the image dimensions.
                 Require width & height to be provided as parameters.
+            points_per_unit (Number): the PDF points in a unit of the result, when the
+                viewport is given in document units with a `scale` of 1. The lengths
+                in the transform of the <svg> are converted with it.
 
         Returns:
             A tuple of (width, height, `fpdf.drawing.GraphicsContext`), where width and
@@ -3288,6 +4174,9 @@ class SVGObject:
             # a percentage of the viewport, in the units of the SVG: the viewport is in
             # the units of the document, which are `scale` points
             vp_width = self.width * width * scale / 100
+        elif self.width is None and not self.viewbox:
+            # the viewport of the page, in the units of the SVG, as for a percentage
+            vp_width = width * scale
         else:
             vp_width = self.width if self.width is not None else width
 
@@ -3302,6 +4191,8 @@ class SVGObject:
                     'SVG "height" is a percentage, hence a viewport height is required'
                 )
             vp_height = self.height * height * scale / 100
+        elif self.height is None and not self.viewbox:
+            vp_height = height * scale
         else:
             vp_height = self.height if self.height is not None else height
 
@@ -3311,6 +4202,19 @@ class SVGObject:
             return 0, 0, context
 
         transform = Transform.identity()
+
+        if not self.viewbox and self.pattern_viewport != (vp_width, vp_height):
+            # The percentages of the shapes are of this viewport, not of the one
+            # their geometry was built with, from a width or height that was a
+            # percentage too: build them again
+            SVGObject.__init__(
+                self,
+                self._svg_text,
+                self.image_cache,
+                self.resource_access_policy,
+                self.svg_limits,
+                _viewport=(float(vp_width), float(vp_height)),
+            )
 
         if self.viewbox:
             vx, vy, vw, vh = self.viewbox
@@ -3335,6 +4239,18 @@ class SVGObject:
                     x=vp_width / 2 - (vw / 2) * w_ratio,
                     y=vp_height / 2 - (vh / 2) * h_ratio,
                 )
+
+        # the transform of the <svg> applies outside of its viewBox
+        if self._root_transform is not None:
+            root = self._root_transform
+            transform = transform @ Transform(
+                root.a,
+                root.b,
+                root.c,
+                root.d,
+                root.e / points_per_unit,
+                root.f / points_per_unit,
+            )
 
         if scale != 1:
             # the transforms above are in user units, the unit of the document is last
@@ -3413,11 +4329,18 @@ class SVGObject:
                 )
                 self.build_group(child, None, self._ancestors_font_style(child))
             elif child.tag in xmlns_lookup("svg", "path"):
-                self.build_path(child)
+                self._apply_paint_order(self.build_path(child), child, None)
+                self._hide_reference_if_hidden(child)
             elif child.tag in xmlns_lookup("svg", "image"):
                 self.build_image(child)
+                self._hide_reference_if_hidden(child)
             elif child.tag in shape_tags:
-                self.build_shape(child, self._ancestors_font_style(child))
+                self._apply_paint_order(
+                    self.build_shape(child, self._ancestors_font_style(child)),
+                    child,
+                    None,
+                )
+                self._hide_reference_if_hidden(child)
             elif child.tag in xmlns_lookup("svg", "use"):
                 self.build_xref(child)
             elif child.tag in xmlns_lookup("svg", "linearGradient"):
@@ -3444,10 +4367,19 @@ class SVGObject:
         self, symbol: "Element", inherited_style: Optional[dict[str, Any]] = None
     ) -> GraphicsContext:
         """Parse <symbol> as reusable content, not rendered directly."""
-        group = self.build_group(symbol, None, inherited_style)
         viewbox = symbol.attrib.get("viewBox")
-        if viewbox:
-            vx, vy, vw, vh = parse_viewbox(viewbox)
+        parsed_viewbox = parse_viewbox(viewbox) if viewbox else None
+        outer_viewport = self.pattern_viewport
+        if parsed_viewbox and parsed_viewbox[2] > 0 and parsed_viewbox[3] > 0:
+            # the percentages of its shapes are of its viewBox, not of the one of the
+            # <svg>
+            self.pattern_viewport = (parsed_viewbox[2], parsed_viewbox[3])
+        try:
+            group = self.build_group(symbol, None, inherited_style)
+        finally:
+            self.pattern_viewport = outer_viewport
+        if parsed_viewbox:
+            vx, vy, vw, vh = parsed_viewbox
             if vw == 0 or vh == 0:
                 group = GraphicsContext()
             else:
@@ -3487,10 +4419,18 @@ class SVGObject:
         apply_styles(
             pdf_group,
             xref,
-            _with_inherited_current_color(style_map, xref, inherited_style),
+            _with_inherited_stroke_width(
+                _with_inherited_current_color(style_map, xref, inherited_style),
+                xref,
+                inherited_style,
+            ),
             current_color=_current_color(style_map, inherited_style),
             font_size=self._shape_font_size(style_map, inherited_style),
         )
+        # the stroke-width that what the <use> draws inherits from it
+        width_style = dict(inherited_style or {})
+        _carry_stroke_width(xref, style_map, pdf_group, width_style, inherited_style)
+        use_width = width_style.get(_INHERITED_STROKE_WIDTH)
 
         for candidate in xmlns_lookup("xlink", "href", "id"):
             try:
@@ -3513,37 +4453,92 @@ class SVGObject:
             LOGGER.warning("Ignoring <use> of nonexistent ref id %s", ref)
             self.update_xref(xref.attrib.get("id"), pdf_group)
             return pdf_group
-        if ref in self._hidden_references:
+        element = self._elements_by_id.get(ref)
+        if element is not None and ref not in self._reference_display_none:
+            # Removing the original ancestors can either hide or reveal the copy.
+            with self._in_shadow_tree(element):
+                self._reference_display_none[ref] = self._is_display_none(element)
+        if self._reference_display_none.get(ref):
             # a <use> of this <use> draws nothing either
             self.update_xref(xref.attrib.get("id"), pdf_group)
             return pdf_group
         self._record_resolved_elements(1 + referenced_cost)
-        element = self._elements_by_id.get(ref)
+        use_style = {**(inherited_style or {}), **style_map}
+        _resolve_inherited_baseline(use_style, inherited_style)
+        use_baseline = use_style.get("dominant-baseline")
+        use_paint_order = _get_attr_or_style(xref, "paint-order", style_map)
+        if use_paint_order is not None and not _is_valid_paint_order(use_paint_order):
+            use_paint_order = None
+        if use_paint_order is None or use_paint_order.lower() in ("inherit", "unset"):
+            use_paint_order = (inherited_style or {}).get("paint-order")
+        if use_paint_order is None and element is not None:
+            if self._ancestor_sets_paint_order(element):
+                use_paint_order = "normal"
         uses_context_paint = element is not None and self._uses_context_paint(element)
-        if element is not None and (
-            uses_context_paint or self._has_em_lengths(element)
-        ):
-            # the em and ex of the referenced shapes are relative to the font size
-            # that the <use> gives them, as its copy inherits from it
-            use_style = {**(inherited_style or {}), **style_map}
+        # the referenced content inherits the visibility of the <use>, and draws
+        # whatever it declares itself
+        use_hidden = _is_hidden_visibility(
+            style_map.get("visibility", (inherited_style or {}).get("visibility"))
+        )
+        # what takes its width or visibility from the <use> is built again
+        takes_use_width = (
+            element is not None and use_width is not None and self._sets_stroke(element)
+        )
+        needs_rebuild = element is not None and (
+            use_hidden
+            or takes_use_width
+            or use_paint_order is not None
+            or self._shadow_tree_differs(element)
+            or self._needs_other_viewport(element)
+        )
+        rebuild_for_style = element is not None and (
+            uses_context_paint
+            or needs_rebuild
+            or self._has_em_lengths(element)
+            or self._is_hidden_by_ancestors(element)
+        )
+        takes_baseline = (
+            element is not None and use_baseline is not None and self._has_text(element)
+        )
+        if element is not None and (rebuild_for_style or takes_baseline):
+            # Referenced shapes inherit font size, stroke width and paint order
+            # from the <use>. Text also inherits its dominant baseline.
             _resolve_relative_font_size(use_style, inherited_style)
-            font_style = {}
-            if "font-size" in use_style:
-                font_style["font-size"] = use_style["font-size"]
-            if uses_context_paint and "color" in use_style:
-                # for a currentColor of a <use> drawn by this one
-                font_style["color"] = use_style["color"]
+            if rebuild_for_style:
+                font_style = {}
+                if "font-size" in use_style:
+                    font_style["font-size"] = use_style["font-size"]
+                elif not (uses_context_paint or self._has_em_lengths(element)):
+                    font_style = self._ancestors_font_style(element)
+            else:
+                # A baseline-only rebuild must keep the original text layout.
+                font_style = self._defined_text_style(element)
+            if use_baseline is not None:
+                font_style["dominant-baseline"] = use_baseline
+            if use_paint_order is not None:
+                font_style["paint-order"] = use_paint_order
+            if use_width is not None:
+                font_style[_INHERITED_STROKE_WIDTH] = use_width
+            if use_hidden:
+                font_style["visibility"] = "hidden"
+            # and a currentColor of the copy is the color that the <use> gives it
+            color = _current_color(style_map, inherited_style)
+            if color is not None:
+                font_style["color"] = color
             context = (
                 self._context_paints_of_use(xref, style_map, inherited_style)
                 if uses_context_paint
                 else None
             )
-            referenced = self._rebuild_for_use(ref, element, font_style, context)
+            with self._in_shadow_tree(element):
+                referenced = self._rebuild_for_use(ref, element, font_style, context)
+                if self._is_hidden(element, font_style):
+                    referenced = GraphicsContext()
         else:
             referenced = deepcopy(referenced)
         pattern_paints: dict[str, Optional[SVGPatternPaint | GradientPaint]] = {}
         for attr in ("fill", "stroke"):
-            own_value = _get_attr_or_style(xref, attr, style_map)
+            own_value = _own_paint(xref, attr, style_map)
             value = own_value
             if value in (None, "inherit"):
                 value = (inherited_style or {}).get(attr)
@@ -3560,12 +4555,19 @@ class SVGObject:
                     ]
         if pattern_paints and isinstance(referenced, (GraphicsContext, PaintedPath)):
             self._bind_reference_patterns(referenced, pattern_paints)
+
         placement_transform = None
         if "x" in xref.attrib or "y" in xref.attrib:
             # Quoting the SVG spec - 5.6.2. Layout of re-used graphics:
             # > The x and y properties define an additional transformation translate(x,y)
-            x = resolve_length(xref.attrib.get("x", "0"))
-            y = resolve_length(xref.attrib.get("y", "0"))
+            # percentages are of the viewport, and em and ex of the font size of
+            # the <use>, as for shapes
+            length = _em_length(
+                self._shape_font_size(style_map, inherited_style),
+                self.pattern_viewport,
+            )
+            x = length(xref.attrib.get("x", "0"), 0)
+            y = length(xref.attrib.get("y", "0"), 1)
             placement_transform = Transform.translation(x=x, y=y)
         # Note that we currently do not support "width" & "height" with % in <use>
         symbol_info = self.symbol_info.get(ref)
@@ -3624,16 +4626,134 @@ class SVGObject:
                 placement_transform = symbol_transform
             else:
                 placement_transform = symbol_transform @ placement_transform
-        pdf_group.add_item(referenced, False)
-        if placement_transform:
-            if pdf_group.transform:
-                pdf_group.transform = placement_transform @ pdf_group.transform
-            else:
-                pdf_group.transform = placement_transform
+        self.apply_clipping_path(pdf_group, xref, style_map)
+        if placement_transform and pdf_group.clipping_path is not None:
+            # The clip is in the user space of the <use>, not in the translated and
+            # scaled one of what it draws
+            placed = GraphicsContext()
+            placed.transform = placement_transform
+            placed.add_item(referenced, False)
+            pdf_group.add_item(placed, False)
+        else:
+            pdf_group.add_item(referenced, False)
+            if placement_transform:
+                if pdf_group.transform:
+                    pdf_group.transform = placement_transform @ pdf_group.transform
+                else:
+                    pdf_group.transform = placement_transform
 
         # a <use> can itself be referenced, as Inkscape does for a clone of a clone
         self.update_xref(xref.attrib.get("id"), pdf_group)
         return pdf_group
+
+    def _needs_other_viewport(self, element: "Element") -> bool:
+        """
+        Whether an element has percentages and is drawn in another viewport than the
+        one it was built with, that of the document, as inside a <symbol>.
+        """
+        return (
+            self.pattern_viewport != self._document_viewport
+            and self._has_percent_lengths(element)
+        )
+
+    def _has_percent_lengths(self, element: "Element") -> bool:
+        """
+        Whether an element, or what it draws, also through a <use>, has a shape with a
+        length in percent.
+        """
+        if element not in self._percent_lengths_cache:
+            found = False
+            pending = [element]
+            seen: set["Element"] = set()
+            while pending and not found:
+                node = pending.pop()
+                if node in seen:
+                    continue
+                seen.add(node)
+                for descendant in node.iter():
+                    if descendant.tag in shape_tags and any(
+                        value.strip().endswith("%")
+                        for value in descendant.attrib.values()
+                    ):
+                        found = True
+                        break
+                    # A referenced group may depend on the viewport only through
+                    # a clip path defined outside its subtree.
+                    clip_value = _get_attr_or_style(
+                        descendant, "clip-path", self._style_map_for(descendant)
+                    )
+                    clip_id = self._extract_gradient_id(clip_value)
+                    if clip_id:
+                        clip = self._elements_by_id.get(clip_id)
+                        if clip is not None and clip.tag in xmlns_lookup(
+                            "svg", "clipPath"
+                        ):
+                            pending.append(clip)
+                    if descendant.tag in xmlns_lookup("svg", "use"):
+                        ref = next(
+                            (
+                                descendant.attrib[key]
+                                for key in xmlns_lookup("xlink", "href")
+                                if key in descendant.attrib
+                            ),
+                            None,
+                        )
+                        target = self._elements_by_id.get(ref) if ref else None
+                        if target is not None:
+                            pending.append(target)
+            self._percent_lengths_cache[element] = found
+        return self._percent_lengths_cache[element]
+
+    def _sets_stroke(self, element: "Element") -> bool:
+        """
+        Whether an element, or what it draws, also through a <use>, sets a stroke of
+        its own without a stroke-width that hides the one of the <use>.
+        """
+        if element not in self._stroke_cache:
+            found = False
+            pending = [element]
+            seen: set["Element"] = set()
+            while pending and not found:
+                node = pending.pop()
+                if node in seen:
+                    continue
+                seen.add(node)
+                style_map = self._style_map_for(node)
+                width = _get_attr_or_style(node, "stroke-width", style_map)
+                if width is not None and width.strip().lower() != "inherit":
+                    # nothing below can inherit the width of the <use>
+                    continue
+                stroke = _get_attr_or_style(node, "stroke", style_map)
+                if stroke is not None and stroke.strip().lower() not in (
+                    "none",
+                    "inherit",
+                ):
+                    found = True
+                    break
+                pending.extend(node)
+                if node.tag in xmlns_lookup("svg", "use"):
+                    ref = next(
+                        (
+                            node.attrib[key]
+                            for key in xmlns_lookup("xlink", "href")
+                            if key in node.attrib
+                        ),
+                        None,
+                    )
+                    target = self._elements_by_id.get(ref) if ref else None
+                    if target is not None:
+                        pending.append(target)
+            self._stroke_cache[element] = found
+        return self._stroke_cache[element]
+
+    def _ancestor_sets_paint_order(self, element: "Element") -> bool:
+        """Whether an ancestor of an element gives it a paint-order."""
+        ancestor = self._pattern_parents.get(element)
+        while ancestor is not None:
+            if "paint-order" in self._style_map_for(ancestor):
+                return True
+            ancestor = self._pattern_parents.get(ancestor)
+        return False
 
     def _uses_context_paint(self, element: "Element") -> bool:
         """
@@ -3687,7 +4807,7 @@ class SVGObject:
         )
         context: dict[str, Optional[str]] = {}
         for attr in ("fill", "stroke", "fill-opacity", "stroke-opacity"):
-            value = _get_attr_or_style(xref, attr, style_map)
+            value = _own_paint(xref, attr, style_map)
             # else inherited, also as a presentation attribute of an ancestor
             node: Optional["Element"] = xref
             while _is_inherit(value) and node is not None:
@@ -3696,7 +4816,7 @@ class SVGObject:
                     break
                 node = self._pattern_parents.get(node)
                 if node is not None:
-                    value = _get_attr_or_style(node, attr, self._style_map_for(node))
+                    value = _own_paint(node, attr, self._style_map_for(node))
             if _is_inherit(value):
                 value = (inherited_style or {}).get(attr)
             if value is None or _is_inherit(value):
@@ -3713,7 +4833,29 @@ class SVGObject:
         Whether an element, or what it draws, also through a <use>, has a shape with a
         length in em or ex.
         """
-        if element not in self._em_lengths_cache:
+        return self._draws(
+            element,
+            self._em_lengths_cache,
+            lambda node: node.tag in shape_tags
+            and any(_is_em_length(value) for value in node.attrib.values()),
+        )
+
+    def _has_text(self, element: "Element") -> bool:
+        """Whether an element, or what it draws, also through a <use>, has a text."""
+        return self._draws(
+            element,
+            self._text_cache,
+            lambda node: node.tag in xmlns_lookup("svg", "text"),
+        )
+
+    def _draws(
+        self,
+        element: "Element",
+        cache: dict["Element", bool],
+        found_in: Callable[["Element"], bool],
+    ) -> bool:
+        """Whether found_in() holds for an element or a descendant, or what a <use> draws."""
+        if element not in cache:
             found = False
             pending = [element]
             seen: set["Element"] = set()
@@ -3723,9 +4865,7 @@ class SVGObject:
                     continue
                 seen.add(node)
                 for descendant in node.iter():
-                    if descendant.tag in shape_tags and any(
-                        _is_em_length(value) for value in descendant.attrib.values()
-                    ):
+                    if found_in(descendant):
                         found = True
                         break
                     # of a shape, or of a group that passes it to its shapes
@@ -3747,8 +4887,45 @@ class SVGObject:
                         target = self._elements_by_id.get(ref) if ref else None
                         if target is not None:
                             pending.append(target)
-            self._em_lengths_cache[element] = found
-        return self._em_lengths_cache[element]
+            cache[element] = found
+        return cache[element]
+
+    def _defined_text_style(self, element: "Element") -> dict[str, Any]:
+        """Recover the inherited text properties used when building the reference."""
+        ancestors: list["Element"] = []
+        style: dict[str, Any] = {}
+        parent = self._pattern_parents.get(element)
+        while parent is not None:
+            if parent.tag in xmlns_lookup("svg", "defs"):
+                # handle_defs() passes only the font size to groups and symbols.
+                # Direct text and use children start without inherited styles.
+                if element.tag not in (
+                    *xmlns_lookup("svg", "text"),
+                    *xmlns_lookup("svg", "use"),
+                ):
+                    style = self._ancestors_font_style(element)
+                break
+            ancestors.append(parent)
+            element = parent
+            parent = self._pattern_parents.get(element)
+        for ancestor in reversed(ancestors):
+            local = self._style_map_for(ancestor)
+            merged = style.copy()
+            for key in (
+                "font-family",
+                "font-size",
+                "font-style",
+                "font-weight",
+                "letter-spacing",
+                "text-anchor",
+                "white-space",
+            ):
+                if key in local:
+                    merged[key] = local[key]
+            _resolve_relative_font_size(merged, style)
+            _resolve_relative_letter_spacing(merged, style)
+            style = merged
+        return style
 
     def _rebuild_for_use(
         self,
@@ -3826,11 +5003,15 @@ class SVGObject:
             if key != "transform"
         }
         merged_style.update(local_style)
+        # the clip-path is not inherited either: the group applies it to its children
+        merged_style.pop("clip-path", None)
         _keep_own_stroke_width(group, local_style, merged_style)
         _resolve_relative_font_size(merged_style, inherited_style)
         _resolve_relative_letter_spacing(merged_style, inherited_style)
+        _resolve_inherited_baseline(merged_style, inherited_style)
         _resolve_relative_stroke_width(merged_style)
         _resolve_inherited_color(merged_style, inherited_style)
+        _resolve_inherited_paint_order(merged_style, inherited_style)
         if pdf_group is None:
             pdf_group = GraphicsContext()
         self._record_resolved_elements(1)
@@ -3838,9 +5019,14 @@ class SVGObject:
         apply_styles(
             pdf_group,
             group,
-            merged_style,
+            _with_stroke_width_of_container(
+                merged_style, local_style, group, inherited_style
+            ),
             current_color=_current_color(merged_style, None),
             font_size=_font_size_pt(merged_style.get("font-size")),
+        )
+        _carry_stroke_width(
+            group, local_style, pdf_group, merged_style, inherited_style
         )
 
         # handle defs before anything else
@@ -3848,11 +5034,17 @@ class SVGObject:
             child for child in group if child.tag in xmlns_lookup("svg", "defs")
         ]:
             self.handle_defs(child)
-        self._apply_gradient_paint(pdf_group, group, merged_style)
+        self._apply_gradient_paint(
+            pdf_group,
+            group,
+            merged_style,
+            current_color=_current_color(merged_style, None),
+        )
 
         for child in group:
             self._build_group_child(pdf_group, child, merged_style)
 
+        self.apply_clipping_path(pdf_group, group, local_style)
         self.update_xref(group.attrib.get("id"), pdf_group)
 
         return pdf_group
@@ -3865,10 +5057,16 @@ class SVGObject:
         inherited_style: dict[str, Any],
     ) -> None:
         """Convert one graphics child while preserving its parent's style."""
+        hidden_by_itself = False
         if self._is_display_none(child):
             # The element and its children are not drawn, as for a hidden Inkscape
             # layer. It is still built, so that ids inside it can be referenced.
             pdf_group = GraphicsContext()
+        elif self._is_hidden(child, inherited_style):
+            # A shape or image with visibility hidden is not drawn, while a child of a
+            # hidden group may be visible
+            pdf_group = GraphicsContext()
+            hidden_by_itself = self._is_hidden(child, {})
         if child.tag in xmlns_lookup("svg", "defs"):
             self.handle_defs(child)
         elif child.tag in xmlns_lookup(
@@ -3898,11 +5096,15 @@ class SVGObject:
         elif child.tag in xmlns_lookup("svg", "path"):
             path = self.build_path(child, inherited_style)
             self._apply_inherited_pattern(path, child, inherited_style)
-            pdf_group.add_item(path, False)
+            pdf_group.add_item(
+                self._apply_paint_order(path, child, inherited_style), False
+            )
         elif child.tag in shape_tags:
             path = self.build_shape(child, inherited_style)
             self._apply_inherited_pattern(path, child, inherited_style)
-            pdf_group.add_item(path, False)
+            pdf_group.add_item(
+                self._apply_paint_order(path, child, inherited_style), False
+            )
         elif child.tag in xmlns_lookup("svg", "use"):
             pdf_group.add_item(self.build_xref(child, inherited_style), False)
         elif child.tag in xmlns_lookup("svg", "image"):
@@ -3910,12 +5112,81 @@ class SVGObject:
         elif child.tag in xmlns_lookup("svg", "text"):
             text_path = self.build_text(child, inherited_style)
             if text_path:
-                pdf_group.add_item(text_path, False)
+                pdf_group.add_item(
+                    self._apply_paint_order(text_path, child, inherited_style), False
+                )
         else:
             LOGGER.warning(
                 "Ignoring unsupported SVG tag: <%s> (contributions are welcome to add support for it)",
                 without_ns(child.tag),
             )
+        if hidden_by_itself:
+            self._hide_reference_if_hidden(child)
+
+    def _is_missing_url_with_current_color(self, value: Any) -> bool:
+        """Whether a paint is a url() of no paint server, with currentColor as fallback."""
+        if not isinstance(value, str):
+            return False
+        fallback = _url_paint_fallback(value)
+        if not fallback or not _is_current_color(fallback):
+            return False
+        paint_id = self._extract_gradient_id(value)
+        return (
+            paint_id is None
+            or paint_id not in self._gradient_elements
+            and paint_id not in self._pattern_elements
+        )
+
+    def _apply_paint_order(
+        self,
+        path: PaintedPath,
+        element: "Element",
+        inherited_style: Optional[dict[str, Any]],
+    ) -> PaintedPath | GraphicsContext:
+        """
+        A path or a text whose paint-order paints its stroke before its fill, as in the
+        paint-order="markers stroke fill" of Inkscape, as a group of a copy with only
+        its stroke, then a copy with only its fill. A text with runs of both orders is
+        two copies in which each run is painted once, or not at all, so that they
+        keep the layout of the text.
+        """
+        run_orders = self._text_run_orders.pop(id(path), None)
+        value = _get_attr_or_style(element, "paint-order", self._style_map_for(element))
+        stroke_first = _stroke_first(value)
+        if stroke_first is None:
+            stroke_first = _stroke_first((inherited_style or {}).get("paint-order"))
+        runs = [
+            run
+            for item in path.get_graphics_context().path_items
+            if isinstance(item, Text)
+            for run in item.text_runs
+        ]
+        if run_orders:
+            # the order of a run without both paints does not show
+            run_orders = tuple(
+                order and _paints_fill_and_stroke(path.style, run)
+                for order, run in zip(run_orders, runs)
+            )
+            flags = set(run_orders)
+        else:
+            run_orders = ()
+            flags = {bool(stroke_first) and _paints_fill_and_stroke(path.style, None)}
+        if flags == {False}:
+            return path
+        stroke = deepcopy(path)
+        fill = deepcopy(path)
+        if flags == {True}:
+            _without_paint(stroke, "fill")
+            _without_paint(fill, "stroke")
+        else:
+            _without_run_paints(stroke, run_orders, True, ("fill",))
+            _without_run_paints(fill, run_orders, True, ("stroke",))
+            _without_run_paints(fill, run_orders, False, ("fill", "stroke"))
+        group = GraphicsContext()
+        group.add_item(stroke, False)
+        group.add_item(fill, False)
+        self.update_xref(element.attrib.get("id"), group)
+        return group
 
     def _merge_inherited_paints(
         self,
@@ -3930,15 +5201,17 @@ class SVGObject:
         color, as in CSS.
         """
         for attr in ("fill", "stroke"):
-            local_value = _get_attr_or_style(element, attr, local_style)
+            local_value = _own_paint(element, attr, local_style)
             inherited_value = (inherited_style or {}).get(attr)
             if (
                 local_value == "inherit"
                 and self._extract_gradient_id(inherited_value) in self._pattern_elements
             ):
                 merged_style[attr] = inherited_value
-            elif _is_current_color(local_value) or (
-                local_value == "inherit" and _is_current_color(inherited_value)
+            elif (
+                _is_current_color(local_value)
+                or (local_value == "inherit" and _is_current_color(inherited_value))
+                or self._is_missing_url_with_current_color(local_value)
             ):
                 merged_style[attr] = "currentColor"
             elif local_value is not None and (
@@ -3965,20 +5238,28 @@ class SVGObject:
             if key != "transform"
         }
         merged_style.update(local_style)
+        merged_style.pop("clip-path", None)
         _keep_own_stroke_width(switch, local_style, merged_style)
         _resolve_relative_font_size(merged_style, inherited_style)
         _resolve_relative_letter_spacing(merged_style, inherited_style)
+        _resolve_inherited_baseline(merged_style, inherited_style)
         _resolve_relative_stroke_width(merged_style)
         _resolve_inherited_color(merged_style, inherited_style)
+        _resolve_inherited_paint_order(merged_style, inherited_style)
         self._merge_inherited_paints(switch, local_style, inherited_style, merged_style)
         pdf_group = GraphicsContext()
         self._record_resolved_elements(1)
         apply_styles(
             pdf_group,
             switch,
-            merged_style,
+            _with_stroke_width_of_container(
+                merged_style, local_style, switch, inherited_style
+            ),
             current_color=_current_color(merged_style, None),
             font_size=_font_size_pt(merged_style.get("font-size")),
+        )
+        _carry_stroke_width(
+            switch, local_style, pdf_group, merged_style, inherited_style
         )
 
         for child in switch:
@@ -3990,6 +5271,7 @@ class SVGObject:
             self._build_group_child(pdf_group, child, merged_style)
             break
 
+        self.apply_clipping_path(pdf_group, switch, local_style)
         self.update_xref(switch.attrib.get("id"), pdf_group)
         return pdf_group
 
@@ -4004,11 +5286,20 @@ class SVGObject:
         apply_styles(
             pdf_path,
             path,
-            _with_inherited_current_color(style_map, path, inherited_style),
+            _with_inherited_stroke_width(
+                _with_inherited_current_color(style_map, path, inherited_style),
+                path,
+                inherited_style,
+            ),
             current_color=_current_color(style_map, inherited_style),
             font_size=self._shape_font_size(style_map, inherited_style),
         )
-        self._apply_gradient_paint(pdf_path, path, style_map)
+        self._apply_gradient_paint(
+            pdf_path,
+            path,
+            style_map,
+            current_color=_current_color(style_map, inherited_style),
+        )
         self.apply_clipping_path(pdf_path, path, style_map)
         svg_path = path.attrib.get("d")
         if svg_path is not None:
@@ -4024,6 +5315,50 @@ class SVGObject:
         font_style = {**(inherited_style or {}), **style_map}
         _resolve_relative_font_size(font_style, inherited_style)
         return _font_size_pt(font_style.get("font-size"))
+
+    def _clip_rule_of(
+        self, element: "Element", inherited_rule: Optional[str] = None
+    ) -> str:
+        """
+        The clip-rule of a shape in a <clipPath>, its own or inherited from its
+        ancestors, or, for a shape that a <use> draws, from the <use>, as the shape
+        and its ancestors are not its parents then; the initial value is nonzero.
+        """
+        rule = self._own_clip_rule(element)
+        parent = self._pattern_parents.get(element)
+        while rule is None and inherited_rule is None and parent is not None:
+            rule = self._own_clip_rule(parent)
+            parent = self._pattern_parents.get(parent)
+        return rule or inherited_rule or "nonzero"
+
+    def _own_clip_rule(self, element: "Element") -> Optional[str]:
+        # an invalid declaration is discarded, so it does not hide the attribute
+        for declared in (
+            self._style_map_for(element).get("clip-rule"),
+            element.attrib.get("clip-rule"),
+        ):
+            value = (_normalize_css_value(declared) or "").strip().lower()
+            if value in ("nonzero", "evenodd"):
+                return value
+            if value == "initial":
+                return "nonzero"
+            if value in ("inherit", "unset", "revert"):
+                break
+        # the element takes the rule of its parent
+        return None
+
+    def _is_hidden_by_ancestors(self, element: "Element") -> bool:
+        """
+        Whether the visibility that the ancestors of an element give it hides it, as
+        when it was built with them. A <use> draws it with its own visibility instead.
+        """
+        parent = self._pattern_parents.get(element)
+        while parent is not None:
+            visibility = self._style_map_for(parent).get("visibility")
+            if visibility is not None and visibility != "inherit":
+                return _is_hidden_visibility(visibility)
+            parent = self._pattern_parents.get(parent)
+        return False
 
     def _ancestors_font_style(self, element: "Element") -> dict[str, Any]:
         """
@@ -4056,16 +5391,27 @@ class SVGObject:
         if shape_tags[shape.tag] in ("polyline", "polygon"):
             shape_path = shape_builder(shape)
         else:
-            shape_path = shape_builder(shape, font_size=font_size)
+            shape_path = shape_builder(
+                shape, font_size=font_size, viewport=self.pattern_viewport
+            )
         assert isinstance(shape_path, PaintedPath)
         apply_styles(
             shape_path,
             shape,
-            _with_inherited_current_color(style_map, shape, inherited_style),
+            _with_inherited_stroke_width(
+                _with_inherited_current_color(style_map, shape, inherited_style),
+                shape,
+                inherited_style,
+            ),
             current_color=_current_color(style_map, inherited_style),
             font_size=font_size,
         )
-        self._apply_gradient_paint(shape_path, shape, style_map)
+        self._apply_gradient_paint(
+            shape_path,
+            shape,
+            style_map,
+            current_color=_current_color(style_map, inherited_style),
+        )
         self.apply_clipping_path(shape_path, shape, style_map)
         self.update_xref(shape.attrib.get("id"), shape_path)
         return shape_path
@@ -4074,13 +5420,28 @@ class SVGObject:
     def build_clip_path_tag(self, clip_path: "Element") -> None:
         """Produce the lookup for a <clipPath> tag, whose children make the clipping path."""
         clip_id = clip_path.attrib.get("id")
+        tfstr = self._style_map_for(clip_path).get(
+            "transform", clip_path.attrib.get("transform")
+        )
+        transform = convert_transforms(tfstr) if tfstr else None
         for child in clip_path:
-            self.build_clipping_path(child, clip_id)
+            self.build_clipping_path(child, clip_id, transform)
 
     @force_nodocument
-    def build_clipping_path(self, shape: "Element", clip_id: Optional[str]) -> None:
+    def build_clipping_path(
+        self,
+        shape: "Element",
+        clip_id: Optional[str],
+        clip_path_transform: Optional[Transform] = None,
+    ) -> None:
         clipping_path_shape = self._clipping_path_shape(shape)
         if clipping_path_shape is not None:
+            if clip_path_transform is not None:
+                # the transform of the <clipPath> applies after the one of its child
+                transform = clip_path_transform
+                if clipping_path_shape.transform:
+                    transform = clipping_path_shape.transform @ transform
+                clipping_path_shape.transform = transform
             self.update_xref(clip_id, clipping_path_shape)
 
     def _clipping_path_shape(
@@ -4088,6 +5449,26 @@ class SVGObject:
         shape: "Element",
         allow_use: bool = True,
         font_style: Optional[dict[str, Any]] = None,
+        use_clip_rule: Optional[str] = None,
+    ) -> Optional[PaintedPath]:
+        clipping_path_shape = self._clipping_path_outline(
+            shape, allow_use, font_style, use_clip_rule
+        )
+        if clipping_path_shape is not None and shape.tag not in xmlns_lookup(
+            "svg", "use"
+        ):
+            # a shape clips by its clip-rule; its fill-rule does not matter
+            clipping_path_shape.style.intersection_rule = self._clip_rule_of(
+                shape, use_clip_rule
+            )
+        return clipping_path_shape
+
+    def _clipping_path_outline(
+        self,
+        shape: "Element",
+        allow_use: bool,
+        font_style: Optional[dict[str, Any]],
+        use_clip_rule: Optional[str],
     ) -> Optional[PaintedPath]:
         if shape.tag in shape_tags:
             self._record_resolved_elements(1)
@@ -4099,12 +5480,14 @@ class SVGObject:
                 if font_style is None:
                     font_style = self._ancestors_font_style(shape)
                 font_size = self._shape_font_size(style_map, font_style)
-                clipping_path_shape = shape_builder(shape, True, font_size=font_size)
+                clipping_path_shape = shape_builder(
+                    shape, True, font_size=font_size, viewport=self.pattern_viewport
+                )
             apply_styles(clipping_path_shape, shape, style_map)
         elif shape.tag in xmlns_lookup("svg", "path"):
             self._record_resolved_elements(1)
             style_map = self._style_map_for(shape)
-            clipping_path_shape = ClippingPath()
+            clipping_path_shape = _SVGClippingPath()
             apply_styles(clipping_path_shape, shape, style_map)
             clipping_path_shape.paint_rule = PathPaintRule.DONT_PAINT
             svg_path = shape.attrib.get("d")
@@ -4132,7 +5515,10 @@ class SVGObject:
                 _resolve_relative_font_size(own, use_font_style)
                 use_font_style = own
             referenced_shape = self._clipping_path_shape(
-                referenced, allow_use=False, font_style=use_font_style
+                referenced,
+                allow_use=False,
+                font_style=use_font_style,
+                use_clip_rule=self._clip_rule_of(shape, use_clip_rule),
             )
             if referenced_shape is None:
                 return None
@@ -4182,6 +5568,13 @@ class SVGObject:
             )
             return
         clipping_path = self.cross_references.get(clipping_path_id)
+        if self._needs_other_viewport(element):
+            # build its shapes again, for the viewport where it is applied
+            saved = self.cross_references.pop(clipping_path_id, None)
+            self.build_clip_path_tag(element)
+            clipping_path = self.cross_references.pop(clipping_path_id, None)
+            if saved is not None:
+                self.cross_references[clipping_path_id] = saved
         if clipping_path is None:
             # A <clipPath> without any shape it can clip with, such as one without
             # children or with only a <g>, is empty: it clips the whole element away
@@ -4201,15 +5594,27 @@ class SVGObject:
             raise ValueError("<image> is missing a href attribute")
         # "auto", the initial value in SVG 2, is like a missing size, here 0: the
         # size of the image itself, or the one keeping its ratio with the other side
+        # percentages are of the viewport, as for shapes
+        length = _em_length(viewport=self.pattern_viewport)
+        sizes = [
+            image.attrib.get(name, "auto").strip().lower()
+            for name in ("width", "height")
+        ]
         width, height = (
-            resolve_length("0" if value.strip().lower() == "auto" else value)
-            for value in (
-                image.attrib.get("width", "0"),
-                image.attrib.get("height", "0"),
-            )
+            0 if size == "auto" else length(size, axis)
+            for axis, size in enumerate(sizes)
         )
+        # unlike "auto", a size of zero disables rendering, as for a <rect>
+        if any(
+            size != "auto" and resolved == 0
+            for size, resolved in zip(sizes, (width, height))
+        ):
+            empty = GraphicsContext()
+            self.update_xref(image.attrib.get("id"), empty)
+            return empty
 
         keep_aspect_ratio = True
+        alignment = "xMidYMid"
         preserve_aspect_ratio = image.attrib.get("preserveAspectRatio")
         if preserve_aspect_ratio is not None:
             parts = preserve_aspect_ratio.strip().split()
@@ -4220,13 +5625,14 @@ class SVGObject:
             )
             if align == "none":
                 keep_aspect_ratio = False
-            elif align.startswith("x") and (
+            elif re.fullmatch(r"x(Min|Mid|Max)Y(Min|Mid|Max)", align) and (
                 "meet" in parts or "slice" in parts or len(parts) <= 2
             ):
                 keep_aspect_ratio = True
-                if align != "xMidYMid" or "slice" in parts:
+                alignment = align
+                if "slice" in parts:
                     LOGGER.warning(
-                        'Ignoring preserveAspectRatio alignment/slice mode "%s" on <image> (only "xMidYMid meet" and "none" are supported)',
+                        'Ignoring preserveAspectRatio slice mode "%s" on <image> (only "meet" and "none" are supported)',
                         preserve_aspect_ratio,
                     )
             else:
@@ -4238,12 +5644,13 @@ class SVGObject:
         # Note: at this moment, self.image_cache is not set yet:
         svg_image = SVGImage(
             href=href,
-            x=resolve_length(image.attrib.get("x", "0")),
-            y=resolve_length(image.attrib.get("y", "0")),
+            x=length(image.attrib.get("x", "0"), 0),
+            y=length(image.attrib.get("y", "0"), 1),
             width=width,
             height=height,
             svg_obj=self,
             keep_aspect_ratio=keep_aspect_ratio,
+            alignment=alignment,
         )
 
         style_map = self._style_map_for(image)
@@ -4279,10 +5686,12 @@ class SVGObject:
         effective_style.update(local_style)
         _resolve_relative_font_size(effective_style, inherited_style)
         _resolve_relative_letter_spacing(effective_style, inherited_style)
+        _resolve_inherited_baseline(effective_style, inherited_style)
         _resolve_relative_stroke_width(effective_style)
         _resolve_inherited_color(effective_style, inherited_style)
+        _resolve_inherited_paint_order(effective_style, inherited_style)
         for attr in ("fill", "stroke"):
-            value = _get_attr_or_style(text_tag, attr, local_style)
+            value = _own_paint(text_tag, attr, local_style)
             inherited_value = (inherited_style or {}).get(attr)
             if (
                 value == "inherit"
@@ -4297,11 +5706,24 @@ class SVGObject:
         apply_styles(
             path,
             text_tag,
-            _with_inherited_current_color(local_style, text_tag, inherited_style),
+            _with_inherited_stroke_width(
+                _with_inherited_current_color(local_style, text_tag, inherited_style),
+                text_tag,
+                inherited_style,
+            ),
             current_color=_current_color(effective_style, None),
             font_size=_font_size_pt(effective_style.get("font-size")),
         )
-        self._apply_gradient_paint(path, text_tag, effective_style)
+        # the stroke-width that the runs of the text inherit from it
+        _carry_stroke_width(
+            text_tag, local_style, path, effective_style, inherited_style
+        )
+        self._apply_gradient_paint(
+            path,
+            text_tag,
+            effective_style,
+            current_color=_current_color(effective_style, None),
+        )
         self.apply_clipping_path(path, text_tag, effective_style)
 
         preserve_parent = _preserve_ws(effective_style, text_tag)
@@ -4321,6 +5743,7 @@ class SVGObject:
         anchor_y = base_y + base_dy
 
         text_runs: list[TextRun] = []
+        run_orders: list[bool] = []
         pending_dx = 0.0
         pending_dy = 0.0
 
@@ -4333,11 +5756,22 @@ class SVGObject:
             apply_styles(
                 context,
                 tag,
-                _with_inherited_current_color(style_map_for_tag, tag, effective_style),
+                _with_inherited_stroke_width(
+                    _with_inherited_current_color(
+                        style_map_for_tag, tag, effective_style
+                    ),
+                    tag,
+                    effective_style,
+                ),
                 current_color=_current_color(style_map_for_tag, effective_style),
                 font_size=self._shape_font_size(style_map_for_tag, effective_style),
             )
-            self._apply_gradient_paint(context, tag, style_map_for_tag)
+            self._apply_gradient_paint(
+                context,
+                tag,
+                style_map_for_tag,
+                current_color=_current_color(style_map_for_tag, effective_style),
+            )
             context.style.auto_close = GraphicsStyle.INHERIT
             overrides = any(
                 getattr(context.style, prop) is not GraphicsStyle.INHERIT
@@ -4360,6 +5794,9 @@ class SVGObject:
             style_tag: Optional["Element"] = None,
             style_map_for_tag: Optional[dict[str, Any]] = None,
             letter_spacing: float = 0.0,
+            dominant_baseline: Optional[str] = None,
+            paint_order: Optional[str] = None,
+            hidden: bool = False,
         ) -> None:
             nonlocal pending_dx, pending_dy
             raw = raw_text or ""
@@ -4392,6 +5829,15 @@ class SVGObject:
             pending_dx = 0.0
             pending_dy = 0.0
             run_style = _style_for_run(style_tag, style_map_for_tag)
+            run_stroke_first = _stroke_first(paint_order)
+            if run_stroke_first is None:
+                run_stroke_first = _stroke_first(effective_style.get("paint-order"))
+            run_orders.append(bool(run_stroke_first))
+            if hidden:
+                # a hidden run still takes its room, but is not painted
+                if run_style is None:
+                    run_style = GraphicsStyle()
+                run_style.paint_rule = PathPaintRule.DONT_PAINT
 
             text_runs.append(
                 TextRun(
@@ -4405,10 +5851,14 @@ class SVGObject:
                     abs_y=abs_y,
                     run_style=run_style,
                     letter_spacing=letter_spacing,
+                    dominant_baseline=dominant_baseline,
                 )
             )
 
+        base_baseline = _dominant_baseline(effective_style)
         base_spacing = _letter_spacing(effective_style)
+        # each run has the visibility of the text or <tspan> it is in
+        base_hidden = _is_hidden_visibility(effective_style.get("visibility"))
         # Leading text (before child <tspan>)
         _add_run(
             text_tag.text or "",
@@ -4419,6 +5869,8 @@ class SVGObject:
             style_tag=None,
             style_map_for_tag=None,
             letter_spacing=base_spacing,
+            dominant_baseline=base_baseline,
+            hidden=base_hidden,
         )
 
         for child in text_tag:
@@ -4428,6 +5880,8 @@ class SVGObject:
                 child_effective_style.update(child_local_style)
                 _resolve_relative_font_size(child_effective_style, effective_style)
                 _resolve_relative_letter_spacing(child_effective_style, effective_style)
+                _resolve_inherited_baseline(child_effective_style, effective_style)
+                _resolve_inherited_paint_order(child_effective_style, effective_style)
                 _resolve_relative_stroke_width(child_effective_style)
                 fam, emph, size, _anchor = _parse_font_attrs(
                     child, child_effective_style
@@ -4469,6 +5923,11 @@ class SVGObject:
                         style_tag=child,
                         style_map_for_tag=child_local_style,
                         letter_spacing=_letter_spacing(child_effective_style),
+                        dominant_baseline=_dominant_baseline(child_effective_style),
+                        paint_order=child_effective_style.get("paint-order"),
+                        hidden=_is_hidden_visibility(
+                            child_effective_style.get("visibility")
+                        ),
                     )
 
                 # Text between tspans inherits parent style
@@ -4481,6 +5940,8 @@ class SVGObject:
                     style_tag=None,
                     style_map_for_tag=None,
                     letter_spacing=base_spacing,
+                    dominant_baseline=base_baseline,
+                    hidden=base_hidden,
                 )
             else:
                 # other child tags are ignored (already logged elsewhere)
@@ -4496,6 +5957,7 @@ class SVGObject:
                 ),
                 clone=False,
             )
+            self._text_run_orders[id(path)] = tuple(run_orders)
 
         self.update_xref(text_tag.attrib.get("id"), path)
         return path
@@ -4509,6 +5971,7 @@ class SVGImage(NamedTuple):
     height: float
     svg_obj: SVGObject
     keep_aspect_ratio: bool = True
+    alignment: str = "xMidYMid"
 
     @property
     def is_image_mask(self) -> bool:
@@ -4525,6 +5988,7 @@ class SVGImage(NamedTuple):
             height=self.height,
             svg_obj=self.svg_obj,
             keep_aspect_ratio=self.keep_aspect_ratio,
+            alignment=self.alignment,
         )
 
     # pylint: disable=unused-argument
@@ -4558,10 +6022,27 @@ class SVGImage(NamedTuple):
             )
             return "", last_item, initial_point
         w, h = info.size_in_document_units(self.width, self.height)
+        x, y = self.x, self.y
+        if self.keep_aspect_ratio and self.alignment != "xMidYMid":
+            # fit the image here: stream_content_for_raster_image() would centre it
+            img_w, img_h = info.size_in_document_units(0, 0)
+            ratio = min(w / img_w, h / img_h)
+            fitted_w, fitted_h = img_w * ratio, img_h * ratio
+            x += (w - fitted_w) * (
+                0
+                if "xMin" in self.alignment
+                else 1 if "xMax" in self.alignment else 0.5
+            )
+            y += (h - fitted_h) * (
+                0
+                if "YMin" in self.alignment
+                else 1 if "YMax" in self.alignment else 0.5
+            )
+            w, h = fitted_w, fitted_h
         stream_content = stream_content_for_raster_image(
             info=info,
-            x=self.x,
-            y=self.y,
+            x=x,
+            y=y,
             w=w,
             h=h,
             keep_aspect_ratio=self.keep_aspect_ratio,

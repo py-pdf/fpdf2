@@ -113,6 +113,29 @@ def test_link_rejects_invalid_zoom(zoom):
     assert not pdf.named_destinations
 
 
+@pytest.mark.parametrize(
+    "x,y",
+    [(float("nan"), 20), (float("inf"), 20), (10, float("nan")), (10, float("-inf"))],
+)
+def test_link_rejects_non_finite_coordinates(x, y):
+    pdf = FPDF()
+    pdf.add_page()
+    link = pdf.add_link(x=10, y=20, zoom=1.5)
+    destination = pdf.links[link]
+    original = destination.replace()
+
+    with pytest.raises(ValueError, match="must be a finite number"):
+        pdf.add_link(x=x, y=y, name="new")
+    with pytest.raises(ValueError, match="must be a finite number"):
+        pdf.set_link(name="named", x=x, y=y)
+    with pytest.raises(ValueError, match="must be a finite number"):
+        pdf.set_link(link, page=2, x=x, y=y, zoom=2)
+
+    assert pdf.links == {link: original}
+    assert pdf.links[link] is destination
+    assert not pdf.named_destinations
+
+
 def test_link_border(tmp_path):
     "Acrobat renders this border it but not Sumatra"
     pdf = FPDF()
@@ -324,3 +347,52 @@ def test_internal_links(tmp_path):
     )
 
     assert_pdf_equal(pdf, HERE / "internal_links.pdf", tmp_path)
+
+
+def _links_right_edges(pdf):
+    "Right edge of each link of the 1st page, in points"
+    return [float(annot.rect.strip("[]").split()[2]) for annot in pdf.pages[1].annots]
+
+
+@pytest.mark.parametrize("font", ("core", "ttf", "ttf with text shaping"))
+@pytest.mark.parametrize("font_stretching", (100, 80))
+def test_link_covers_the_whole_width_of_justified_lines(font, font_stretching):
+    pdf = FPDF()
+    pdf.add_page()
+    if font == "core":
+        pdf.set_font("Helvetica", size=12)
+    else:
+        pdf.add_font(fname=HERE / "fonts" / "DejaVuSans.ttf")
+        pdf.set_font("DejaVuSans", size=12)
+        pdf.set_text_shaping(font == "ttf with text shaping")
+    pdf.set_stretching(font_stretching)
+    pdf.multi_cell(
+        w=80,
+        text="Read the terms of sale online before you sign this quote, then send it back",
+        link="https://github.com/py-pdf/fpdf2",
+    )
+    *justified_lines, last_line = _links_right_edges(pdf)
+    text_right_edge = (pdf.l_margin + 80 - pdf.c_margin) * pdf.k
+    assert justified_lines
+    assert justified_lines == pytest.approx(
+        [text_right_edge] * len(justified_lines), abs=0.02
+    )
+    # The last line is not justified, its link ends with its text:
+    assert last_line < text_right_edge - 1
+
+
+def test_link_covers_the_whole_width_of_justified_lines_in_a_table():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    with pdf.table(first_row_as_headings=False, width=80, align="LEFT") as table:
+        table.row().cell(
+            "Read the terms of sale online before you sign this quote, then send it back",
+            link="https://github.com/py-pdf/fpdf2",
+        )
+    *justified_lines, _ = _links_right_edges(pdf)
+    text_right_edge = (pdf.l_margin + 80 - pdf.c_margin) * pdf.k
+    assert justified_lines
+    assert justified_lines == pytest.approx(
+        [text_right_edge] * len(justified_lines), abs=0.02
+    )

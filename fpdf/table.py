@@ -27,7 +27,7 @@ from .enums import (
 )
 from .errors import FPDFException
 from .fonts import CORE_FONTS, FontFace
-from .util import ImageType, Number, NumberClass, Padding
+from .util import FloatTolerance, ImageType, Number, NumberClass, Padding
 
 if TYPE_CHECKING:
     from .fpdf import FPDF
@@ -288,7 +288,13 @@ class Table:
                 cell_x_positions.append(xx)
 
         # Process any rowspans
-        rows_info = list(self._compute_rows_info())
+        try:
+            rows_info = list(self._compute_rows_info())
+        except FPDFException:
+            # Restoring original position on page:
+            self._fpdf.x, self._fpdf.y = prev_x, prev_y
+            self._fpdf.l_margin = prev_l_margin
+            raise
 
         # actually render the cells
         repeat_headings = (
@@ -437,7 +443,7 @@ class Table:
         style = self._initial_style
         assert style is not None
         is_filled_by_fill_mode = self._cell_fill_mode.should_fill_cell(i, j)
-        if is_filled_by_fill_mode and self._cell_fill_color:
+        if is_filled_by_fill_mode and self._cell_fill_color is not None:
             style = style.replace(fill_color=self._cell_fill_color)
         is_heading_row = i < self._num_heading_rows
         if is_heading_row:
@@ -445,7 +451,7 @@ class Table:
         style = FontFace.combine(style, row.style)
         style = FontFace.combine(style, cell.style)
 
-        padding = Padding.new(cell.padding) if cell.padding else self._padding
+        padding = self._padding if cell.padding is None else Padding.new(cell.padding)
 
         v_align = cell.v_align
         if not v_align:
@@ -559,6 +565,9 @@ class Table:
                 h=img_height,
                 keep_aspect_ratio=True,
                 link=cell.link,
+                # the structure tree is also written to when only measuring the cell:
+                # passing the text then would describe the image twice
+                alt_text=None if height_query_only else cell.alt_text,
             )
 
             img_height = (
@@ -575,7 +584,19 @@ class Table:
 
         # render text
 
-        if cell.text:
+        if cell.text and cell.rotate:
+            assert style is not None
+            cell_height = self._render_rotated_text(
+                cell,
+                style=style,
+                align=Align.coerce(text_align),
+                v_align=VAlign.coerce(v_align),
+                padding=padding,
+                line_height=row_height,
+                col_width=col_width,
+                cell_height=cell_height,
+            )
+        elif cell.text:
             dy: float = 0
 
             if cell_height is not None:
@@ -617,6 +638,175 @@ class Table:
         do_pagebreak: bool = page_break_text or page_break_image
         assert cell_height is not None
         return do_pagebreak, img_height, cell_height
+
+    def _render_rotated_text(
+        self,
+        cell: "Cell",
+        *,
+        style: FontFace,
+        align: Align,
+        v_align: VAlign,
+        padding: Padding,
+        line_height: float,
+        col_width: float,
+        cell_height: Optional[float],
+    ) -> float:
+        """
+        Render the text of a cell rotated by 90 or -90 degrees, from the current position,
+        that must be the top-left corner of the cell.
+        If `cell_height` is `None`, nothing is rendered.
+
+        Returns: the height required by the cell, including its padding.
+        """
+        pdf = self._fpdf
+        x, y = pdf.x, pdf.y
+        # pylint: disable=protected-access
+        with pdf.use_font_face(style):
+            # The lines of text follow the height of the cell, and are only broken on "\n":
+            # it is the length of the longest one that defines the height required.
+            prev_font, prev_font_style = pdf.current_font, pdf.font_style
+            prev_underline = pdf.underline
+            text_lines, offsets, bullets = (
+                pdf._break_text_into_lines(  # pyright: ignore[reportPrivateUsage]
+                    pdf.normalize_text(cell.text).replace("\r", ""),
+                    width=math.inf,
+                    clearance_margins=[],
+                    align=Align.L,
+                    markdown=self._markdown,
+                    print_sh=False,
+                    wrapmode=self._wrapmode,
+                )
+            )
+            if self._markdown:
+                pdf._set_font_style(  # pyright: ignore[reportPrivateUsage]
+                    prev_font_style
+                )
+                pdf.current_font = prev_font
+                pdf.underline = prev_underline
+            line_lengths = [
+                line.text_width + (offsets[k] if offsets else 0)
+                for k, line in enumerate(text_lines)
+            ]
+            # It can be negative, with a negative .char_spacing:
+            text_length = max(line_lengths + [0])
+            # Same rule as in FPDF.multi_cell(), but on the 4 sides:
+            # .c_margin only applies without padding
+            top = padding.top or pdf.c_margin
+            right = padding.right or pdf.c_margin
+            bottom = padding.bottom or pdf.c_margin
+            left = padding.left or pdf.c_margin
+            required_height = top + text_length + bottom
+
+            # Horizontal position of the block of text, whose lines are stacked
+            # from left to right, or from right to left:
+            text_width = (len(text_lines) - 1) * line_height + pdf.font_size
+            free_width = col_width - left - right - text_width
+            if FloatTolerance.less_than(free_width, 0):
+                raise FPDFException(
+                    "Not enough horizontal space to render the lines of a rotated text"
+                )
+            if cell_height is None:
+                return required_height
+            text_x = x + left
+            if align in (Align.C, Align.X):
+                text_x += free_width / 2
+            elif align == Align.R:
+                text_x += free_width
+            # A line can be higher than its text, which is centered in it:
+            block_x = text_x - (line_height - pdf.font_size) / 2
+            block_width = len(text_lines) * line_height
+
+            # Vertical position of the block of text:
+            free_height = cell_height - required_height
+            block_y = y + top
+            if v_align == VAlign.M:
+                block_y += free_height / 2
+            elif v_align == VAlign.B:
+                block_y += free_height
+
+            if cell.link:
+                # Clickable areas are not affected by FPDF.rotation()
+                pdf.link(
+                    text_x,
+                    block_y,
+                    text_width,
+                    text_length,
+                    cell.link,
+                )
+
+            # In the rotated frame, the text starts at the bottom of the block for 90 degrees,
+            # and at its top for -90 degrees, so .v_align defines the alignment of the lines:
+            if cell.rotate > 0:
+                origin_x, origin_y = block_x, block_y + text_length
+                aligned_at_start, aligned_at_end = VAlign.B, VAlign.T
+            else:
+                origin_x, origin_y = block_x + block_width, block_y
+                aligned_at_start, aligned_at_end = VAlign.T, VAlign.B
+            # The row is already known to fit on the page, but not the text before its rotation:
+            prev_page_break_trigger = pdf.page_break_trigger
+            pdf.page_break_trigger = math.inf
+            # Local contexts are safe here in an unbreakable() block,
+            # as it only replays Table.render():
+            prev_in_unbreakable = (
+                pdf._in_unbreakable  # pyright: ignore[reportPrivateUsage]
+            )
+            pdf._in_unbreakable = False  # pyright: ignore[reportPrivateUsage]
+            record_quad_points = (
+                pdf._record_text_quad_points  # pyright: ignore[reportPrivateUsage]
+            )
+            pdf._record_text_quad_points = False  # pyright: ignore[reportPrivateUsage]
+            try:
+                with pdf.rotation(cell.rotate, x=origin_x, y=origin_y):
+                    for k, text_line in enumerate(text_lines):
+                        line_x = origin_x
+                        # Markdown lists are not aligned, to keep the bullets next to their items:
+                        if v_align == aligned_at_end and not offsets:
+                            line_x += text_length - line_lengths[k]
+                        elif v_align != aligned_at_start and not offsets:
+                            line_x += (text_length - line_lengths[k]) / 2
+                        if record_quad_points:
+                            # The areas highlighted are not affected by FPDF.rotation() either:
+                            line_y = origin_y + line_x - origin_x
+                            line_center = origin_x + (k + 0.5) * line_height
+                            if cell.rotate > 0:
+                                line_y = origin_y - (line_x - origin_x)
+                                line_y -= line_lengths[k]
+                            else:
+                                line_center = origin_x - (k + 0.5) * line_height
+                            pdf._add_quad_points(  # pyright: ignore[reportPrivateUsage]
+                                line_center - pdf.font_size / 2,
+                                line_y,
+                                pdf.font_size,
+                                line_lengths[k],
+                                rotate=cell.rotate,
+                            )
+                        # .c_margin is added when rendering the marker & the line of text.
+                        # Not using .set_xy(), as negative values would have another meaning:
+                        line_x -= pdf.c_margin
+                        pdf.x, pdf.y = line_x, origin_y + k * line_height
+                        if offsets:
+                            if bullets[k]:
+                                pdf.cell(
+                                    w=offsets[k],
+                                    h=line_height,
+                                    text=" • " if pdf.is_ttf_font else " - ",
+                                )
+                            pdf.x = line_x + offsets[k]
+                        pdf._render_styled_text_line(  # pyright: ignore[reportPrivateUsage]
+                            text_line._replace(max_width=text_line.text_width),
+                            h=line_height,
+                            prevent_font_change=self._markdown,
+                        )
+            finally:
+                pdf.page_break_trigger = prev_page_break_trigger
+                pdf._record_text_quad_points = (  # pyright: ignore[reportPrivateUsage]
+                    record_quad_points
+                )
+                pdf._in_unbreakable = (  # pyright: ignore[reportPrivateUsage]
+                    prev_in_unbreakable
+                )
+        pdf.set_xy(x, y)
+        return required_height
 
     def _get_col_width(self, i: int, j: int, colspan: int = 1) -> float:
         """Gets width of a column in a table, this excludes the outer gutter (outside the table) but includes the inner gutter
@@ -837,7 +1027,7 @@ class Row:
         # convert colspans
         prev_col = 0
         cells: list[Optional[Cell | TableSpan]] = []
-        for i, cell in enumerate(self.cells):
+        for cell in self.cells:
             if cell is None:
                 continue
             if cell == TableSpan.COL:
@@ -849,8 +1039,8 @@ class Row:
                 cells[prev_col] = replace(prev_cell, colspan=prev_cell.colspan + 1)
                 cells.append(None)  # processed
             else:
+                prev_col = len(cells)
                 cells.append(cell)
-                prev_col = i
                 if isinstance(cell, Cell) and cell.colspan > 1:  # expand any colspans
                     cells.extend([None] * (cell.colspan - 1))
         # now we can correctly interpret active_rowspans
@@ -884,9 +1074,11 @@ class Row:
         img_fill_width: bool = False,
         colspan: int = 1,
         rowspan: int = 1,
-        padding: Optional[tuple[float, ...]] = None,
+        padding: Optional[float | tuple[float, ...]] = None,
         link: Optional[str | int] = None,
         border: CellBordersLayout = CellBordersLayout.INHERIT,
+        rotate: int = 0,
+        alt_text: Optional[str] = None,
     ) -> "Cell | TableSpan":
         """
         Adds a cell to the row.
@@ -903,11 +1095,28 @@ class Row:
                 using the full width of the current table column.
             colspan (int): optional number of columns this cell should span.
             rowspan (int): optional number of rows this cell should span.
-            padding (tuple): optional padding (left, top, right, bottom) for the cell.
+            padding (float, tuple): cell padding, in the same format as the table padding.
+                If omitted, the cell inherits the table padding.
             link (str, int): optional link, either an URL or an integer returned by `FPDF.add_link`, defining an internal link to a page
             border (fpdf.enums.CellBordersLayout): optional cell borders, defaults to `CellBordersLayout.INHERIT`
+            rotate (int): optional rotation of the text, in degrees: `90` to read it from bottom to top,
+                `-90` from top to bottom. The row height grows with the length of the text,
+                that is only broken into several lines on explicit newlines. Defaults to 0.
+            alt_text (str): optional alternative text describing the image of the cell,
+                for accessibility purposes.
 
         """
+        if rotate not in (0, 90, -90):
+            raise ValueError(
+                f"Invalid value provided rotate={rotate}: only 0, 90 & -90 are supported"
+            )
+        if rotate and img:
+            raise NotImplementedError(
+                "fpdf2 currently does not support rotating the image of a table cell"
+            )
+        if isinstance(text, NumberClass):
+            text = str(text)
+
         if text and img:
             raise NotImplementedError(
                 "fpdf2 currently does not support inserting text with an image in the same table cell."
@@ -944,6 +1153,8 @@ class Row:
             padding,
             link,
             CellBordersLayout.coerce(border),
+            rotate,
+            alt_text,
         )
         self.cells.append(cell)
         return cell
@@ -965,6 +1176,8 @@ class Cell:
         "padding",
         "link",
         "border",
+        "rotate",
+        "alt_text",
     )
     text: str
     align: Optional[str | Align]
@@ -977,6 +1190,8 @@ class Cell:
     padding: Optional[float | Sequence[float] | Padding]
     link: Optional[str | int]
     border: CellBordersLayout
+    rotate: int
+    alt_text: Optional[str]
 
     def write(self, text: str, align: Optional[Align | str] = None) -> None:
         raise NotImplementedError("Not implemented yet")
