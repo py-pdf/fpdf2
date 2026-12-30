@@ -683,3 +683,26 @@ def test_multi_cell_markdown_bleeding(tmp_path):
         w=0, text="No Markdown", markdown=False, new_x="LMARGIN", new_y="NEXT"
     )
     assert_pdf_equal(pdf, HERE / "multi_cell_markdown_bleeding.pdf", tmp_path)
+
+
+@pytest.mark.parametrize("space", ("\u200b", "\u2009", "\u2003"))
+@pytest.mark.parametrize("text_shaping", (False, True))
+def test_multi_cell_justified_with_other_spaces(space, text_shaping):
+    "Only the regular spaces are widened: they must fill the whole line on their own"
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.add_font(fname=HERE.parent / "fonts" / "DejaVuSans.ttf")
+    pdf.set_font("DejaVuSans", size=12)
+    pdf.set_text_shaping(text_shaping)
+    pdf.multi_cell(
+        w=80,
+        text=f"See the page docs/{space}guide/{space}index of the site to know more about it",
+        align="J",
+        link="https://github.com/py-pdf/fpdf2",
+    )
+    # The link of a line is as wide as its text:
+    first_line = pdf.pages[1].annots[0]
+    right_edge = float(first_line.rect.strip("[]").split()[2])
+    assert right_edge == pytest.approx(
+        (pdf.l_margin + 80 - pdf.c_margin) * pdf.k, abs=0.02
+    )

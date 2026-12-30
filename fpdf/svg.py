@@ -18,7 +18,16 @@ from contextlib import contextmanager
 from copy import copy, deepcopy
 from dataclasses import dataclass
 from os import PathLike
-from typing import TYPE_CHECKING, Any, Callable, Generator, NamedTuple, Optional, cast
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Callable,
+    Generator,
+    Mapping,
+    NamedTuple,
+    Optional,
+    cast,
+)
 
 # nosemgrep: python.lang.security.use-defused-xml.use-defused-xml
 from xml.etree.ElementTree import fromstring as parse_xml_str  # nosec B405
@@ -2147,6 +2156,27 @@ def _strip_css_at_statements(css_text: str) -> str:
     return "".join(kept)
 
 
+def _split_css_selector_list(selector_block: str) -> Generator[str, None, None]:
+    """Split at commas outside brackets, parentheses and quotes."""
+    start = depth = 0
+    quote = ""
+    for match in re.finditer(r"""\\.|[][(),'"]""", selector_block, re.DOTALL):
+        char = match.group()
+        if quote:
+            if char == quote:
+                quote = ""
+        elif depth and char in ("'", '"'):
+            quote = char
+        elif char in ("[", "("):
+            depth += 1
+        elif char in ("]", ")") and depth:
+            depth -= 1
+        elif char == "," and not depth:
+            yield selector_block[start : match.start()]
+            start = match.end()
+    yield selector_block[start:]
+
+
 def _extract_css_rules(css_text: str) -> list[tuple[str, dict[str, Any]]]:
     """The (selector, declarations) of each rule of a stylesheet, one per selector."""
     rules: list[tuple[str, dict[str, Any]]] = []
@@ -2167,7 +2197,7 @@ def _extract_css_rules(css_text: str) -> list[tuple[str, dict[str, Any]]]:
                 normalized[key] = norm_value
         if not normalized:
             continue
-        for selector in selector_block.split(","):
+        for selector in _split_css_selector_list(selector_block):
             rules.append((selector.strip(), dict(normalized)))
     return rules
 
@@ -2222,11 +2252,53 @@ def _resolve_inherited_paint_order(
 CSS_TYPE_SELECTOR_RE = re.compile(r"\*|[A-Za-z][\w-]*")
 # A class selector, with or without a pseudo-class, such as .a or .a:hover
 CSS_CLASS_SELECTOR_RE = re.compile(r"\.[\w-]+(?::.*)?", re.DOTALL)
-# A compound selector: an element name or "*", then ids and classes, as in rect#a.b
-CSS_COMPOUND_SELECTOR_RE = re.compile(r"(\*|[A-Za-z][\w-]*)?((?:[#.][\w-]+)*)")
-CSS_SELECTOR_TOKEN_RE = re.compile(r"\s*>\s*|\s+|[^\s>]+")
+CSS_ID_OR_CLASS_SELECTOR_RE = re.compile(r"[#.][\w-]+")
+CSS_COMBINATOR_RE = re.compile(r"\s*>\s*|\s+")
+# CSS identifiers without escapes, and the five CSS whitespace characters.
+_CSS_IDENTIFIER_START = r"a-zA-Z_\x80-\U0010ffff"
+_CSS_IDENTIFIER = rf"(?:--|-?[{_CSS_IDENTIFIER_START}])[-0-9{_CSS_IDENTIFIER_START}]*"
+_CSS_WHITESPACE = r"[\t\n\f\r ]"
+CSS_ATTRIBUTE_SELECTOR_RE = re.compile(
+    rf"\[{_CSS_WHITESPACE}*({_CSS_IDENTIFIER}){_CSS_WHITESPACE}*"
+    rf"(?:([~|^$*]?=){_CSS_WHITESPACE}*"
+    rf"(?:({_CSS_IDENTIFIER})|\"([^\"\\\n\r\f]*)\"|'([^'\\\n\r\f]*)')"
+    rf"(?:{_CSS_WHITESPACE}*([iIsS]))?{_CSS_WHITESPACE}*)?\]"
+)
+CSS_WHITESPACE_RE = re.compile(rf"{_CSS_WHITESPACE}+")
+_ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
 # longer selectors are ignored, so that matching them stays fast
 _MAX_CSS_COMPOUND_SELECTORS = 32
+_MAX_CSS_ATTRIBUTE_SELECTORS = 32
+
+
+class CSSAttributeSelector(NamedTuple):
+    name: str
+    operator: Optional[str]
+    value: str
+    case_insensitive: bool
+
+    def matches(self, attributes: Mapping[str, str]) -> bool:
+        actual = attributes.get(self.name)
+        if actual is None:
+            return False
+        if self.operator is None:
+            return True
+        value = self.value
+        if self.case_insensitive:
+            actual = actual.translate(_ASCII_LOWER)
+            value = value.translate(_ASCII_LOWER)
+        if self.operator == "=":
+            return actual == value
+        if self.operator == "|=":
+            return actual == value or actual.startswith(value + "-")
+        if self.operator == "~=":
+            return bool(value) and value in CSS_WHITESPACE_RE.split(actual)
+        matches_substring = {
+            "^=": actual.startswith,
+            "$=": actual.endswith,
+            "*=": actual.__contains__,
+        }[self.operator]
+        return bool(value) and matches_substring(value)
 
 
 class CSSCompoundSelector(NamedTuple):
@@ -2234,60 +2306,105 @@ class CSSCompoundSelector(NamedTuple):
     element_name: Optional[str]
     ids: tuple[str, ...]
     classes: frozenset[str]
+    attributes: tuple[CSSAttributeSelector, ...] = ()
     is_root: bool = False  # :root, the outermost <svg> only
 
-    def matches(self, element: "Element") -> bool:
+    def matches(self, element: "Element", attributes: Mapping[str, str]) -> bool:
         if self.element_name not in (None, "*") and (
             without_ns(element.tag) != self.element_name
         ):
             return False
         if any(element.attrib.get("id") != element_id for element_id in self.ids):
             return False
-        return self.classes <= set(element.attrib.get("class", "").split())
+        return self.classes <= set(element.attrib.get("class", "").split()) and all(
+            attribute.matches(attributes) for attribute in self.attributes
+        )
+
+
+# :root is the outermost <svg> element, with the specificity of a pseudo-class
+_CSS_ROOT_SELECTOR = (
+    (CSSCompoundSelector("", "svg", (), frozenset(), is_root=True),),
+    (0, 1, 0),
+)
 
 
 def _parse_css_selector(
     selector: str,
 ) -> Optional[tuple[tuple[CSSCompoundSelector, ...], tuple[int, int, int]]]:
     """
-    The compound selectors of a selector made of element names, ids and classes,
-    joined by descendant or child combinators, as in "#mermaid-svg .node rect", from
-    the outermost, and its specificity; None for other selectors.
+    The compound selectors and specificity, or None for an unsupported selector.
+    Read each compound from its optional element name through its ids, classes and
+    attributes, then consume the combinator before the next compound.
     """
-    if selector.strip().lower() == ":root":
-        # the outermost <svg> element, with the specificity of a pseudo-class
-        return (CSSCompoundSelector("", "svg", (), frozenset(), True),), (0, 1, 0)
+    selector = selector.strip()
     compounds: list[CSSCompoundSelector] = []
+    class_specificity = 0
     combinator = ""
-    for token in CSS_SELECTOR_TOKEN_RE.findall(selector.strip()):
-        if not token.strip():
-            combinator = combinator or " "
-            continue
-        if token.strip() == ">":
-            if combinator == ">":
-                return None
-            combinator = ">"
-            continue
-        match = CSS_COMPOUND_SELECTOR_RE.fullmatch(token)
-        if match is None or (combinator == "") != (not compounds):
+    pos = 0
+    while pos < len(selector):
+        if len(compounds) == _MAX_CSS_COMPOUND_SELECTORS:
             return None
-        element_name, rest = match.groups()
-        parts = re.findall(r"[#.][\w-]+", rest)
+        start = pos
+        type_match = CSS_TYPE_SELECTOR_RE.match(selector, pos)
+        element_name = type_match.group() if type_match else None
+        if type_match:
+            pos = type_match.end()
+        ids: list[str] = []
+        classes: list[str] = []
+        attributes: list[CSSAttributeSelector] = []
+        while pos < len(selector):
+            simple_match = CSS_ID_OR_CLASS_SELECTOR_RE.match(selector, pos)
+            if simple_match:
+                part = simple_match.group()
+                (ids if part[0] == "#" else classes).append(part[1:])
+                pos = simple_match.end()
+            elif selector[pos] == "[":
+                attribute_match = CSS_ATTRIBUTE_SELECTOR_RE.match(selector, pos)
+                if attribute_match is None:
+                    return None
+                name, operator, identifier, double_quoted, single_quoted, flag = (
+                    attribute_match.groups()
+                )
+                attributes.append(
+                    CSSAttributeSelector(
+                        name,
+                        operator,
+                        identifier or double_quoted or single_quoted or "",
+                        flag in ("i", "I"),
+                    )
+                )
+                pos = attribute_match.end()
+            else:
+                break
+        if pos == start:
+            return None
+        # A repeated class counts each time, as in .a.a.
+        class_specificity += len(classes) + len(attributes)
         compounds.append(
             CSSCompoundSelector(
                 combinator,
                 element_name,
-                tuple(part[1:] for part in parts if part[0] == "#"),
-                frozenset(part[1:] for part in parts if part[0] == "."),
+                tuple(ids),
+                frozenset(classes),
+                tuple(attributes),
             )
         )
-        combinator = ""
-    if not compounds or combinator or len(compounds) > _MAX_CSS_COMPOUND_SELECTORS:
+        if pos == len(selector):
+            break
+        separator = CSS_COMBINATOR_RE.match(selector, pos)
+        if separator is None or separator.end() == len(selector):
+            return None
+        combinator = separator.group().strip() or " "
+        pos = separator.end()
+    if (
+        not compounds
+        or sum(len(compound.attributes) for compound in compounds)
+        > _MAX_CSS_ATTRIBUTE_SELECTORS
+    ):
         return None
     specificity = (
         sum(len(compound.ids) for compound in compounds),
-        # a repeated class counts each time, as in .a.a
-        sum(token.count(".") for token in CSS_SELECTOR_TOKEN_RE.findall(selector)),
+        class_specificity,
         sum(compound.element_name not in (None, "*") for compound in compounds),
     )
     return tuple(compounds), specificity
@@ -2854,6 +2971,9 @@ class SVGObject:
         self._pattern_parents: dict[Element, Optional[Element]] = {
             child: parent for parent in svg_tree.iter() for child in parent
         }
+        # what selectors match in the copy of a <pattern>, instead of the attributes
+        # that it takes from the one it refers to
+        self._pattern_attributes: dict[Element, dict[str, str]] = {}
         self._collect_css_styles(svg_tree)
         self.extract_shape_info(svg_tree)
         self.pattern_viewport = (
@@ -3039,7 +3159,11 @@ class SVGObject:
                             (order, declarations)
                         )
                     else:
-                        parsed = _parse_css_selector(selector)
+                        parsed = (
+                            _CSS_ROOT_SELECTOR
+                            if selector.strip().lower() == ":root"
+                            else _parse_css_selector(selector)
+                        )
                         if parsed is not None:
                             self.css_selector_rules.append(
                                 (*parsed, declarations, order)
@@ -3062,9 +3186,9 @@ class SVGObject:
             key = (index, element)
             if key not in matched:
                 compound = compounds[index]
-                result = compound.matches(element) and not (
-                    compound.is_root and element in self._pattern_parents
-                )
+                result = compound.matches(
+                    element, self._pattern_attributes.get(element, element.attrib)
+                ) and not (compound.is_root and element in self._pattern_parents)
                 if result and index > 0:
                     parent = self._selector_parent(element)
                     if parent is None:
@@ -3714,6 +3838,7 @@ class SVGObject:
         if element is None:
             return None
         resolved = deepcopy(element)
+        self._pattern_attributes[resolved] = element.attrib
         href = element.attrib.get(
             "href", element.attrib.get("{http://www.w3.org/1999/xlink}href")
         )

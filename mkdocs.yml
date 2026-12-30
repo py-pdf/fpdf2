@@ -98,6 +98,7 @@ plugins:
         - 'Tutorial-zh'
         - 'Tutorial-sl'
         - 'Tutorial-pa'
+        - 'Tutorial-th'
       #cover: false
       #back_cover: true
       #custom_template_path: TEMPLATES PATH
@@ -148,6 +149,7 @@ nav:
   - 'Vodnik po uporabi knjižnice':    'Tutorial-sl.md'
   - 'Підручник українською мовою':    'Tutorial-ua.md'
   - 'ਪੰਜਾਬੀ ਟਿਊਟੋਰੀਅਲ':              'Tutorial-pa.md'
+  - 'บทเรียนภาษาไทย':                 'Tutorial-th.md'
 - 'Page Layout':
   - 'Page Format and Orientation':    'PageFormatAndOrientation.md'
   - 'Margins':                        'Margins.md'

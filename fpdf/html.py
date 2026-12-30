@@ -1374,7 +1374,13 @@ class HTML2FPDF(HTMLParser):
                 font_size_str = attrs_dict.get("size") or ""
                 try:
                     font_size = float(font_size_str)
-                    if math.isfinite(font_size) and font_size >= 0:
+                    # "+2" is a step relative to the current size, not a size in
+                    # points: relative sizes are not supported, so it is ignored
+                    if (
+                        math.isfinite(font_size)
+                        and font_size >= 0
+                        and not font_size_str.strip().startswith("+")
+                    ):
                         self.font_size_pt = font_size
                 except ValueError:
                     pass
@@ -1551,7 +1557,8 @@ class HTML2FPDF(HTMLParser):
                     self.table._col_widths = [
                         w[0] for w in self.first_row_widths if w is not None
                     ]
-        if tag == "img" and "src" in attrs_dict:
+        # like browsers, an <img> with an empty source draws nothing
+        if tag == "img" and (attrs_dict.get("src") or "").strip():
             width = _parse_html_dimension(attrs_dict.get("width")) / self.pdf.k
             height = _parse_html_dimension(attrs_dict.get("height")) / self.pdf.k
             if self.table_row:  # => <img> in a <table>
@@ -1565,6 +1572,7 @@ class HTML2FPDF(HTMLParser):
                     img=attrs_dict["src"],
                     img_fill_width=True,
                     link=self.href or None,
+                    alt_text=attrs_dict.get("alt"),
                 )
                 assert self.td_th is not None
                 self.td_th["inserted"] = True
@@ -1579,6 +1587,7 @@ class HTML2FPDF(HTMLParser):
                 w=width,
                 h=height,
                 link=self.href,
+                alt_text=attrs_dict.get("alt"),
             )
             # targets point to the top of the image, after any page break it caused
             for anchor in self._pending_anchors:

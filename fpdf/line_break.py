@@ -775,7 +775,9 @@ class CurrentLine:
                 self.width,
                 self.number_of_spaces,
             )
-            self.number_of_spaces += 1
+            if character == SPACE:
+                # The other ones, like a zero-width space, are not widened in justified text.
+                self.number_of_spaces += 1
         elif character == NBSP:
             # PDF viewers ignore NBSP for word spacing with "Tw".
             character = SPACE
