@@ -5,6 +5,7 @@ from pypdf import PdfReader
 
 from fpdf import FPDF
 from fpdf.enums import EncryptionMethod, XPos, YPos
+from fpdf.outline import TableOfContents
 from test.conftest import assert_pdf_equal
 
 import pytest
@@ -232,3 +233,22 @@ def test_named_destinations_are_sorted(encryption_method):
     assert sorted(keys) == sorted(names)
     raw_keys = [key.original_bytes for key in keys]
     assert raw_keys == sorted(raw_keys)
+
+
+def test_named_destinations_with_extra_toc_pages():
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=12)
+    pdf.add_page()
+    pdf.insert_toc_placeholder(TableOfContents().render_toc, allow_extra_pages=True)
+    for i in range(100):  # the ToC needs 3 pages
+        pdf.start_section(f"Section {i}")
+    pdf.set_link(name="only_named")
+    pdf.add_link(name="link_and_name")
+    pdf.write_html('<p id="html">Target</p>')
+    reader = PdfReader(BytesIO(pdf.output()))
+    assert len(reader.pages) == 4
+    assert "Target" in reader.pages[3].extract_text()  # pylint: disable=no-member
+    assert {
+        name: reader.get_destination_page_number(destination)
+        for name, destination in reader.named_destinations.items()
+    } == {"only_named": 3, "link_and_name": 3, "html": 3}

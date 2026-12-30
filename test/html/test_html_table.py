@@ -1017,6 +1017,29 @@ def test_html_table_with_linked_img():
     assert [annot.get_object()["/A"]["/URI"] for annot in annots] == [url]
 
 
+@pytest.mark.parametrize("ext", ["png", "svg"])
+def test_html_table_with_img_alt(ext):
+    img = {
+        "png": HERE.parent / "image/png_images/c636287a4d7cb1a36362f7f236564cef.png",
+        "svg": HERE.parent / "svg/svg_sources/SVG_logo.svg",
+    }[ext]
+    pdf = FPDF()
+    pdf.set_compression(False)
+    pdf.add_page()
+    pdf.write_html(
+        f'<table><tr><td><img src="{img}" alt="Red &amp; blue"></td>'
+        f'<td><img src="{img}" alt="Café"></td>'
+        f'<td><img src="{img}" alt=""></td><td><img src="{img}"></td></tr></table>'
+    )
+    data = pdf.output()
+    reader = PdfReader(BytesIO(data))
+    # each image is described once, although table cells are rendered twice
+    figures = reader.root_object["/StructTreeRoot"]["/K"][0]["/K"]
+    assert [figure["/Alt"] for figure in figures] == ["Red & blue", "Café"]
+    assert [figure["/K"] for figure in figures] == [[0], [1]]
+    assert data.count(b"/MCID") == 2
+
+
 @pytest.mark.parametrize(
     "align", ["middle", "justify", "bogus", "", "   ", "X", "X_CENTER"]
 )
