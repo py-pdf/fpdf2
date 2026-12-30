@@ -2127,6 +2127,21 @@ def _media_query_matches(query_list: str) -> bool:
     return _media_condition_matches(frames[0])
 
 
+def _strip_css_comments(css_text: str) -> str:
+    """Remove complete CSS comments in one pass, keeping any unterminated tail."""
+    kept = []
+    pos = 0
+    while (start := css_text.find("/*", pos)) >= 0:
+        end = css_text.find("*/", start + 2)
+        if end < 0:
+            # No later opening delimiter can have a closing delimiter either.
+            break
+        kept.append(css_text[pos:start])
+        pos = end + 2
+    kept.append(css_text[pos:])
+    return "".join(kept)
+
+
 def _resolve_css_media_rules(css_text: str) -> str:
     """
     The stylesheet with the rules of the @media blocks that match, and without the
@@ -2246,7 +2261,7 @@ def _extract_css_rules(css_text: str) -> list[tuple[str, dict[str, Any]]]:
         return rules
 
     cleaned = _resolve_css_media_rules(
-        _strip_css_at_statements(CSS_COMMENT_RE.sub("", css_text))
+        _strip_css_at_statements(_strip_css_comments(css_text))
     )
     for selector_block, body in CSS_BLOCK_RE.findall(cleaned):
         declarations = _parse_css_declarations(body)
