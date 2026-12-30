@@ -1080,6 +1080,18 @@ class HTML2FPDF(HTMLParser):
             elif self.href.startswith("#") and "%" in self.href:
                 self.href = HTMLFragment(self.href[1:], encrypt=True)
             else:
+                name = self.href[1:]
+                destination = self.pdf.named_destinations.get(name)
+                if (
+                    self.href.startswith("#")
+                    and name.lower() == "top"
+                    # missing, or a placeholder left by FPDF.link() on page 0
+                    and (destination is None or not destination.page_number)
+                ):
+                    # Like browsers, "#top" is the top of the document, unless an
+                    # element has this id: its anchor then moves the destination
+                    link = self.pdf.add_link(page=1, name=name)
+                    self.pdf.links[link].top = self.pdf.pages[1].dimensions()[1]
                 try:
                     page = int(self.href)
                     self.href = self.pdf.add_link(page=page)
