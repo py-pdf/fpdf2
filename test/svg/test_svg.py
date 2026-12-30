@@ -5603,3 +5603,13 @@ def test_svg_image_with_zero_size_viewbox_and_one_dimension(viewbox, size):
     # nothing is rendered, as in browsers
     assert 0 in (info.rendered_width, info.rendered_height)
     assert b" re" not in bytes(pdf.pages[1].contents)
+
+
+@pytest.mark.parametrize("viewbox", ["0 0 0 0", "0 0 100 0", "0 0 0 100"])
+@pytest.mark.parametrize("size", [{"w": 50}, {"h": 50}, {"w": 50, "h": 50}])
+def test_svg_image_with_zero_size_viewbox_keeping_aspect_ratio(viewbox, size):
+    pdf = FPDF()
+    pdf.add_page()
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{viewbox}"><rect width="5" height="5"/></svg>'
+    pdf.image(BytesIO(svg.encode()), keep_aspect_ratio=True, **size)
+    assert b" re" not in bytes(pdf.pages[1].contents)
