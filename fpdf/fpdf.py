@@ -7472,13 +7472,13 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             )
         outline_struct_elem = None
         text_style = self.section_title_styles.get(level)
+        align = Align.L
         if text_style is not None:
             # We first check if adding this multi-cell will trigger a page break:
             if text_style.size_pt is not None:
                 prev_font_size_pt = self.font_size_pt
                 self.font_size_pt = text_style.size_pt
             # check if l_margin value is of type Align or string
-            align = Align.L
             if isinstance(text_style.l_margin, (Align, str)):
                 align = Align.coerce(text_style.l_margin)
             page_break_triggered = self.multi_cell(
