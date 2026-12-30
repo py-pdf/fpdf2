@@ -4611,8 +4611,12 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                         # as it is rendered in the content stream
                         # BEFORE the text_lines /fragments,
                         # wrapped into BT / ET operators:
+                        # The reduced size of SUP / SUB / NOM / DENOM fragments
+                        # must not become the font size of the page: it is set below.
                         current_font = self.current_font = frag.font
-                        current_font_size_pt = self.font_size_pt = frag.font_size_pt
+                        current_font_size_pt = self.font_size_pt = (
+                            frag.graphics_state.font_size_pt
+                        )
                         current_font_style = frag.font_style
                         self._set_font_style(frag.font_style)
                         self._out(
@@ -4621,8 +4625,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                                 current_font_size_pt,
                             )
                         )
-                        current_char_vpos = frag.char_vpos
-                elif (
+                if (
                     current_font != frag.font
                     or current_font_size_pt != frag.font_size_pt
                     or current_font_style != frag.font_style
