@@ -207,6 +207,21 @@ def test_svg_image_with_uppercase_extension(tmp_path, as_path):
     assert_pdf_equal(pdf, HERE / "svg_image_from_bytesio.pdf", tmp_path)
 
 
+def test_svg_image_from_url_with_query_string(tmp_path, monkeypatch):
+    svg = (
+        b'<svg width="180" height="180" xmlns="http://www.w3.org/2000/svg">'
+        b'  <rect x="60" y="60" width="60" height="60"/>'
+        b"</svg>"
+    )
+    monkeypatch.setattr(
+        "fpdf.image_parsing.load_image", lambda *args, **kwargs: BytesIO(svg)
+    )
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    pdf.image("https://example.com/square.svg?branch=main")
+    assert_pdf_equal(pdf, HERE / "svg_image_from_bytesio.pdf", tmp_path)
+
+
 def test_svg_image_billion_laughs():
     "cf. https://docs.python.org/3/library/xml.html#xml-security"
     # Potential expansion: 30 MB, bounded even on an unprotected runtime.

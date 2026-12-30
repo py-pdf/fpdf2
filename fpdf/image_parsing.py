@@ -392,6 +392,19 @@ def preload_image(
                 info["usages"] = info["usages"] + 1  # type: ignore[operator]
                 return name, None, info
 
+    # A query string can follow the name of a SVG file in a URL, like "badge.svg?branch=main".
+    # The content is checked, as such an URL can also convert the SVG to a raster image:
+    if (
+        isinstance(name, str)
+        and name.startswith(("http://", "https://"))
+        and not name.lower().endswith(".svg")
+        and urlsplit(name).path.lower().endswith(".svg")
+    ):
+        data = load_image(name, resource_access_policy=resource_access_policy)
+        content = data.read()
+        if _is_svg(content.strip()):
+            name = content
+
     # Identify and load SVG data:
     if isinstance(name, str) and (
         name.lower().endswith(".svg") or _is_svg_data_uri(name)
