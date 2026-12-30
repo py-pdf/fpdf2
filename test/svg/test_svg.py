@@ -2410,7 +2410,6 @@ class TestSVGObject:
             ("#m .a.b { fill: red }", None),
             # a rule with a selector that is not supported is ignored
             ("rect:first-child { fill: red }", None),
-            ("g + rect { fill: red }", None),
             ("> rect { fill: red }", None),
             ("rect > { fill: red }", None),
             ("g > > rect { fill: red }", None),
@@ -2440,6 +2439,53 @@ class TestSVGObject:
         rect = svg.base_group.path_items[0].path_items[0]
         expected = fpdf.drawing.color_from_hex_string(fill) if fill else None
         assert rect.style.fill_color == (expected or fpdf.drawing.GraphicsStyle.INHERIT)
+
+    @pytest.mark.parametrize(
+        "css, fills",
+        [
+            (".a + rect { fill: red }", "r--"),
+            (".a~rect { fill: red }", "r-r"),
+            (".a+rect~rect { fill: red }", "--r"),
+            ("g > rect.a#start[data-x] + rect { fill: red }", "r--"),
+            (".a ~ g rect { fill: red }", "-r-"),
+            ('[data-x="+ ~"][data-x~="~"]+rect { fill: red }', "r--"),
+            (".a + rect { fill: red } .a ~ rect { fill: blue }", "b-b"),
+            ("#b { fill: blue } .a + rect { fill: red }", "b--"),
+            ("+ rect, .a + + rect, .a ~, .a > + rect { fill: red }", "---"),
+            ("* ~ svg rect, * + svg rect { fill: red }", "---"),
+        ],
+    )
+    def test_svg_css_sibling_selectors(self, css, fills):
+        svg = fpdf.svg.SVGObject(
+            f'<svg xmlns="http://www.w3.org/2000/svg"><style>{css}</style>'
+            '<g><rect id="start" class="a" data-x="+ ~" width="1" height="1"/>'
+            'text<!-- comment --><rect id="b" width="1" height="1"/>'
+            '<g><rect id="c" width="1" height="1"/></g>'
+            '<rect id="d" width="1" height="1"/></g></svg>'
+        )
+        colors = {
+            "r": fpdf.drawing.color_from_hex_string("#f00"),
+            "b": fpdf.drawing.color_from_hex_string("#00f"),
+            "-": fpdf.drawing.GraphicsStyle.INHERIT,
+        }
+        assert [
+            svg.cross_references[f"#{name}"].style.fill_color for name in "bcd"
+        ] == [colors[fill] for fill in fills]
+
+    def test_svg_css_sibling_selectors_linear_time(self):
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg"><style>'
+            "rect + rect + rect { fill: red } rect ~ rect { stroke: red }"
+            ".first ~ #last { stroke-width: 3 } .missing ~ rect { fill: blue }"
+            '</style><rect class="first" width="1" height="1"/>'
+            + '<rect width="1" height="1"/>' * 4998
+            + '<rect id="last" width="1" height="1"/></svg>'
+        )
+        rects = svg.base_group.path_items
+        red = fpdf.drawing.color_from_hex_string("#f00")
+        assert all(rect.style.fill_color == red for rect in rects[2:])
+        assert all(rect.style.stroke_color == red for rect in rects[1:])
+        assert rects[-1].style.stroke_width == 3
 
     @pytest.mark.parametrize(
         "selector, attributes, matches",
@@ -2609,6 +2655,39 @@ class TestSVGObject:
         )
         content = b"".join(zlib.decompress(stream) for stream in streams)
         assert (b"0 1 0 rg" in content) == lime
+
+    @pytest.mark.parametrize("href", [False, True])
+    def test_svg_css_sibling_selectors_in_a_pattern(self, href):
+        content = (
+            '<circle class="start" r="1"/><g/>'
+            '<rect width="1" height="1"/><rect width="2" height="2"/>'
+        )
+        attributes = 'width="10" height="10" patternUnits="userSpaceOnUse"'
+        if href:
+            patterns = (
+                f'<pattern class="anchor" id="t" {attributes}>{content}</pattern>'
+                '<pattern id="p" href="#t"/>'
+            )
+        else:
+            patterns = (
+                f'<g class="anchor"/><pattern id="p" {attributes}>{content}</pattern>'
+            )
+        pdf = fpdf.FPDF()
+        pdf.add_page()
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+            "<style>.anchor + #p > .start ~ rect { fill: lime } "
+            "#p > rect + rect { stroke: red } "
+            "#p > .start + rect { fill: red !important }</style>"
+            f'{patterns}<rect width="10" height="10" fill="url(#p)"/></svg>'
+        ).draw_to_page(pdf)
+        streams = re.findall(
+            rb"/FlateDecode.*?stream\r?\n(.*?)\r?\nendstream", bytes(pdf.output()), re.S
+        )
+        tile = b"".join(zlib.decompress(stream) for stream in streams)
+        assert tile.count(b"0 1 0 rg") == 2
+        assert tile.count(b"1 0 0 RG") == 1
+        assert b"1 0 0 rg" not in tile
 
     def test_svg_css_descendant_selectors_linear_time(self):
         # what is known of each element is kept, so a long selector over deeply
@@ -5052,6 +5131,30 @@ def test_svg_css_ancestor_selector_does_not_match_a_use_copy(selector):
         '<use href="#r"/></svg>'
     ).draw_to_page(pdf)
     assert "1 0 0 rg" not in bytes(pdf.output()).decode("latin-1")
+
+
+@pytest.mark.parametrize("use_first", [False, True])
+@pytest.mark.parametrize("combinator", ["+", "~"])
+def test_svg_css_sibling_selectors_in_a_use_copy(combinator, use_first):
+    definition = (
+        '<g class="a"/><g id="r"><rect class="a" width="1" height="1"/>'
+        '<rect width="1" height="1"/></g>'
+    )
+    use = '<use href="#r"/>'
+    content = use + definition if use_first else definition + use
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+        f"<style>.a {combinator} g > rect {{ fill: red }} "
+        f"g > .a {combinator} rect {{ fill: lime }}</style>{content}</svg>"
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output())
+    red, lime = b"1 0 0", b"0 1 0"
+    assert re.findall(rb"(1 0 0|0 1 0) rg\b", output) == (
+        [lime, red, lime] if use_first else [red, lime, lime]
+    )
 
 
 def _clipped_content(body, root=""):

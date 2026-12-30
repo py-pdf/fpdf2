@@ -1146,3 +1146,27 @@ def test_html_table_invalid_align_is_ignored(align, tmp_path):
         return pdf
 
     assert_pdf_equal(render(f'align="{align}"'), render(""), tmp_path)
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        '<tr><td colspan="1001">a</td></tr>',
+        '<tr><th colspan="1001" width="100%">a</th></tr>',
+        '<tr><td colspan="1000">a</td><td>b</td></tr>',
+        '<tr><td>a</td></tr><tr><td colspan="1001"></td></tr>',
+        '<tr><td rowspan="2">a</td></tr><tr><td colspan="1000">b</td></tr>',
+    ],
+)
+def test_html_table_column_limit(rows):
+    pdf = FPDF()
+    pdf.add_page()
+    with pytest.raises(FPDFException, match="at most 1000 columns"):
+        pdf.write_html(f"<table>{rows}</table>")
+
+
+def test_html_table_at_column_limit():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html('<table><tr><td colspan="1000" width="100%">a</td></tr></table>')
+    pdf.output()

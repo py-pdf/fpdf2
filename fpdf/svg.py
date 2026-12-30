@@ -2313,7 +2313,7 @@ CSS_TYPE_SELECTOR_RE = re.compile(r"\*|[A-Za-z][\w-]*")
 # A class selector, with or without a pseudo-class, such as .a or .a:hover
 CSS_CLASS_SELECTOR_RE = re.compile(r"\.[\w-]+(?::.*)?", re.DOTALL)
 CSS_ID_OR_CLASS_SELECTOR_RE = re.compile(r"[#.][\w-]+")
-CSS_COMBINATOR_RE = re.compile(r"\s*>\s*|\s+")
+CSS_COMBINATOR_RE = re.compile(r"\s*[>+~]\s*|\s+")
 # CSS identifiers without escapes, and the five CSS whitespace characters.
 _CSS_IDENTIFIER_START = r"a-zA-Z_\x80-\U0010ffff"
 _CSS_IDENTIFIER = rf"(?:--|-?[{_CSS_IDENTIFIER_START}])[-0-9{_CSS_IDENTIFIER_START}]*"
@@ -2362,7 +2362,7 @@ class CSSAttributeSelector(NamedTuple):
 
 
 class CSSCompoundSelector(NamedTuple):
-    combinator: str  # " " for a descendant, ">" for a child, "" for the first one
+    combinator: str  # " ", ">", "+" or "~" before this compound, "" for the first
     element_name: Optional[str]
     ids: tuple[str, ...]
     classes: frozenset[str]
@@ -2984,7 +2984,7 @@ class SVGObject:
             int,
             tuple[dict[tuple[int, "Element"], bool], dict[tuple[int, "Element"], bool]],
         ] = {}
-        # the element a <use> is copying: selectors do not match above it
+        # the element a <use> is copying: selectors see no parent or siblings of it
         self._shadow_root: Optional["Element"] = None
         self._shadow_differs_cache: dict["Element", bool] = {}
         self.gradient_definitions: dict[str, GradientPaint] = (
@@ -3033,9 +3033,9 @@ class SVGObject:
             for element in svg_tree.iter()
             if element.attrib.get("id")
         }
-        self._pattern_parents: dict[Element, Optional[Element]] = {
-            child: parent for parent in svg_tree.iter() for child in parent
-        }
+        self._pattern_parents: dict[Element, Optional[Element]] = {}
+        self._previous_siblings: dict[Element, Optional[Element]] = {}
+        self._index_selector_children(svg_tree)
         # what selectors match in the copy of a <pattern>, instead of the attributes
         # that it takes from the one it refers to
         self._pattern_attributes: dict[Element, dict[str, str]] = {}
@@ -3237,15 +3237,13 @@ class SVGObject:
 
     def _selector_matches(self, rule_index: int, tag: "Element") -> bool:
         """
-        Whether a selector rule matches an element, through its ancestors. What is known
-        of each element is kept, so that matching takes linear time in their number.
+        Whether a selector rule matches an element through its ancestors or siblings.
+        What is known of each element is kept, so matching takes linear time.
         """
         compounds = self.css_selector_rules[rule_index][0]
         # whether compounds[:index + 1] match, with the last one on an element, and
-        # whether they match on an ancestor of it
-        matched, ancestor_matched = self._selector_memos.setdefault(
-            rule_index, ({}, {})
-        )
+        # whether the compounds before index match on a related element
+        matched, related_matched = self._selector_memos.setdefault(rule_index, ({}, {}))
 
         def matches(index: int, element: "Element") -> bool:
             key = (index, element)
@@ -3255,44 +3253,63 @@ class SVGObject:
                     element, self._pattern_attributes.get(element, element.attrib)
                 ) and not (compound.is_root and element in self._pattern_parents)
                 if result and index > 0:
-                    parent = self._selector_parent(element)
-                    if parent is None:
-                        result = False
-                    elif compound.combinator == ">":
-                        result = matches(index - 1, parent)
-                    else:
-                        result = matches(index - 1, parent) or ancestor_matches(
-                            index - 1, parent
-                        )
+                    previous = (
+                        self._selector_previous_sibling
+                        if compound.combinator in ("+", "~")
+                        else self._selector_parent
+                    )
+                    node = previous(element)
+                    result = node is not None and (
+                        matches(index - 1, node)
+                        or compound.combinator in (" ", "~")
+                        and earlier_matches(index, node, previous)
+                    )
                 matched[key] = result
             return matched[key]
 
-        def ancestor_matches(index: int, element: "Element") -> bool:
+        def earlier_matches(
+            index: int,
+            element: "Element",
+            previous: Callable[["Element"], Optional["Element"]],
+        ) -> bool:
             chain: list["Element"] = []
             node = element
-            while (index, node) not in ancestor_matched:
-                parent = self._selector_parent(node)
+            while (index, node) not in related_matched:
+                preceding = previous(node)
                 chain.append(node)
-                if parent is None:
+                if preceding is None:
                     result = False
                     break
-                if matches(index, parent):
+                if matches(index - 1, preceding):
                     result = True
                     break
-                node = parent
+                node = preceding
             else:
-                result = ancestor_matched[(index, node)]
+                result = related_matched[(index, node)]
             for node in chain:
-                ancestor_matched[(index, node)] = result
+                related_matched[(index, node)] = result
             return result
 
         return matches(len(compounds) - 1, tag)
+
+    def _index_selector_children(self, root: "Element") -> None:
+        for parent in root.iter():
+            previous = None
+            for child in parent:
+                self._pattern_parents[child] = parent
+                self._previous_siblings[child] = previous
+                previous = child
 
     def _selector_parent(self, element: "Element") -> Optional["Element"]:
         """The parent that selectors see: none above the element a <use> copies."""
         if element is self._shadow_root:
             return None
         return self._pattern_parents.get(element)
+
+    def _selector_previous_sibling(self, element: "Element") -> Optional["Element"]:
+        if element is self._shadow_root:
+            return None
+        return self._previous_siblings.get(element)
 
     @contextmanager
     def _in_shadow_tree(self, root: "Element") -> Generator[None, None, None]:
@@ -3973,13 +3990,11 @@ class SVGObject:
                 for child in list(resolved):
                     resolved.remove(child)
                 resolved.extend(deepcopy(list(template)))
-        # The copy has the ancestors of the pattern, and its own children have it as
-        # their parent, so that selectors such as "pattern rect" or "g > rect" match
-        # inside a tile
+        # The copy keeps the pattern's position in the document. Index its children
+        # after resolving href so inherited content sees its siblings in the tile.
         self._pattern_parents[resolved] = self._pattern_parents.get(element)
-        self._pattern_parents.update(
-            {child: parent for parent in resolved.iter() for child in parent}
-        )
+        self._previous_siblings[resolved] = self._previous_siblings.get(element)
+        self._index_selector_children(resolved)
         return resolved
 
     def _get_pattern_paint(self, pattern_id: str) -> Optional[SVGPatternPaint]:
