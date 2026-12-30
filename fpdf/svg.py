@@ -128,7 +128,10 @@ def _separate_numbers(match: re.Match[str]) -> str:
 
 # One coordinate of a points attribute, with the whitespace and comma that may follow it
 COORDINATE_RE = re.compile(r"\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*,?")
-CSS_BLOCK_RE = re.compile(r"(?s)([^{}]+)\{([^{}]*)\}")
+CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
+# A selector starts at the beginning of the stylesheet or after a brace.
+# Retrying at every character of an unmatched selector would take quadratic time.
+CSS_BLOCK_RE = re.compile(r"(?:\A|(?<=[{}]))([^{}]+)\{([^{}]*)\}")
 # The start of an @media block, or a brace; a media query has no "@" in it
 CSS_MEDIA_TOKEN_RE = re.compile(r"@media\b[^{};@]*\{|[{}]", re.IGNORECASE)
 CSS_MEDIA_QUERY_TOKEN_RE = re.compile(r"[(),]|[^\s(),]+")
