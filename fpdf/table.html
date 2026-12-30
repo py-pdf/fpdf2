@@ -45,6 +45,22 @@ el.replaceWith(d);
 <section>
 <h2 class="section-title" id="header-functions">Functions</h2>
 <dl>
+<dt id="fpdf.table.check_column_count"><code class="name flex">
+<span>def <span class="ident">check_column_count</span></span>(<span>count: int) ‑> None</span>
+</code></dt>
+<dd>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+<a href="https://github.com/py-pdf/fpdf2/blob/13a61d4f07b69a24e8ce9ba5965038c9b6c5a2a2/fpdf/table.py#L39-L42" class="git-link" target="_blank">Browse git</a>
+</summary>
+<pre><code class="python">def check_column_count(count: int) -&gt; None:
+    &#34;&#34;&#34;Check the effective row width before allocating per-column storage.&#34;&#34;&#34;
+    if count &gt; MAX_TABLE_COLUMNS:
+        raise FPDFException(f&#34;Tables support at most {MAX_TABLE_COLUMNS} columns&#34;)</code></pre>
+</details>
+<div class="desc"><p>Check the effective row width before allocating per-column storage.</p></div>
+</dd>
 <dt id="fpdf.table.draw_box_borders"><code class="name flex">
 <span>def <span class="ident">draw_box_borders</span></span>(<span>pdf: FPDF,<br>x1: float,<br>y1: float,<br>x2: float,<br>y2: float,<br>border: str | Literal[0, 1],<br>fill_color: <a title="fpdf.drawing_primitives.DeviceGray" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceGray">DeviceGray</a> | <a title="fpdf.drawing_primitives.DeviceRGB" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceRGB">DeviceRGB</a> | <a title="fpdf.drawing_primitives.DeviceCMYK" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceCMYK">DeviceCMYK</a> | None = None)</span>
 </code></dt>
@@ -52,7 +68,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/bb4b0af62dbcdf86bf27711aa3b7523d4365b6e0/fpdf/table.py#L1221-L1278" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/13a61d4f07b69a24e8ce9ba5965038c9b6c5a2a2/fpdf/table.py#L1225-L1282" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def draw_box_borders(
     pdf: &#34;FPDF&#34;,
@@ -131,7 +147,7 @@ compatible with get_border(i,k)</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/bb4b0af62dbcdf86bf27711aa3b7523d4365b6e0/fpdf/table.py#L1163-L1197" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/13a61d4f07b69a24e8ce9ba5965038c9b6c5a2a2/fpdf/table.py#L1167-L1201" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class Cell:
@@ -177,7 +193,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/bb4b0af62dbcdf86bf27711aa3b7523d4365b6e0/fpdf/table.py#L1163-L1197" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/13a61d4f07b69a24e8ce9ba5965038c9b6c5a2a2/fpdf/table.py#L1167-L1201" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class Cell:
@@ -222,7 +238,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/bb4b0af62dbcdf86bf27711aa3b7523d4365b6e0/fpdf/table.py#L1163-L1197" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/13a61d4f07b69a24e8ce9ba5965038c9b6c5a2a2/fpdf/table.py#L1167-L1201" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class Cell:
@@ -267,7 +283,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/bb4b0af62dbcdf86bf27711aa3b7523d4365b6e0/fpdf/table.py#L1163-L1197" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/13a61d4f07b69a24e8ce9ba5965038c9b6c5a2a2/fpdf/table.py#L1167-L1201" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class Cell:
@@ -312,7 +328,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/bb4b0af62dbcdf86bf27711aa3b7523d4365b6e0/fpdf/table.py#L1163-L1197" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/13a61d4f07b69a24e8ce9ba5965038c9b6c5a2a2/fpdf/table.py#L1167-L1201" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class Cell:
@@ -357,7 +373,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/bb4b0af62dbcdf86bf27711aa3b7523d4365b6e0/fpdf/table.py#L1163-L1197" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/13a61d4f07b69a24e8ce9ba5965038c9b6c5a2a2/fpdf/table.py#L1167-L1201" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class Cell:
@@ -402,7 +418,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/bb4b0af62dbcdf86bf27711aa3b7523d4365b6e0/fpdf/table.py#L1163-L1197" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/13a61d4f07b69a24e8ce9ba5965038c9b6c5a2a2/fpdf/table.py#L1167-L1201" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class Cell:
@@ -447,7 +463,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/bb4b0af62dbcdf86bf27711aa3b7523d4365b6e0/fpdf/table.py#L1163-L1197" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/13a61d4f07b69a24e8ce9ba5965038c9b6c5a2a2/fpdf/table.py#L1167-L1201" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class Cell:
@@ -492,7 +508,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/bb4b0af62dbcdf86bf27711aa3b7523d4365b6e0/fpdf/table.py#L1163-L1197" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/13a61d4f07b69a24e8ce9ba5965038c9b6c5a2a2/fpdf/table.py#L1167-L1201" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class Cell:
@@ -537,7 +553,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/bb4b0af62dbcdf86bf27711aa3b7523d4365b6e0/fpdf/table.py#L1163-L1197" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/13a61d4f07b69a24e8ce9ba5965038c9b6c5a2a2/fpdf/table.py#L1167-L1201" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class Cell:
@@ -582,7 +598,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/bb4b0af62dbcdf86bf27711aa3b7523d4365b6e0/fpdf/table.py#L1163-L1197" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/13a61d4f07b69a24e8ce9ba5965038c9b6c5a2a2/fpdf/table.py#L1167-L1201" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class Cell:
@@ -627,7 +643,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/bb4b0af62dbcdf86bf27711aa3b7523d4365b6e0/fpdf/table.py#L1163-L1197" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/13a61d4f07b69a24e8ce9ba5965038c9b6c5a2a2/fpdf/table.py#L1167-L1201" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class Cell:
@@ -672,7 +688,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/bb4b0af62dbcdf86bf27711aa3b7523d4365b6e0/fpdf/table.py#L1163-L1197" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/13a61d4f07b69a24e8ce9ba5965038c9b6c5a2a2/fpdf/table.py#L1167-L1201" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class Cell:
@@ -717,7 +733,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/bb4b0af62dbcdf86bf27711aa3b7523d4365b6e0/fpdf/table.py#L1163-L1197" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/13a61d4f07b69a24e8ce9ba5965038c9b6c5a2a2/fpdf/table.py#L1167-L1201" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class Cell:
@@ -767,7 +783,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/bb4b0af62dbcdf86bf27711aa3b7523d4365b6e0/fpdf/table.py#L1196-L1197" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/13a61d4f07b69a24e8ce9ba5965038c9b6c5a2a2/fpdf/table.py#L1200-L1201" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def write(self, text: str, align: Optional[Align | str] = None) -&gt; None:
     raise NotImplementedError(&#34;Not implemented yet&#34;)</code></pre>
@@ -784,7 +800,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/bb4b0af62dbcdf86bf27711aa3b7523d4365b6e0/fpdf/table.py#L999-L1160" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/13a61d4f07b69a24e8ce9ba5965038c9b6c5a2a2/fpdf/table.py#L1002-L1164" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Row:
     &#34;Object that `Table.row()` yields, used to build a row in a table&#34;
@@ -814,6 +830,7 @@ class Cell:
     def convert_spans(
         self, active_rowspans: dict[int, int]
     ) -&gt; tuple[dict[int, int], Sequence[int]]:
+        check_column_count(self.cols_count + len(active_rowspans))
         # convert colspans
         prev_col = 0
         cells: list[Optional[Cell | TableSpan]] = []
@@ -957,7 +974,7 @@ class Cell:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/bb4b0af62dbcdf86bf27711aa3b7523d4365b6e0/fpdf/table.py#L1015-L1017" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/13a61d4f07b69a24e8ce9ba5965038c9b6c5a2a2/fpdf/table.py#L1018-L1020" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def cols_count(self) -&gt; int:
@@ -970,7 +987,7 @@ def cols_count(self) -&gt; int:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/bb4b0af62dbcdf86bf27711aa3b7523d4365b6e0/fpdf/table.py#L1019-L1022" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/13a61d4f07b69a24e8ce9ba5965038c9b6c5a2a2/fpdf/table.py#L1022-L1025" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def max_rowspan(self) -&gt; int:
@@ -989,7 +1006,7 @@ def max_rowspan(self) -&gt; int:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/bb4b0af62dbcdf86bf27711aa3b7523d4365b6e0/fpdf/table.py#L1067-L1160" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/13a61d4f07b69a24e8ce9ba5965038c9b6c5a2a2/fpdf/table.py#L1071-L1164" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def cell(
     self,
@@ -1132,11 +1149,12 @@ for accessibility purposes.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/bb4b0af62dbcdf86bf27711aa3b7523d4365b6e0/fpdf/table.py#L1024-L1065" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/13a61d4f07b69a24e8ce9ba5965038c9b6c5a2a2/fpdf/table.py#L1027-L1069" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def convert_spans(
     self, active_rowspans: dict[int, int]
 ) -&gt; tuple[dict[int, int], Sequence[int]]:
+    check_column_count(self.cols_count + len(active_rowspans))
     # convert colspans
     prev_col = 0
     cells: list[Optional[Cell | TableSpan]] = []
@@ -1189,7 +1207,7 @@ for accessibility purposes.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/bb4b0af62dbcdf86bf27711aa3b7523d4365b6e0/fpdf/table.py#L1200-L1207" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/13a61d4f07b69a24e8ce9ba5965038c9b6c5a2a2/fpdf/table.py#L1204-L1211" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class RowLayoutInfo:
@@ -1229,7 +1247,7 @@ class RowLayoutInfo:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/bb4b0af62dbcdf86bf27711aa3b7523d4365b6e0/fpdf/table.py#L1210-L1218" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/13a61d4f07b69a24e8ce9ba5965038c9b6c5a2a2/fpdf/table.py#L1214-L1222" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(frozen=True)
 class RowSpanLayoutInfo:
@@ -1270,7 +1288,7 @@ class RowSpanLayoutInfo:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/bb4b0af62dbcdf86bf27711aa3b7523d4365b6e0/fpdf/table.py#L1217-L1218" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/13a61d4f07b69a24e8ce9ba5965038c9b6c5a2a2/fpdf/table.py#L1221-L1222" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def row_range(self) -&gt; range:
     return range(self.start, self.start + self.length)</code></pre>
@@ -1287,7 +1305,7 @@ class RowSpanLayoutInfo:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/bb4b0af62dbcdf86bf27711aa3b7523d4365b6e0/fpdf/table.py#L38-L996" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/13a61d4f07b69a24e8ce9ba5965038c9b6c5a2a2/fpdf/table.py#L45-L999" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Table:
     &#34;&#34;&#34;
@@ -1461,6 +1479,7 @@ class RowSpanLayoutInfo:
         &#34;This is an internal method called by `fpdf.FPDF.table()` once the table is finished&#34;
         # Starting with some sanity checks:
         self._cols_count = max(row.cols_count for row in self.rows) if self.rows else 0
+        check_column_count(self._cols_count)
         if self._width is not None and (
             not math.isfinite(self._width) or self._width &lt;= 0
         ):
@@ -1478,12 +1497,10 @@ class RowSpanLayoutInfo:
             raise ValueError(
                 f&#34;Invalid value provided col_widths={self._col_widths}: column widths can not be negative&#34;
             )
-        if (
-            self._col_widths
-            and not isinstance(self._col_widths, NumberClass)
-            and sum(self._col_widths) &lt;= 0
-        ):
-            self._col_widths = None
+        if self._col_widths and not isinstance(self._col_widths, NumberClass):
+            self._total_col_widths = sum(self._col_widths)
+            if self._total_col_widths &lt;= 0:
+                self._col_widths = None
         if self._width is None:
             if self._col_widths and isinstance(self._col_widths, NumberClass):
                 self._width = self._cols_count * self._col_widths
@@ -2079,16 +2096,13 @@ class RowSpanLayoutInfo:
             return float(colspan * (width / cols_count) + gutter_within_cell)
         if isinstance(self._col_widths, NumberClass):
             return colspan * self._col_widths + gutter_within_cell
-        total_col_widths = sum(self._col_widths)
-        if total_col_widths &lt;= 0:
-            return float(colspan * (width / cols_count) + gutter_within_cell)
         if j &gt;= len(self._col_widths):
             raise ValueError(
                 f&#34;Invalid .col_widths specified: missing width for table() column {j + 1} on row {i + 1}&#34;
             )
         col_width: float = 0
         for k in range(j, j + colspan):
-            col_ratio = self._col_widths[k] / total_col_widths
+            col_ratio = self._col_widths[k] / self._total_col_widths
             col_width += col_ratio * width
             if k != j:
                 col_width += self._gutter_width
@@ -2318,12 +2332,13 @@ first_row_as_headings is used in case num_heading_rows is 1.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/bb4b0af62dbcdf86bf27711aa3b7523d4365b6e0/fpdf/table.py#L206-L368" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/13a61d4f07b69a24e8ce9ba5965038c9b6c5a2a2/fpdf/table.py#L213-L374" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render(self) -&gt; None:
     &#34;This is an internal method called by `fpdf.FPDF.table()` once the table is finished&#34;
     # Starting with some sanity checks:
     self._cols_count = max(row.cols_count for row in self.rows) if self.rows else 0
+    check_column_count(self._cols_count)
     if self._width is not None and (
         not math.isfinite(self._width) or self._width &lt;= 0
     ):
@@ -2341,12 +2356,10 @@ first_row_as_headings is used in case num_heading_rows is 1.</dd>
         raise ValueError(
             f&#34;Invalid value provided col_widths={self._col_widths}: column widths can not be negative&#34;
         )
-    if (
-        self._col_widths
-        and not isinstance(self._col_widths, NumberClass)
-        and sum(self._col_widths) &lt;= 0
-    ):
-        self._col_widths = None
+    if self._col_widths and not isinstance(self._col_widths, NumberClass):
+        self._total_col_widths = sum(self._col_widths)
+        if self._total_col_widths &lt;= 0:
+            self._col_widths = None
     if self._width is None:
         if self._col_widths and isinstance(self._col_widths, NumberClass):
             self._width = self._cols_count * self._col_widths
@@ -2493,7 +2506,7 @@ first_row_as_headings is used in case num_heading_rows is 1.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/bb4b0af62dbcdf86bf27711aa3b7523d4365b6e0/fpdf/table.py#L187-L204" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/13a61d4f07b69a24e8ce9ba5965038c9b6c5a2a2/fpdf/table.py#L194-L211" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def row(
     self,
@@ -2533,6 +2546,7 @@ first_row_as_headings is used in case num_heading_rows is 1.</dd>
 </li>
 <li><h3><a href="#header-functions">Functions</a></h3>
 <ul class="">
+<li><code><a title="fpdf.table.check_column_count" href="#fpdf.table.check_column_count">check_column_count</a></code></li>
 <li><code><a title="fpdf.table.draw_box_borders" href="#fpdf.table.draw_box_borders">draw_box_borders</a></code></li>
 </ul>
 </li>
