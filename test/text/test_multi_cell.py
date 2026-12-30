@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import pytest
@@ -706,3 +707,50 @@ def test_multi_cell_justified_with_other_spaces(space, text_shaping):
     assert right_edge == pytest.approx(
         (pdf.l_margin + 80 - pdf.c_margin) * pdf.k, abs=0.02
     )
+
+
+def assert_box_around_lines(contents):
+    "Check that the box of a multi_cell() goes around all of its lines"
+    boxes = re.findall(r"[\d.]+ ([\d.-]+) [\d.]+ ([\d.]+) re S", contents)
+    assert len(boxes) == 1
+    bottom, height = (float(value) for value in boxes[0])
+    baselines = [float(y) for y in re.findall(r"BT [\d.]+ ([\d.]+) Td", contents)]
+    assert baselines and bottom < min(baselines) < max(baselines) < bottom + height
+
+
+def test_multi_cell_border_around_last_line_before_page_break():
+    "A page has the place for exactly 45 lines, and 9 / 0.2 rounds down to 44"
+    pdf = FPDF(format="letter", unit="in")
+    pdf.set_margin(1)
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    pdf.multi_cell(w=0, h=0.2, text="\n".join(["Line"] * 60), border=1)
+    assert pdf.pages_count == 2
+    assert pdf.pages[1].contents.count(b"(Line)") == 45
+    for page in pdf.pages.values():
+        assert_box_around_lines(page.contents.decode())
+
+
+def test_multi_cell_border_in_footer():
+    "There is no page break in a footer: the box must not stop at the bottom margin"
+
+    class PDF(FPDF):
+        def footer(self):
+            self.set_y(-15)
+            self.multi_cell(w=0, h=4, text="Company\nStreet\nCity", border=1)
+
+    pdf = PDF()
+    pdf.set_font("Helvetica", size=8)
+    pdf.add_page()
+    pdf.add_page()
+    assert_box_around_lines(pdf.pages[1].contents.decode())
+
+
+def test_multi_cell_border_without_auto_page_break():
+    pdf = FPDF()
+    pdf.set_auto_page_break(False, margin=20)
+    pdf.set_font("Helvetica", size=8)
+    pdf.add_page()
+    pdf.set_y(-25)
+    pdf.multi_cell(w=0, h=4, text="Company\nStreet\nCity", border=1)
+    assert_box_around_lines(pdf.pages[1].contents.decode())

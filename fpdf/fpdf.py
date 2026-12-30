@@ -5872,12 +5872,17 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 self.y += padding.top
 
             if box_required and (text_line_index == 0 or start_of_new_page):
-                # estimate how many cells can fit on this page
-                top_gap = self.y  # Top padding has already been added
-                bottom_gap = padding.bottom + self.b_margin
-                lines_before_break = int((self.h - top_gap - bottom_gap) // line_height)
-                # check how many cells should be rendered
-                num_lines = min(lines_before_break, len(text_lines) - text_line_index)
+                # count the lines rendered before the next page break, if any,
+                # with the same condition as the check at the start of this loop
+                num_lines = 1
+                next_y = self.y + line_height
+                while num_lines < len(text_lines) - text_line_index and (
+                    next_y + (h + padding.bottom) <= self.page_break_trigger
+                    or self.in_footer
+                    or not self.auto_page_break
+                ):
+                    num_lines += 1
+                    next_y += line_height
                 box_height = max(
                     h - text_line_index * line_height, num_lines * line_height
                 )
