@@ -193,6 +193,20 @@ def test_svg_image_from_bytes_with_xml_whitespace(tmp_path, as_stream, prefix):
     assert_pdf_equal(pdf, HERE / "svg_image_from_bytesio.pdf", tmp_path)
 
 
+@pytest.mark.parametrize("as_path", [False, True])
+def test_svg_image_with_uppercase_extension(tmp_path, as_path):
+    svg_path = tmp_path / "SQUARE.SVG"
+    svg_path.write_bytes(
+        b'<svg width="180" height="180" xmlns="http://www.w3.org/2000/svg">'
+        b'  <rect x="60" y="60" width="60" height="60"/>'
+        b"</svg>"
+    )
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    pdf.image(svg_path if as_path else str(svg_path))
+    assert_pdf_equal(pdf, HERE / "svg_image_from_bytesio.pdf", tmp_path)
+
+
 def test_svg_image_billion_laughs():
     "cf. https://docs.python.org/3/library/xml.html#xml-security"
     # Potential expansion: 30 MB, bounded even on an unprotected runtime.

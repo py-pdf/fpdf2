@@ -386,14 +386,16 @@ def preload_image(
     _validate_resource_access(name, resource_access_policy)
     if isinstance(name, Path):
         name = str(name)
-        if not name.endswith(".svg"):
+        if not str(name).lower().endswith(".svg"):
             info = image_cache.images.get(name)
             if info is not None:
                 info["usages"] = info["usages"] + 1  # type: ignore[operator]
                 return name, None, info
 
     # Identify and load SVG data:
-    if isinstance(name, str) and (name.endswith(".svg") or _is_svg_data_uri(name)):
+    if isinstance(name, str) and (
+        name.lower().endswith(".svg") or _is_svg_data_uri(name)
+    ):
         try:
             return get_svg_info(
                 name,
