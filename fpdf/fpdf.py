@@ -2860,7 +2860,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                     y4,  # pyright: ignore[reportPossiblyUnboundVariable]
                 )
             elif points == 3:
-                path.curve_to(x2, y2, x2, y2, x3, y3)
+                path.quadratic_curve_to(x2, y2, x3, y3)
 
             ctxt.add_item(path)
 
