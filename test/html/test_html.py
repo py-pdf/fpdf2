@@ -2285,3 +2285,14 @@ def test_html_img_with_empty_source_is_ignored(img, tmp_path):
     assert_pdf_equal(
         render_html(f"<p>a{img}b</p>"), render_html("<p>a<img>b</p>"), tmp_path
     )
+
+
+def test_html_center_nested_blocks(tmp_path):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(
+        "<center><p>paragraph</p>text after it<h2>heading</h2>"
+        '<p align="left">explicitly left</p></center>'
+        "<p>after center</p>"
+    )
+    assert_pdf_equal(pdf, HERE / "html_center_nested_blocks.pdf", tmp_path)
