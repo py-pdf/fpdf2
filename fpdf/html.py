@@ -1481,7 +1481,14 @@ class HTML2FPDF(HTMLParser):
                         borders_layout = "NONE"
                 except ValueError:
                     borders_layout = "NONE"
-            align = Align.coerce(attrs_dict.get("align") or "CENTER")
+            try:
+                align = Align.coerce(
+                    (attrs_dict.get("align") or "").strip() or "CENTER"
+                )
+            except ValueError:  # like browsers, an invalid alignment is ignored
+                align = Align.C
+            if align not in (Align.L, Align.C, Align.R):  # e.g. "justify" or "X"
+                align = Align.C
             padding = None
             if "cellpadding" in attrs_dict:
                 pad_val = attrs_dict["cellpadding"]
