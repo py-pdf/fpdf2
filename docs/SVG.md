@@ -33,7 +33,9 @@ files from consuming excessive CPU or memory through deeply nested or repeated
 
 By default, `max_reused_path_segments` allows 250,000 drawing commands across
 `<use>` references, applications of clipping paths and newly created pattern tiles.
-A copied shape includes its clipping geometry. Drawing an ordinary path directly
+A copied shape includes its clipping geometry. When a reference requires a
+different style or viewport, the limit counts the commands in the rebuilt paths.
+Drawing an ordinary path directly
 or reusing a cached pattern tile does not spend this allowance. This limit is
 independent of `max_resolved_elements`.
 

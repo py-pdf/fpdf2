@@ -484,13 +484,17 @@ class SVGLimits:
             raise ValueError(f"{name} must be a positive integer or None")
 
 
-def _path_segment_count(item: Any) -> int:
+def _path_segment_count(item: Any, *, include_clip: bool = True) -> int:
     """Count drawing commands, including any clip copied with the drawing."""
     if isinstance(item, PaintedPath):
         item = item.get_graphics_context()
     if not isinstance(item, GraphicsContext):
         return 0
-    count = _path_segment_count(item.clipping_path) if item.clipping_path else 0
+    count = (
+        _path_segment_count(item.clipping_path)
+        if include_clip and item.clipping_path
+        else 0
+    )
     for child in item.path_items:
         if isinstance(child, (GraphicsContext, PaintedPath)):
             count += _path_segment_count(child)
@@ -3105,6 +3109,11 @@ class SVGObject:
                 _path_segment_count(referenced),
             )
 
+    def _record_rebuilt_path(self, path: PaintedPath) -> None:
+        if self._shadow_root is not None:
+            # apply_clipping_path already charges the clip separately.
+            self._record_reused_segments(_path_segment_count(path, include_clip=False))
+
     def _record_reused_segments(self, count: int) -> None:
         limit = self.svg_limits.max_reused_path_segments
         if limit is None:
@@ -3237,12 +3246,6 @@ class SVGObject:
                     break
             elif element.tag in graphic_container_tags:
                 cost = 1
-                defs_cost = sum(
-                    projected_cost(child) for child in element if child.tag in defs_tags
-                )
-                # build_group() currently handles <defs> before normal children, then
-                # encounters the same <defs> again while iterating over children.
-                cost += defs_cost
                 for child in element:
                     cost += projected_cost(child)
                     check_projected_limit(cost)
@@ -4639,8 +4642,7 @@ class SVGObject:
             # a <use> of this <use> draws nothing either
             self.update_xref(xref.attrib.get("id"), pdf_group)
             return pdf_group
-        self._record_resolved_elements(1 + referenced_cost)
-        self._record_reused_segments(segments)
+        self._record_resolved_elements(1)
         use_style = {**(inherited_style or {}), **style_map}
         _resolve_inherited_baseline(use_style, inherited_style)
         use_baseline = use_style.get("dominant-baseline")
@@ -4713,6 +4715,10 @@ class SVGObject:
                 if self._is_hidden(element, font_style):
                     referenced = GraphicsContext()
         else:
+            # Rebuilds account for their own elements and paths as they are
+            # constructed. Only a copy has the cached definition's exact cost.
+            self._record_resolved_elements(referenced_cost)
+            self._record_reused_segments(segments)
             referenced = deepcopy(referenced)
         pattern_paints: dict[str, Optional[SVGPatternPaint | GradientPaint]] = {}
         for attr in ("fill", "stroke"):
@@ -5227,7 +5233,8 @@ class SVGObject:
         )
 
         for child in group:
-            self._build_group_child(pdf_group, child, merged_style)
+            if child.tag not in xmlns_lookup("svg", "defs"):
+                self._build_group_child(pdf_group, child, merged_style)
 
         self.apply_clipping_path(pdf_group, group, local_style)
         self.update_xref(group.attrib.get("id"), pdf_group)
@@ -5489,6 +5496,7 @@ class SVGObject:
         svg_path = path.attrib.get("d")
         if svg_path is not None:
             svg_path_converter(pdf_path, svg_path)
+        self._record_rebuilt_path(pdf_path)
         self.update_xref(path.attrib.get("id"), pdf_path)
         return pdf_path
 
@@ -5598,6 +5606,7 @@ class SVGObject:
             current_color=_current_color(style_map, inherited_style),
         )
         self.apply_clipping_path(shape_path, shape, style_map)
+        self._record_rebuilt_path(shape_path)
         self.update_xref(shape.attrib.get("id"), shape_path)
         return shape_path
 
@@ -6172,6 +6181,7 @@ class SVGObject:
             )
             self._text_run_orders[id(path)] = tuple(run_orders)
 
+        self._record_rebuilt_path(path)
         self.update_xref(text_tag.attrib.get("id"), path)
         return path
 

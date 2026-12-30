@@ -273,3 +273,47 @@ def test_reused_segments_count_only_new_tiles(second_x: int) -> None:
     else:
         pdf.image(svg, w=10)
         assert pdf.output()
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        '<use href="#p"/><path id="p" d="M0 0 L1 1 L2 2"/>',
+        '<defs><path id="p" d="M0 0 L1 1 L2 2"/></defs><use href="#p" paint-order="stroke"/>',
+        '<style>defs path { display: none }</style><defs><g id="g"><path d="M0 0 L1 1 L2 2"/></g></defs><use href="#g"/>',
+    ],
+)
+def test_use_counts_converted_geometry(content: str) -> None:
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3 3">{content}</svg>'
+    assert SVGObject(svg, svg_limits=SVGLimits(max_reused_path_segments=3))
+    with pytest.raises(FPDFSvgLimitExceeded, match="max_reused_path_segments"):
+        SVGObject(svg, svg_limits=SVGLimits(max_reused_path_segments=2))
+
+
+def test_rebuilt_use_counts_clip_once_and_restores_definition() -> None:
+    svg = """
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3 3">
+      <defs>
+        <clipPath id="c"><path d="M0 0 L1 1 L2 2"/></clipPath>
+        <path id="p" d="M0 0 L1 1 L2 2" clip-path="url(#c)"/>
+      </defs>
+      <use href="#p" paint-order="stroke"/>
+      <use href="#p"/>
+    </svg>"""
+    # Definition clip (3), rebuilt path and clip (6), copied path and clip (6).
+    assert SVGObject(svg, svg_limits=SVGLimits(max_reused_path_segments=15))
+    with pytest.raises(FPDFSvgLimitExceeded, match="max_reused_path_segments"):
+        SVGObject(svg, svg_limits=SVGLimits(max_reused_path_segments=14))
+
+
+@pytest.mark.parametrize("style", ["", 'paint-order="stroke"'])
+def test_use_counts_definition_and_instance_once(style: str) -> None:
+    svg = f"""
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3 3">
+      <defs><path id="p" d="M0 0 L1 1"/></defs>
+      <use href="#p" {style}/>
+    </svg>"""
+    # Root, definition, reference and its instance.
+    assert SVGObject(svg, svg_limits=SVGLimits(max_resolved_elements=4))
+    with pytest.raises(FPDFSvgLimitExceeded, match="max_resolved_elements"):
+        SVGObject(svg, svg_limits=SVGLimits(max_resolved_elements=3))
