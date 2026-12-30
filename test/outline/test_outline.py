@@ -1268,3 +1268,19 @@ def test_toc_extra_pages_update_page_of_alt_text():
     assert image["/Alt"] == "A circle"
     assert reader.get_page_number(title["/Pg"]) == len(reader.pages) - 1
     assert reader.get_page_number(image["/Pg"]) == len(reader.pages) - 1
+
+
+def test_start_section_page_break_uses_title_font():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    pdf.set_section_title_styles(TextStyle("Courier", "B", 24))
+    pdf.set_y(-pdf.b_margin - 10)  # enough space left for one line of the title
+    # This title fits on one line in the current font, but not in its own:
+    pdf.start_section("Results of the second experiment in 2025")
+    assert pdf.page == 2
+    reader = PdfReader(BytesIO(pdf.output()))
+    first_page, second_page = [page.extract_text() for page in reader.pages]
+    assert first_page == ""
+    assert "Results of the second" in second_page
+    assert reader.get_destination_page_number(reader.outline[0]) == 1
