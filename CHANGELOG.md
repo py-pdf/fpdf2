@@ -17,6 +17,8 @@ in order to get warned about deprecated features used in your code.
 This can also be enabled programmatically with `warnings.simplefilter('default', DeprecationWarning)`.
 
 ## [2.9.2] - Not yet released
+### Fixed
+* `v_align="top"`, `"middle"` and `"bottom"` are now accepted in any case, like other alignments: only `"TOP"`, `"MIDDLE"` and `"BOTTOM"` were, and the lowercase words raised `ValueError`
 
 ## [2.9.1] - 2026-12-31
 ### Added
