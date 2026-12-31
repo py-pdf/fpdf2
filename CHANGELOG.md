@@ -31,6 +31,8 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * [`FPDF.presentation_step()`](https://py-pdf.github.io/fpdf2/Presentations.html#revealing-content-one-step-at-a-time) reveals content one step at a time in PDF presentations ([#193](https://github.com/py-pdf/fpdf2/issues/193))
 * the text of a [table cell can be rotated](https://py-pdf.github.io/fpdf2/Tables.html#rotating-text-in-cells) by 90 or -90 degrees, for example to have long headings on top of narrow columns, with a new `rotate` parameter of `Row.cell()` - _cf._ [issue #1140](https://github.com/py-pdf/fpdf2/issues/1140)
 ### Fixed
+* SVG: avoid repeated scans when matching CSS blocks in embedded stylesheets - _cf._ [PR #2489](https://github.com/py-pdf/fpdf2/pull/2489)
+* SVG: remove CSS comments in a single pass while preserving incomplete comments - _cf._ [PR #2491](https://github.com/py-pdf/fpdf2/pull/2491) - thanks to @gistrec
 * SVG: reject excessive XML nesting with `FPDFSvgLimitExceeded` before conversion. The new `SVGLimits.max_element_depth` defaults to 128.
 * Limit HTTP(S) image downloads to 32 MiB per response by default, configurable with `fpdf.image_parsing.SETTINGS.max_download_bytes`.
 * SVG: limit cumulative path reuse in references, clipping and pattern tiles with `SVGLimits.max_reused_path_segments`.
