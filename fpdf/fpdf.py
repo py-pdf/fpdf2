@@ -1670,9 +1670,17 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             raise FPDFException("No font set, you need to call set_font() beforehand")
         # normalized is parameter for internal use
         s = s if normalized else self.normalize_text(s)
-        return sum(
-            frag.get_width() for frag in self._preload_bidirectional_text(s, markdown)
-        )
+        # Bidi layout records the last fragment's level for rendering. Measuring
+        # text must not change the direction used to shape subsequent text.
+        shaping = self.text_shaping
+        if shaping:
+            self.text_shaping = shaping.copy()
+        try:
+            fragments = self._preload_bidirectional_text(s, markdown)
+            return sum(frag.get_width() for frag in fragments)
+        finally:
+            if shaping:
+                self.text_shaping = shaping
 
     def set_line_width(self, width: float) -> None:
         """

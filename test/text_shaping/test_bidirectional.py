@@ -299,6 +299,21 @@ def test_bidi_numbers_in_rtl_text(tmp_path):
     assert_pdf_equal(pdf, HERE / "bidi_numbers_in_rtl_text.pdf", tmp_path)
 
 
+@pytest.mark.parametrize("initial_level, text", [(None, " "), (1, "abc"), (0, "مرحبا")])
+def test_get_string_width_preserves_shaping_state(initial_level, text):
+    pdf = FPDF()
+    pdf.add_font("dejavu", fname=FONTS_DIR / "DejaVuSans.ttf")
+    pdf.set_font("dejavu", size=12)
+    pdf.set_text_shaping(True)
+    pdf.text_shaping["fragment_level"] = initial_level
+    shaping = pdf.text_shaping
+
+    assert pdf.get_string_width(text) > 0
+
+    assert pdf.text_shaping is shaping
+    assert shaping["fragment_level"] == initial_level
+
+
 def test_bidi_get_string_width(tmp_path):
     # issue 1231
     teststrings = [
