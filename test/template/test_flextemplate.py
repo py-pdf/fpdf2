@@ -1840,6 +1840,16 @@ def test_split_multicell_default_font_and_size():
     assert len(lines) > 1
 
 
+@pytest.mark.parametrize("scale", [0.5, 1, 2])
+def test_flextemplate_write_element_line_height_is_scaled(scale):
+    pdf = FPDF()
+    pdf.add_page()
+    element = dict(name="w", type="W", x1=10, y1=10, x2=100, y2=20, text="a\nb")
+    FlexTemplate(pdf, elements=[element]).render(scale=scale)
+    # the second line is 5 mm lower, times the scale
+    assert pdf.y == pytest.approx((10 + 5) * scale)
+
+
 @pytest.mark.parametrize("key", ["font", "align", "wrapmode"])
 def test_flextemplate_none_is_like_an_absent_key(key):
     element = {"name": "a", "type": "T", "x1": 10, "y1": 10, "x2": 60, "y2": 20}

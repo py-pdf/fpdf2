@@ -1191,3 +1191,67 @@ def test_toc_default_level_indent_does_not_depend_on_the_unit(unit):
     assert lefts["Section"] - lefts["Chapter"] == pytest.approx(
         7.5 * 72 / 25.4, abs=0.01
     )
+
+
+def test_start_section_destination_after_page_break():
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=12)
+    pdf.set_section_title_styles(TextStyle("Helvetica", "B", 24))
+    pdf.add_page(orientation="landscape")
+    pdf.set_y(-pdf.b_margin - 5)  # not enough space left for the title
+    pdf.start_section("Title")
+    assert pdf.page == 2
+    assert pdf.w > pdf.h, "the new page must keep the orientation"
+    reader = PdfReader(BytesIO(pdf.output()))
+    assert "Title" in reader.pages[1].extract_text()  # pylint: disable=no-member
+    destination = reader.outline[0]
+    assert reader.get_destination_page_number(destination) == 1
+    assert destination.top == pytest.approx(pdf.h_pt - pdf.t_margin * pdf.k, abs=0.01)
+
+
+@pytest.mark.parametrize("orientation", ("portrait", "landscape"))
+@pytest.mark.parametrize("allow_extra_pages", (False, True))
+def test_toc_uses_the_format_of_its_page(orientation, allow_extra_pages):
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=12)
+    pdf.set_auto_page_break(True, margin=10)
+    pdf.add_page(orientation=orientation, format=(100, 120))
+    width, height = pdf.pages[1].dimensions()
+    pdf.insert_toc_placeholder(
+        TableOfContents().render_toc,
+        pages=1 if allow_extra_pages else 2,
+        allow_extra_pages=allow_extra_pages,
+    )
+    for i in range(20):  # the ToC needs 2 pages
+        pdf.start_section(f"Section {i}")
+    positions = []
+
+    def visitor(text, _cm, tm, _font, _size):
+        if text.strip():
+            positions.append((tm[4], tm[5]))
+
+    pages = PdfReader(BytesIO(pdf.output())).pages
+    assert len(pages) == 3
+    for page in pages:
+        assert page.mediabox[2:] == pytest.approx((width, height), abs=0.01)
+        page.extract_text(visitor_text=visitor)
+    assert len(positions) >= 20
+    assert all(0 < x < width and 0 < y < height for x, y in positions)
+
+
+def test_toc_extra_pages_update_page_of_alt_text():
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=20)
+    pdf.set_section_title_styles(TextStyle("Helvetica", "B", 20))
+    pdf.add_page()
+    pdf.insert_toc_placeholder(TableOfContents().render_toc, allow_extra_pages=True)
+    for i in range(60):
+        pdf.start_section(f"Section {i}")
+    pdf.image(HERE / "../image/image_types/circle.bmp", w=20, alt_text="A circle")
+    reader = PdfReader(BytesIO(pdf.output()))
+    document = reader.root_object["/StructTreeRoot"]["/K"][0].get_object()
+    title, image = [elem.get_object() for elem in document["/K"][-2:]]
+    assert title["/T"] == "Section 59"
+    assert image["/Alt"] == "A circle"
+    assert reader.get_page_number(title["/Pg"]) == len(reader.pages) - 1
+    assert reader.get_page_number(image["/Pg"]) == len(reader.pages) - 1
