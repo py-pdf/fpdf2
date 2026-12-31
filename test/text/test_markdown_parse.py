@@ -318,6 +318,34 @@ def test_markdown_parse_newline_after_markdown_link():  # issue 916
     assert frags == expected
 
 
+@pytest.mark.parametrize(
+    "destination",
+    [
+        'https://py-pdf.github.io/fpdf2/ "fpdf2 docs"',
+        "https://py-pdf.github.io/fpdf2/ 'fpdf2 docs'",
+        " https://py-pdf.github.io/fpdf2/ ",
+        "<https://py-pdf.github.io/fpdf2/>",
+        '<https://py-pdf.github.io/fpdf2/> "Docs (latest)"',
+        'https://py-pdf.github.io/fpdf2/ "See ) here"',
+        'https://py-pdf.github.io/fpdf2/ "See ( here"',
+        "https://py-pdf.github.io/fpdf2/ ':-)'",
+        "https://py-pdf.github.io/fpdf2/ (Guide)",
+    ],
+)
+def test_markdown_parse_link_destination_without_title(destination):
+    frags = tuple(FPDF()._parse_chars(f"[fpdf2]({destination})", True))
+    assert [frag.link for frag in frags] == ["https://py-pdf.github.io/fpdf2/"]
+
+
+@pytest.mark.parametrize("title", ['"See ) here"', "':-('", "(Guide)"])
+def test_markdown_parse_text_after_link_with_title(title):
+    frags = tuple(FPDF()._parse_chars(f"[a](https://x.org/a_(b) {title}) (c)", True))
+    assert [(frag.string, frag.link) for frag in frags] == [
+        ("a", "https://x.org/a_(b)"),
+        (" (c)", None),
+    ]
+
+
 def test_markdown_parse_trailing_escape():
     frags = merge_fragments(tuple(FPDF()._parse_chars("trailing \\\\", True)))
     expected = (Fragment("trailing \\\\", GSTATE, k=PDF.k),)
