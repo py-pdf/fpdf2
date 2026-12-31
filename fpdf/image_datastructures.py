@@ -51,6 +51,8 @@ class ImageInfo(dict[str, object]):
         """
         img_w: float = self["w"]  # type: ignore
         img_h: float = self["h"]  # type: ignore
+        if not img_w or not img_h:  # e.g. a zero viewBox: no proportions to keep
+            return x, y, w, h
         ratio = img_w / img_h
         if h * ratio < w:
             new_w = h * ratio

@@ -134,7 +134,7 @@ from .errors import (
 )
 from .fonts import CORE_FONTS, CoreFont, FontFace, TextStyle, TitleStyle, TTFFont
 from .graphics_state import GraphicsStateMixin, StateStackType
-from .html import HTML2FPDF
+from .html import HTML2FPDF, HTMLFragment
 from .image_datastructures import (
     ImageCache,
     ImageFilter,
@@ -347,10 +347,13 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
     MARKDOWN_ESCAPE_CHARACTER = "\\"
     MARKDOWN_LINK_REGEX = re.compile(
         # the text may contain balanced brackets, as in "[see [1]]", and
-        # the destination balanced parentheses, as in Wikipedia URLs
-        r"^\[((?:[^][]|\[[^][]*\])+)\]\(((?:[^()]|\([^()]*\))+)\)(.*)$",
+        # the destination balanced parentheses, as in Wikipedia URLs,
+        # or any parenthesis in a quoted title, as in '[x](url "a)")'
+        r"^\[((?:[^][]|\[[^][]*\])+)\]"
+        + r"""\(((?:\s(?:"[^"]*"|'[^']*')(?=\s*\))|[^()]|\([^()]*\))+)\)(.*)$""",
         re.DOTALL,
     )
+    MARKDOWN_LINK_TITLE_REGEX = re.compile(r"""\s+("[^"]*"|'[^']*'|\([^()]*\))$""")
     MARKDOWN_LINK_COLOR = None
     MARKDOWN_LINK_UNDERLINE = True
     MARKDOWN_BULLET_INDENT = 10  # in mm
@@ -3349,7 +3352,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         if link:
             if isinstance(link, str):
                 # Check if this is a named destination (prefixed with '#')
-                if link.startswith("#"):
+                if isinstance(link, HTMLFragment):
+                    dest = link
+                elif link.startswith("#"):
                     dest_name = link[1:]  # Remove the '#' prefix
                     # If the named destination doesn't exist yet, create a placeholder
                     # destination pointing to page 0 (which doesn't exist)
@@ -4662,6 +4667,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 )
                 if r_text:
                     sl.append(r_text)
+                    if frag.has_actual_text:
+                        self._set_min_pdf_version("1.5")
 
                 frag_width = frag.get_width(
                     initial_cs=i != 0
@@ -5302,6 +5309,13 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                     link_text, link_dest, text = is_link.groups()
                     if txt_frag:
                         yield frag()
+                    # as in Markdown, the URL can be followed by a title and
+                    # enclosed in angle brackets, which are not part of it
+                    link_dest = self.MARKDOWN_LINK_TITLE_REGEX.sub(
+                        "", link_dest.strip()
+                    )
+                    if link_dest.startswith("<") and link_dest.endswith(">"):
+                        link_dest = link_dest[1:-1]
                     try:
                         page = int(link_dest)
                         link_dest = self.add_link(page=page)
@@ -6418,10 +6432,11 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 raise ValueError(
                     '<svg> has no "viewBox" nor "height" / "width": w= and h= must be provided to FPDF.image()'
                 )
+            # a viewBox with a zero side disables the rendering: the other is 0 too
             if w == 0:
-                w = h * svg_width / svg_height
+                w = h * svg_width / svg_height if svg_height else 0
             else:  # h == 0
-                h = w * svg_height / svg_width
+                h = w * svg_height / svg_width if svg_width else 0
 
         # Flowing mode
         if y is None:
@@ -6996,11 +7011,14 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 if new_index is not None:
                     section.dest = section.dest.replace(page=new_index)
                     section.page_number = new_index
-                    if section.struct_elem:
-                        # pylint: disable=protected-access
-                        section.struct_elem._page_number = (  # pyright: ignore[reportPrivateUsage]
-                            new_index
-                        )
+            # Fix structure tree, with the section titles and the alternative texts of images:
+            for struct_elem in self.struct_builder.doc_struct_elem.k:
+                new_index = indices_remap.get(struct_elem.page_number())
+                if new_index is not None:
+                    # pylint: disable=protected-access
+                    struct_elem._page_number = (  # pyright: ignore[reportPrivateUsage]
+                        new_index
+                    )
             # Fix resource catalog:
             resources_per_page = self._resource_catalog.resources_per_page
             new_resources_per_page: dict[
@@ -7474,16 +7492,15 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             raise ValueError(
                 f"Incoherent hierarchy: cannot start a level {level} section after a level {self._outline[-1].level} one"
             )
-        dest = DestinationXYZ(self.page, top=self.h_pt - self.y * self.k)
         outline_struct_elem = None
         text_style = self.section_title_styles.get(level)
+        align = Align.L
         if text_style is not None:
             # We first check if adding this multi-cell will trigger a page break:
             if text_style.size_pt is not None:
                 prev_font_size_pt = self.font_size_pt
                 self.font_size_pt = text_style.size_pt
             # check if l_margin value is of type Align or string
-            align = Align.L
             if isinstance(text_style.l_margin, (Align, str)):
                 align = Align.coerce(text_style.l_margin)
             page_break_triggered = self.multi_cell(
@@ -7511,7 +7528,10 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 )
             if page_break_triggered:
                 # If so, we trigger a page break manually beforehand:
-                self.add_page()
+                self.add_page(same=True)
+        # The destination must be computed after this potential page break:
+        dest = DestinationXYZ(self.page, top=self.h_pt - self.y * self.k)
+        if text_style is not None:
             with self._marked_sequence(title=name) as struct_elem:
                 outline_struct_elem = struct_elem
                 with self.use_text_style(text_style):

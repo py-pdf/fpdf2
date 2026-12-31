@@ -14,9 +14,11 @@ import logging
 import math
 import re
 import warnings
+from collections.abc import Container
 from dataclasses import replace
 from html.parser import HTMLParser
 from typing import TYPE_CHECKING, Any, Callable, Optional, Sequence
+from urllib.parse import unquote
 
 from .deprecation import get_stack_level
 from .drawing_primitives import (
@@ -31,7 +33,8 @@ from .enums import Align, CharVPos, TextEmphasis, XPos, YPos
 from .errors import FPDFException
 from .fonts import FontFace, TextStyle
 from .outline import OutlineSection
-from .table import Cell, Row, Table
+from .syntax import PDFString
+from .table import Cell, Row, Table, check_column_count
 from .util import (
     get_scale_factor,
     int2roman,
@@ -436,6 +439,20 @@ def _fill_missing_widths(
     return [share if w is None else next(filled) for w in widths]
 
 
+class HTMLFragment(PDFString):
+    """A percent-encoded HTML target that may refer to a later anchor."""
+
+    def resolve(self, names: Container[str]) -> PDFString:
+        if self in names:
+            return self
+        decoded = unquote(self)
+        if decoded in names:
+            return PDFString(decoded, encrypt=True)
+        raise FPDFException(
+            f"Named destination '{self}' was referenced but never set with set_link(name=...)"
+        )
+
+
 class HTML2FPDF(HTMLParser):
     "Render basic HTML to FPDF"
 
@@ -543,6 +560,8 @@ class HTML2FPDF(HTMLParser):
         self._tags_stack: list[str] = []
         self._column = self.pdf.text_columns(skip_leading_spaces=True)
         self._paragraph: Optional["Paragraph"] = self._column.paragraph()
+        # paragraph with the indentation and bullet of the last <li>
+        self._li_paragraph: Optional["Paragraph"] = None
         # <pre>-related properties:
         self._pre_formatted = False  # preserve whitespace while True.
         # nothing written yet to <pre>, remove one initial nl:
@@ -719,6 +738,7 @@ class HTML2FPDF(HTMLParser):
         indent: float | Align = 0,
         bullet: Optional[str] = None,
     ) -> None:
+        prev_paragraph = self._paragraph
         self._end_paragraph()
         self.align = align
         if isinstance(indent, Align):
@@ -758,6 +778,23 @@ class HTML2FPDF(HTMLParser):
             indent=indent,
             bullet_string=bullet or "",
         )
+        if bullet is not None:
+            self._li_paragraph = self._paragraph
+        elif (
+            prev_paragraph
+            and prev_paragraph is self._li_paragraph
+            and not prev_paragraph.rendered_flag
+        ):
+            # <li><p>...</p></li>: the text of the item starts in this new paragraph,
+            # so it takes over the indentation and the bullet, if there is one
+            self._paragraph.indent += prev_paragraph.indent
+            pending = prev_paragraph.bullet
+            if pending and pending.text_line:
+                pending.text_line = pending.text_line._replace(
+                    height=pending.fragments[0].font_size * self._paragraph.line_height
+                )
+                self._paragraph.bullet = pending
+            self._li_paragraph = self._paragraph
         self._paragraph.anchors.extend(self._pending_anchors)
         self._pending_anchors.clear()
         self.pdf.font_family = prev_family
@@ -1044,7 +1081,21 @@ class HTML2FPDF(HTMLParser):
                 link = self.pdf.add_link(page=1)
                 self.pdf.links[link].top = self.pdf.pages[1].dimensions()[1]
                 self.href = link
+            elif self.href.startswith("#") and "%" in self.href:
+                self.href = HTMLFragment(self.href[1:], encrypt=True)
             else:
+                name = self.href[1:]
+                destination = self.pdf.named_destinations.get(name)
+                if (
+                    self.href.startswith("#")
+                    and name.lower() == "top"
+                    # missing, or a placeholder left by FPDF.link() on page 0
+                    and (destination is None or not destination.page_number)
+                ):
+                    # Like browsers, "#top" is the top of the document, unless an
+                    # element has this id: its anchor then moves the destination
+                    link = self.pdf.add_link(page=1, name=name)
+                    self.pdf.links[link].top = self.pdf.pages[1].dimensions()[1]
                 try:
                     page = int(self.href)
                     self.href = self.pdf.add_link(page=page)
@@ -1448,7 +1499,14 @@ class HTML2FPDF(HTMLParser):
                         borders_layout = "NONE"
                 except ValueError:
                     borders_layout = "NONE"
-            align = Align.coerce(attrs_dict.get("align") or "CENTER")
+            try:
+                align = Align.coerce(
+                    (attrs_dict.get("align") or "").strip() or "CENTER"
+                )
+            except ValueError:  # like browsers, an invalid alignment is ignored
+                align = Align.C
+            if align not in (Align.L, Align.C, Align.R):  # e.g. "justify" or "X"
+                align = Align.C
             padding = None
             if "cellpadding" in attrs_dict:
                 pad_val = attrs_dict["cellpadding"]
@@ -1552,6 +1610,7 @@ class HTML2FPDF(HTMLParser):
             if len(self.table.rows) == 1:
                 # a cell that spans several columns gives each of them an equal part
                 span = _parse_html_span(attrs_dict.get("colspan"))
+                check_column_count(len(self.first_row_widths) + span)
                 if cell_width is None:
                     self.first_row_widths.extend([None] * span)
                 else:
@@ -1589,6 +1648,11 @@ class HTML2FPDF(HTMLParser):
                 x = self.align
             elif self._center_depth:
                 x = Align.C
+            width_str = (attrs_dict.get("width") or "").strip()
+            if width_str.endswith("%"):  # as for <hr> and <table>
+                # a negative width is invalid: the image keeps its natural size
+                percentage = max(_parse_html_percentage(width_str), 0)
+                width = self.pdf.epw * percentage / 100
             info = self.pdf.image(
                 self.image_map(attrs_dict["src"] or ""),
                 x=x,

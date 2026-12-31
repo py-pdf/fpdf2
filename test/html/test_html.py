@@ -1200,6 +1200,69 @@ def test_html_link_to_an_anchor_in_the_document(target):
     assert pdf.named_destinations["sec"].page_number == 1
 
 
+@pytest.mark.parametrize(
+    "fragment, target",
+    [
+        ("%E7%AB%A0%E8%8A%82", '<h2 id="章节">Chapter</h2>'),
+        ("C++%2F17", '<a name="C++/17">C++</a>'),
+        ("rate%2520", '<p id="rate%20">Rate</p>'),
+    ],
+)
+def test_html_link_to_a_percent_encoded_anchor(fragment, target):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(f'<a href="#{fragment}">Go</a>')
+    pdf.add_page()
+    pdf.write_html(target)
+    reader = PdfReader(BytesIO(pdf.output()))
+    name = reader.get_page(0)["/Annots"][0].get_object()["/Dest"]
+    assert reader.get_destination_page_number(reader.named_destinations[name]) == 1
+
+
+def test_html_link_prefers_an_exact_fragment_match():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html('<a href="#a%2Fb">Go</a><p id="a/b">Decoded</p>')
+    pdf.add_page()
+    pdf.write_html('<p id="a%2Fb">Literal</p>')
+    reader = PdfReader(BytesIO(pdf.output()))
+    name = reader.get_page(0)["/Annots"][0].get_object()["/Dest"]
+    assert reader.get_destination_page_number(reader.named_destinations[name]) == 1
+
+
+@pytest.mark.parametrize("text", ["", "Go"])
+@pytest.mark.parametrize("manual_first", [True, False])
+def test_html_fragment_does_not_change_a_manual_link(text, manual_first):
+    pdf = FPDF()
+    pdf.add_page()
+    if manual_first:
+        pdf.link(1, 1, 10, 10, "#a%2Fb")
+    pdf.write_html(f'<a href="#a%2Fb">{text}</a><p id="a/b">Decoded</p>')
+    if not manual_first:
+        pdf.link(1, 1, 10, 10, "#a%2Fb")
+    with pytest.raises(FPDFException, match="a%2Fb"):
+        pdf.output()
+
+
+def test_empty_html_link_requires_no_destination():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html('<a href="#a%2Fb"></a>')
+    reader = PdfReader(BytesIO(pdf.output()))
+    assert not reader.get_page(0).get("/Annots")
+    assert not reader.named_destinations
+
+
+def test_html_link_does_not_decode_a_fragment_twice():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(
+        '<a href="#a%252Fb">Go</a><a href="#a%2Fb">Go</a><p id="a/b">End</p>'
+    )
+    with pytest.raises(FPDFException, match="a%252Fb"):
+        pdf.output()
+
+
 def test_html_link_to_an_anchor_on_a_later_page():
     pdf = FPDF()
     pdf.add_page()
@@ -1249,6 +1312,51 @@ def test_html_link_to_the_top_of_the_document():
     link = next(iter(pdf.links.values()))
     assert link.page_number == 1
     assert link.top == pytest.approx(pdf.h * pdf.k)
+
+
+@pytest.mark.parametrize("name", ["top", "TOP"])
+def test_html_link_to_top_without_an_element_of_this_id(name):
+    'Like browsers, href="#top" is a link to the top of the document.'
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html("<p>line</p>" * 60 + f'<a href="#{name}">Back to top</a>')
+    pdf.output()
+    destination = pdf.named_destinations[name]
+    assert destination.page_number == 1
+    assert destination.top == pytest.approx(pdf.h * pdf.k)
+
+
+def test_html_link_to_top_after_an_unresolved_link_to_it():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.link(10, 10, 10, 10, "#top")
+    pdf.write_html('<a href="#top">Back to top</a>')
+    pdf.output()
+    assert pdf.named_destinations["top"].page_number == 1
+
+
+def test_html_link_to_top_keeps_a_destination_already_set():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.add_page()
+    pdf.set_link(name="top")
+    pdf.write_html('<a href="#top">go</a>')
+    assert pdf.named_destinations["top"].page_number == 2
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        '<p id="top">target</p><a href="#top">go</a>',
+        '<a href="#top">go</a><p id="top">target</p>',
+    ],
+)
+def test_html_link_to_an_element_named_top(html):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html("<p>line</p>" * 60 + html)
+    pdf.output()
+    assert pdf.named_destinations["top"].page_number == 2
 
 
 @pytest.mark.parametrize("orientation", ["portrait", "landscape"])
@@ -2141,6 +2249,25 @@ def test_html_img_and_hr_dimension_units(html_snippet):
     assert len(pdf.pages) == 1
 
 
+@pytest.mark.parametrize("width, ratio", [("50%", 0.5), (" 100% ", 1)])
+def test_html_img_percentage_width(width, ratio):
+    pdf = render_html(
+        f'<img src="{HERE / "../image/png_images/c636287a4d7cb1a36362f7f236564cef.png"}" width="{width}">'
+    )
+    # the image is square, so its height is its width
+    assert pdf.y - pdf.t_margin == pytest.approx(pdf.epw * ratio)
+
+
+@pytest.mark.parametrize("width", ["-50%", "abc%"])
+def test_html_img_invalid_percentage_width(width, tmp_path):
+    img = HERE / "../image/png_images/c636287a4d7cb1a36362f7f236564cef.png"
+    assert_pdf_equal(
+        render_html(f'<img src="{img}" width="{width}">'),
+        render_html(f'<img src="{img}">'),
+        tmp_path,
+    )
+
+
 def render_html(html):
     pdf = FPDF()
     pdf.add_page()
@@ -2266,6 +2393,51 @@ def test_html_ampersand_in_last_word(html, expected):
     pdf.write_html(html)
     page = PdfReader(BytesIO(pdf.output())).pages[0]
     assert page.extract_text() == expected  # pylint: disable=no-member
+
+
+@pytest.mark.parametrize(
+    "with_p, without_p",
+    [
+        (
+            "<ul><li><p>a</p></li><li><p>b</p></li></ul>",
+            "<ul><li>a</li><li>b</li></ul>",
+        ),
+        (
+            # as generated from Markdown when there are blank lines between the items:
+            "<ol>\n<li>\n<p>a</p>\n<ul>\n<li>\n<p>b</p>\n</li>\n</ul>\n</li>\n<li>\n<p>c</p>\n</li>\n</ol>",
+            "<ol><li>a<ul><li>b</li></ul></li><li>c</li></ol>",
+        ),
+        (
+            f"<ol><li><p>{LOREM_IPSUM[:300]}</p></li></ol>",
+            f"<ol><li>{LOREM_IPSUM[:300]}</li></ol>",
+        ),
+        (
+            '<ul><li><p style="line-height: 2">a</p></li></ul>',
+            '<ul style="line-height: 2"><li>a</li></ul>',
+        ),
+        (
+            '<ul type="none"><li><p>a</p></li></ul>',
+            '<ul type="none"><li>a</li></ul>',
+        ),
+        # the bullet is not given to a block that is not the start of an item:
+        ("<ul><li>a</li></ul><p>b</p>", "<ul><li><p>a</p></li></ul><p>b</p>"),
+        ("<ul><li></li></ul><p>b</p>", "<ul></ul><p>b</p>"),
+        (
+            '<ul type="none"><li>a</li></ul><p>b</p>',
+            '<ul type="none"><li><p>a</p></li></ul><p>b</p>',
+        ),
+    ],
+)
+def test_html_list_item_starting_with_a_paragraph(tmp_path, with_p, without_p):
+    "<li><p>...</p></li> has the same bullet and indentation as <li>...</li>"
+    same_margin = {"li": TextStyle(l_margin=5, t_margin=3), "p": TextStyle(t_margin=3)}
+    pdfs = []
+    for html in (with_p, without_p):
+        pdf = FPDF()
+        pdf.add_page()
+        pdf.write_html(html, tag_styles=same_margin)
+        pdfs.append(pdf)
+    assert_pdf_equal(pdfs[0], pdfs[1], tmp_path)
 
 
 def test_html_img_alt():
