@@ -20,6 +20,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 ### Fixed
 * `v_align="top"`, `"middle"` and `"bottom"` are now accepted in any case, like other alignments: only `"TOP"`, `"MIDDLE"` and `"BOTTOM"` were, and the lowercase words raised `ValueError`
 * `Template` and `FlexTemplate` now render a barcode element (`BC` or `C39`) whose text is `None`, such as `"text": null` in a JSON template, like one with an empty text, instead of failing with `TypeError` or `AttributeError`
+* `FPDF.cell()` and `FPDF.multi_cell()` now draw the borders given as lowercase letters, such as `border="lrtb"`: they were silently ignored
 
 ## [2.9.1] - 2026-12-31
 ### Added

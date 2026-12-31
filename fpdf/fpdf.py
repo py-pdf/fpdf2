@@ -4298,7 +4298,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             border: Indicates if borders must be drawn around the cell.
                 The value can be either a number (`0`: no border ; `1`: frame)
                 or a string containing some or all of the following characters
-                (in any order):
+                (in any order, case-insensitive):
                 `L`: left ; `T`: top ; `R`: right ; `B`: bottom. Default value: 0.
             new_x (fpdf.enums.XPos, str): New current position in x after the call. Default: RIGHT
             new_y (fpdf.enums.YPos, str): New current position in y after the call. Default: TOP
@@ -4335,6 +4335,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 stacklevel=get_stack_level(),
             )
             border = 1
+        if isinstance(border, str):
+            border = border.upper()
         new_x = XPos.coerce(new_x)
         new_y = YPos.coerce(new_y)
         align = Align.coerce(align)
@@ -5617,7 +5619,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             border: Indicates if borders must be drawn around the cell.
                 The value can be either a number (`0`: no border ; `1`: frame)
                 or a string containing some or all of the following characters
-                (in any order):
+                (in any order, case-insensitive):
                 `L`: left ; `T`: top ; `R`: right ; `B`: bottom. Default value: 0.
             align (fpdf.enums.Align, str): Set text alignment inside the cell.
                 Possible values are:
@@ -5665,6 +5667,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
 
         padding = Padding.new(padding)
         wrapmode = WrapMode.coerce(wrapmode)
+        if isinstance(border, str):
+            border = border.upper()
 
         if split_only:
             warnings.warn(
