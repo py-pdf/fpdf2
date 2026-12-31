@@ -21,6 +21,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.write_html()` supports several styles and links in the text of a `<table>` cell, as in `<td><b>Total</b> (see <a href="...">details</a>)</td>`, where it raised `NotImplementedError: Unsupported nested HTML tags inside <td> element`. The text after a `<br>` in a cell can also have another style than the text before it - _cf._ [issue #845](https://github.com/py-pdf/fpdf2/issues/845)
 ### Fixed
 * `FPDF.write_html()`: the whole text of a `<table>` cell now has the style it has outside tables: `<strong>`, `<em>`, `<u>`, `<s>`, `<sup>`, `<sub>`, `<font color="...">` and the style of links were ignored there - _cf._ [issue #1013](https://github.com/py-pdf/fpdf2/issues/1013)
+* `v_align="top"`, `"middle"` and `"bottom"` are now accepted in any case, like other alignments: only `"TOP"`, `"MIDDLE"` and `"BOTTOM"` were, and the lowercase words raised `ValueError`
 
 ## [2.9.1] - 2026-12-31
 ### Added
