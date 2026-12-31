@@ -577,3 +577,25 @@ def test_unicode_range_bmp_boundary(tmp_path):
         HERE / "unicode_range_bmp_boundary.pdf",
         tmp_path,
     )
+
+
+def test_wildcard_u_plus_range():
+    """CSS wildcard ranges such as U+4?? cover U+400 to U+4FF."""
+
+    result = get_parsed_unicode_range("U+4??")
+    assert result == set(range(0x400, 0x500))
+
+
+def test_wildcard_u_plus_range_mixed_with_other_ranges():
+    result = get_parsed_unicode_range(["u+26?", "U+0041-0043"])
+    assert result == set(range(0x260, 0x270)) | {0x41, 0x42, 0x43}
+
+
+def test_single_wildcard_u_plus_range():
+    assert get_parsed_unicode_range("U+?") == set(range(0x10))
+
+
+@pytest.mark.parametrize("unicode_range", ["U+4?2", "U+1234567?", "U+11????"])
+def test_invalid_wildcard_u_plus_range(unicode_range):
+    with pytest.raises(ValueError):
+        get_parsed_unicode_range(unicode_range)
