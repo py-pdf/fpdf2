@@ -55,7 +55,7 @@ in non-backward-compatible ways.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ef16f2df1bceebce03deac667bc6405541ab6242/fpdf/util.py#L143-L148" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/81623470c4641486a8feca241a4933fe342b6551/fpdf/util.py#L143-L148" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def buffer_subst(buffer: bytearray, placeholder: str, value: str) -&gt; bytearray:
     buffer_size = len(buffer)
@@ -73,7 +73,7 @@ in non-backward-compatible ways.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ef16f2df1bceebce03deac667bc6405541ab6242/fpdf/util.py#L293-L295" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/81623470c4641486a8feca241a4933fe342b6551/fpdf/util.py#L293-L295" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def builtin_srgb2014_bytes() -&gt; bytes:
     pkg = &#34;fpdf.data.color_profiles&#34;
@@ -88,7 +88,7 @@ in non-backward-compatible ways.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ef16f2df1bceebce03deac667bc6405541ab6242/fpdf/util.py#L203-L223" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/81623470c4641486a8feca241a4933fe342b6551/fpdf/util.py#L203-L223" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def convert_unit(
     to_convert: Number | Iterable[Any],
@@ -130,7 +130,7 @@ new_unit (str, float, int): A unit accepted by <code><a title="fpdf.fpdf.FPDF" h
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ef16f2df1bceebce03deac667bc6405541ab6242/fpdf/util.py#L159-L173" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/81623470c4641486a8feca241a4933fe342b6551/fpdf/util.py#L159-L173" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def escape_parens(s: _StrBytes) -&gt; _StrBytes:
     &#34;&#34;&#34;Add a backslash character before , ( and )&#34;&#34;&#34;
@@ -157,7 +157,7 @@ new_unit (str, float, int): A unit accepted by <code><a title="fpdf.fpdf.FPDF" h
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ef16f2df1bceebce03deac667bc6405541ab6242/fpdf/util.py#L298-L311" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/81623470c4641486a8feca241a4933fe342b6551/fpdf/util.py#L298-L311" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def format_number(x: float, digits: int = 8) -&gt; str:
     # snap tiny values to zero to avoid &#34;-0&#34; and scientific notation
@@ -183,7 +183,7 @@ new_unit (str, float, int): A unit accepted by <code><a title="fpdf.fpdf.FPDF" h
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ef16f2df1bceebce03deac667bc6405541ab6242/fpdf/util.py#L321-L396" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/81623470c4641486a8feca241a4933fe342b6551/fpdf/util.py#L321-L412" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_parsed_unicode_range(
     unicode_range: str | Sequence[str | int | tuple[int, int]],
@@ -194,6 +194,7 @@ new_unit (str, float, int): A unit accepted by <code><a title="fpdf.fpdf.FPDF" h
     Supports CSS-style formats:
 
     - String with comma-separated ranges: &#34;U+1F600-1F64F, U+2600-26FF, U+2615&#34;
+    - CSS wildcard ranges: &#34;U+4??&#34; (U+400 to U+4FF, as in @font-face)
     - List of strings: [&#34;U+1F600-1F64F&#34;, &#34;U+2600&#34;, &#34;U+26FF&#34;]
     - List of tuples: [(0x1F600, 0x1F64F), (0x2600, 0x26FF)]
     - List of integers: [0x1F600, 0x2600, 128512]
@@ -230,7 +231,22 @@ new_unit (str, float, int): A unit accepted by <code><a title="fpdf.fpdf.FPDF" h
         elif isinstance(item, str):
             item_stripped = item.strip().replace(&#34;u+&#34;, &#34;U+&#34;)
 
-            if &#34;-&#34; in item_stripped and not item_stripped.startswith(&#34;-&#34;):
+            if &#34;?&#34; in item_stripped:
+                # CSS wildcard range, e.g. U+4?? means U+400 to U+4FF:
+                # https://www.w3.org/TR/css-fonts-4/#unicode-range-desc
+                digits = item_stripped.removeprefix(&#34;U+&#34;)
+                if (
+                    not item_stripped.startswith(&#34;U+&#34;)
+                    or len(digits) &gt; 6
+                    or re.fullmatch(r&#34;[0-9A-Fa-f]*\?+&#34;, digits) is None
+                ):
+                    raise ValueError(f&#34;Invalid wildcard range format: {item_stripped}&#34;)
+                start = int(digits.replace(&#34;?&#34;, &#34;0&#34;), 16)
+                end = int(digits.replace(&#34;?&#34;, &#34;F&#34;), 16)
+                _validate_codepoint(start)
+                _validate_codepoint(end)
+                codepoints.update(range(start, end + 1))
+            elif &#34;-&#34; in item_stripped and not item_stripped.startswith(&#34;-&#34;):
                 parts = item_stripped.split(&#34;-&#34;)
                 if len(parts) != 2:
                     raise ValueError(f&#34;Invalid range format: {item_stripped}&#34;)
@@ -266,6 +282,7 @@ new_unit (str, float, int): A unit accepted by <code><a title="fpdf.fpdf.FPDF" h
 <p>Supports CSS-style formats:</p>
 <ul>
 <li>String with comma-separated ranges: "U+1F600-1F64F, U+2600-26FF, U+2615"</li>
+<li>CSS wildcard ranges: "U+4??" (U+400 to U+4FF, as in @font-face)</li>
 <li>List of strings: ["U+1F600-1F64F", "U+2600", "U+26FF"]</li>
 <li>List of tuples: [(0x1F600, 0x1F64F), (0x2600, 0x26FF)]</li>
 <li>List of integers: [0x1F600, 0x2600, 128512]</li>
@@ -280,7 +297,7 @@ new_unit (str, float, int): A unit accepted by <code><a title="fpdf.fpdf.FPDF" h
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ef16f2df1bceebce03deac667bc6405541ab6242/fpdf/util.py#L176-L200" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/81623470c4641486a8feca241a4933fe342b6551/fpdf/util.py#L176-L200" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_scale_factor(unit: str | Number) -&gt; float:
     &#34;&#34;&#34;
@@ -330,7 +347,7 @@ ValueError</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ef16f2df1bceebce03deac667bc6405541ab6242/fpdf/util.py#L271-L280" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/81623470c4641486a8feca241a4933fe342b6551/fpdf/util.py#L271-L280" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def int2roman(n: int) -&gt; str:
     &#34;Convert an integer to Roman numeral&#34;
@@ -352,7 +369,7 @@ ValueError</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ef16f2df1bceebce03deac667bc6405541ab6242/fpdf/util.py#L283-L290" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/81623470c4641486a8feca241a4933fe342b6551/fpdf/util.py#L283-L290" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def int_to_letters(n: int) -&gt; str:
     &#34;Convert an integer to a letter value (A to Z for the first 26, then AA to ZZ, and so on)&#34;
@@ -372,7 +389,7 @@ ValueError</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ef16f2df1bceebce03deac667bc6405541ab6242/fpdf/util.py#L239-L251" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/81623470c4641486a8feca241a4933fe342b6551/fpdf/util.py#L239-L251" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def number_to_str(number: Number) -&gt; str:
     &#34;&#34;&#34;
@@ -406,7 +423,7 @@ The number's string representation.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ef16f2df1bceebce03deac667bc6405541ab6242/fpdf/util.py#L79-L96" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/81623470c4641486a8feca241a4933fe342b6551/fpdf/util.py#L79-L96" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def resolve_length(length_str: str, default_unit: str = &#34;pt&#34;) -&gt; float:
     &#34;&#34;&#34;Convert a length unit to our canonical length unit, pt.&#34;&#34;&#34;
@@ -436,7 +453,7 @@ The number's string representation.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ef16f2df1bceebce03deac667bc6405541ab6242/fpdf/util.py#L226-L236" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/81623470c4641486a8feca241a4933fe342b6551/fpdf/util.py#L226-L236" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def trim_trailing_zeros(value: str) -&gt; str:
     &#34;&#34;&#34;Remove redundant fractional zeros from an already formatted number.
@@ -465,7 +482,7 @@ The number's string representation.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ef16f2df1bceebce03deac667bc6405541ab6242/fpdf/util.py#L399-L437" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/81623470c4641486a8feca241a4933fe342b6551/fpdf/util.py#L415-L453" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class FloatTolerance:
     &#34;&#34;&#34;Utility class for floating point math with a defined tolerance.&#34;&#34;&#34;
@@ -569,7 +586,7 @@ The number's string representation.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ef16f2df1bceebce03deac667bc6405541ab6242/fpdf/util.py#L99-L140" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/81623470c4641486a8feca241a4933fe342b6551/fpdf/util.py#L99-L140" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Padding(NamedTuple):
     top: float = 0
@@ -635,7 +652,7 @@ The number's string representation.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ef16f2df1bceebce03deac667bc6405541ab6242/fpdf/util.py#L99-L140" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/81623470c4641486a8feca241a4933fe342b6551/fpdf/util.py#L99-L140" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Padding(NamedTuple):
     top: float = 0
@@ -687,7 +704,7 @@ The number's string representation.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ef16f2df1bceebce03deac667bc6405541ab6242/fpdf/util.py#L99-L140" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/81623470c4641486a8feca241a4933fe342b6551/fpdf/util.py#L99-L140" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Padding(NamedTuple):
     top: float = 0
@@ -739,7 +756,7 @@ The number's string representation.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ef16f2df1bceebce03deac667bc6405541ab6242/fpdf/util.py#L99-L140" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/81623470c4641486a8feca241a4933fe342b6551/fpdf/util.py#L99-L140" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Padding(NamedTuple):
     top: float = 0
@@ -791,7 +808,7 @@ The number's string representation.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/ef16f2df1bceebce03deac667bc6405541ab6242/fpdf/util.py#L99-L140" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/81623470c4641486a8feca241a4933fe342b6551/fpdf/util.py#L99-L140" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Padding(NamedTuple):
     top: float = 0
