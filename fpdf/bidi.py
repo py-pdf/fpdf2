@@ -336,16 +336,6 @@ class IsolatingRun:
                 index -= 1
             return self.previous_direction
 
-        def next_strong(index: int) -> str:
-            while index < len(self.characters) - 1:
-                bidi_class = self.characters[index + 1].bidi_class
-                if bidi_class == "L":
-                    return "L"
-                if bidi_class in ("R", "AN", "EN"):
-                    return "R"
-                index += 1
-            return self.next_direction
-
         # N0-N2: Resolving neutral types
         # N0
         brackets = self.pair_brackets()
@@ -392,22 +382,28 @@ class IsolatingRun:
                         ):
                             next_char.bidi_class = resulting_direction
 
-        for i, bidi_char in enumerate(self.characters):
-            # N1-N2
-            if bidi_char.bidi_class in (
-                "B",
-                "S",
-                "WS",
-                "ON",
-                "FSI",
-                "LRI",
-                "RLI",
-                "PDI",
-            ):
-                if previous_strong(i) == next_strong(i):
-                    bidi_char.bidi_class = previous_strong(i)
-                else:
-                    bidi_char.bidi_class = bidi_char.get_direction_from_level()
+        # N1-N2. Resolve each neutral run once, between its two strong
+        # boundaries. Index -1 represents the start-of-sequence direction.
+        end = len(self.characters)
+        following = self.next_direction
+        for i in range(end - 1, -2, -1):
+            if i < 0:
+                preceding = self.previous_direction
+            else:
+                bidi_class = self.characters[i].bidi_class
+                if bidi_class not in ("L", "R", "AN", "EN"):
+                    continue
+                preceding = "L" if bidi_class == "L" else "R"
+
+            for index in range(i + 1, end):
+                bidi_char = self.characters[index]
+                bidi_char.bidi_class = (
+                    following
+                    if preceding == following
+                    else bidi_char.get_direction_from_level()
+                )
+            end = i
+            following = preceding
 
     def resolve_implicit_levels(self) -> None:
         for bidi_char in self.characters:
