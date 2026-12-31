@@ -881,18 +881,33 @@ def test_html_table_cell_links_are_on_their_text():
     assert annots[0]["/Rect"][2] < annots[1]["/Rect"][0]
 
 
-def test_html_table_cell_with_unclosed_tag():
+@pytest.mark.parametrize(
+    "tag", ["b", 'a href="https://example.org"', "sup", "sub", 'font color="red"']
+)
+def test_html_table_cell_with_unclosed_tag(tag):
     "Like browsers, a tag that is not closed in a cell has no effect on the next ones."
     pdf = FPDF()
     pdf.add_page()
     html = "<table><tr><td>{}<td>b</tr><tr><td>c <i>d</i></tr></table><p>after</p>"
-    pdf.write_html(html.format("<b>a"))
+    pdf.write_html(html.format(f"<{tag}>a"))
     expected = FPDF()
     expected.add_page()
-    expected.write_html(html.format("<b>a</b>"))
+    expected.write_html(html.format(f"<{tag}>a</{tag.split()[0]}>"))
     pdf.set_creation_date(EPOCH)
     expected.set_creation_date(EPOCH)
     assert pdf.output() == expected.output()
+
+
+def test_html_table_cell_mixing_core_and_unicode_fonts():
+    "The text of each font is only encoded with this font"
+    pdf = FPDF()
+    pdf.add_font("dejavu", fname=ROOT / "test/fonts/DejaVuSans.ttf")
+    pdf.add_page()
+    pdf.write_html(
+        '<table><tr><td>A <font face="dejavu">\u03a9</font></td></tr></table>'
+    )
+    text = PdfReader(BytesIO(pdf.output())).pages[0].extract_text()
+    assert text.split() == ["A", "\u03a9"]
 
 
 @pytest.mark.parametrize("markup", ["a<p>b</p>", "<p>a</p><p>b</p>", "a<ul><li>b</ul>"])

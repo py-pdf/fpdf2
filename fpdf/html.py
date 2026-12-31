@@ -636,6 +636,9 @@ class HTML2FPDF(HTMLParser):
         self._td_th_unsupported_tag: Optional[str] = None
         self._td_th_text_continues = False  # no tag was met since the last text
         self._td_th_style_level = 0  # number of styles stacked outside the cell
+        # link & vertical position of the text outside the cell:
+        self._td_th_outer_href: int | str = ""
+        self._td_th_outer_char_vpos = CharVPos.LINE
 
         self.tag_styles = _scale_units(pdf, DEFAULT_TAG_STYLES)
         for tag, tag_style in (tag_styles or {}).items():
@@ -1479,6 +1482,8 @@ class HTML2FPDF(HTMLParser):
             self._td_th_lines = [[]]
             self._td_th_unsupported_tag = None
             self._td_th_style_level = len(self.style_stack)
+            self._td_th_outer_href = self.href
+            self._td_th_outer_char_vpos = self.pdf.char_vpos
             if tag == "th":
                 if "align" not in self.td_th:
                     self.td_th["align"] = "CENTER"
@@ -1889,8 +1894,10 @@ class HTML2FPDF(HTMLParser):
             colspan = _parse_html_span(self.td_th.get("colspan"))
             rowspan = _parse_html_span(self.td_th.get("rowspan"))
             self.table_row.cell(text="", style=style, colspan=colspan, rowspan=rowspan)
+        # a tag that was not closed only applies to its cell:
+        self.href = self._td_th_outer_href
+        self.pdf.char_vpos = self._td_th_outer_char_vpos
         if len(self.style_stack) > self._td_th_style_level:
-            # a tag that was not closed only applies to its cell
             font_face = self.style_stack[self._td_th_style_level]
             del self.style_stack[self._td_th_style_level :]
             self.font_family = font_face.family or self.font_family

@@ -5814,7 +5814,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             prev_x = self.x
 
         # Calculate text length
-        text = self.normalize_text(text)
+        if not _text_runs:  # else, each run is normalized with its own font
+            text = self.normalize_text(text)
         normalized_string = text.replace("\r", "")
 
         prev_current_font = self.current_font
