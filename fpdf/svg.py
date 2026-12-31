@@ -129,7 +129,9 @@ def _separate_numbers(match: re.Match[str]) -> str:
 # One coordinate of a points attribute, with the whitespace and comma that may follow it
 COORDINATE_RE = re.compile(r"\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*,?")
 CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
-CSS_BLOCK_RE = re.compile(r"(?s)([^{}]+)\{([^{}]*)\}")
+# A selector starts at the beginning of the stylesheet or after a brace.
+# Retrying at every character of an unmatched selector would take quadratic time.
+CSS_BLOCK_RE = re.compile(r"(?:\A|(?<=[{}]))([^{}]+)\{([^{}]*)\}")
 # The start of an @media block, or a brace; a media query has no "@" in it
 CSS_MEDIA_TOKEN_RE = re.compile(r"@media\b[^{};@]*\{|[{}]", re.IGNORECASE)
 CSS_MEDIA_QUERY_TOKEN_RE = re.compile(r"[(),]|[^\s(),]+")
@@ -468,7 +470,15 @@ class SVGLimits:
     max_resolved_elements: int | None = 100_000
     "Maximum number of elements allowed after resolving SVG control flow and instantiating pattern tiles."
 
+    max_reused_path_segments: int | None = 250_000
+    "Maximum path segments reused by SVG references, clipping and new pattern tiles."
+
+    max_element_depth: int | None = 128
+    "Maximum nesting depth in the input XML tree, with the SVG root at depth zero."
+
     def __post_init__(self) -> None:
+        self._validate_limit("max_element_depth", self.max_element_depth)
+        self._validate_limit("max_reused_path_segments", self.max_reused_path_segments)
         self._validate_limit("max_use_depth", self.max_use_depth)
         self._validate_limit("max_resolved_elements", self.max_resolved_elements)
 
@@ -476,6 +486,25 @@ class SVGLimits:
     def _validate_limit(name: str, value: int | None) -> None:
         if value is not None and value <= 0:
             raise ValueError(f"{name} must be a positive integer or None")
+
+
+def _path_segment_count(item: Any, *, include_clip: bool = True) -> int:
+    """Count drawing commands, including any clip copied with the drawing."""
+    if isinstance(item, PaintedPath):
+        item = item.get_graphics_context()
+    if not isinstance(item, GraphicsContext):
+        return 0
+    count = (
+        _path_segment_count(item.clipping_path)
+        if include_clip and item.clipping_path
+        else 0
+    )
+    for child in item.path_items:
+        if isinstance(child, (GraphicsContext, PaintedPath)):
+            count += _path_segment_count(child)
+        else:
+            count += 1
+    return count
 
 
 def _resolved_element_cost(item: Any) -> int:
@@ -1355,12 +1384,15 @@ class SVGPatternPaint(PatternPaint):
         attributes: dict[str, str],
         svg: "SVGObject",
         record_resolved_elements: Callable[[int], None],
+        record_reused_segments: Callable[[int], None],
     ) -> None:
         # SVG definitions bind to a document only when _tile_for() creates a tile.
         self._colored = True
         self.group = group
         self._tile_cost = _resolved_element_cost(group)
+        self._tile_segments = _path_segment_count(group)
         self._record_resolved_elements = record_resolved_elements
+        self._record_reused_segments = record_reused_segments
         self.attributes = attributes
         self.svg = svg
         self.units = GradientUnits.coerce(
@@ -1461,6 +1493,7 @@ class SVGPatternPaint(PatternPaint):
         )
         # Charge before cloning and rendering the resolved pattern contents.
         self._record_resolved_elements(self._tile_cost)
+        self._record_reused_segments(self._tile_segments)
         tile = PatternPaint(catalog, width, height, width, height, matrix)
         wrapper = GraphicsContext()
         wrapper.transform = content_matrix
@@ -2125,6 +2158,21 @@ def _media_query_matches(query_list: str) -> bool:
     return _media_condition_matches(frames[0])
 
 
+def _strip_css_comments(css_text: str) -> str:
+    """Remove complete CSS comments in one pass, keeping any unterminated tail."""
+    kept = []
+    pos = 0
+    while (start := css_text.find("/*", pos)) >= 0:
+        end = css_text.find("*/", start + 2)
+        if end < 0:
+            # No later opening delimiter can have a closing delimiter either.
+            break
+        kept.append(css_text[pos:start])
+        pos = end + 2
+    kept.append(css_text[pos:])
+    return "".join(kept)
+
+
 def _resolve_css_media_rules(css_text: str) -> str:
     """
     The stylesheet with the rules of the @media blocks that match, and without the
@@ -2244,7 +2292,7 @@ def _extract_css_rules(css_text: str) -> list[tuple[str, dict[str, Any]]]:
         return rules
 
     cleaned = _resolve_css_media_rules(
-        _strip_css_at_statements(CSS_COMMENT_RE.sub("", css_text))
+        _strip_css_at_statements(_strip_css_comments(css_text))
     )
     for selector_block, body in CSS_BLOCK_RE.findall(cleaned):
         declarations = _parse_css_declarations(body)
@@ -2960,8 +3008,9 @@ class SVGObject:
         """Build shapes and gradients together for the current SVG viewport."""
         svg_text = self._svg_text
         self._resolved_element_count = 0
+        self._reused_segments = 0
         self.cross_references: dict[str, Any] = {}
-        self._cross_reference_costs: dict[str, int] = {}
+        self._cross_reference_costs: dict[str, tuple[int, int]] = {}
         self.symbol_info: dict[str, SymbolInfo] = {}
         # the (order in the stylesheets, declarations) of each rule
         self.css_class_styles: dict[str, list[tuple[int, dict[str, Any]]]] = {}
@@ -3000,6 +3049,7 @@ class SVGObject:
         if svg_tree.tag not in xmlns_lookup("svg", "svg"):
             raise ValueError(f"root tag must be svg, not {svg_tree.tag}")
 
+        self._check_element_depth(svg_tree)
         self._pattern_elements = {
             "#" + element.attrib["id"]: element
             for element in svg_tree.iter()
@@ -3059,7 +3109,25 @@ class SVGObject:
         if key:
             key = "#" + key if not key.startswith("#") else key
             self.cross_references[key] = referenced
-            self._cross_reference_costs[key] = _resolved_element_cost(referenced)
+            self._cross_reference_costs[key] = (
+                _resolved_element_cost(referenced),
+                _path_segment_count(referenced),
+            )
+
+    def _record_rebuilt_path(self, path: PaintedPath) -> None:
+        if self._shadow_root is not None:
+            # apply_clipping_path already charges the clip separately.
+            self._record_reused_segments(_path_segment_count(path, include_clip=False))
+
+    def _record_reused_segments(self, count: int) -> None:
+        limit = self.svg_limits.max_reused_path_segments
+        if limit is None:
+            return
+        if self._reused_segments + count > limit:
+            raise FPDFSvgLimitExceeded(
+                f"SVG exceeds max_reused_path_segments limit ({limit})"
+            )
+        self._reused_segments += count
 
     def _record_resolved_elements(self, count: int) -> None:
         max_resolved_elements = self.svg_limits.max_resolved_elements
@@ -3071,6 +3139,23 @@ class SVGObject:
                 f"max_resolved_elements limit ({max_resolved_elements})"
             )
         self._resolved_element_count += count
+
+    def _check_element_depth(self, root: "Element") -> None:
+        """Check nesting before recursive conversion, using one iterator per level."""
+        limit = self.svg_limits.max_element_depth
+        if limit is None:
+            return
+        stack = [iter(root)]
+        while stack:
+            child = next(stack[-1], None)
+            if child is None:
+                stack.pop()
+            elif len(stack) > limit:
+                raise FPDFSvgLimitExceeded(
+                    f"SVG exceeds max_element_depth limit ({limit})"
+                )
+            elif len(child):
+                stack.append(iter(child))
 
     def _check_svg_limits(self, root_tag: "Element") -> None:
         elements_by_id = {
@@ -3183,12 +3268,6 @@ class SVGObject:
                     break
             elif element.tag in graphic_container_tags:
                 cost = 1
-                defs_cost = sum(
-                    projected_cost(child) for child in element if child.tag in defs_tags
-                )
-                # build_group() currently handles <defs> before normal children, then
-                # encounters the same <defs> again while iterating over children.
-                cost += defs_cost
                 for child in element:
                     cost += projected_cost(child)
                     check_projected_limit(cost)
@@ -4069,7 +4148,11 @@ class SVGObject:
                 },
             )
             paint = SVGPatternPaint(
-                group, dict(element.attrib), self, self._record_resolved_elements
+                group,
+                dict(element.attrib),
+                self,
+                self._record_resolved_elements,
+                self._record_reused_segments,
             )
             self.pattern_definitions[pattern_id] = paint
             return deepcopy(paint)
@@ -4566,7 +4649,7 @@ class SVGObject:
             self._build_group_child(GraphicsContext(), self._elements_by_id[ref], {})
         try:
             referenced = self.cross_references[ref]
-            referenced_cost = self._cross_reference_costs[ref]
+            referenced_cost, segments = self._cross_reference_costs[ref]
         except KeyError:
             # Browsers draw nothing for it, and the rest of the image
             LOGGER.warning("Ignoring <use> of nonexistent ref id %s", ref)
@@ -4581,7 +4664,7 @@ class SVGObject:
             # a <use> of this <use> draws nothing either
             self.update_xref(xref.attrib.get("id"), pdf_group)
             return pdf_group
-        self._record_resolved_elements(1 + referenced_cost)
+        self._record_resolved_elements(1)
         use_style = {**(inherited_style or {}), **style_map}
         _resolve_inherited_baseline(use_style, inherited_style)
         use_baseline = use_style.get("dominant-baseline")
@@ -4654,6 +4737,10 @@ class SVGObject:
                 if self._is_hidden(element, font_style):
                     referenced = GraphicsContext()
         else:
+            # Rebuilds account for their own elements and paths as they are
+            # constructed. Only a copy has the cached definition's exact cost.
+            self._record_resolved_elements(referenced_cost)
+            self._record_reused_segments(segments)
             referenced = deepcopy(referenced)
         pattern_paints: dict[str, Optional[SVGPatternPaint | GradientPaint]] = {}
         for attr in ("fill", "stroke"):
@@ -5168,7 +5255,8 @@ class SVGObject:
         )
 
         for child in group:
-            self._build_group_child(pdf_group, child, merged_style)
+            if child.tag not in xmlns_lookup("svg", "defs"):
+                self._build_group_child(pdf_group, child, merged_style)
 
         self.apply_clipping_path(pdf_group, group, local_style)
         self.update_xref(group.attrib.get("id"), pdf_group)
@@ -5430,6 +5518,7 @@ class SVGObject:
         svg_path = path.attrib.get("d")
         if svg_path is not None:
             svg_path_converter(pdf_path, svg_path)
+        self._record_rebuilt_path(pdf_path)
         self.update_xref(path.attrib.get("id"), pdf_path)
         return pdf_path
 
@@ -5539,6 +5628,7 @@ class SVGObject:
             current_color=_current_color(style_map, inherited_style),
         )
         self.apply_clipping_path(shape_path, shape, style_map)
+        self._record_rebuilt_path(shape_path)
         self.update_xref(shape.attrib.get("id"), shape_path)
         return shape_path
 
@@ -5708,18 +5798,24 @@ class SVGObject:
             )
             return
         clipping_path = self.cross_references.get(clipping_path_id)
+        clip_cost = self._cross_reference_costs.get(clipping_path_id)
         if self._needs_other_viewport(element):
             # build its shapes again, for the viewport where it is applied
             saved = self.cross_references.pop(clipping_path_id, None)
             self.build_clip_path_tag(element)
             clipping_path = self.cross_references.pop(clipping_path_id, None)
-            if saved is not None:
+            rebuilt_cost = self._cross_reference_costs.pop(clipping_path_id, None)
+            if saved is not None and clip_cost is not None:
                 self.cross_references[clipping_path_id] = saved
+                self._cross_reference_costs[clipping_path_id] = clip_cost
+            clip_cost = rebuilt_cost
         if clipping_path is None:
             # A <clipPath> without any shape it can clip with, such as one without
             # children or with only a <g>, is empty: it clips the whole element away
             clipping_path = ClippingPath()
             clipping_path.rectangle(0, 0, 0, 0)
+        elif clip_cost is not None:
+            self._record_reused_segments(clip_cost[1])
         stylable.clipping_path = clipping_path
 
     @force_nodocument
@@ -6107,6 +6203,7 @@ class SVGObject:
             )
             self._text_run_orders[id(path)] = tuple(run_orders)
 
+        self._record_rebuilt_path(path)
         self.update_xref(text_tag.attrib.get("id"), path)
         return path
 
