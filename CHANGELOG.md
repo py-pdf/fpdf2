@@ -31,7 +31,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * [`FPDF.presentation_step()`](https://py-pdf.github.io/fpdf2/Presentations.html#revealing-content-one-step-at-a-time) reveals content one step at a time in PDF presentations ([#193](https://github.com/py-pdf/fpdf2/issues/193))
 * the text of a [table cell can be rotated](https://py-pdf.github.io/fpdf2/Tables.html#rotating-text-in-cells) by 90 or -90 degrees, for example to have long headings on top of narrow columns, with a new `rotate` parameter of `Row.cell()` - _cf._ [issue #1140](https://github.com/py-pdf/fpdf2/issues/1140)
 ### Fixed
-* text shaping: text can now be copied, searched and read aloud when the font draws a letter with several glyphs, such as Arabic and Urdu letters with separate dots, or Hindi and Khmer vowels: it came out with spaces and control characters inside of words. Those glyphs now have an `/ActualText` - _cf._ [issue #2270](https://github.com/py-pdf/fpdf2/issues/2270)
+* SVG: reject excessive XML nesting with `FPDFSvgLimitExceeded` before conversion. The new `SVGLimits.max_element_depth` defaults to 128.
 * Limit HTTP(S) image downloads to 32 MiB per response by default, configurable with `fpdf.image_parsing.SETTINGS.max_download_bytes`.
 * SVG: limit cumulative path reuse in references, clipping and pattern tiles with `SVGLimits.max_reused_path_segments`.
 * Apply the remote image access policy consistently to IPv4-mapped and IPv4-compatible IPv6 addresses and standard NAT64 prefixes.
@@ -284,6 +284,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * [`FPDF.use_font_face()`](https://py-pdf.github.io/fpdf2/fpdf/fpdf.html#fpdf.fpdf.FPDF.use_font_face), and so tables and styled section titles, no longer drop the underline and strikethrough of the current font: they stayed off for all the text written afterwards
 * reading `template[name]` for an element without a default text, such as one with an empty `text` column in a CSV file, now returns `None` instead of raising `KeyError: 'text'`
 * `FPDF.write_html()` no longer loses the bullet or number, and the indentation, of a list item that starts with a paragraph, `<li><p>...</p></li>`, as Markdown libraries generate for lists with blank lines between the items
+* text shaping: text can now be copied, searched and read aloud when the font draws a letter with several glyphs, such as Arabic and Urdu letters with separate dots, or Hindi and Khmer vowels: it came out with spaces and control characters inside of words. Those glyphs now have an `/ActualText` - _cf._ [issue #2270](https://github.com/py-pdf/fpdf2/issues/2270)
 ### Changed
 * `TableOfContents` renders about three times faster: the dots between a title and its page number are no longer added and measured one by one. It also no longer hangs with a font whose dot has no width - thanks to @ItsLimitlezz
 * `FPDF.multi_cell()`, `FPDF.write()`, `FPDF.write_html()` and text regions lay out text faster (about twice as fast for plain paragraphs): line breaking no longer measures the whole current line again for every character it adds, unless text shaping is enabled - thanks to @felipe1fan

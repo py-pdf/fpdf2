@@ -95,6 +95,8 @@ class Fragment:
         self.link = link
         # named destinations to set where the first character of this fragment is rendered
         self.anchors: Sequence[str] = ()
+        # set by render_pdf_text(), as /ActualText requires PDF 1.5
+        self.has_actual_text = False
 
     def __repr__(self) -> str:
         return (
@@ -381,6 +383,7 @@ class Fragment:
             self.string, self.font_size_pt, self.text_shaping_parameters
         )
         actual_texts = self._get_actual_texts(glyphs)
+        self.has_actual_text = bool(actual_texts)
         for i, ti in enumerate(glyphs):
             if i in actual_texts:
                 if text:

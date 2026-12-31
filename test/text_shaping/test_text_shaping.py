@@ -292,6 +292,21 @@ def test_characters_drawn_with_several_glyphs(font_name, text, expected):  # iss
     assert pdf.pdf_version == ("1.5" if expected else "1.3")
 
 
+@pytest.mark.parametrize("shaping", [False, True])
+def test_text_that_names_the_actual_text_key(shaping):
+    pdf = FPDF()
+    pdf.add_page()
+    if shaping:
+        pdf.add_font(family="font", fname=HERE / "ViaodaLibre-Regular.ttf")
+        pdf.set_font("font", size=12)
+        pdf.set_text_shaping(True)
+    else:
+        pdf.set_font("Helvetica", size=12)
+    pdf.cell(text="The /ActualText key")
+
+    assert pdf.pdf_version == "1.3"
+
+
 def test_unicode_script_codes():
     char_list = (
         "\x03",

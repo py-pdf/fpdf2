@@ -317,3 +317,47 @@ def test_use_counts_definition_and_instance_once(style: str) -> None:
     assert SVGObject(svg, svg_limits=SVGLimits(max_resolved_elements=4))
     with pytest.raises(FPDFSvgLimitExceeded, match="max_resolved_elements"):
         SVGObject(svg, svg_limits=SVGLimits(max_resolved_elements=3))
+
+
+@pytest.mark.parametrize("limit", [0, -1])
+def test_invalid_svg_element_depth(limit: int) -> None:
+    with pytest.raises(ValueError, match="max_element_depth"):
+        SVGLimits(max_element_depth=limit)
+
+
+def test_svg_element_depth_counts_levels_not_siblings() -> None:
+    svg = """
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1">
+      <g><rect width="1" height="1"/></g>
+      <switch><g/></switch>
+      <defs><symbol/></defs>
+    </svg>"""
+    assert SVGObject(svg, svg_limits=SVGLimits(max_element_depth=2))
+    assert SVGObject(svg, svg_limits=SVGLimits(max_element_depth=None))
+    with pytest.raises(FPDFSvgLimitExceeded, match="max_element_depth"):
+        SVGObject(
+            svg,
+            svg_limits=SVGLimits(
+                max_element_depth=1, max_use_depth=None, max_resolved_elements=None
+            ),
+        )
+
+
+@pytest.mark.parametrize("depth", [128, 129])
+def test_image_default_svg_element_depth(depth: int) -> None:
+    groups = depth - 1
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1">'
+        + "<g>" * groups
+        + '<rect width="1" height="1"/>'
+        + "</g>" * groups
+        + "</svg>"
+    ).encode()
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    if depth == 128:
+        pdf.image(svg, w=10)
+        assert pdf.output()
+    else:
+        with pytest.raises(FPDFSvgLimitExceeded, match="max_element_depth"):
+            pdf.image(svg, w=10)

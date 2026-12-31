@@ -473,7 +473,11 @@ class SVGLimits:
     max_reused_path_segments: int | None = 250_000
     "Maximum path segments reused by SVG references, clipping and new pattern tiles."
 
+    max_element_depth: int | None = 128
+    "Maximum nesting depth in the input XML tree, with the SVG root at depth zero."
+
     def __post_init__(self) -> None:
+        self._validate_limit("max_element_depth", self.max_element_depth)
         self._validate_limit("max_reused_path_segments", self.max_reused_path_segments)
         self._validate_limit("max_use_depth", self.max_use_depth)
         self._validate_limit("max_resolved_elements", self.max_resolved_elements)
@@ -3045,6 +3049,7 @@ class SVGObject:
         if svg_tree.tag not in xmlns_lookup("svg", "svg"):
             raise ValueError(f"root tag must be svg, not {svg_tree.tag}")
 
+        self._check_element_depth(svg_tree)
         self._pattern_elements = {
             "#" + element.attrib["id"]: element
             for element in svg_tree.iter()
@@ -3134,6 +3139,23 @@ class SVGObject:
                 f"max_resolved_elements limit ({max_resolved_elements})"
             )
         self._resolved_element_count += count
+
+    def _check_element_depth(self, root: "Element") -> None:
+        """Check nesting before recursive conversion, using one iterator per level."""
+        limit = self.svg_limits.max_element_depth
+        if limit is None:
+            return
+        stack = [iter(root)]
+        while stack:
+            child = next(stack[-1], None)
+            if child is None:
+                stack.pop()
+            elif len(stack) > limit:
+                raise FPDFSvgLimitExceeded(
+                    f"SVG exceeds max_element_depth limit ({limit})"
+                )
+            elif len(child):
+                stack.append(iter(child))
 
     def _check_svg_limits(self, root_tag: "Element") -> None:
         elements_by_id = {
