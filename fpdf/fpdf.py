@@ -6963,7 +6963,11 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         self._push_local_stack(new=self._toc_gstate)
         # flag rendering ToC for page breaking function
         self.in_toc_rendering = True
-        self._set_orientation(tocp.page_orientation, self.dw_pt, self.dh_pt)
+        # The page of the ToC can have another format than the default one:
+        width_pt, height_pt = self.pages[tocp.start_page].dimensions()
+        if tocp.page_orientation == PageOrientation.LANDSCAPE:
+            width_pt, height_pt = height_pt, width_pt
+        self._set_orientation(tocp.page_orientation, width_pt, height_pt)
         tocp.render_function(self, self._outline)
         self.in_toc_rendering = False  # set ToC rendering flag off
         expected_final_page = tocp.start_page + tocp.pages - 1
