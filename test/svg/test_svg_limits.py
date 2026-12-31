@@ -177,3 +177,187 @@ def test_disable_complexity_limits() -> None:
     )
 
     assert svg.base_group is not None
+
+
+# pylint: disable=protected-access
+@pytest.mark.parametrize(
+    "css, expected",
+    [
+        ("", ""),
+        (".a{/* x */fill:red}", ".a{fill:red}"),
+        ("/**/.a/* {} */{}", ".a{}"),
+        ("a/* one\ntwo *//**/b", "ab"),
+        (".a{}/* x", ".a{}/* x"),
+        ("/*/.a{}", "/*/.a{}"),
+        ("/* x */.a{}/* y", ".a{}/* y"),
+    ],
+)
+def test_strip_css_comments(css: str, expected: str) -> None:
+    assert fpdf.svg._strip_css_comments(css) == expected
+
+
+def test_css_comments_in_stylesheet() -> None:
+    assert fpdf.svg._extract_css_rules("/* rect{fill:blue} */ .a{fill:/* x */red}") == [
+        (".a", {"fill": "red"})
+    ]
+
+
+def test_css_unterminated_comment_scanned_once() -> None:
+    class Stylesheet(str):
+        searches = 0
+
+        def find(self, sub: str, *args: int) -> int:
+            if sub == "*/":
+                self.searches += 1
+            return super().find(sub, *args)
+
+    css = Stylesheet("/* a /* b /* c")
+    assert fpdf.svg._strip_css_comments(css) == css
+    assert css.searches == 1
+
+
+@pytest.mark.parametrize("limit", [0, -1])
+def test_invalid_reused_segment_limit(limit: int) -> None:
+    with pytest.raises(ValueError, match="max_reused_path_segments"):
+        SVGLimits(max_reused_path_segments=limit)
+
+
+@pytest.mark.parametrize(
+    "content, cost",
+    [
+        ('<path d="M0 0 L1 1 L2 2"/>', 0),
+        ('<use href="#p"/><use href="#p"/>', 6),
+        ('<g clip-path="url(#c)"/><g clip-path="url(#c)"/>', 6),
+        ('<g id="g" clip-path="url(#c)"><use href="#p"/></g><use href="#g"/>', 12),
+    ],
+)
+def test_reused_segment_limit(content: str, cost: int) -> None:
+    svg = f"""
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3 3">
+      <defs>
+        <path id="p" d="M0 0 L1 1 L2 2"/>
+        <clipPath id="c"><path d="M0 0 L1 1 L2 2"/></clipPath>
+      </defs>
+      {content}
+    </svg>"""
+    assert SVGObject(svg, svg_limits=SVGLimits(max_reused_path_segments=cost or 1))
+    assert SVGObject(svg, svg_limits=SVGLimits(max_reused_path_segments=None))
+    if cost:
+        with pytest.raises(FPDFSvgLimitExceeded, match="max_reused_path_segments"):
+            SVGObject(
+                svg,
+                svg_limits=SVGLimits(
+                    max_reused_path_segments=cost - 1, max_resolved_elements=None
+                ),
+            )
+
+
+@pytest.mark.parametrize("second_x", [0, 2])
+def test_reused_segments_count_only_new_tiles(second_x: int) -> None:
+    svg = f"""
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 2">
+      <defs>
+        <pattern id="p" width=".5" height=".5" patternContentUnits="objectBoundingBox">
+          <path d="M0 0 L1 1 L1 0"/>
+        </pattern>
+      </defs>
+      <rect width="2" height="2" fill="url(#p)"/>
+      <rect x="{second_x}" width="2" height="2" fill="url(#p)"/>
+    </svg>""".encode()
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    pdf.svg_limits = SVGLimits(max_reused_path_segments=3)
+    if second_x:
+        with pytest.raises(FPDFSvgLimitExceeded, match="max_reused_path_segments"):
+            pdf.image(svg, w=10)
+    else:
+        pdf.image(svg, w=10)
+        assert pdf.output()
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        '<use href="#p"/><path id="p" d="M0 0 L1 1 L2 2"/>',
+        '<defs><path id="p" d="M0 0 L1 1 L2 2"/></defs><use href="#p" paint-order="stroke"/>',
+        '<style>defs path { display: none }</style><defs><g id="g"><path d="M0 0 L1 1 L2 2"/></g></defs><use href="#g"/>',
+    ],
+)
+def test_use_counts_converted_geometry(content: str) -> None:
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3 3">{content}</svg>'
+    assert SVGObject(svg, svg_limits=SVGLimits(max_reused_path_segments=3))
+    with pytest.raises(FPDFSvgLimitExceeded, match="max_reused_path_segments"):
+        SVGObject(svg, svg_limits=SVGLimits(max_reused_path_segments=2))
+
+
+def test_rebuilt_use_counts_clip_once_and_restores_definition() -> None:
+    svg = """
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3 3">
+      <defs>
+        <clipPath id="c"><path d="M0 0 L1 1 L2 2"/></clipPath>
+        <path id="p" d="M0 0 L1 1 L2 2" clip-path="url(#c)"/>
+      </defs>
+      <use href="#p" paint-order="stroke"/>
+      <use href="#p"/>
+    </svg>"""
+    # Definition clip (3), rebuilt path and clip (6), copied path and clip (6).
+    assert SVGObject(svg, svg_limits=SVGLimits(max_reused_path_segments=15))
+    with pytest.raises(FPDFSvgLimitExceeded, match="max_reused_path_segments"):
+        SVGObject(svg, svg_limits=SVGLimits(max_reused_path_segments=14))
+
+
+@pytest.mark.parametrize("style", ["", 'paint-order="stroke"'])
+def test_use_counts_definition_and_instance_once(style: str) -> None:
+    svg = f"""
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3 3">
+      <defs><path id="p" d="M0 0 L1 1"/></defs>
+      <use href="#p" {style}/>
+    </svg>"""
+    # Root, definition, reference and its instance.
+    assert SVGObject(svg, svg_limits=SVGLimits(max_resolved_elements=4))
+    with pytest.raises(FPDFSvgLimitExceeded, match="max_resolved_elements"):
+        SVGObject(svg, svg_limits=SVGLimits(max_resolved_elements=3))
+
+
+@pytest.mark.parametrize("limit", [0, -1])
+def test_invalid_svg_element_depth(limit: int) -> None:
+    with pytest.raises(ValueError, match="max_element_depth"):
+        SVGLimits(max_element_depth=limit)
+
+
+def test_svg_element_depth_counts_levels_not_siblings() -> None:
+    svg = """
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1">
+      <g><rect width="1" height="1"/></g>
+      <switch><g/></switch>
+      <defs><symbol/></defs>
+    </svg>"""
+    assert SVGObject(svg, svg_limits=SVGLimits(max_element_depth=2))
+    assert SVGObject(svg, svg_limits=SVGLimits(max_element_depth=None))
+    with pytest.raises(FPDFSvgLimitExceeded, match="max_element_depth"):
+        SVGObject(
+            svg,
+            svg_limits=SVGLimits(
+                max_element_depth=1, max_use_depth=None, max_resolved_elements=None
+            ),
+        )
+
+
+@pytest.mark.parametrize("depth", [128, 129])
+def test_image_default_svg_element_depth(depth: int) -> None:
+    groups = depth - 1
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1">'
+        + "<g>" * groups
+        + '<rect width="1" height="1"/>'
+        + "</g>" * groups
+        + "</svg>"
+    ).encode()
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    if depth == 128:
+        pdf.image(svg, w=10)
+        assert pdf.output()
+    else:
+        with pytest.raises(FPDFSvgLimitExceeded, match="max_element_depth"):
+            pdf.image(svg, w=10)

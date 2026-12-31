@@ -532,6 +532,9 @@ Result:
 ## Column span and row span
 
 Cells spanning multiple columns or rows can be defined by passing a `colspan` or `rowspan` argument to `.cell()`.
+
+Tables support up to 1,000 columns, including spanned columns. Wider tables raise `FPDFException`.
+
 Only the cells with data in them need to be defined. This means that the number of cells on each row can be different.
 
 ```python
