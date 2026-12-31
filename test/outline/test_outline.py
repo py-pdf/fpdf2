@@ -1207,3 +1207,21 @@ def test_start_section_destination_after_page_break():
     destination = reader.outline[0]
     assert reader.get_destination_page_number(destination) == 1
     assert destination.top == pytest.approx(pdf.h_pt - pdf.t_margin * pdf.k, abs=0.01)
+
+
+def test_toc_extra_pages_update_page_of_alt_text():
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=20)
+    pdf.set_section_title_styles(TextStyle("Helvetica", "B", 20))
+    pdf.add_page()
+    pdf.insert_toc_placeholder(TableOfContents().render_toc, allow_extra_pages=True)
+    for i in range(60):
+        pdf.start_section(f"Section {i}")
+    pdf.image(HERE / "../image/image_types/circle.bmp", w=20, alt_text="A circle")
+    reader = PdfReader(BytesIO(pdf.output()))
+    document = reader.root_object["/StructTreeRoot"]["/K"][0].get_object()
+    title, image = [elem.get_object() for elem in document["/K"][-2:]]
+    assert title["/T"] == "Section 59"
+    assert image["/Alt"] == "A circle"
+    assert reader.get_page_number(title["/Pg"]) == len(reader.pages) - 1
+    assert reader.get_page_number(image["/Pg"]) == len(reader.pages) - 1
