@@ -373,9 +373,7 @@ def get_parsed_unicode_range(
                     or len(digits) > 6
                     or re.fullmatch(r"[0-9A-Fa-f]*\?+", digits) is None
                 ):
-                    raise ValueError(
-                        f"Invalid wildcard range format: {item_stripped}"
-                    )
+                    raise ValueError(f"Invalid wildcard range format: {item_stripped}")
                 start = int(digits.replace("?", "0"), 16)
                 end = int(digits.replace("?", "F"), 16)
                 _validate_codepoint(start)
