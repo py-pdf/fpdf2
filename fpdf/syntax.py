@@ -66,7 +66,6 @@ import math
 import re
 import zlib
 from abc import ABC
-from binascii import hexlify
 from codecs import BOM_UTF16_BE
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -341,6 +340,17 @@ def camel_case(snake_case: str) -> str:
     return "".join(x for x in snake_case.title() if x != "_")
 
 
+def encode_text_string(text: str) -> bytes:
+    """
+    Encode a "text string", as defined in the PDF spec: ASCII if possible,
+    or else UTF-16BE with a BOM. Latin-1 must not be used, as readers decode
+    the strings without a BOM as PDFDocEncoding, which differs from it.
+    """
+    if text.isascii():
+        return text.encode("ascii")
+    return BOM_UTF16_BE + text.encode("utf-16-be")
+
+
 class PDFString(str):
     USE_HEX_ENCODING = True
     encrypt: bool = False
@@ -367,17 +377,12 @@ class PDFString(str):
         if _security_handler and self.encrypt:
             assert _obj_id is not None
             return _security_handler.encrypt_string(self, _obj_id)
-        try:
-            self.encode("ascii")
-            # => this string only contains ASCII characters
+        if self.isascii():
             return f"({escape_parens(self)})"
-        except UnicodeEncodeError:
-            pass
+        data = encode_text_string(self)
         if self.USE_HEX_ENCODING:
             # Using the "Hexadecimal String" format defined in the PDF spec:
-            hex_str = hexlify(BOM_UTF16_BE + self.encode("utf-16-be")).decode("latin-1")
-            return f"<{hex_str}>"
-        data = BOM_UTF16_BE + self.encode("utf-16-be")
+            return f"<{data.hex()}>"
         return f"({escape_parens(data).decode('latin-1')})"
 
 
