@@ -190,6 +190,7 @@ nav:
   - 'Signing':                        'Signing.md'
   - 'File attachments':               'FileAttachments.md'
   - 'PDF/A':                          'pdfa.md'
+  - 'Cross-reference stream':         'CrossReferenceStream.md'
 - 'Mixing other libs':
   - 'Combine with pypdf':             'CombineWithPypdf.md'
   - 'Combine with Markdown':          'CombineWithMarkdown.md'

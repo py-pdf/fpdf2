@@ -11,6 +11,7 @@ in non-backward-compatible ways.
 
 import logging
 import re
+import zlib
 
 # pylint: disable=protected-access
 from abc import ABC, abstractmethod
@@ -679,39 +680,31 @@ class PDFExtGState(PDFObject):
         return f"{self.id} 0 obj\n{self._dict_as_str}\nendobj"
 
 
-class PDFXrefAndTrailer(ContentWithoutID):
-    "Cross-reference table & file trailer"
-
-    def __init__(self, output_builder: "OutputProducer") -> None:
+class _PDFTrailer:
+    def __init__(
+        self,
+        output_builder: "OutputProducer",
+        catalog_obj: PDFCatalog,
+        info_obj: Optional[PDFInfo],
+        encryption_obj: Optional["EncryptionDictionary"],
+    ) -> None:
+        super().__init__()
         self.output_builder = output_builder
-        self.count = output_builder.obj_id + 1
-        # Must be set before the call to serialize():
-        self.catalog_obj: Optional[PDFCatalog] = None
-        self.info_obj: Optional[PDFInfo] = None
-        self.encryption_obj: Optional["EncryptionDictionary"] = None
+        self.catalog_obj = catalog_obj
+        self.info_obj = info_obj
+        self.encryption_obj = encryption_obj
 
-    def serialize(
-        self, _security_handler: Optional["StandardSecurityHandler"] = None
-    ) -> str:
-        if self.catalog_obj is None:
-            raise FPDFException("Invalid state for XREF production.")
+    def _trailer_entries(self) -> dict[str, object]:
         builder = self.output_builder
-        startxref = str(len(builder.buffer))
-        out: list[str] = []
-        out.append("xref")
-        out.append(f"0 {self.count}")
-        out.append("0000000000 65535 f ")
-        for obj_id in range(1, self.count):
-            out.append(f"{builder.offsets[obj_id]:010} 00000 n ")
-        out.append("trailer")
-        out.append("<<")
-        out.append(f"/Size {self.count}")
-        out.append(f"/Root {pdf_ref(self.catalog_obj.id)}")
+        entries: dict[str, object] = {
+            "/Size": builder.obj_id + 1,
+            "/Root": self.catalog_obj.ref,
+        }
         if self.info_obj:
-            out.append(f"/Info {pdf_ref(self.info_obj.id)}")
+            entries["/Info"] = self.info_obj.ref
         fpdf = builder.fpdf
         if self.encryption_obj:
-            out.append(f"/Encrypt {pdf_ref(self.encryption_obj.id)}")
+            entries["/Encrypt"] = self.encryption_obj.ref
             assert fpdf._security_handler is not None
             file_id: Optional[str | Literal[-1]] = fpdf._security_handler.file_id
         else:
@@ -719,12 +712,62 @@ class PDFXrefAndTrailer(ContentWithoutID):
             if file_id == -1:
                 file_id = fpdf._default_file_id(builder.buffer)
         if file_id is not None:
-            out.append(f"/ID [{file_id}]")
+            entries["/ID"] = f"[{file_id}]"
+        return entries
+
+
+class PDFXrefAndTrailer(_PDFTrailer, ContentWithoutID):
+    "Cross-reference table & file trailer"
+
+    def serialize(
+        self, _security_handler: Optional["StandardSecurityHandler"] = None
+    ) -> str:
+        builder = self.output_builder
+        count = builder.obj_id + 1
+        startxref = str(len(builder.buffer))
+        out = ["xref", f"0 {count}", "0000000000 65535 f "]
+        for obj_id in range(1, count):
+            out.append(f"{builder.offsets[obj_id]:010} 00000 n ")
+        out.append("trailer")
+        out.append("<<")
+        out.append(pdf_dict(self._trailer_entries(), open_dict="", close_dict=""))
         out.append(">>")
         out.append("startxref")
         out.append(startxref)
         out.append("%%EOF")
         return "\n".join(out)
+
+
+class PDFXrefStream(_PDFTrailer, PDFObject):
+    "Cross-reference stream & file trailer"
+
+    def serialize(
+        self,
+        obj_dict: Optional[dict[str, object]] = None,
+        _security_handler: Optional["StandardSecurityHandler"] = None,
+    ) -> str:
+        builder = self.output_builder
+        # This is the last object, and its own offset has already been recorded.
+        startxref = builder.offsets[self.id]
+        offset_width = (startxref.bit_length() + 7) // 8
+        data = bytearray(b"\x00" * (1 + offset_width) + b"\xff\xff")
+        for obj_id in range(1, self.id + 1):
+            data += b"\x01" + builder.offsets[obj_id].to_bytes(offset_width, "big")
+            data += b"\x00\x00"
+        entries = self._trailer_entries()
+        entries["/Type"] = "/XRef"
+        entries["/W"] = f"[1 {offset_width} 2]"
+        if builder.fpdf.compress:
+            entries["/Filter"] = "/FlateDecode"
+            self._contents = zlib.compress(data)
+        else:
+            self._contents = bytes(data)
+        entries["/Length"] = len(self._contents)
+        # Neither the stream data nor the trailer strings may be encrypted.
+        return f"{super().serialize(entries)}\nstartxref\n{startxref}\n%%EOF"
+
+    def content_stream(self) -> bytes:
+        return self._contents
 
 
 class OutputIntentDictionary:
@@ -1094,6 +1137,8 @@ class ResourceCatalog:
 class OutputProducer:
     "Generates the final bytearray representing the PDF document, based on a FPDF instance."
 
+    _min_pdf_version = ""
+
     def __init__(self, fpdf: "FPDF") -> None:
         self.fpdf = fpdf
         self.pdf_objs: list[PDFObject | ContentWithoutID] = []
@@ -1132,7 +1177,7 @@ class OutputProducer:
             and fpdf.viewer_preferences._min_pdf_version > pdf_version
         ):
             pdf_version = fpdf.viewer_preferences._min_pdf_version
-        self.pdf_objs.append(PDFHeader(pdf_version))
+        self.pdf_objs.append(PDFHeader(max(pdf_version, self._min_pdf_version)))
         pages_root_obj = self._add_pages_root()
         catalog_obj = self._add_catalog()
         page_objs = self._add_pages()
@@ -1154,9 +1199,6 @@ class OutputProducer:
         if not fpdf._compliance:
             info_obj = self._add_info()
         encryption_obj = self._add_encryption()
-
-        xref = PDFXrefAndTrailer(self)
-        self.pdf_objs.append(xref)
 
         # 2. Plumbing - Inject all PDF object references required:
         pages_root_obj.kids = PDFArray(page_objs)
@@ -1207,9 +1249,7 @@ class OutputProducer:
             )
         for struct_elem in fpdf.struct_builder.doc_struct_elem.k:
             struct_elem.pg = page_objs[struct_elem.page_number() - 1]
-        xref.catalog_obj = catalog_obj
-        xref.info_obj = info_obj
-        xref.encryption_obj = encryption_obj
+        self._add_xref(catalog_obj, info_obj, encryption_obj)
 
         # 3. Serializing - Append all PDF objects to the buffer:
         assert (
@@ -1246,6 +1286,16 @@ class OutputProducer:
                 fpdf._sign_time,
             )
         return self.buffer
+
+    def _add_xref(
+        self,
+        catalog_obj: PDFCatalog,
+        info_obj: Optional[PDFInfo],
+        encryption_obj: Optional["EncryptionDictionary"],
+    ) -> None:
+        self.pdf_objs.append(
+            PDFXrefAndTrailer(self, catalog_obj, info_obj, encryption_obj)
+        )
 
     def _out(self, data: bytes | bytearray | str) -> None:
         "Append data to the buffer"
@@ -2477,6 +2527,20 @@ class OutputProducer:
         LOGGER.debug("Final size summary of the biggest document sections:")
         for label, section_size in self.sections_size_per_trace_label.items():
             LOGGER.debug("- %s: %s", label, _sizeof_fmt(section_size))
+
+
+class XRefStreamOutputProducer(OutputProducer):
+    "Writes the cross-reference data and trailer as a PDF 1.5 stream."
+
+    _min_pdf_version = "1.5"
+
+    def _add_xref(
+        self,
+        catalog_obj: PDFCatalog,
+        info_obj: Optional[PDFInfo],
+        encryption_obj: Optional["EncryptionDictionary"],
+    ) -> None:
+        self._add_pdf_obj(PDFXrefStream(self, catalog_obj, info_obj, encryption_obj))
 
 
 def stream_content_for_raster_image(
