@@ -1754,6 +1754,24 @@ class TestSVGObject:
         rect = svg.base_group.path_items[0]
         assert rect.style.fill_color == fpdf.drawing.color_from_hex_string("#f00")
 
+    def test_svg_css_block_start(self):
+        # Only the first character of a selector is a possible match start.
+        css = "rect{fill:red}"
+        assert fpdf.svg.CSS_BLOCK_RE.match(css, 1) is None
+
+    @pytest.mark.parametrize(
+        "prefix", ["", "}", "invalid{", "invalid{incomplete{", "unused{}"]
+    )
+    def test_svg_css_block_boundaries(self, prefix):
+        css = prefix + ".a{fill:red}rect{fill:blue}unfinished"
+        assert fpdf.svg._extract_css_rules(css) == [
+            (".a", {"fill": "red"}),
+            ("rect", {"fill": "blue"}),
+        ]
+
+    def test_svg_css_without_blocks(self):
+        assert not fpdf.svg._extract_css_rules("unmatched " * 5000)
+
     @pytest.mark.parametrize(
         "repeated, rule_kept",
         [("@media screen {", True), ("@media (prefers-color-scheme: dark) {", False)],
