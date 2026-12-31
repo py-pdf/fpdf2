@@ -906,7 +906,8 @@ def test_html_table_cell_mixing_core_and_unicode_fonts():
     pdf.write_html(
         '<table><tr><td>A <font face="dejavu">\u03a9</font></td></tr></table>'
     )
-    text = PdfReader(BytesIO(pdf.output())).pages[0].extract_text()
+    page = PdfReader(BytesIO(pdf.output())).pages[0]
+    text = page.extract_text()  # pylint: disable=no-member
     assert text.split() == ["A", "\u03a9"]
 
 
