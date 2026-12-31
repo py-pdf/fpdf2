@@ -255,6 +255,8 @@ class VAlign(CoerciveEnum):
     ) -> "VAlign":
         if value == "":
             return cls.M
+        if isinstance(value, str) and not case_sensitive:
+            value = value.upper()  # the values are uppercase, such as "BOTTOM"
         return super(cls, cls).coerce(
             value, case_sensitive  # pyright: ignore[reportArgumentType]
         )

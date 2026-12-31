@@ -14,6 +14,7 @@ from fpdf.enums import (
     TableCellStyle,
     TableSpan,
     TextEmphasis,
+    VAlign,
 )
 from fpdf.fonts import FontFace
 from test.conftest import EPOCH, LOREM_IPSUM, assert_pdf_equal
@@ -1636,3 +1637,48 @@ def test_table_cell_with_zero_and_image():
             table.row().cell(
                 0, img=HERE.parent / "image/image_types/insert_images_insert_png.png"
             )
+
+
+def test_table_with_gutter_height_and_page_break():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    with pdf.table(gutter_height=4) as table:
+        table.row(("Heading 1", "Heading 2"))
+        for i in range(40):
+            table.row((f"Row {i}", "Value"))
+    # each row starts low enough on its page for the whole row to fit:
+    row_height = table.row_positions[2][1] - table.row_positions[1][1] - 4
+    for page, y in table.row_positions:
+        assert y + row_height <= pdf.page_break_trigger, f"row on page {page} at {y=}"
+    # and the headings are repeated on top of the second page:
+    assert "(Heading 1) Tj" in pdf.pages[2].contents.decode("latin-1")
+
+
+def test_table_gutter_keeps_heading_with_first_row():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    # Two 8 mm rows fit in the remaining 18 mm, but not their 4 mm gutter.
+    pdf.set_y(pdf.page_break_trigger - 18)
+    with pdf.table(line_height=8, gutter_height=4) as table:
+        table.row(("Heading",))
+        table.row(("Value",))
+    assert [page for page, _ in table.row_positions] == [2, 2]
+
+
+@pytest.mark.parametrize(
+    "v_align, expected", [("top", "T"), ("Middle", "M"), ("bottom", "B")]
+)
+def test_table_v_align_in_any_case(v_align, expected, tmp_path):
+    def render(value):
+        pdf = FPDF()
+        pdf.set_font("helvetica", size=12)
+        pdf.add_page()
+        with pdf.table(v_align=value) as table:
+            row = table.row()
+            row.cell("a")
+            row.cell("b\nb\nb")
+        return pdf
+
+    assert_pdf_equal(render(v_align), render(VAlign[expected]), tmp_path)

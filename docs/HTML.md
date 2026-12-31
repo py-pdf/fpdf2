@@ -166,7 +166,7 @@ pdf.output("html_helvetica.pdf")
 * `<center>` for aligning
 * `<a>`: links (and `href` attribute) to a file, URL, or page number.
 * `<pre>` & `<code>` tags
-* `<img>`: images (and `src`, `alt`, `width`, `height` attributes)
+* `<img>`: images (and `src`, `alt`, `width`, `height` attributes; outside tables, `width` can be a percentage of the page width)
 * `<ol>`, `<ul>`, `<li>`: ordered, unordered and list items (can be nested)
 * `<dl>`, `<dt>`, `<dd>`: description list, title, details (can be nested)
 * `<sup>`, `<sub>`: superscript and subscript text
@@ -177,6 +177,7 @@ pdf.output("html_helvetica.pdf")
     + `<tr>`: rows (with `align`, `bgcolor` attributes)
     + `<th>`: heading cells (with `align`, `bgcolor`, `width` attributes)
     * `<td>`: cells (with `align`, `bgcolor`, `width`, `rowspan`, `colspan` attributes)
+        * Tables support up to 1,000 columns, including spanned columns. Wider tables raise `FPDFException`.
 
 ### Page breaks
 
