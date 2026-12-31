@@ -32,10 +32,14 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * the text of a [table cell can be rotated](https://py-pdf.github.io/fpdf2/Tables.html#rotating-text-in-cells) by 90 or -90 degrees, for example to have long headings on top of narrow columns, with a new `rotate` parameter of `Row.cell()` - _cf._ [issue #1140](https://github.com/py-pdf/fpdf2/issues/1140)
 ### Fixed
 * `FPDF.get_string_width()` no longer changes the text direction used by subsequent calls to `TTFFont.shape_text()` when text shaping is enabled.
+* SVG: avoid repeated scans when matching CSS blocks in embedded stylesheets - _cf._ [PR #2489](https://github.com/py-pdf/fpdf2/pull/2489)
+* SVG: remove CSS comments in a single pass while preserving incomplete comments - _cf._ [PR #2491](https://github.com/py-pdf/fpdf2/pull/2491) - thanks to @gistrec
+* SVG: reject excessive XML nesting with `FPDFSvgLimitExceeded` before conversion. The new `SVGLimits.max_element_depth` defaults to 128.
 * Limit HTTP(S) image downloads to 32 MiB per response by default, configurable with `fpdf.image_parsing.SETTINGS.max_download_bytes`.
 * SVG: limit cumulative path reuse in references, clipping and pattern tiles with `SVGLimits.max_reused_path_segments`.
 * Apply the remote image access policy consistently to IPv4-mapped and IPv4-compatible IPv6 addresses and standard NAT64 prefixes.
 * SVG: remove CSS comments in a single pass while preserving incomplete comments - thanks to @gistrec
+* the alternative text of an image is now linked to the page of the image when the table of contents takes more pages than reserved, with `FPDF.insert_toc_placeholder(allow_extra_pages=True)`: it was linked to an earlier page
 * `FPDF.set_encryption()`: the names, descriptions, dates and checksums of embedded files, page label prefixes, the document language, the text appearance of `FPDF.free_text_annotation()`, the `title` and `alt_text` of images, the labels of `FPDF.optional_content()` and the texts of output intents are now encrypted like the other strings: they were written as is, so PDF readers, which decrypt every string, displayed them garbled or not at all
 * `FPDF.set_encryption()`: non-ASCII strings are now encoded as UTF-16BE before encryption, like in documents without encryption: they were written as Latin-1 when possible, which readers decode as PDFDocEncoding, so for example a no-break space was read as `€`
 * `FPDF.write_html()` now ignores a relative `<font size="+2">`, like `size="-2"`, instead of setting a size of 2 points, which made the text unreadable
@@ -276,6 +280,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * [`FPDF.local_context()`](https://py-pdf.github.io/fpdf2/fpdf/fpdf.html#fpdf.fpdf.FPDF.local_context) now applies the `char_spacing` and `font_stretching` settings, that it accepted but ignored. Both are also kept in a local context after an automatic page break
 * [`FPDF.table()`](https://py-pdf.github.io/fpdf2/Tables.html) now renders numeric cell values: a cell set to `0` is no longer left empty and other numbers no longer raise `AttributeError`
 * `FPDF.multi_cell()` and tables with a `link`, and `TableOfContents`: the clickable area of a justified line, the default alignment, now covers the whole line, instead of ignoring the space added between the words and stopping before the end of the text
+* `FPDF.insert_toc_placeholder()`: the table of contents is now laid out for the format of its page, when it was given to `FPDF.add_page(format=...)`, instead of the default format of the document: on a smaller page, it was drawn outside of the page
 * [`FlexTemplate`](https://py-pdf.github.io/fpdf2/fpdf/template.html#fpdf.template.FlexTemplate) now renders numeric values of text elements: `0` is no longer left blank and other numbers no longer raise `AttributeError`
 * [`FPDF.text_columns()`](https://py-pdf.github.io/fpdf2/TextColumns.html) now accepts `gutter=0`: it was silently replaced by the default of 10
 * `FPDF.write_html()` no longer drops the text at the end of the HTML when it has an `&` in its last word, as in `write_html("I love R&D")`, which wrote nothing at all
@@ -284,6 +289,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * [`FPDF.use_font_face()`](https://py-pdf.github.io/fpdf2/fpdf/fpdf.html#fpdf.fpdf.FPDF.use_font_face), and so tables and styled section titles, no longer drop the underline and strikethrough of the current font: they stayed off for all the text written afterwards
 * reading `template[name]` for an element without a default text, such as one with an empty `text` column in a CSV file, now returns `None` instead of raising `KeyError: 'text'`
 * `FPDF.write_html()` no longer loses the bullet or number, and the indentation, of a list item that starts with a paragraph, `<li><p>...</p></li>`, as Markdown libraries generate for lists with blank lines between the items
+* text shaping: text can now be copied, searched and read aloud when the font draws a letter with several glyphs, such as Arabic and Urdu letters with separate dots, or Hindi and Khmer vowels: it came out with spaces and control characters inside of words. Those glyphs now have an `/ActualText` - _cf._ [issue #2270](https://github.com/py-pdf/fpdf2/issues/2270)
 ### Changed
 * `TableOfContents` renders about three times faster: the dots between a title and its page number are no longer added and measured one by one. It also no longer hangs with a font whose dot has no width - thanks to @ItsLimitlezz
 * `FPDF.multi_cell()`, `FPDF.write()`, `FPDF.write_html()` and text regions lay out text faster (about twice as fast for plain paragraphs): line breaking no longer measures the whole current line again for every character it adds, unless text shaping is enabled - thanks to @felipe1fan
