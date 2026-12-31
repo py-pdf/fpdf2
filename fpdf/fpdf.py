@@ -206,7 +206,7 @@ if TYPE_CHECKING:
     from .prefs import ViewerPreferences
 
 # Public global variables:
-FPDF_VERSION = "2.9.0"
+FPDF_VERSION = "2.9.1"
 __version__ = FPDF_VERSION
 PAGE_FORMATS = {
     "a3": (841.89, 1190.55),  # 297mm × 420mm
@@ -4298,7 +4298,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             border: Indicates if borders must be drawn around the cell.
                 The value can be either a number (`0`: no border ; `1`: frame)
                 or a string containing some or all of the following characters
-                (in any order):
+                (in any order, case-insensitive):
                 `L`: left ; `T`: top ; `R`: right ; `B`: bottom. Default value: 0.
             new_x (fpdf.enums.XPos, str): New current position in x after the call. Default: RIGHT
             new_y (fpdf.enums.YPos, str): New current position in y after the call. Default: TOP
@@ -5619,7 +5619,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             border: Indicates if borders must be drawn around the cell.
                 The value can be either a number (`0`: no border ; `1`: frame)
                 or a string containing some or all of the following characters
-                (in any order):
+                (in any order, case-insensitive):
                 `L`: left ; `T`: top ; `R`: right ; `B`: bottom. Default value: 0.
             align (fpdf.enums.Align, str): Set text alignment inside the cell.
                 Possible values are:
