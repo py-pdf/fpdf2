@@ -35,6 +35,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 
 ### Changed
 * `FPDF.multi_cell()`, `FPDF.table()`, `FPDF.write()`, `FPDF.write_html()` and text regions lay out text faster again (plain paragraphs in about half the time): line breaking now measures each different character of a text fragment once, and no longer measures the current line again at every space - thanks to @itsdanielyc
+* `FPDF.unbreakable()` and `FPDF.offset_rendering()` are faster in documents with many pages: copying the pages and their resources takes a fraction of the time
 
 ## [2.9.1] - 2026-12-31
 ### Added
