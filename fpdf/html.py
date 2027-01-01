@@ -1042,6 +1042,8 @@ class HTML2FPDF(HTMLParser):
                     hr_width = self.pdf.epw * _parse_html_percentage(width_str) / 100
                 else:
                     hr_width = _parse_html_dimension(width_str) / self.pdf.k
+                if hr_width < 0:
+                    hr_width = self.pdf.epw
             else:
                 hr_width = self.pdf.epw
             # Centering:
@@ -1431,6 +1433,8 @@ class HTML2FPDF(HTMLParser):
                         padding = 0.0
                 else:
                     padding = _parse_html_dimension(pad_val) / self.pdf.k
+                if padding < 0:
+                    padding = None
 
             sp_val = attrs_dict.get("cellspacing")
             if sp_val is not None:
@@ -1514,6 +1518,8 @@ class HTML2FPDF(HTMLParser):
                         cell_width = (_parse_html_percentage(width_str), True)
                     else:
                         cell_width = (_parse_html_dimension(width_str), False)
+                    if cell_width[0] <= 0:
+                        cell_width = None
                 else:
                     LOGGER.warning(
                         'Ignoring width="%s" specified on a <%s> that is not in the first <tr>',
@@ -1537,8 +1543,10 @@ class HTML2FPDF(HTMLParser):
                     ]
         # like browsers, an <img> with an empty source draws nothing
         if tag == "img" and (attrs_dict.get("src") or "").strip():
-            width = _parse_html_dimension(attrs_dict.get("width")) / self.pdf.k
-            height = _parse_html_dimension(attrs_dict.get("height")) / self.pdf.k
+            width = max(_parse_html_dimension(attrs_dict.get("width")), 0) / self.pdf.k
+            height = (
+                max(_parse_html_dimension(attrs_dict.get("height")), 0) / self.pdf.k
+            )
             if self.table_row:  # => <img> in a <table>
                 if width or height:
                     LOGGER.warning(

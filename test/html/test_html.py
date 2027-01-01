@@ -2274,14 +2274,51 @@ def test_html_img_percentage_width(width, ratio):
     assert pdf.y - pdf.t_margin == pytest.approx(pdf.epw * ratio)
 
 
-@pytest.mark.parametrize("width", ["-50%", "abc%"])
-def test_html_img_invalid_percentage_width(width, tmp_path):
+@pytest.mark.parametrize(
+    "dimensions, valid",
+    [
+        ('width="-50%"', ""),
+        ('width="abc%"', ""),
+        ('width="-2"', ""),
+        ('height="-2"', ""),
+        ('width="-2pt" height="20"', 'height="20"'),
+        ('width="20" height="-2px"', 'width="20"'),
+    ],
+)
+def test_html_img_invalid_dimensions(dimensions, valid, tmp_path):
     img = HERE / "../image/png_images/c636287a4d7cb1a36362f7f236564cef.png"
     assert_pdf_equal(
-        render_html(f'<img src="{img}" width="{width}">'),
-        render_html(f'<img src="{img}">'),
+        render_html(f'<img src="{img}" {dimensions}>after'),
+        render_html(f'<img src="{img}" {valid}>after'),
         tmp_path,
     )
+
+
+@pytest.mark.parametrize("width", ["-2", "-2pt", "-50%"])
+def test_html_hr_negative_width(tmp_path, width):
+    assert_pdf_equal(
+        render_html(f'<hr width="{width}">'), render_html("<hr>"), tmp_path
+    )
+
+
+@pytest.mark.parametrize("padding", ["-2", "-2pt"])
+def test_html_table_negative_cellpadding(tmp_path, padding):
+    row = "<tr><td>Cell</td></tr></table>"
+    assert_pdf_equal(
+        render_html(f'<table cellpadding="{padding}">{row}'),
+        render_html(f"<table>{row}"),
+        tmp_path,
+    )
+
+
+@pytest.mark.parametrize("width", ["0", "0%", "-2", "-2pt", "-50%"])
+def test_html_table_nonpositive_cell_width(tmp_path, width):
+    def table(attr):
+        return render_html(
+            f'<table><tr><td{attr}>A</td><td width="20">B</td></tr></table>'
+        )
+
+    assert_pdf_equal(table(f' width="{width}"'), table(""), tmp_path)
 
 
 def render_html(html):
