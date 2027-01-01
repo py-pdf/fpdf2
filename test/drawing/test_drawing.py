@@ -753,6 +753,15 @@ class TestPaintedPath(CommonPathTests):
 
             path.rectangle(1, 7, 8, 2)
 
+    def test_same_dash_pattern_as_document(self):
+        pdf = FPDF()
+        pdf.add_page()
+        pdf.set_dash_pattern(dash=4, gap=2, phase=1)
+        with pdf.new_path(10, 10) as path:
+            path.style.stroke_dash_pattern = (4, 2)
+            path.line_to(90, 90)
+        assert b" gs [4 2] 1 d 10 10 m 90 90 l" in pdf.pages[1].contents
+
 
 # This class inherits all of the tests from the PaintedPath test class, just like it
 # inherits all of its functionality.

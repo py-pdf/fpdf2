@@ -16,7 +16,51 @@ in order to get warned about deprecated features used in your code.
 
 This can also be enabled programmatically with `warnings.simplefilter('default', DeprecationWarning)`.
 
-## [2.9.1] - Not yet released
+## [2.9.2] - Not yet released
+### Added
+* `FPDF.write_html()` supports several styles and links in the text of a `<table>` cell, as in `<td><b>Total</b> (see <a href="...">details</a>)</td>`, where it raised `NotImplementedError: Unsupported nested HTML tags inside <td> element`. The text after a `<br>` in a cell can also have another style than the text before it - _cf._ [issue #845](https://github.com/py-pdf/fpdf2/issues/845)
+* SVG: raster `<image>` elements support `preserveAspectRatio="xMidYMid slice"` and the other `slice` alignments to fill the viewport and crop the excess - _cf._ [issue #537](https://github.com/py-pdf/fpdf2/issues/537)
+* `FPDF.add_font()` accepts CSS wildcard `unicode_range` values such as `"U+4??"` (U+400 to U+4FF), as used in `@font-face` rules, instead of raising `ValueError`
+
+### Fixed
+* `FPDF.set_char_spacing()` and `FPDF.set_stretching()` called in `header()` no longer apply to the content of the page, like the font and colors set there
+* `FPDF.write_html()`: the whole text of a `<table>` cell now has the style it has outside tables: `<strong>`, `<em>`, `<u>`, `<s>`, `<sup>`, `<sub>`, `<font color="...">` and the style of links were ignored there - _cf._ [issue #1013](https://github.com/py-pdf/fpdf2/issues/1013)
+* a text with `FPDF.char_vpos` set to `SUP`, `SUB`, `NOM` or `DENOM` that comes first on a page no longer reduces the font size of all the text that follows: with a footnote mark at the top of every page, the text got smaller on each page
+* `FPDF.start_section()` no longer fails with `FPDFException: A page jump occurred inside a marked sequence` near the bottom of a page, for a title that takes more lines in its own font than in the current one: the title is measured with its own font and margins, and moves to the next page
+* SVG: a shape with the same `stroke-dasharray` as its group, such as `<g stroke-dasharray="4 2"><path stroke-dasharray="4 2" .../></g>`, no longer fails with `TypeError: cannot produce PDF representation for value Ellipsis`; the same goes for a `FPDF.new_path()` with the dash pattern of the document
+* `FPDF.multi_cell()` with `new_y="TOP"` now goes back to the top of its text on the new page after a page break, instead of its last line: the next cell of a row was too low
+* `v_align="top"`, `"middle"` and `"bottom"` are now accepted in any case, like other alignments: only `"TOP"`, `"MIDDLE"` and `"BOTTOM"` were, and the lowercase words raised `ValueError`
+* `Template` and `FlexTemplate` now render a barcode element (`BC` or `C39`) whose text is `None`, such as `"text": null` in a JSON template, like one with an empty text, instead of failing with `TypeError` or `AttributeError`
+* `FPDF.add_action()` now makes a clickable area with every action: a `NamedAction`, a `LaunchAction`, an `URIAction` and a `GoToRemoteAction` were written as annotations of an unknown type, that PDF viewers ignore. The page of a `GoToRemoteAction` is now a page of the other document, instead of one of the current document
+* `FPDF.text_columns()`: `.ln()` no longer applies the `line_height` twice: with `line_height=1.5`, `.ln(30)` moved the text down by 45 instead of 30, and `.ln()` left more space than a newline in the text
+* `FPDF.table()` with a cell spanning several heading rows no longer starts on a new page when it fits on the current one: the height of the merged rows was counted twice
+* `FPDF.cell()` and `FPDF.multi_cell()` now draw the borders given as lowercase letters, such as `border="lrtb"`: they were silently ignored
+* `FPDF.set_dash_pattern()` in `header()` now works on every page: a dashed line was solid from the second page on, unless the header also reset the pattern. A pattern set in `header()` no longer applies to the content of the page, as it already was for colors and the line width
+* `FPDF.bezier()`, `FPDF.new_path()` and `FPDF.draw_path()` now draw dashes after `FPDF.set_dash_pattern()` with only a dash length, such as `set_dash_pattern(3)`, like lines and rectangles: they were drawn solid
+* `FPDF.bezier()` with three points now draws the quadratic Bézier curve they define, like `PaintedPath.quadratic_curve_to()` and SVG: it was drawn as a cubic curve with the control point used twice, which came too close to this point
+* `FPDF.table()` no longer fails with `ValueError` for a `width` that is a multiple of `col_widths`, such as `width=120.6, col_widths=40.2`, or for `col_widths=pdf.epw / 3`, because of a rounding error
+* the `fill_opacity`, `stroke_opacity`, `blend_mode` and other graphics settings of `FPDF.local_context()` are now set again after an automatic page break, like its font and colors: transparent text became opaque on the next page
+* `FPDF.use_pattern()` with a gradient now restores the fill color when it ends, instead of using the draw color as fill color: shapes and cells filled after a gradient had the color of the lines
+* `FPDF.write_html()` now centers the paragraphs, headings, text and images nested in a `<center>`, like browsers: only text directly in it was centered
+* `FPDF.get_string_width()` with `FPDF.set_char_spacing()` no longer counts the spacing once too often, which made the underline of `FPDF.text()` longer than its text
+* `FPDF.image()` now recognizes SVG data given as `bytes` or `BytesIO` that starts with a comment or a `<!DOCTYPE svg>`: it failed with `PIL.UnidentifiedImageError`
+* `FlexTemplate` and `Template`: an element whose `font`, `align` or `wrapmode` is `None`, such as `null` in a JSON file, is now rendered with the default, as when the key is absent: `render()` failed with `AttributeError` or `TypeError`
+* `FPDF.multi_cell()`: the border and the background now go around all the lines: in a footer, or with `set_auto_page_break(False)`, they stopped at the bottom margin, and before a page break they could leave out the last line of the page, for example on a `letter` page with margins of 1 inch and lines of 0.2 inch
+* `FPDF.write_html()` now keeps the non-breaking spaces at the start and end of the text of a table cell, such as the indentation of `<td>&nbsp;&nbsp;item</td>`: they were removed, unlike in browsers and in paragraphs
+* `FPDF.unbreakable()` used in `FPDF.footer()` no longer raises `RecursionError` when its content is in the bottom margin, such as after `set_y(-15)`
+* `FPDF.write_html()` and `FPDF.text_columns()` called in `FPDF.footer()` now render text placed in the bottom margin, such as after `set_y(-15)`, like `FPDF.cell()`: nothing was written
+* `FPDF.write_html()` can be used inside `FPDF.unbreakable()`: it always failed with `FPDFException: cannot create a local context inside an unbreakable() code block`
+* `FPDF.rect_clip()`, `FPDF.elliptic_clip()` and `FPDF.round_clip()`: an automatic page break inside them no longer leaves unbalanced `q` / `Q` operators in the two pages; as with `FPDF.local_context()`, settings changed inside are now restored on exit
+* `FPDF.set_page_background()` now accepts an image given as a `Path`, as `bytes` or as an open binary file, like `FPDF.image()`: it raised `TypeError`
+* `FPDF.write_html()` now starts a new line for a `<div>`, like browsers: `<div>one</div><div>two</div>` was written as `onetwo`
+* `FPDF.image()` now renders SVG data given as a binary file object other than `BytesIO`, such as `open("logo.svg", "rb")`: it failed with `PIL.UnidentifiedImageError`
+* images with transparency keep it with `FPDF.set_image_filter("LZWDecode")`, as with the default `FlateDecode`: they were drawn opaque
+* SVG: a `<clipPath>` with several shapes now clips with the area covered by any of them, as in browsers, instead of only with its last shape, which left out the parts of the drawing inside the other ones - thanks to @AyazAI
+
+### Changed
+* `FPDF.multi_cell()`, `FPDF.table()`, `FPDF.write()`, `FPDF.write_html()` and text regions lay out text faster again (plain paragraphs in about half the time): line breaking now measures each different character of a text fragment once, and no longer measures the current line again at every space - thanks to @itsdanielyc
+
+## [2.9.1] - 2026-12-31
 ### Added
 * SVG: the CSS rules of a `<style>` with an attribute selector, such as `rect[data-status="active"]`, now apply instead of being ignored - _cf._ [issue #537](https://github.com/py-pdf/fpdf2/issues/537)
 * SVG: the CSS rules of a `<style>` with a sibling combinator between supported selectors, such as `.start + rect` or `.start ~ rect`, now apply instead of being ignored - _cf._ [issue #537](https://github.com/py-pdf/fpdf2/issues/537)
@@ -31,8 +75,16 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * [`FPDF.presentation_step()`](https://py-pdf.github.io/fpdf2/Presentations.html#revealing-content-one-step-at-a-time) reveals content one step at a time in PDF presentations ([#193](https://github.com/py-pdf/fpdf2/issues/193))
 * the text of a [table cell can be rotated](https://py-pdf.github.io/fpdf2/Tables.html#rotating-text-in-cells) by 90 or -90 degrees, for example to have long headings on top of narrow columns, with a new `rotate` parameter of `Row.cell()` - _cf._ [issue #1140](https://github.com/py-pdf/fpdf2/issues/1140)
 ### Fixed
+* `FPDF.write_html()` preserves links on text in table cells - _cf._ [PR #2259](https://github.com/py-pdf/fpdf2/pull/2259) - thanks to @agustin18
+* The original font is restored after rendering a line with a fallback font - _cf._ [PR #2186](https://github.com/py-pdf/fpdf2/pull/2186) - thanks to @agustin18
+* `FPDF.get_string_width()` no longer changes the text direction used by subsequent calls to `TTFFont.shape_text()` when text shaping is enabled.
+* SVG: avoid repeated scans when matching CSS blocks in embedded stylesheets - _cf._ [PR #2489](https://github.com/py-pdf/fpdf2/pull/2489)
+* SVG: remove CSS comments in a single pass while preserving incomplete comments - _cf._ [PR #2491](https://github.com/py-pdf/fpdf2/pull/2491) - thanks to @gistrec
+* SVG: reject excessive XML nesting with `FPDFSvgLimitExceeded` before conversion. The new `SVGLimits.max_element_depth` defaults to 128.
+* Limit HTTP(S) image downloads to 32 MiB per response by default, configurable with `fpdf.image_parsing.SETTINGS.max_download_bytes`.
+* SVG: limit cumulative path reuse in references, clipping and pattern tiles with `SVGLimits.max_reused_path_segments`.
 * Apply the remote image access policy consistently to IPv4-mapped and IPv4-compatible IPv6 addresses and standard NAT64 prefixes.
-* SVG: remove CSS comments in a single pass while preserving incomplete comments - thanks to @gistrec
+* the alternative text of an image is now linked to the page of the image when the table of contents takes more pages than reserved, with `FPDF.insert_toc_placeholder(allow_extra_pages=True)`: it was linked to an earlier page - thanks to @FayazNoor
 * `FPDF.set_encryption()`: the names, descriptions, dates and checksums of embedded files, page label prefixes, the document language, the text appearance of `FPDF.free_text_annotation()`, the `title` and `alt_text` of images, the labels of `FPDF.optional_content()` and the texts of output intents are now encrypted like the other strings: they were written as is, so PDF readers, which decrypt every string, displayed them garbled or not at all
 * `FPDF.set_encryption()`: non-ASCII strings are now encoded as UTF-16BE before encryption, like in documents without encryption: they were written as Latin-1 when possible, which readers decode as PDFDocEncoding, so for example a no-break space was read as `€`
 * `FPDF.write_html()` now ignores a relative `<font size="+2">`, like `size="-2"`, instead of setting a size of 2 points, which made the text unreadable
@@ -78,7 +130,8 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `PDFString` with `USE_HEX_ENCODING = False` now writes non-ASCII text as UTF-16BE with a BOM (as the hex encoding already did) and escapes parentheses and backslashes, instead of writing UTF-16LE bytes unescaped, which could corrupt the literal string
 * a `LinearGradient` or `RadialGradient` with `background=0` now has a black background, instead of none - thanks to @RavSinghChandan
 * the background of a grayscale or CMYK gradient is now written with one or four components, as its color space requires, instead of three - thanks to @RavSinghChandan
-* text shaping: a long run of neutral characters (for example 3000 spaces between two letters, as in padded plain-text emails) no longer raises `RecursionError` in the bidirectional algorithm; `resolve_neutral_types()` now scans for the previous/next strong character iteratively instead of recursively - _cf._ [issue #2322](https://github.com/py-pdf/fpdf2/issues/2322)
+* text shaping: long runs of European terminators such as currency symbols no longer raise `RecursionError` during bidirectional text processing - _cf._ [PR #2328](https://github.com/py-pdf/fpdf2/pull/2328) - thanks to @scar164
+* text shaping: a long run of neutral characters (for example 3000 spaces between two letters, as in padded plain-text emails) no longer raises `RecursionError` in the bidirectional algorithm; `resolve_neutral_types()` now resolves each neutral run in linear time - _cf._ [issue #2322](https://github.com/py-pdf/fpdf2/issues/2322)
 * `FPDF.start_section()` no longer fails with `KeyError` for a level that has no style, once `FPDF.set_section_title_styles()` was called for other levels: the section is added to the outline, and no title is written for it - thanks to @RavSinghChandan
 * `FPDF.write_html()` now makes a single entry of the document outline and of the table of contents for a heading with inline tags, such as `<h1>Chapter <i>One</i></h1>`, instead of one entry per part, and a heading that is a link is no longer missing from it - thanks to @RavSinghChandan
 * `TableOfContents(use_section_title_styles=True)` no longer fails with `KeyError` when no section title style is set for the level of a section: the table of contents then uses its own `text_style` for that section - thanks to @RavSinghChandan
@@ -273,6 +326,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * [`FPDF.local_context()`](https://py-pdf.github.io/fpdf2/fpdf/fpdf.html#fpdf.fpdf.FPDF.local_context) now applies the `char_spacing` and `font_stretching` settings, that it accepted but ignored. Both are also kept in a local context after an automatic page break
 * [`FPDF.table()`](https://py-pdf.github.io/fpdf2/Tables.html) now renders numeric cell values: a cell set to `0` is no longer left empty and other numbers no longer raise `AttributeError`
 * `FPDF.multi_cell()` and tables with a `link`, and `TableOfContents`: the clickable area of a justified line, the default alignment, now covers the whole line, instead of ignoring the space added between the words and stopping before the end of the text
+* `FPDF.insert_toc_placeholder()`: the table of contents is now laid out for the format of its page, when it was given to `FPDF.add_page(format=...)`, instead of the default format of the document: on a smaller page, it was drawn outside of the page - thanks to @FayazNoor
 * [`FlexTemplate`](https://py-pdf.github.io/fpdf2/fpdf/template.html#fpdf.template.FlexTemplate) now renders numeric values of text elements: `0` is no longer left blank and other numbers no longer raise `AttributeError`
 * [`FPDF.text_columns()`](https://py-pdf.github.io/fpdf2/TextColumns.html) now accepts `gutter=0`: it was silently replaced by the default of 10
 * `FPDF.write_html()` no longer drops the text at the end of the HTML when it has an `&` in its last word, as in `write_html("I love R&D")`, which wrote nothing at all
@@ -281,11 +335,14 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * [`FPDF.use_font_face()`](https://py-pdf.github.io/fpdf2/fpdf/fpdf.html#fpdf.fpdf.FPDF.use_font_face), and so tables and styled section titles, no longer drop the underline and strikethrough of the current font: they stayed off for all the text written afterwards
 * reading `template[name]` for an element without a default text, such as one with an empty `text` column in a CSV file, now returns `None` instead of raising `KeyError: 'text'`
 * `FPDF.write_html()` no longer loses the bullet or number, and the indentation, of a list item that starts with a paragraph, `<li><p>...</p></li>`, as Markdown libraries generate for lists with blank lines between the items
-* SVG: a `<clipPath>` with several shapes now clips with the area covered by any of them, as in browsers, instead of only with its last shape, which left out the parts of the drawing inside the other ones - thanks to @AyazAI
+* text shaping: text can now be copied, searched and read aloud when the font draws a letter with several glyphs, such as Arabic and Urdu letters with separate dots, or Hindi and Khmer vowels: it came out with spaces and control characters inside of words. Those glyphs now have an `/ActualText` - _cf._ [issue #2270](https://github.com/py-pdf/fpdf2/issues/2270) - thanks to @Rachi40
 ### Changed
+* Tables now raise `FPDFException` when a row exceeds 1,000 columns, counting columns spanned by merged cells. This limit also applies to HTML tables - _cf._ [PR #2488](https://github.com/py-pdf/fpdf2/pull/2488) - thanks to @andersonhc
 * `TableOfContents` renders about three times faster: the dots between a title and its page number are no longer added and measured one by one. It also no longer hangs with a font whose dot has no width - thanks to @ItsLimitlezz
 * `FPDF.multi_cell()`, `FPDF.write()`, `FPDF.write_html()` and text regions lay out text faster (about twice as fast for plain paragraphs): line breaking no longer measures the whole current line again for every character it adds, unless text shaping is enabled - thanks to @felipe1fan
 * `FPDF.write_html()` is a lot faster for long documents, 2 s instead of 30 s for 4000 paragraphs: it no longer goes through all the previous paragraphs again for every new one - thanks to @ItsLimitlezz
+* Moved page label resolution into `PDFPageLabel` and shared the logic for creating labels between `FPDF.add_page()` and `FPDF.set_page_label()` - _cf._ [PR #2234](https://github.com/py-pdf/fpdf2/pull/2234) - thanks to @heharsabrina
+* Built-in `TableCellFillMode` values now use the same `CellFillProtocol` as custom fill modes - _cf._ [PR #2236](https://github.com/py-pdf/fpdf2/pull/2236) - thanks to @heharsabrina
 
 ## [2.9.0] - 2026-10-29
 ### Added

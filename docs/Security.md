@@ -36,8 +36,10 @@ To reduce the risk of CPU and memory exhaustion while rendering SVG files,
 
 By default, SVG rendering limits:
 
+* input XML element depth (128 by default, with the root at depth zero)
 * nested SVG `<use>` reference depth
 * the number of drawing elements after SVG references are resolved
+* the cumulative number of path segments reused by references, clipping and new pattern tiles (250,000 by default)
 
 If an SVG exceeds those limits, `fpdf2` raises
 `fpdf.errors.FPDFSvgLimitExceeded`. Applications that accept user-provided SVGs
@@ -69,6 +71,7 @@ pdf = FPDF()
 pdf.svg_limits = SVGLimits(
     max_use_depth=64,
     max_resolved_elements=500_000,
+    max_reused_path_segments=1_000_000,
 )
 ```
 
@@ -81,8 +84,10 @@ from fpdf.svg import SVGLimits
 
 pdf = FPDF()
 pdf.svg_limits = SVGLimits(
+    max_element_depth=None,
     max_use_depth=None,
     max_resolved_elements=None,
+    max_reused_path_segments=None,
 )
 ```
 
@@ -139,6 +144,25 @@ The resource access policy does not limit inline SVG expansion. An SVG that only
 uses internal references, such as `<use href="#shape">`, can still be rejected
 by SVG complexity limits even when `resource_access_policy` allows no external
 resources.
+
+## Remote image downloads
+
+By default, `fpdf2` accepts up to 32 MiB per HTTP(S) image response, including
+images referenced from HTML and SVG. Larger responses raise
+`FPDFResourceAccessError` before image decoding. The limit applies even when
+the server omits the content length. It does not limit decoded image size,
+local files, or the combined size of all images in a document.
+
+Configure the process-wide limit in bytes at application startup:
+
+```python
+from fpdf.image_parsing import SETTINGS
+
+SETTINGS.max_download_bytes = 8 * 1024 * 1024  # 8 MiB per image
+```
+
+Set it to `None` only for trusted sources. The network timeout is independent
+of the download size limit.
 
 ## Recommended usage
 
