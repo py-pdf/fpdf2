@@ -184,8 +184,7 @@ def test_raster_image_from_file_object_drawn_twice():
     with png.open("rb") as image:
         pdf.image(image)
         pdf.image(image)  # the first call closed the file
-    (info,) = pdf.image_cache.images.values()
-    assert info["usages"] == 2
+    assert [info["usages"] for info in pdf.image_cache.images.values()] == [2]
 
 
 @pytest.mark.parametrize(
