@@ -836,6 +836,17 @@ class HTML2FPDF(HTMLParser):
             self.pdf.set_link(name=anchor, y=self.pdf.y)
         anchors.clear()
 
+    def _render_text_before_image(self) -> None:
+        "Render the pending text of the paragraph, that goes on below the image."
+        paragraph = self._paragraph
+        if not paragraph or not paragraph.has_text:
+            return
+        # those margins are the ones of the paragraph, not of its parts
+        bottom_margin, paragraph.bottom_margin = paragraph.bottom_margin, 0
+        self._column.render()
+        paragraph.top_margin, paragraph.bottom_margin = 0, bottom_margin
+        self.follows_trailing_space = True
+
     def _write_paragraph(self, text: str, link: Optional[int | str] = None) -> None:
         if not text:
             return
@@ -1637,6 +1648,7 @@ class HTML2FPDF(HTMLParser):
                 self.td_th["inserted"] = True
                 self._take_table_anchors()
                 return
+            self._render_text_before_image()
             x: float | Align = self.pdf.get_x()
             if self.align:
                 x = self.align

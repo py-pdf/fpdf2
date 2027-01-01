@@ -195,6 +195,11 @@ class Paragraph:
             self.anchors = []
         self._text_fragments.extend(fragments)
 
+    @property
+    def has_text(self) -> bool:
+        "Whether text other than whitespace was written and is not rendered yet"
+        return any(frag.string.strip() for frag in self._text_fragments)
+
     def generate_bullet_frags_and_tl(
         self, bullet_string: str, bullet_r_margin: float
     ) -> Optional[tuple[Sequence["Fragment"], Optional["TextLine"]]]:
