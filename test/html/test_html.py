@@ -1314,6 +1314,51 @@ def test_html_link_to_the_top_of_the_document():
     assert link.top == pytest.approx(pdf.h * pdf.k)
 
 
+@pytest.mark.parametrize("name", ["top", "TOP"])
+def test_html_link_to_top_without_an_element_of_this_id(name):
+    'Like browsers, href="#top" is a link to the top of the document.'
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html("<p>line</p>" * 60 + f'<a href="#{name}">Back to top</a>')
+    pdf.output()
+    destination = pdf.named_destinations[name]
+    assert destination.page_number == 1
+    assert destination.top == pytest.approx(pdf.h * pdf.k)
+
+
+def test_html_link_to_top_after_an_unresolved_link_to_it():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.link(10, 10, 10, 10, "#top")
+    pdf.write_html('<a href="#top">Back to top</a>')
+    pdf.output()
+    assert pdf.named_destinations["top"].page_number == 1
+
+
+def test_html_link_to_top_keeps_a_destination_already_set():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.add_page()
+    pdf.set_link(name="top")
+    pdf.write_html('<a href="#top">go</a>')
+    assert pdf.named_destinations["top"].page_number == 2
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        '<p id="top">target</p><a href="#top">go</a>',
+        '<a href="#top">go</a><p id="top">target</p>',
+    ],
+)
+def test_html_link_to_an_element_named_top(html):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html("<p>line</p>" * 60 + html)
+    pdf.output()
+    assert pdf.named_destinations["top"].page_number == 2
+
+
 @pytest.mark.parametrize("orientation", ["portrait", "landscape"])
 def test_html_link_to_the_top_of_the_document_from_another_orientation(orientation):
     # the top of the first page, whatever the height of the page with the link
@@ -2202,6 +2247,25 @@ def test_html_img_and_hr_dimension_units(html_snippet):
     pdf.add_page()
     pdf.write_html(html_snippet)
     assert len(pdf.pages) == 1
+
+
+@pytest.mark.parametrize("width, ratio", [("50%", 0.5), (" 100% ", 1)])
+def test_html_img_percentage_width(width, ratio):
+    pdf = render_html(
+        f'<img src="{HERE / "../image/png_images/c636287a4d7cb1a36362f7f236564cef.png"}" width="{width}">'
+    )
+    # the image is square, so its height is its width
+    assert pdf.y - pdf.t_margin == pytest.approx(pdf.epw * ratio)
+
+
+@pytest.mark.parametrize("width", ["-50%", "abc%"])
+def test_html_img_invalid_percentage_width(width, tmp_path):
+    img = HERE / "../image/png_images/c636287a4d7cb1a36362f7f236564cef.png"
+    assert_pdf_equal(
+        render_html(f'<img src="{img}" width="{width}">'),
+        render_html(f'<img src="{img}">'),
+        tmp_path,
+    )
 
 
 def render_html(html):

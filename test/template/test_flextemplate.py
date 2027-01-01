@@ -1838,3 +1838,30 @@ def test_split_multicell_default_font_and_size():
     explicit = FlexTemplate(pdf, [dict(element, font="helvetica", size=10)])
     assert lines == explicit.split_multicell(text, "a")
     assert len(lines) > 1
+
+
+@pytest.mark.parametrize("scale", [0.5, 1, 2])
+def test_flextemplate_write_element_line_height_is_scaled(scale):
+    pdf = FPDF()
+    pdf.add_page()
+    element = dict(name="w", type="W", x1=10, y1=10, x2=100, y2=20, text="a\nb")
+    FlexTemplate(pdf, elements=[element]).render(scale=scale)
+    # the second line is 5 mm lower, times the scale
+    assert pdf.y == pytest.approx((10 + 5) * scale)
+
+
+@pytest.mark.filterwarnings("ignore:Code 39 input")
+@pytest.mark.parametrize("kind", ["BC", "C39"])
+def test_flextemplate_barcode_with_none_text(kind, tmp_path):
+    def render(text, set_text=False):
+        pdf = FPDF()
+        pdf.add_page()
+        element = {"name": "code", "type": kind, "x1": 10, "y1": 10, "x2": 60, "y2": 20}
+        templ = FlexTemplate(pdf, [{**element, "text": text}])
+        if set_text:
+            templ["code"] = None  # e.g. a missing value in a database
+        templ.render()
+        return pdf
+
+    assert_pdf_equal(render(None), render(""), tmp_path)
+    assert_pdf_equal(render("1234", set_text=True), render(""), tmp_path)

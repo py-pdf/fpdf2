@@ -266,28 +266,22 @@ class IsolatingRun:
                 bidi_char.set_class(self.characters[i - 1].bidi_class)
 
         # W5. A sequence of European terminators adjacent to European numbers changes to all European numbers.
-        # W6. All remaining separators and terminators (after the application of W4 and W5) change to Other Neutral.
-        def prev_is_en(i: int) -> bool:
-            if i == 0:
-                return False
-            if self.characters[i - 1].bidi_class == "ET":
-                return prev_is_en(i - 1)
-            return self.characters[i - 1].bidi_class == "EN"
+        # Propagate EN from the right, then from the left, across each ET run.
+        next_is_en = False
+        for bidi_char in reversed(self.characters):
+            if bidi_char.bidi_class == "ET" and next_is_en:
+                bidi_char.set_class("EN")
+            next_is_en = bidi_char.bidi_class == "EN"
 
-        def next_is_en(i: int) -> bool:
-            if i == len(self.characters) - 1:
-                return False
-            if self.characters[i + 1].bidi_class == "ET":
-                return next_is_en(i + 1)
-            return self.characters[i + 1].bidi_class == "EN"
-
-        for i, bidi_char in enumerate(self.characters):
-            if bidi_char.bidi_class == "ET":
-                if prev_is_en(i) or next_is_en(i):
-                    bidi_char.set_class("EN")
-
-            if bidi_char.bidi_class in ("ET", "ES", "CS"):
+        # W6. Remaining separators and terminators change to Other Neutral.
+        prev_is_en = False
+        for bidi_char in self.characters:
+            if bidi_char.bidi_class == "ET" and prev_is_en:
+                bidi_char.set_class("EN")
+            elif bidi_char.bidi_class in ("ET", "ES", "CS"):
                 bidi_char.set_class("ON")
+            prev_is_en = bidi_char.bidi_class == "EN"
+
         # W7. Search backward from each instance of a European number until the first strong type (R, L, or sos) is found.
         #     If an L is found, then change the type of the European number to L.
         last_strong_type = self.previous_direction
@@ -342,16 +336,6 @@ class IsolatingRun:
                 index -= 1
             return self.previous_direction
 
-        def next_strong(index: int) -> str:
-            while index < len(self.characters) - 1:
-                bidi_class = self.characters[index + 1].bidi_class
-                if bidi_class == "L":
-                    return "L"
-                if bidi_class in ("R", "AN", "EN"):
-                    return "R"
-                index += 1
-            return self.next_direction
-
         # N0-N2: Resolving neutral types
         # N0
         brackets = self.pair_brackets()
@@ -398,22 +382,28 @@ class IsolatingRun:
                         ):
                             next_char.bidi_class = resulting_direction
 
-        for i, bidi_char in enumerate(self.characters):
-            # N1-N2
-            if bidi_char.bidi_class in (
-                "B",
-                "S",
-                "WS",
-                "ON",
-                "FSI",
-                "LRI",
-                "RLI",
-                "PDI",
-            ):
-                if previous_strong(i) == next_strong(i):
-                    bidi_char.bidi_class = previous_strong(i)
-                else:
-                    bidi_char.bidi_class = bidi_char.get_direction_from_level()
+        # N1-N2. Resolve each neutral run once, between its two strong
+        # boundaries. Index -1 represents the start-of-sequence direction.
+        end = len(self.characters)
+        following = self.next_direction
+        for i in range(end - 1, -2, -1):
+            if i < 0:
+                preceding = self.previous_direction
+            else:
+                bidi_class = self.characters[i].bidi_class
+                if bidi_class not in ("L", "R", "AN", "EN"):
+                    continue
+                preceding = "L" if bidi_class == "L" else "R"
+
+            for index in range(i + 1, end):
+                bidi_char = self.characters[index]
+                bidi_char.bidi_class = (
+                    following
+                    if preceding == following
+                    else bidi_char.get_direction_from_level()
+                )
+            end = i
+            following = preceding
 
     def resolve_implicit_levels(self) -> None:
         for bidi_char in self.characters:
