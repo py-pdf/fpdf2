@@ -179,6 +179,9 @@ def test_svg_image_from_bytes(tmp_path):
         b"<svg\t",
         b"\xef\xbb\xbf<svg ",
         b'<?xml\nversion="1.0"?>\n<svg ',
+        b"<!-- Generator: Inkscape -->\n<!-- second comment -->\n<svg ",
+        b'<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "svg11.dtd">\n<svg ',
+        b"<!-- comment -->\n<!DOCTYPE svg>\n<svg ",
     ],
 )
 def test_svg_image_from_bytes_with_xml_whitespace(tmp_path, as_stream, prefix):
