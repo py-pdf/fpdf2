@@ -122,6 +122,20 @@ BLOCK_TAGS = HEADING_TAGS + (
 )
 # This defensive programming check ensures that we do not forget any tag in the 2 *_TAGS constants above:
 assert (set(BLOCK_TAGS) ^ set(INLINE_TAGS)) == set(DEFAULT_TAG_STYLES.keys())
+# Block elements without a style of their own: their content starts on a new line
+LINE_BREAKING_TAGS = (
+    "address",
+    "article",
+    "aside",
+    "div",
+    "figcaption",
+    "figure",
+    "footer",
+    "header",
+    "main",
+    "nav",
+    "section",
+)
 
 # Pattern to substitute whitespace sequences with a single space character each.
 # The following are all Unicode characters with White_Space classification plus the newline.
@@ -1046,7 +1060,7 @@ class HTML2FPDF(HTMLParser):
                     self.href = self.pdf.add_link(page=page)
                 except ValueError:
                     pass
-        if tag == "div" and self.td_th is None:
+        if tag in LINE_BREAKING_TAGS and self.td_th is None:
             # its content starts on a new line
             self._line_break_pending = True
             self.follows_trailing_space = True
@@ -1667,7 +1681,7 @@ class HTML2FPDF(HTMLParser):
             )
         if tag == "a":
             self.href = ""
-        if tag == "div" and self.td_th is None:
+        if tag in LINE_BREAKING_TAGS and self.td_th is None:
             # what follows starts on a new line
             self._line_break_pending = True
             self.follows_trailing_space = True

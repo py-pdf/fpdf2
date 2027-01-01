@@ -161,7 +161,7 @@ pdf.output("html_helvetica.pdf")
 * `<h1>` to `<h6>`: headings (and `align` attribute)
 * `<p>`: paragraphs (and `align`, `line-height` attributes)
 * `<br>` & `<hr>` tags
-* `<div>`: its content starts on a new line
+* `<div>`, `<address>`, `<article>`, `<aside>`, `<figcaption>`, `<figure>`, `<footer>`, `<header>`, `<main>`, `<nav>`, `<section>`: their content starts on a new line
 * `<b>`, `<i>`, `<s>`, `<u>`: bold, italic, strikethrough, underline
 * `<font>`: (and `face`, `size`, `color` attributes)
 * `<center>` for aligning
