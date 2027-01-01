@@ -107,8 +107,10 @@ _HANDY_NAMESPACES = {
 
 NUMBER_SPLIT = re.compile(r"(?:\s+,\s+|\s+,|,\s+|\s+|,)")
 # the arguments may have a unit, as CSS writes them: rotate(45deg), translate(5px, 5px)
+# and SVG allows white space before the parenthesis: translate (5, 5)
 TRANSFORM_GETTER = re.compile(
-    r"(matrix|rotate|scale|scaleX|scaleY|skew|skewX|skewY|translate|translateX|translateY)\(([^()]*)\)"
+    r"(matrix|rotate|scale|scaleX|scaleY|skew|skewX|skewY|translate|translateX|translateY)"
+    r"\s*\(([^()]*)\)"
 )
 
 # Two numbers of a transform need nothing between them before a sign or a second
