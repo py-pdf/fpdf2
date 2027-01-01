@@ -617,8 +617,14 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         # HTML2FPDF sets a font without any emphasis, that must not outlast it
         emphasis = self.emphasis
         html2pdf = self.HTML2FPDF_CLASS(self, *args, **kwargs)
-        with self.local_context():
-            html2pdf.feed(text)
+        # A local context is safe here in an unbreakable() block,
+        # as it only replays FPDF.write_html() as a whole:
+        prev_in_unbreakable, self._in_unbreakable = self._in_unbreakable, False
+        try:
+            with self.local_context():
+                html2pdf.feed(text)
+        finally:
+            self._in_unbreakable = prev_in_unbreakable
         if emphasis:
             self.emphasis = emphasis
 
