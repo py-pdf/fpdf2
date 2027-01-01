@@ -16,6 +16,8 @@ import pytest
 
 from . import parameters
 from fpdf import FPDF
+from fpdf.clip_outline import flatten, outline_for_union, parse_contours
+from fpdf.enums import IntersectionRule
 
 HERE = Path(__file__).resolve().parent
 GENERATED_PDF_DIR = HERE / "generated_pdf"
@@ -6170,3 +6172,169 @@ def test_svg_image_with_zero_size_viewbox_keeping_aspect_ratio(viewbox, size):
     svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{viewbox}"><rect width="5" height="5"/></svg>'
     pdf.image(BytesIO(svg.encode()), keep_aspect_ratio=True, **size)
     assert b" re" not in bytes(pdf.pages[1].contents)
+
+
+def test_svg_clip_path_with_several_shapes():
+    # it clips with the area covered by any of its shapes, not only by the last one
+    assert b"0 0 m 10 10 20 20 re 0 0 m 60 60 30 30 re W n" in _clipped_content(
+        '<clipPath id="c"><rect x="10" y="10" width="20" height="20"/>'
+        '<rect x="60" y="60" width="30" height="30"/></clipPath>'
+    )
+
+
+def test_svg_clip_path_with_several_shapes_and_transforms():
+    content = _clipped_content(
+        '<clipPath id="c" transform="translate(5)"><rect width="20" height="20"/>'
+        '<rect width="10" height="10" transform="translate(40 40)"/></clipPath>'
+    )
+    clip = content[: content.index(b" W n")]
+    assert b"5 0 m 25 0 l 25 20 l 5 20 l h" in clip
+    assert b"45 40 m 55 40 l 55 50 l 45 50 l h" in clip
+
+
+def test_svg_clip_path_with_several_styled_shapes():
+    # no operator that sets a color or a graphics state is allowed inside a path
+    shapes = '<rect width="20" height="20"{0}/><circle cx="60" cy="60" r="20"{0}/>'
+    style = ' fill="blue" stroke="red" stroke-width="5" opacity="0.5"'
+    contents = [
+        _clipped_content(f'<clipPath id="c">{shapes.format(attrs)}</clipPath>')
+        for attrs in (style, "")
+    ]
+    styled, plain = (
+        content[content.index(b"stream") : content.index(b"endstream")]
+        for content in contents
+    )
+    assert styled == plain
+
+
+def _is_clipped_out(content, x, y):
+    """Tell if the clipping path, the last one of the content, leaves a point out."""
+    clip = content[content.index(b"stream") : content.rindex(b" W n")]
+    path = clip[clip.rindex(b"\n") :].decode()
+    path = path[re.search(r"[-\d.]+ [-\d.]+ m ", path).start() :]
+    winding = 0
+    for contour in parse_contours(path):
+        for (ax, ay), (bx, by) in flatten(contour):
+            if (ay <= y) != (by <= y) and ax + (y - ay) / (by - ay) * (bx - ax) > x:
+                winding += 1 if by > ay else -1
+    return winding == 0
+
+
+FRAME = "M0 0H50V50H0zM10 10H40V40H10z"  # both squares in the same direction
+STAR = "M25 0L40 48L0 18H50L10 48z"  # crosses itself
+SMALL_SQUARE = '<rect x="60" y="60" width="10" height="10" clip-rule="{}"/>'
+
+
+@pytest.mark.parametrize("path", [FRAME, STAR], ids=["frame", "star"])
+@pytest.mark.parametrize("rule", ["nonzero", "evenodd"])
+@pytest.mark.parametrize("other_rule", ["nonzero", "evenodd"])
+def test_svg_clip_path_with_several_shapes_and_clip_rules(path, rule, other_rule):
+    # the clip-rule of a shape does not change the area of the other ones
+    shape = f'<path clip-rule="{rule}" d="{path}"/>'
+    square = SMALL_SQUARE.format(other_rule)
+    for shapes in (shape + square, square + shape):
+        content = _clipped_content(f'<clipPath id="c">{shapes}</clipPath>')
+        assert b"W*" not in content
+        assert _is_clipped_out(content, 25, 25) == (rule == "evenodd")
+        assert not _is_clipped_out(content, 25, 5)
+        assert not _is_clipped_out(content, 65, 65)
+        assert _is_clipped_out(content, 55, 55)
+
+
+def test_svg_clip_path_with_overlapping_shapes():
+    # evenodd or opposite directions do not cancel out where shapes overlap
+    for first, second in (
+        ("M0 0H40V40H0z", "M20 20H60V60H20z"),
+        ("M0 0H40V40H0z", "M20 20V60H60V20z"),
+        ("M0 0V40H40V0z", "M20 20V60H60V20z"),
+    ):
+        for rule in ("nonzero", "evenodd"):
+            content = _clipped_content(
+                f'<clipPath id="c" clip-rule="{rule}"><path d="{first}"/>'
+                f'<path d="{second}"/></clipPath>'
+            )
+            for point in (10, 30, 50):
+                assert not _is_clipped_out(content, point, point)
+            assert _is_clipped_out(content, 50, 10)
+
+
+def test_svg_clip_path_with_several_shapes_keeps_curves():
+    # contours that do not meet are reversed, not replaced by lines
+    ring = (
+        '<path clip-rule="evenodd" d="M50 25A25 25 0 1 1 0 25A25 25 0 1 1 50 25z'
+        'M40 25A15 15 0 1 1 10 25A15 15 0 1 1 40 25z"/>'
+    )
+    content = _clipped_content(
+        f'<clipPath id="c">{ring}{SMALL_SQUARE.format("nonzero")}</clipPath>'
+    )
+    clip = content[content.index(b"stream") : content.index(b" W n")]
+    assert clip.count(b" c ") == 8
+    assert b" l " not in clip
+    assert _is_clipped_out(content, 25, 25)
+    assert not _is_clipped_out(content, 5, 25)
+
+
+def test_svg_clip_path_with_a_shape_too_complex_to_combine(caplog, monkeypatch):
+    monkeypatch.setattr("fpdf.clip_outline._MAX_COMPARISONS", 5)
+    outline_for_union.cache_clear()
+    content = _clipped_content(
+        f'<clipPath id="c"><path clip-rule="evenodd" d="{STAR}"/>'
+        f'{SMALL_SQUARE.format("nonzero")}</clipPath>'
+    )
+    outline_for_union.cache_clear()
+    assert "too complex" in caplog.text
+    assert not _is_clipped_out(content, 65, 65)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        # edges in common, in the same direction and in the opposite one
+        "0 0 m 9 0 l 9 9 l 0 9 l h 9 0 m 18 0 l 18 9 l 9 9 l h",
+        "0 0 m 9 0 l 9 9 l 0 9 l h 9 3 m 9 6 l 18 6 l 18 3 l h",
+        # the same contour twice, and a spike
+        "0 0 9 9 re 0 0 9 9 re",
+        "0 0 m 9 0 l 20 0 l 9 0 l 9 9 l h",
+        # three edges that cross in one point
+        "0 0 m 9 9 l 9 0 l 0 9 l 0 3 l 9 6 l h",
+        # curves that cross
+        "0 0 m 0 20 20 20 20 0 c h 0 10 m 0 -10 20 -10 20 10 c h",
+    ],
+)
+@pytest.mark.parametrize("rule", list(IntersectionRule))
+def test_outline_for_union(path, rule):
+    def winding(contours, x, y):
+        return sum(
+            1 if by > ay else -1
+            for contour in contours
+            for (ax, ay), (bx, by) in flatten(contour)
+            if (ay <= y) != (by <= y) and ax + (y - ay) / (by - ay) * (bx - ax) > x
+        )
+
+    before, after = parse_contours(path), parse_contours(outline_for_union(path, rule))
+    for x in range(-1, 22):
+        for y in range(-1, 22):
+            x1, y1 = x + 0.37, y + 0.41
+            expected = winding(before, x1, y1)
+            if rule is IntersectionRule.EVENODD:
+                expected %= 2
+            assert winding(after, x1, y1) >= 0
+            assert bool(winding(after, x1, y1)) == bool(expected), (x1, y1)
+
+
+@pytest.mark.parametrize(
+    "empty",
+    [
+        '<rect width="0" height="9"/>',
+        '<rect width="9" height="9" transform="scale(0)"/>',
+    ],
+)
+def test_svg_clip_path_with_several_shapes_without_area(empty):
+    square = '<rect x="10" y="10" width="20" height="20"/>'
+    # a shape without area adds nothing to the other ones
+    content = _clipped_content(f'<clipPath id="c">{square}{empty}</clipPath>')
+    assert b"0 0 m 10 10 20 20 re W n" in content
+    # and if none has an area, everything is clipped away
+    content = _clipped_content(f'<clipPath id="c">{empty}{empty}</clipPath>')
+    assert b"re W n" not in content
+    assert b" W n" in content

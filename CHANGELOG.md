@@ -55,6 +55,8 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.image()` now renders SVG data given as a binary file object other than `BytesIO`, such as `open("logo.svg", "rb")`: it failed with `PIL.UnidentifiedImageError`
 * `FPDF.image()` now recognizes a SVG file whose extension is not in lowercase, such as `LOGO.SVG`, and a SVG URL with a query string, such as `badge.svg?branch=main`: they failed with `PIL.UnidentifiedImageError`
 * images with transparency keep it with `FPDF.set_image_filter("LZWDecode")`, as with the default `FlateDecode`: they were drawn opaque
+* SVG: a `<clipPath>` with several shapes now clips with the area covered by any of them, as in browsers, instead of only with its last shape, which left out the parts of the drawing inside the other ones - thanks to @AyazAI
+
 ### Changed
 * `FPDF.multi_cell()`, `FPDF.table()`, `FPDF.write()`, `FPDF.write_html()` and text regions lay out text faster again (plain paragraphs in about half the time): line breaking now measures each different character of a text fragment once, and no longer measures the current line again at every space - thanks to @itsdanielyc
 

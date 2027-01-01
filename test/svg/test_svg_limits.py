@@ -229,6 +229,7 @@ def test_invalid_reused_segment_limit(limit: int) -> None:
         ('<use href="#p"/><use href="#p"/>', 6),
         ('<g clip-path="url(#c)"/><g clip-path="url(#c)"/>', 6),
         ('<g id="g" clip-path="url(#c)"><use href="#p"/></g><use href="#g"/>', 12),
+        ('<g clip-path="url(#two)"/><g clip-path="url(#two)"/>', 12),
     ],
 )
 def test_reused_segment_limit(content: str, cost: int) -> None:
@@ -237,6 +238,9 @@ def test_reused_segment_limit(content: str, cost: int) -> None:
       <defs>
         <path id="p" d="M0 0 L1 1 L2 2"/>
         <clipPath id="c"><path d="M0 0 L1 1 L2 2"/></clipPath>
+        <clipPath id="two">
+          <path d="M0 0 L1 1 L2 2"/><path d="M0 0 L1 1 L2 2"/>
+        </clipPath>
       </defs>
       {content}
     </svg>"""
