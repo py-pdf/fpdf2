@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from fpdf import FPDF, FPDFException, TextMode
 from fpdf.line_break import (
     Fragment,
@@ -1595,3 +1597,76 @@ def test_write_char_wrapmode_wraps_when_remaining_width_is_narrow():
     pdf.write(text="WWW", wrapmode="CHAR")
     assert pdf.get_x() > pdf.l_margin
     assert pdf.get_y() > pdf.t_margin
+
+
+def test_repeated_characters_reuse_widths():
+    text = "ab" * 500
+    widths = {"a": 1, "b": 1}
+    fragment = FxFragment(
+        text, gs_with_font(_gs_normal, widths), 1, None, {"normal": widths}
+    )
+    with patch.object(
+        fragment, "get_character_width", wraps=fragment.get_character_width
+    ) as measure:
+        line = MultiLineBreak([fragment], len(text), [0, 0]).get_line()
+
+    assert line.fragments[0].string == text
+    # The first character has no initial spacing, then each distinct character
+    # needs only one measurement with spacing.
+    assert measure.call_count == 3
+
+
+def test_same_character_with_another_width_in_next_fragment():
+    alphabet = {"normal": {"a": 1}, "bold": {"a": 3}}
+    fragments = [
+        FxFragment("aaaa", gs_with_font(gs, alphabet[style]), 1, None, alphabet)
+        for style, gs in (("normal", _gs_normal), ("bold", _gs_bold))
+    ]
+    multi_line_break = MultiLineBreak(fragments, 10, [0, 0])
+    line = multi_line_break.get_line()
+    assert [frag.string for frag in line.fragments] == ["aaaa", "aa"]
+    assert line.text_width == 10
+    line = multi_line_break.get_line()
+    assert [frag.string for frag in line.fragments] == ["aa"]
+    assert multi_line_break.get_line() is None
+
+
+def test_char_spacing_with_repeated_character():
+    """Only the first character of a line is measured without char spacing."""
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=12)
+    char_width = pdf.get_string_width("a")
+    pdf.set_char_spacing(6)
+    spacing = 6 / pdf.k
+    # pylint: disable-next=protected-access
+    fragment = Fragment("a" * 8, pdf._get_current_graphics_state(), pdf.k)
+    multi_line_break = MultiLineBreak(
+        [fragment], 5 * char_width + 3.5 * spacing, [0, 0]
+    )
+    for _ in range(2):
+        line = multi_line_break.get_line()
+        assert [frag.string for frag in line.fragments] == ["aaaa"]
+        assert line.text_width == pytest.approx(4 * char_width + 3 * spacing)
+    assert multi_line_break.get_line() is None
+
+
+@pytest.mark.parametrize(
+    "texts, expected",
+    [
+        (("ab c", "d\u00adefgh"), ["ab c", "d-"]),
+        (("ab\u00adc", "d efgh"), ["abc", "d"]),
+        (("ab c\u00add", "efgh"), ["ab c-"]),
+        (("ab\u00adc d", "efgh"), ["abc"]),
+        (("abc\u00ad d", "efgh"), ["abc"]),
+    ],
+)
+def test_break_at_last_space_or_soft_hyphen(texts, expected):
+    alphabet = {
+        style: dict.fromkeys("abcdefgh -\u00ad", 1) for style in ("normal", "bold")
+    }
+    fragments = [
+        FxFragment(text, gs_with_font(gs, alphabet["normal"]), 1, None, alphabet)
+        for text, gs in zip(texts, (_gs_normal, _gs_bold))
+    ]
+    line = MultiLineBreak(fragments, 7, [0, 0]).get_line()
+    assert [frag.string for frag in line.fragments] == expected
