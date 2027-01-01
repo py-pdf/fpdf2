@@ -160,6 +160,10 @@ _WS_CHARS = "".join(
     )
 )
 _WS_SUB_PAT = re.compile(f"[{_WS_CHARS}]+")
+# the same characters, with the ranges spelled out, for str.strip()
+_WS_STRIP_CHARS = "".join(
+    char for char in (chr(code) for code in range(0x3001)) if _WS_SUB_PAT.match(char)
+)
 
 COLOR_DICT = {
     "black": "#000000",
@@ -402,10 +406,14 @@ def _collapse_text_runs(line: Sequence[TextRun]) -> list[TextRun]:
     """
     Remove the whitespaces at the start & end of this line. If it has several parts, like browsers,
     also replace every other sequence of whitespaces by a single space.
+    Like browsers, non-breaking spaces are kept, but a line made of spaces only, of any
+    kind, is empty.
     """
-    texts = [run for run in line if run.text.strip()]
-    if len(texts) <= 1:
-        return [run._replace(text=run.text.strip()) for run in texts]
+    if not any(run.text.strip() for run in line):
+        return []
+    texts = [run for run in line if run.text.strip(_WS_STRIP_CHARS)]
+    if len(texts) == 1:
+        return [texts[0]._replace(text=texts[0].text.strip(_WS_STRIP_CHARS))]
     runs: list[TextRun] = []
     follows_space = True
     for run in line:
@@ -591,6 +599,7 @@ class HTML2FPDF(HTMLParser):
         self.follows_trailing_space = False  # The last write has ended with a space.
         self.follows_heading = False  # We don't want extra space below a heading.
         self.align: Optional[float | Align] = None
+        self._center_depth = 0  # number of open <center> elements
         self.heading_level: Optional[int] = None
         # outline section of the heading being parsed, None before its first text
         self._heading_section: Optional[OutlineSection] = None
@@ -786,6 +795,9 @@ class HTML2FPDF(HTMLParser):
             if not self.align:
                 self.align = indent
             indent = 0
+        # like browsers, <center> also centers the blocks nested in it
+        if not self.align and self._center_depth and bullet is None:
+            self.align = Align.C
         if not top_margin and bullet is None and not self.follows_heading:
             top_margin = self.font_size_pt / self.pdf.k
         prev_family = self.pdf.font_family
@@ -1170,6 +1182,8 @@ class HTML2FPDF(HTMLParser):
         ):
             if tag in BLOCK_TAGS:
                 self._end_paragraph()
+            if tag == "center":
+                self._center_depth += 1
             self.style_stack.append(
                 FontFace(
                     family=self.font_family,
@@ -1568,6 +1582,8 @@ class HTML2FPDF(HTMLParser):
             x: float | Align = self.pdf.get_x()
             if self.align:
                 x = self.align
+            elif self._center_depth:
+                x = Align.C
             width_str = (attrs_dict.get("width") or "").strip()
             if width_str.endswith("%"):  # as for <hr> and <table>
                 # a negative width is invalid: the image keeps its natural size
@@ -1679,6 +1695,8 @@ class HTML2FPDF(HTMLParser):
                 self.font_size_pt = font_face.size_pt or self.font_size_pt
                 self.font_emphasis = font_face.emphasis or TextEmphasis.NONE
                 self.font_color = font_face.color
+            if tag == "center" and self._center_depth:
+                self._center_depth -= 1
             if tag == "pre":
                 self._pre_formatted = False
                 self._pre_started = False
@@ -1769,11 +1787,16 @@ class HTML2FPDF(HTMLParser):
         "Add some text to the current <td> or <th>, with the current style and link"
         assert self.td_th is not None
         if not data.strip():
-            if any(self._td_th_lines) and not self._td_th_unsupported_tag:
-                # it may separate two words, as in <b>a</b> <i>b</i>
+            # it may separate two words, as in <b>a</b> <i>b</i>, or be non-breaking
+            # spaces before the first word, as in &nbsp;<b>a</b>
+            if (
+                any(self._td_th_lines) or data.strip(_WS_STRIP_CHARS)
+            ) and not self._td_th_unsupported_tag:
                 self._append_table_cell_run(data)
             return
-        if not any(self._td_th_lines) and "inserted" not in self.td_th:
+        if "inserted" not in self.td_th and not any(
+            run.text.strip() for line in self._td_th_lines for run in line
+        ):
             # a single block of text can be nested in any tags
             self._td_th_unsupported_tag = None
         if self._td_th_unsupported_tag:
