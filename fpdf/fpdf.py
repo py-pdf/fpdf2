@@ -63,7 +63,7 @@ except ImportError:
         pass
 
 
-from .actions import Action, GoToAction, URIAction
+from .actions import Action, URIAction
 from .annotations import (
     DEFAULT_ANNOT_FLAGS,
     AnnotationDict,
@@ -1683,7 +1683,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             self.text_shaping = shaping.copy()
         try:
             fragments = self._preload_bidirectional_text(s, markdown)
-            return sum(frag.get_width() for frag in fragments)
+            return sum(
+                frag.get_width(initial_cs=i != 0) for i, frag in enumerate(fragments)
+            )
         finally:
             if shaping:
                 self.text_shaping = shaping
@@ -2877,7 +2879,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                     y4,  # pyright: ignore[reportPossiblyUnboundVariable]
                 )
             elif points == 3:
-                path.curve_to(x2, y2, x2, y2, x3, y3)
+                path.quadratic_curve_to(x2, y2, x3, y3)
 
             ctxt.add_item(path)
 
@@ -3701,11 +3703,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             w (float): width of the link rectangle
             h (float): height of the link rectangle
         """
-        annotation_action_type = "Action"
-        if isinstance(action, GoToAction):
-            annotation_action_type = "Link"
         annotation = AnnotationDict(
-            annotation_action_type,
+            "Link",
             x * self.k,
             self.h_pt - y * self.k,
             w * self.k,
@@ -7610,35 +7609,22 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         text_style = self.section_title_styles.get(level)
         align = Align.L
         if text_style is not None:
-            # We first check if adding this multi-cell will trigger a page break:
-            if text_style.size_pt is not None:
-                prev_font_size_pt = self.font_size_pt
-                self.font_size_pt = text_style.size_pt
             # check if l_margin value is of type Align or string
             if isinstance(text_style.l_margin, (Align, str)):
                 align = Align.coerce(text_style.l_margin)
-            page_break_triggered = self.multi_cell(
-                w=self.epw,
-                h=self.font_size,
-                text=name,
-                new_x=XPos.LMARGIN,
-                new_y=YPos.NEXT,
-                dry_run=True,  # => does not produce any output
-                output=MethodReturnValue.PAGE_BREAK,
-                align=align,
-                padding=Padding(
-                    top=text_style.t_margin or 0,
-                    left=(
-                        text_style.l_margin
-                        if isinstance(text_style.l_margin, (int, float))
-                        else 0
-                    ),
-                    bottom=text_style.b_margin or 0,
-                ),
-            )
-            if text_style.size_pt is not None:
-                self.font_size_pt = (
-                    prev_font_size_pt  # pyright: ignore[reportPossiblyUnboundVariable]
+            # We first check if adding this multi-cell will trigger a page break,
+            # with the font and margins of the title, as they define how it wraps:
+            with self._disable_writing(), self.use_text_style(text_style):
+                page_break_triggered = self.multi_cell(
+                    w=self.epw,
+                    h=self.font_size,
+                    text=name,
+                    new_x=XPos.LMARGIN,
+                    new_y=YPos.NEXT,
+                    dry_run=True,  # => does not produce any output
+                    output=MethodReturnValue.PAGE_BREAK,
+                    align=align,
+                    padding=Padding(bottom=text_style.b_margin or 0),
                 )
             if page_break_triggered:
                 # If so, we trigger a page break manually beforehand:
