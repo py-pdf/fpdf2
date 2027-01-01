@@ -30,6 +30,7 @@ from typing import (
     Protocol,
     Sequence,
 )
+from unicodedata import combining
 
 from fontTools import ttLib
 from fontTools.pens.ttGlyphPen import TTGlyphPen
@@ -884,15 +885,38 @@ class TTFFont:
         clusters: dict[int, list[int]] = defaultdict(list)
         for cluster_seq, gi in enumerate(glyph_infos):
             clusters[gi.cluster].append(cluster_seq)
-        main_glyphs = set()
-        for sequence in clusters.values():
+        characters: dict[int, list[int]] = {}
+        for cluster, sequence in clusters.items():
+            indexes = list(cluster_mapping.get(cluster, ()))
             advancing = [seq for seq in sequence if glyph_positions[seq].x_advance]
-            main_glyphs.add(advancing[0] if len(advancing) == 1 else sequence[0])
+            if len(advancing) <= 1:
+                # A mark drawn with its own glyph keeps its character, for example the vowel
+                # of a Hebrew letter whose dagesh is part of the glyph of the letter.
+                # Marks before the last letter of a ligature do not: that would reorder them.
+                marks: dict[Optional[int], int] = {}
+                for i in reversed(indexes[1:]):
+                    if not combining(text[i]):
+                        break
+                    marks[self.glyph_ids.get(ord(text[i]))] = i
+                for seq in sequence:
+                    mark = marks.pop(glyph_infos[seq].codepoint, None)
+                    if mark is not None and seq not in advancing:
+                        characters[seq] = [mark]
+                        indexes.remove(mark)
+            if len(advancing) == 1:
+                main_glyph = advancing[0]
+            else:
+                # .notdef (0) is not rendered, and cannot hold the text
+                others = [
+                    seq
+                    for seq in sequence
+                    if glyph_infos[seq].codepoint and seq not in characters
+                ]
+                main_glyph = (others or sequence)[0]
+            characters[main_glyph] = indexes + characters.get(main_glyph, [])
 
         for cluster_seq, gi in enumerate(glyph_infos):
-            unicode = []
-            if cluster_seq in main_glyphs:
-                unicode = [ord(text[i]) for i in cluster_mapping.get(gi.cluster, ())]
+            unicode = [ord(text[i]) for i in characters.get(cluster_seq, ())]
 
             gname = self.ttfont.getGlyphName(gi.codepoint)
             gwidth = round(self.scale * self.ttfont["hmtx"].metrics[gname][0])
