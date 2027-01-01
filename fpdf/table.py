@@ -9,6 +9,7 @@ from typing import (
     Any,
     Iterator,
     Literal,
+    NamedTuple,
     Optional,
     Sequence,
 )
@@ -17,6 +18,7 @@ from .drawing_primitives import DeviceCMYK, DeviceGray, DeviceRGB
 from .enums import (
     Align,
     CellBordersLayout,
+    CharVPos,
     MethodReturnValue,
     TableBordersLayout,
     TableCellFillMode,
@@ -632,6 +634,7 @@ class Table:
                     wrapmode=self._wrapmode,
                     padding=padding,
                     link=cell.link,
+                    _text_runs=cell.text_runs,
                     **kwargs,
                 )
                 assert isinstance(page_break_text, bool)
@@ -1159,9 +1162,19 @@ class Row:
             CellBordersLayout.coerce(border),
             rotate,
             alt_text,
+            None,
         )
         self.cells.append(cell)
         return cell
+
+
+class TextRun(NamedTuple):
+    "A part of a text, with its own style & link"
+
+    text: str
+    font_face: FontFace  # its emphasis is added to the one of the text
+    char_vpos: CharVPos = CharVPos.LINE
+    link: Optional[str | int] = None
 
 
 @dataclass(frozen=True)
@@ -1182,6 +1195,7 @@ class Cell:
         "border",
         "rotate",
         "alt_text",
+        "text_runs",
     )
     text: str
     align: Optional[str | Align]
@@ -1196,6 +1210,8 @@ class Cell:
     border: CellBordersLayout
     rotate: int
     alt_text: Optional[str]
+    # when the parts of the text have different styles or links, those parts:
+    text_runs: Optional[Sequence[TextRun]]
 
     def write(self, text: str, align: Optional[Align | str] = None) -> None:
         raise NotImplementedError("Not implemented yet")
