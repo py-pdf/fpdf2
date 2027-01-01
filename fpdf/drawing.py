@@ -4065,6 +4065,12 @@ class GraphicsContext:
             if (
                 dash_pattern != style.stroke_dash_pattern
                 or dash_phase != style.stroke_dash_phase
+                # the same pattern as the parent, with its phase:
+                or (
+                    self.style.stroke_dash_pattern
+                    and self.style.stroke_dash_pattern is not GraphicsStyle.INHERIT
+                    and self.style.stroke_dash_phase is GraphicsStyle.INHERIT
+                )
             ):
                 if emit_style is self.style:
                     emit_style = deepcopy(emit_style)

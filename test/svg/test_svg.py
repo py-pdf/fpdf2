@@ -5328,6 +5328,18 @@ def test_svg_unset_paint_inherits_current_color_like_inherit(prop, declaration):
     )
 
 
+def test_svg_same_dash_pattern_as_group():
+    pdf = fpdf.FPDF(unit="pt")
+    pdf.add_page()
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+        '<g stroke="red" stroke-dasharray="4 2" stroke-dashoffset="1">'
+        '<path stroke-dasharray="4 2" d="M10 10 L90 90"/></g></svg>'
+    )
+    pdf.image(BytesIO(svg.encode()), x=0, y=0, w=100)
+    assert b" gs [4 2] 1 d 10 10 m 90 90 l" in pdf.pages[1].contents
+
+
 @pytest.mark.parametrize("keyword", ["unset", "initial"])
 @pytest.mark.parametrize("attributes", ['opacity="{}"', 'style="opacity: {}"'])
 def test_svg_opacity_unset_and_initial_keep_fill_and_stroke_opacity(
