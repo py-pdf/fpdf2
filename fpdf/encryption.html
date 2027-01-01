@@ -56,7 +56,7 @@ in non-backward-compatible ways.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/997677c65a95c38e01163234d3767cf90ebd02fe/fpdf/encryption.py#L562-L565" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/6dafc1f76e3a3a6f497ca58c81348afdcc68a2a2/fpdf/encryption.py#L562-L565" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def int32(n: int) -&gt; int:
     &#34;&#34;&#34;convert long to signed 32 bit integer&#34;&#34;&#34;
@@ -72,7 +72,7 @@ in non-backward-compatible ways.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/997677c65a95c38e01163234d3767cf90ebd02fe/fpdf/encryption.py#L556-L559" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/6dafc1f76e3a3a6f497ca58c81348afdcc68a2a2/fpdf/encryption.py#L556-L559" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def md5(data: bytes | bytearray) -&gt; bytes:
     h = hashlib.new(&#34;md5&#34;, usedforsecurity=False)
@@ -93,7 +93,7 @@ in non-backward-compatible ways.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/997677c65a95c38e01163234d3767cf90ebd02fe/fpdf/encryption.py#L48-L86" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/6dafc1f76e3a3a6f497ca58c81348afdcc68a2a2/fpdf/encryption.py#L48-L86" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class ARC4:
     &#34;&#34;&#34;
@@ -158,7 +158,7 @@ encryption functions without additional dependencies</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/997677c65a95c38e01163234d3767cf90ebd02fe/fpdf/encryption.py#L62-L69" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/6dafc1f76e3a3a6f497ca58c81348afdcc68a2a2/fpdf/encryption.py#L62-L69" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def KSA(self, key: bytes) -&gt; list[int]:
     key_length = len(key)
@@ -178,7 +178,7 @@ encryption functions without additional dependencies</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/997677c65a95c38e01163234d3767cf90ebd02fe/fpdf/encryption.py#L71-L79" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/6dafc1f76e3a3a6f497ca58c81348afdcc68a2a2/fpdf/encryption.py#L71-L79" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def PRGA(self, S: list[int]) -&gt; Iterator[int]:
     i = 0
@@ -199,7 +199,7 @@ encryption functions without additional dependencies</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/997677c65a95c38e01163234d3767cf90ebd02fe/fpdf/encryption.py#L81-L86" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/6dafc1f76e3a3a6f497ca58c81348afdcc68a2a2/fpdf/encryption.py#L81-L86" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def encrypt(self, key: bytes, text: bytes | bytearray) -&gt; list[int]:
     keystream = self.PRGA(self.KSA(key))
@@ -220,7 +220,7 @@ encryption functions without additional dependencies</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/997677c65a95c38e01163234d3767cf90ebd02fe/fpdf/encryption.py#L89-L100" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/6dafc1f76e3a3a6f497ca58c81348afdcc68a2a2/fpdf/encryption.py#L89-L100" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class CryptFilter:
     &#34;&#34;&#34;Represents one crypt filter, listed under CF inside the encryption dictionary&#34;&#34;&#34;
@@ -245,7 +245,7 @@ encryption functions without additional dependencies</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/997677c65a95c38e01163234d3767cf90ebd02fe/fpdf/encryption.py#L98-L100" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/6dafc1f76e3a3a6f497ca58c81348afdcc68a2a2/fpdf/encryption.py#L98-L100" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def serialize(self) -&gt; str:
     obj_dict = build_obj_dict({key: getattr(self, key) for key in dir(self)})
@@ -263,7 +263,7 @@ encryption functions without additional dependencies</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/997677c65a95c38e01163234d3767cf90ebd02fe/fpdf/encryption.py#L103-L132" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/6dafc1f76e3a3a6f497ca58c81348afdcc68a2a2/fpdf/encryption.py#L103-L132" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class EncryptionDictionary(PDFObject):
     &#34;&#34;&#34;
@@ -335,7 +335,7 @@ The PDF trailer must reference this object (/Encrypt)</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/997677c65a95c38e01163234d3767cf90ebd02fe/fpdf/encryption.py#L135-L553" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/6dafc1f76e3a3a6f497ca58c81348afdcc68a2a2/fpdf/encryption.py#L135-L553" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class StandardSecurityHandler:
     &#34;&#34;&#34;
@@ -807,7 +807,7 @@ first 127 bytes if the string is longer than 127 bytes</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/997677c65a95c38e01163234d3767cf90ebd02fe/fpdf/encryption.py#L216-L223" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/6dafc1f76e3a3a6f497ca58c81348afdcc68a2a2/fpdf/encryption.py#L216-L223" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def encrypt(self, text: str | bytearray | bytes, obj_id: int) -&gt; str | bytes:
     &#34;&#34;&#34;Method invoked by PDFObject and PDFContentStream to encrypt strings and streams&#34;&#34;&#34;
@@ -827,7 +827,7 @@ first 127 bytes if the string is longer than 127 bytes</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/997677c65a95c38e01163234d3767cf90ebd02fe/fpdf/encryption.py#L265-L281" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/6dafc1f76e3a3a6f497ca58c81348afdcc68a2a2/fpdf/encryption.py#L265-L281" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def encrypt_AES_cryptography(
     self, key: bytes, data: bytes | bytearray
@@ -856,7 +856,7 @@ first 127 bytes if the string is longer than 127 bytes</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/997677c65a95c38e01163234d3767cf90ebd02fe/fpdf/encryption.py#L243-L263" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/6dafc1f76e3a3a6f497ca58c81348afdcc68a2a2/fpdf/encryption.py#L243-L263" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def encrypt_bytes(self, data: bytes | bytearray, obj_id: int) -&gt; Sequence[int]:
     &#34;&#34;&#34;
@@ -891,7 +891,7 @@ Generation ID is fixed as 0. Will need to revisit if the application start chang
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/997677c65a95c38e01163234d3767cf90ebd02fe/fpdf/encryption.py#L232-L235" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/6dafc1f76e3a3a6f497ca58c81348afdcc68a2a2/fpdf/encryption.py#L232-L235" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def encrypt_stream(self, stream: bytes | bytearray, obj_id: int) -&gt; bytes:
     if self.encryption_method == EncryptionMethod.NO_ENCRYPTION:
@@ -907,7 +907,7 @@ Generation ID is fixed as 0. Will need to revisit if the application start chang
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/997677c65a95c38e01163234d3767cf90ebd02fe/fpdf/encryption.py#L225-L230" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/6dafc1f76e3a3a6f497ca58c81348afdcc68a2a2/fpdf/encryption.py#L225-L230" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def encrypt_string(self, string: str, obj_id: int) -&gt; str:
     if self.encryption_method == EncryptionMethod.NO_ENCRYPTION:
@@ -925,7 +925,7 @@ Generation ID is fixed as 0. Will need to revisit if the application start chang
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/997677c65a95c38e01163234d3767cf90ebd02fe/fpdf/encryption.py#L534-L553" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/6dafc1f76e3a3a6f497ca58c81348afdcc68a2a2/fpdf/encryption.py#L534-L553" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def generate_encryption_key(self) -&gt; bytes:
     &#34;&#34;&#34;
@@ -958,7 +958,7 @@ Algorithm 2: Computing an encryption key</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/997677c65a95c38e01163234d3767cf90ebd02fe/fpdf/encryption.py#L385-L400" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/6dafc1f76e3a3a6f497ca58c81348afdcc68a2a2/fpdf/encryption.py#L385-L400" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def generate_owner_password(self) -&gt; str:
     &#34;&#34;&#34;
@@ -987,7 +987,7 @@ The security handler is only using revision 3 or 4, so the legacy r2 version is 
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/997677c65a95c38e01163234d3767cf90ebd02fe/fpdf/encryption.py#L482-L513" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/6dafc1f76e3a3a6f497ca58c81348afdcc68a2a2/fpdf/encryption.py#L482-L513" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def generate_owner_password_rev6(self) -&gt; None:
     &#34;&#34;&#34;
@@ -1033,7 +1033,7 @@ Algorithm 9 - Section 7.6.4.4.8 of the ISO 32000-2:2020</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/997677c65a95c38e01163234d3767cf90ebd02fe/fpdf/encryption.py#L198-L210" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/6dafc1f76e3a3a6f497ca58c81348afdcc68a2a2/fpdf/encryption.py#L198-L210" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def generate_passwords(self, file_id: str) -&gt; None:
     &#34;&#34;&#34;File_id is the first hash of the PDF file id&#34;&#34;&#34;
@@ -1058,7 +1058,7 @@ Algorithm 9 - Section 7.6.4.4.8 of the ISO 32000-2:2020</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/997677c65a95c38e01163234d3767cf90ebd02fe/fpdf/encryption.py#L515-L532" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/6dafc1f76e3a3a6f497ca58c81348afdcc68a2a2/fpdf/encryption.py#L515-L532" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def generate_perms_rev6(self) -&gt; None:
     &#34;&#34;&#34;
@@ -1089,7 +1089,7 @@ Algorithm 9 - Section 7.6.4.4.8 of the ISO 32000-2:2020</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/997677c65a95c38e01163234d3767cf90ebd02fe/fpdf/encryption.py#L402-L420" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/6dafc1f76e3a3a6f497ca58c81348afdcc68a2a2/fpdf/encryption.py#L402-L420" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def generate_user_password(self) -&gt; str:
     &#34;&#34;&#34;
@@ -1121,7 +1121,7 @@ The security handler is only using revision 3 or 4, so the legacy r2 version is 
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/997677c65a95c38e01163234d3767cf90ebd02fe/fpdf/encryption.py#L458-L480" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/6dafc1f76e3a3a6f497ca58c81348afdcc68a2a2/fpdf/encryption.py#L458-L480" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def generate_user_password_rev6(self) -&gt; None:
     &#34;&#34;&#34;
@@ -1158,7 +1158,7 @@ Algorithm 8 - Section 7.6.4.4.7 of the ISO 32000-2:2020</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/997677c65a95c38e01163234d3767cf90ebd02fe/fpdf/encryption.py#L212-L214" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/6dafc1f76e3a3a6f497ca58c81348afdcc68a2a2/fpdf/encryption.py#L212-L214" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_encryption_obj(self) -&gt; EncryptionDictionary:
     &#34;&#34;&#34;Return an encryption dictionary&#34;&#34;&#34;
@@ -1173,7 +1173,7 @@ Algorithm 8 - Section 7.6.4.4.7 of the ISO 32000-2:2020</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/997677c65a95c38e01163234d3767cf90ebd02fe/fpdf/encryption.py#L237-L241" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/6dafc1f76e3a3a6f497ca58c81348afdcc68a2a2/fpdf/encryption.py#L237-L241" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def is_aes_algorithm(self) -&gt; bool:
     return self.encryption_method in (
@@ -1190,7 +1190,7 @@ Algorithm 8 - Section 7.6.4.4.7 of the ISO 32000-2:2020</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/997677c65a95c38e01163234d3767cf90ebd02fe/fpdf/encryption.py#L374-L383" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/6dafc1f76e3a3a6f497ca58c81348afdcc68a2a2/fpdf/encryption.py#L374-L383" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def padded_password(self, password: str) -&gt; bytearray:
     &#34;&#34;&#34;
