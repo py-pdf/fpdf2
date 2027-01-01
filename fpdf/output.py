@@ -623,12 +623,13 @@ class PDFPage(PDFObject):
         memo[id(self)] = copy
         for name in PDFPage.__slots__:
             value: Any = getattr(self, name)
-            if isinstance(value, bytearray):
+            if value is None or isinstance(value, (int, float, str)):
+                pass  # immutable
+            elif name in ("annots", "_text_substitution_fragments"):
+                value = type(value)([deepcopy(item, memo) for item in value])
+            elif isinstance(value, bytearray):
                 value = value[:]
-            elif isinstance(value, list):  # annots & _text_substitution_fragments
-                items: list[Any] = value
-                value = type(items)([deepcopy(item, memo) for item in items])
-            elif value is not None and not isinstance(value, (int, float, str)):
+            else:
                 value = deepcopy(value, memo)
             setattr(copy, name, value)
         return copy
