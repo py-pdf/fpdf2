@@ -3120,6 +3120,49 @@ class TestSVGObject:
         assert re.findall(r"/F\d+ ([\d.]+) Tf", output) == font_sizes
 
     @pytest.mark.parametrize(
+        "content, font_sizes",
+        [
+            ('<text y="10" font-size="-12">a</text>', ["12"]),
+            ('<text y="10" font-size="-12pt">a</text>', ["12"]),
+            ('<text y="10" font-size="-1em">a</text>', ["12"]),
+            ('<text y="10" font-size="-50%">a</text>', ["12"]),
+            ('<text y="10" style="font-size:-12pt">a</text>', ["12"]),
+            ('<text y="10" style="font-size:var(--s,-9pt)">a</text>', ["12"]),
+            ('<g font-size="20pt"><text y="10" font-size="-12">a</text></g>', ["20"]),
+            (
+                '<text y="10" font-size="9pt" style="font-size:-12pt">a</text>',
+                ["9"],
+            ),
+            (
+                '<text y="10" style="font-size:9pt;font-size:-12pt">a</text>',
+                ["9"],
+            ),
+            (
+                "<style>text {font-size:9pt} .n {font-size:-12pt}</style>"
+                '<text y="10" class="n">a</text>',
+                ["9"],
+            ),
+            (
+                '<text y="10" font-size="20pt">a<tspan font-size="-1em">b</tspan></text>',
+                ["20", "20"],
+            ),
+            (
+                '<text y="10" font-size="20pt">a<tspan font-size="-50%">b</tspan></text>',
+                ["20", "20"],
+            ),
+        ],
+    )
+    def test_svg_negative_font_size_is_ignored(self, content, font_sizes):
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        fpdf.svg.SVGObject(
+            f'<svg xmlns="http://www.w3.org/2000/svg">{content}</svg>'
+        ).draw_to_page(pdf)
+        output = bytes(pdf.output()).decode("latin-1")
+        assert re.findall(r"/F\d+ (-?[\d.]+) Tf", output) == font_sizes
+
+    @pytest.mark.parametrize(
         "pattern_content, font_sizes",
         [
             ('<rect width="5" height="5"/>', []),
