@@ -5911,7 +5911,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 page_break_triggered = True
                 self.y += padding.top
 
-            if box_required and (text_line_index == 0 or start_of_new_page):
+            if box_required and box_start is None:
                 box_start = (
                     self.page,
                     len(self.pages[self.page].contents),  # type: ignore[arg-type]
