@@ -19,7 +19,6 @@ import sys
 import warnings
 from collections import defaultdict
 from contextlib import contextmanager
-from copy import copy as shallow_copy
 from datetime import datetime, timezone
 from functools import wraps
 from itertools import groupby
@@ -5866,37 +5865,57 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         box_required = fill or border
         page_break_triggered = False
 
+        # page, offset in its contents, x, y & index of the first line in the box
+        box_start: Optional[tuple[int, int, float, float, int]] = None
+
+        def render_box(next_line_index: int) -> None:
+            """
+            Insert the box below the lines that have been rendered since box_start.
+            Its height is only known at this point: a page break depends on
+            accept_page_break, which must not be called in advance,
+            because it can be overridden by a method that changes the document.
+            """
+            assert box_start is not None
+            page, offset, x, y, line_index = box_start
+            box_height = max(
+                h - line_index * line_height,
+                (next_line_index - line_index) * line_height,
+            )
+            current_page, self.page = self.page, page
+            contents = self.pages[page].contents
+            assert isinstance(contents, bytearray)
+            lines = contents[offset:]
+            del contents[offset:]
+            draw_box_borders(
+                self,
+                x - padding.left,
+                y - padding.top,
+                x + w + padding.right,
+                y + box_height + padding.bottom,
+                border,
+                self.fill_color if fill else None,
+            )
+            contents.extend(lines)
+            self.page = current_page
+
         for text_line_index, text_line in enumerate(text_lines):
+            position = self.x, self.y
             start_of_new_page = self._perform_page_break_if_need_be(h + padding.bottom)
+            if box_start and (start_of_new_page or (self.x, self.y) != position):
+                # accept_page_break can also move to another column
+                render_box(text_line_index)
+                box_start = None
             if start_of_new_page:
                 page_break_triggered = True
                 self.y += padding.top
 
             if box_required and (text_line_index == 0 or start_of_new_page):
-                # count the lines rendered before the next page break, if any.
-                # This is done on a copy, because an overridden accept_page_break
-                # may move the position, for example to the next column
-                probe = shallow_copy(self)
-                num_lines = 1
-                while num_lines < len(text_lines) - text_line_index:
-                    next_y = probe.y + line_height
-                    probe.y = next_y
-                    if probe.will_page_break(h + padding.bottom) or probe.y != next_y:
-                        break
-                    num_lines += 1
-                box_height = max(
-                    h - text_line_index * line_height, num_lines * line_height
-                )
-                # render the box
-                x = self.x - (w / 2 if align == Align.X else 0)
-                draw_box_borders(
-                    self,
-                    x - padding.left,
-                    self.y - padding.top,
-                    x + w + padding.right,
-                    self.y + box_height + padding.bottom,
-                    border,
-                    self.fill_color if fill else None,
+                box_start = (
+                    self.page,
+                    len(self.pages[self.page].contents),  # type: ignore[arg-type]
+                    self.x - (w / 2 if align == Align.X else 0),
+                    self.y,
+                    text_line_index,
                 )
             is_last_line = text_line_index == len(text_lines) - 1
             list_x = self.x
@@ -5930,6 +5949,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             if not is_last_line and align == Align.X:
                 # prevent cumulative shift to the left
                 self.x = prev_x
+
+        if box_start:
+            render_box(len(text_lines))
 
         if total_height < h:
             # Move to the bottom of the multi_cell

@@ -778,15 +778,18 @@ def test_multi_cell_border_with_overridden_accept_page_break():
 
 
 def test_multi_cell_border_with_accept_page_break_changing_column():
-    "The position must not change before the lines of the first column are rendered"
+    "accept_page_break must only be called when a page break is needed: it can have side effects"
 
     class PDF(FPDF):
-        column = 0
+        def __init__(self):
+            super().__init__()
+            self.columns = [110]
 
         @property
         def accept_page_break(self):
-            self.column += 1
-            self.set_xy(110, 20)
+            if not self.columns:
+                return True
+            self.set_xy(self.columns.pop(0), 20)
             return False
 
     pdf = PDF()
@@ -794,7 +797,7 @@ def test_multi_cell_border_with_accept_page_break_changing_column():
     pdf.add_page()
     pdf.set_xy(20, -28)
     pdf.multi_cell(w=80, h=4, text="One\nTwo\nThree\nFour", border=1)
-    assert pdf.column == 1
+    assert pdf.pages_count == 1
     contents = pdf.pages[1].contents.decode()
     lines = re.findall(r"BT ([\d.]+) [\d.]+ Td \((\w+)\) Tj", contents)
     assert [text for x, text in lines if float(x) < 110 * pdf.k] == ["One", "Two"]
