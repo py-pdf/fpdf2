@@ -532,7 +532,19 @@ def preload_image(
 
 def _is_svg(bytes_: bytes) -> bool:
     bytes_ = bytes_.removeprefix(b"\xef\xbb\xbf").lstrip(b" \t\r\n")
-    return bool(re.match(rb"(?:<\?xml[ \t\r\n]|<svg[ \t\r\n/>])", bytes_))
+    if re.match(rb"<\?xml[ \t\r\n]", bytes_):
+        return True
+    # comments may come before the DOCTYPE and the <svg> element
+    start = 0
+    while bytes_.startswith(b"<!--", start):
+        end = bytes_.find(b"-->", start + 4)
+        if end < 0:
+            return False
+        start = end + 3
+        while bytes_[start : start + 1] in (b" ", b"\t", b"\r", b"\n"):
+            start += 1
+    root = rb"<svg[ \t\r\n/>]|<!DOCTYPE[ \t\r\n]+svg[ \t\r\n>\[]"
+    return bool(re.compile(root).match(bytes_, start))
 
 
 def _is_pil_image(obj: Any) -> TypeGuard[PILImage]:
@@ -935,19 +947,17 @@ def get_img_info(
 
         # check if the P image has transparency, from a tRNS chunk or from the
         # alpha of an RGBA palette, as Image.quantize() gives to an RGBA image
-        has_transparency = img.info.get("transparency", None) is not None or (
-            img.palette is not None
-            and img.palette.mode == "RGBA"
-            and _has_alpha(img.convert("RGBA"))
-        )
-        if has_transparency and image_filter not in (
+        has_transparency = img.info.get("transparency") is not None
+        has_rgba_palette = img.palette is not None and img.palette.mode == "RGBA"
+        if (has_transparency or has_rgba_palette) and image_filter not in (
             "DCTDecode",
             "JPXDecode",
         ):
-            # convert to RGBA to get the alpha channel for creating the smask
-            info["smask"] = _to_data(
-                img.convert("RGBA"), image_filter, select_slice=slice(3, None, 4)
-            )
+            rgba = img.convert("RGBA")
+            if has_transparency or _has_alpha(rgba):
+                info["smask"] = _to_data(
+                    rgba, image_filter, select_slice=slice(3, None, 4)
+                )
     elif img.mode == "PA":
         dpn, bpc, colspace = 1, 8, "Indexed"
         info["pal"] = _rgb_palette(img)
