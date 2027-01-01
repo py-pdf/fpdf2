@@ -44,6 +44,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.write_html()` can be used inside `FPDF.unbreakable()`: it always failed with `FPDFException: cannot create a local context inside an unbreakable() code block`
 * `FPDF.rect_clip()`, `FPDF.elliptic_clip()` and `FPDF.round_clip()`: an automatic page break inside them no longer leaves unbalanced `q` / `Q` operators in the two pages; as with `FPDF.local_context()`, settings changed inside are now restored on exit
 ### Changed
+* SVG: `<text>` now keeps the text that follows a child element such as `<title>`, and renders the text of a `<a>` link: a label written after a `<title>` tooltip was missing
 * `FPDF.multi_cell()`, `FPDF.table()`, `FPDF.write()`, `FPDF.write_html()` and text regions lay out text faster again (plain paragraphs in about half the time): line breaking now measures each different character of a text fragment once, and no longer measures the current line again at every space - thanks to @itsdanielyc
 
 ## [2.9.1] - 2026-12-31

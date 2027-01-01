@@ -6129,7 +6129,8 @@ class SVGObject:
         )
 
         for child in text_tag:
-            if child.tag in xmlns_lookup("svg", "tspan"):
+            # a link renders its text like a <tspan> does
+            if child.tag in xmlns_lookup("svg", "tspan", "a"):
                 child_local_style = self._style_map_for(child)
                 child_effective_style = dict(effective_style)
                 child_effective_style.update(child_local_style)
@@ -6185,22 +6186,20 @@ class SVGObject:
                         ),
                     )
 
-                # Text between tspans inherits parent style
-                _add_run(
-                    child.tail or "",
-                    base_family,
-                    base_emph,
-                    base_size,
-                    preserve=preserve_parent,
-                    style_tag=None,
-                    style_map_for_tag=None,
-                    letter_spacing=base_spacing,
-                    dominant_baseline=base_baseline,
-                    hidden=base_hidden,
-                )
-            else:
-                # other child tags are ignored (already logged elsewhere)
-                pass
+            # Text after a child inherits parent style, even after an ignored child
+            # such as <title>
+            _add_run(
+                child.tail or "",
+                base_family,
+                base_emph,
+                base_size,
+                preserve=preserve_parent,
+                style_tag=None,
+                style_map_for_tag=None,
+                letter_spacing=base_spacing,
+                dominant_baseline=base_baseline,
+                hidden=base_hidden,
+            )
 
         if text_runs:
             path.add_path_element(

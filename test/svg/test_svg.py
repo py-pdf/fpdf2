@@ -6170,3 +6170,24 @@ def test_svg_image_with_zero_size_viewbox_keeping_aspect_ratio(viewbox, size):
     svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{viewbox}"><rect width="5" height="5"/></svg>'
     pdf.image(BytesIO(svg.encode()), keep_aspect_ratio=True, **size)
     assert b" re" not in bytes(pdf.pages[1].contents)
+
+
+@pytest.mark.parametrize(
+    "body, text",
+    [
+        ("<title>tooltip</title>label", "label"),
+        ("one <title>tooltip</title>two", "two"),
+        ("one <desc>about</desc>two", "two"),
+        ('one <a href="https://example.com">two</a> three', "two"),
+        ('one <a href="https://example.com">two</a> three', " three"),
+    ],
+)
+def test_svg_text_around_a_child_element(body, text):
+    pdf = FPDF()
+    pdf.add_page()
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="1" y="9">{body}</text></svg>'
+    pdf.image(svg.encode(), w=50)
+    contents = bytes(pdf.pages[1].contents)
+    assert f"({text}".encode() in contents
+    assert b"tooltip" not in contents
+    assert b"about" not in contents
