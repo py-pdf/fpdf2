@@ -107,7 +107,6 @@ DEFAULT_TAG_STYLES = {
     "ul": TextStyle(t_margin=2),
 }
 INLINE_TAGS = ("a", "b", "code", "del", "em", "font", "i", "s", "strong", "u")
-# The text of a table cell can be split by those tags:
 # Inline elements with no style of their own here, in a paragraph or in a table cell:
 UNSTYLED_INLINE_TAGS = tuple(
     "abbr acronym big cite data dfn ins kbd label mark q samp small strike time tt var".split()
