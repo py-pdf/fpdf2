@@ -2560,3 +2560,30 @@ def test_html_center_nested_blocks(tmp_path):
         "<p>after center</p>"
     )
     assert_pdf_equal(pdf, HERE / "html_center_nested_blocks.pdf", tmp_path)
+
+
+def test_html_div_starts_a_new_line(tmp_path):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(
+        "<div>first</div>\n<div><b>second</b></div>third"
+        "<div>fourth<br></div><div>&nbsp;</div><div>sixth</div>"
+        "<ul><li><div>item</div><div>more</div></li></ul>"
+    )
+    expected = FPDF()
+    expected.add_page()
+    expected.write_html(
+        "first<br><b>second</b><br>third<br>fourth<br>&nbsp;<br>sixth"
+        "<ul><li>item<br>more</li></ul>"
+    )
+    assert_pdf_equal(pdf, expected, tmp_path)
+
+
+def test_html_div_keeps_the_white_space_of_pre(tmp_path):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html("<div><pre>    <b>x</b></pre></div>")
+    expected = FPDF()
+    expected.add_page()
+    expected.write_html("<pre>    <b>x</b></pre>")
+    assert_pdf_equal(pdf, expected, tmp_path)
