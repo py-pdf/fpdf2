@@ -281,6 +281,9 @@ Supported Formats for `unicode_range` param
 # CSS-style string with comma-separated ranges
 pdf.add_font(fname="font.ttf", unicode_range="U+1F600-1F64F, U+2600-26FF, U+2615")
 
+# Each trailing ? matches one hexadecimal digit, so U+4?? covers U+0400 through U+04FF.
+pdf.add_font(fname="font.ttf", unicode_range="U+4??")
+
 # List of strings
 pdf.add_font(fname="font.ttf", unicode_range=["U+1F600-1F64F", "U+2600", "U+26FF"])
 

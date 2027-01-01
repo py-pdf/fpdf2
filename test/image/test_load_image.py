@@ -1,12 +1,13 @@
 import base64
 import binascii
+import http.client
 import socket
 import ssl
 import urllib.error
 from glob import glob
 from io import BytesIO
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.parse import quote_from_bytes
 from urllib.request import HTTPRedirectHandler, Request
 
@@ -246,12 +247,21 @@ def test_reject_windows_network_svg_image():
         pdf.image(svg)
 
 
-def test_load_image_allows_public_remote_by_default():
+@pytest.mark.parametrize(
+    "address",
+    [
+        "93.184.216.34",
+        "2606:4700:4700::1111",
+        "::ffff:93.184.216.34",
+        "64:ff9b::93.184.216.34",
+    ],
+)
+def test_load_image_allows_public_remote_by_default(address):
     opener = MockOpener(PNG_BYTES)
     with (
         patch(
             "fpdf.image_parsing.socket.getaddrinfo",
-            return_value=_mock_addrinfo_for("93.184.216.34"),
+            return_value=_mock_addrinfo_for(address),
         ),
         patch(
             "fpdf.image_parsing.build_opener",
@@ -266,13 +276,30 @@ def test_load_image_allows_public_remote_by_default():
     assert opener.last_timeout == fpdf.image_parsing.SETTINGS.network_timeout
 
 
-def test_load_image_blocks_private_remote_by_default():
-    with patch(
-        "fpdf.image_parsing.socket.getaddrinfo",
-        return_value=_mock_addrinfo_for("127.0.0.1"),
+@pytest.mark.parametrize(
+    "address",
+    [
+        "127.0.0.1",
+        "::1",
+        "::ffff:100.64.0.1",
+        "::ffff:192.168.1.1",
+        "::127.0.0.1",
+        "64:ff9b::169.254.1.1",
+        "64:ff9b:1::93.184.216.34",
+    ],
+)
+@pytest.mark.parametrize("other_addresses", [(), ("93.184.216.34",)])
+def test_load_image_blocks_private_remote_by_default(address, other_addresses):
+    with (
+        patch(
+            "fpdf.image_parsing.socket.getaddrinfo",
+            return_value=_mock_addrinfo_for(*other_addresses, address),
+        ),
+        patch("fpdf.image_parsing.socket.create_connection") as connect,
+        pytest.raises(fpdf.FPDFResourceAccessError, match="private address"),
     ):
-        with pytest.raises(fpdf.FPDFResourceAccessError):
-            fpdf.image_parsing.load_image("http://private.example/image.png")
+        fpdf.image_parsing.load_image("http://private.example/image.png")
+    connect.assert_not_called()
 
 
 def test_load_image_blocks_private_redirect_by_default():
@@ -421,14 +448,21 @@ def test_svg_preload_preserves_resource_access_error_for_blocked_redirect():
             )
 
 
-def test_image_per_call_policy_override_allows_private_remote():
+@pytest.mark.parametrize(
+    "address, policy",
+    [
+        ("127.0.0.1", fpdf.ResourceAccessPolicy.ALL),
+        ("64:ff9b::192.168.1.1", fpdf.ResourceAccessPolicy.REMOTE_PRIVATE),
+    ],
+)
+def test_image_per_call_policy_override_allows_private_remote(address, policy):
     pdf = fpdf.FPDF()
     pdf.resource_access_policy = fpdf.ResourceAccessPolicy.NONE
     pdf.add_page()
     with (
         patch(
             "fpdf.image_parsing.socket.getaddrinfo",
-            return_value=_mock_addrinfo_for("127.0.0.1"),
+            return_value=_mock_addrinfo_for(address),
         ),
         patch(
             "fpdf.image_parsing.build_opener",
@@ -442,7 +476,7 @@ def test_image_per_call_policy_override_allows_private_remote():
             x=10,
             y=10,
             w=10,
-            resource_access_policy=fpdf.ResourceAccessPolicy.ALL,
+            resource_access_policy=policy,
         )
 
 
@@ -576,3 +610,85 @@ def test_text_columns_downscale_reload_uses_document_resource_access_policy():
         with pytest.raises(fpdf.FPDFResourceAccessError):
             with pdf.text_columns() as cols:
                 cols.image("https://public.example/image.png", width=1, height=1)
+
+
+@pytest.mark.parametrize("limit", [None, 5, 4, 3, 0])
+def test_remote_download_limit(monkeypatch, limit):
+    monkeypatch.setattr(fpdf.image_parsing.SETTINGS, "max_download_bytes", limit)
+    response = MockResponse(b"abcd")
+    with (
+        patch("socket.getaddrinfo", return_value=_mock_addrinfo_for("93.184.216.34")),
+        patch("fpdf.image_parsing.build_opener") as opener,
+    ):
+        opener.return_value.open.return_value = response
+        url = "https://public.example/image.png"
+        if limit is None or limit >= 4:
+            assert fpdf.image_parsing.load_image(url).read() == b"abcd"
+        else:
+            with pytest.raises(
+                fpdf.FPDFResourceAccessError, match="max_download_bytes"
+            ):
+                fpdf.image_parsing.load_image(url)
+            assert response.tell() == limit + 1
+    assert fpdf.image_parsing.load_image(BytesIO(b"abcd")).read() == b"abcd"
+
+
+@pytest.mark.parametrize("length, expected_read", [(None, 5), (2, 5), (10, 0)])
+def test_remote_download_short_reads(monkeypatch, length, expected_read):
+    class ShortReads(MockResponse):
+        def read(self, size=-1):
+            assert 0 < size <= 5
+            return super().read(min(size, 2))
+
+    monkeypatch.setattr(fpdf.image_parsing.SETTINGS, "max_download_bytes", 4)
+    response = ShortReads(b"abcdefghij")
+    response.length = length
+    with (
+        patch("socket.getaddrinfo", return_value=_mock_addrinfo_for("93.184.216.34")),
+        patch("fpdf.image_parsing.build_opener") as opener,
+        pytest.raises(fpdf.FPDFResourceAccessError, match="max_download_bytes"),
+    ):
+        opener.return_value.open.return_value = response
+        fpdf.image_parsing.load_image("https://public.example/image.png")
+    assert response.tell() == expected_read
+
+
+@pytest.mark.parametrize("size", [3, 4])
+def test_download_limit_after_redirect(monkeypatch, size):
+    monkeypatch.setattr(fpdf.image_parsing.SETTINGS, "max_download_bytes", size)
+    redirect = Mock()
+    body = BytesIO(
+        b"HTTP/1.1 302 Found\r\nLocation: /final.png\r\nContent-Length: 6\r\n\r\nunused"
+    )
+    redirect.makefile.return_value = body
+    final = Mock()
+    final.makefile.return_value = BytesIO(
+        b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\nabcd\r\n0\r\n\r\n"
+    )
+    with (
+        patch("socket.getaddrinfo", return_value=_mock_addrinfo_for("93.184.216.34")),
+        patch("socket.create_connection", side_effect=[redirect, final]),
+        patch.object(body, "read", side_effect=AssertionError("read redirect body")),
+    ):
+        url = "http://public.example/image.png"
+        if size == 4:
+            assert fpdf.image_parsing.load_image(url).read() == b"abcd"
+        else:
+            with pytest.raises(
+                fpdf.FPDFResourceAccessError, match="max_download_bytes"
+            ):
+                fpdf.image_parsing.load_image(url)
+    assert body.closed
+
+
+def test_download_preserves_incomplete_read():
+    response = Mock()
+    response.makefile.return_value = BytesIO(
+        b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nabc"
+    )
+    with (
+        patch("socket.getaddrinfo", return_value=_mock_addrinfo_for("93.184.216.34")),
+        patch("socket.create_connection", return_value=response),
+        pytest.raises(http.client.IncompleteRead),
+    ):
+        fpdf.image_parsing.load_image("http://public.example/image.png")
