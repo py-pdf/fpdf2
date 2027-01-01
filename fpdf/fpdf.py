@@ -1744,7 +1744,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 self.page_background = background
         else:
             raise TypeError(
-                f"""background must be of type str, io.BytesIO, PIL.Image.Image, drawing.DeviceRGB, tuple or None
+                f"""background must be a str, Path, bytes, binary stream (including io.BytesIO), PIL.Image.Image, drawing.DeviceRGB, tuple or None
         got: {type(background)}"""
             )
 
