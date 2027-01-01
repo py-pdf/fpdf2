@@ -1757,15 +1757,15 @@ class HTML2FPDF(HTMLParser):
                 self._pre_started = False
             if tag in BLOCK_TAGS:
                 self._end_paragraph()
-        if tag in ("ul", "ol"):
+        # like browsers, an end tag of a list, table or cell that is not open is ignored
+        if tag in ("ul", "ol") and self.indent:
             self._end_paragraph()
             if tag == "ol":
-                self.ol_type.pop(self.indent)
+                self.ol_type.pop(self.indent, None)  # None for a <ul> closed by </ol>
             self.indent -= 1
             self.line_height_stack.pop()
             self.bullet.pop()
-        if tag == "table":
-            assert self.table is not None
+        if tag == "table" and self.table is not None:
             self._end_table_cell()
             # like browsers, a rowspan that goes past the last row stops at the last row
             rows = self.table.rows
@@ -1811,11 +1811,6 @@ class HTML2FPDF(HTMLParser):
             self.tr = None
             self.table_row = None
         if tag in ("td", "th"):
-            assert (
-                self.td_th is not None
-                and self.tr is not None
-                and self.table_row is not None
-            )
             self._end_table_cell()
         if tag == "font":
             if self.style_stack:

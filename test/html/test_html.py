@@ -2457,3 +2457,24 @@ def test_html_img_with_empty_source_is_ignored(img, tmp_path):
     assert_pdf_equal(
         render_html(f"<p>a{img}b</p>"), render_html("<p>a<img>b</p>"), tmp_path
     )
+
+
+@pytest.mark.parametrize(
+    ("html", "without_stray_tag"),
+    [
+        ("a</ul>b", "ab"),
+        ("a</ol>b", "ab"),
+        ("a</table>b", "ab"),
+        ("a</td>b", "ab"),
+        ("a</th>b", "ab"),
+        ("<ul><li>a</li></ul></ul>b", "<ul><li>a</li></ul>b"),
+        ("<ul><li>a</li></ol>b", "<ul><li>a</li></ul>b"),
+        (
+            "<table><tr><th>a</th></td></tr></table></table>b",
+            "<table><tr><th>a</th></tr></table>b",
+        ),
+    ],
+)
+def test_html_stray_end_tag(tmp_path, html, without_stray_tag):
+    "Like browsers, an end tag of a list, table or cell that is not open is ignored."
+    assert_pdf_equal(render_html(html), render_html(without_stray_tag), tmp_path)
