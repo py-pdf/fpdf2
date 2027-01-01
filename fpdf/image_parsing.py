@@ -724,6 +724,20 @@ def _reject_eps_image(img: "PILImage") -> None:
         raise PIL.UnidentifiedImageError("EPS images are not supported")
 
 
+def get_jpeg_orientation(info: RasterImageInfo) -> int:
+    """Read the EXIF orientation of an encoded JPEG, if present."""
+    if not info.jpeg_exif:
+        return 1
+    exif = Image.Exif()
+    try:
+        exif.load(info.jpeg_exif)
+        orientation = exif.get(0x0112)
+    except (OSError, SyntaxError, ValueError):
+        # A damaged EXIF header can accompany a perfectly readable JPEG.
+        return 1
+    return orientation if isinstance(orientation, int) and 2 <= orientation <= 8 else 1
+
+
 def get_img_info(
     filename: str | BinaryIO | Path,
     img: "PILImage | bytes | BinaryIO | Path | str | None" = None,
@@ -767,6 +781,9 @@ def get_img_info(
         img = Image.open(img_raw_data, formats=formats)
     assert _is_pil_image(img)
     _reject_eps_image(img)
+    info = RasterImageInfo()
+    if img_raw_data is not None and img.format == "JPEG":
+        info.jpeg_exif = img.info.get("exif")
     # Pillow opens 16-bit grayscale PNG files in mode "I;16", or "I" before 10.3.0
     is_16_bit_grayscale = img.mode in ("I;16", "I;16B", "I;16L") or (
         img.mode == "I" and img.format == "PNG"
@@ -811,7 +828,6 @@ def get_img_info(
         img = img.convert("L")
 
     w, h = img.size
-    info = RasterImageInfo()
 
     iccp = None
     if "icc_profile" in img.info:

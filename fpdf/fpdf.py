@@ -145,6 +145,7 @@ from .image_datastructures import (
 from .image_parsing import (
     SUPPORTED_IMAGE_FILTERS,
     get_img_info,
+    get_jpeg_orientation,
     load_image,
     preload_image,
 )
@@ -6236,6 +6237,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         dims: Optional[tuple[float, float]] = None,
         keep_aspect_ratio: bool = False,
         resource_access_policy: Optional[ResourceAccessPolicy] = None,
+        *,
+        respect_exif_orientation: bool = False,
     ) -> RasterImageInfo | VectorImageInfo:
         """
         Put an image on the page.
@@ -6284,6 +6287,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             resource_access_policy (fpdf.enums.ResourceAccessPolicy, optional): override
                 the document-level policy used to load local or remote image resources
                 for this call, including nested raster images referenced by SVG files.
+            respect_exif_orientation (bool): use the EXIF orientation of a JPEG file or
+                byte stream for layout and display. Defaults to False. Pillow images
+                are placed as supplied, even if they still have an orientation tag.
 
         If `y` is provided, this method will not trigger any page break;
         otherwise, auto page break detection will be performed.
@@ -6350,6 +6356,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             dims,
             keep_aspect_ratio,
             resource_access_policy,
+            orientation=get_jpeg_orientation(info) if respect_exif_orientation else 1,
         )
 
     def _raster_image(
@@ -6367,12 +6374,16 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         dims: Optional[tuple[float, float]] = None,
         keep_aspect_ratio: bool = False,
         resource_access_policy: ResourceAccessPolicy = ResourceAccessPolicy.ALL,
+        orientation: int = 1,
     ) -> RasterImageInfo:
         if "smask" in info:
             self._set_min_pdf_version("1.4")
 
-        # Automatic width and height calculation if needed
-        w, h = info.size_in_document_units(w, h, scale=self.k)
+        # Layout uses the displayed dimensions. The cached XObject keeps the
+        # original sample order and can be placed again without orientation.
+        transpose = orientation >= 5
+        layout = RasterImageInfo(w=info.height, h=info.width) if transpose else info
+        w, h = layout.size_in_document_units(w, h, scale=self.k)
 
         # Flowing mode
         if y is None:
@@ -6384,12 +6395,12 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
 
         x_is_aligned = False
         if not isinstance(x, NumberClass):
-            x = self.x_by_align(x, w, h, info, keep_aspect_ratio)
+            x = self.x_by_align(x, w, h, layout, keep_aspect_ratio)
             x_is_aligned = True
         if TYPE_CHECKING:
             x = float(x)
         if keep_aspect_ratio:
-            box_x, y, w, h = info.scale_inside_box(x, y, w, h)
+            box_x, y, w, h = layout.scale_inside_box(x, y, w, h)
             if not x_is_aligned:  # x_by_align() already used the scaled width
                 x = box_x
         if self.oversized_images and info["usages"] == 1 and not dims:
@@ -6397,14 +6408,24 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 name,
                 img,
                 info,
-                w,
-                h,
+                h if transpose else w,
+                w if transpose else h,
                 scale=self.k,
                 resource_access_policy=resource_access_policy,
             )
+        if transpose:
+            info = RasterImageInfo(info, w=info.height, h=info.width)
 
         stream_content = stream_content_for_raster_image(
-            info, x, y, w, h, keep_aspect_ratio, scale=self.k, pdf_height_to_flip=self.h
+            info,
+            x,
+            y,
+            w,
+            h,
+            keep_aspect_ratio,
+            scale=self.k,
+            pdf_height_to_flip=self.h,
+            orientation=orientation,
         )
 
         if title or alt_text:

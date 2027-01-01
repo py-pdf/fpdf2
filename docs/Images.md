@@ -171,6 +171,21 @@ pdf.image("docs/fpdf2-logo.png", x=20, y=60, alt_text="Snake logo of the fpdf2 l
 ```
 
 
+## JPEG photo orientation ##
+
+Some cameras store a portrait photo sideways and record how to display it in an EXIF tag.
+Pass `respect_exif_orientation=True` to apply the tag when placing a JPEG file, URL or byte stream.
+
+```python
+pdf.image("photo.jpg", w=60, respect_exif_orientation=True)
+```
+
+The image height, page breaks and link area follow the displayed orientation.
+The PDF rotates or mirrors the image at drawing time, so honoring the tag does not require JPEG recompression.
+The option applies to a single placement and defaults to `False`.
+Leave it off if your code already rotates the photo.
+Pillow image objects always use their current pixels, since an earlier edit can leave the original EXIF tag in place.
+
 ## Usage with Pillow ##
 
 You can perform image manipulations using the [Pillow](https://pillow.readthedocs.io/en/stable/) library,

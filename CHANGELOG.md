@@ -40,6 +40,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 
 ## [2.9.1] - 2026-12-31
 ### Added
+* `FPDF.image()` can honor JPEG orientation during layout and display with `respect_exif_orientation=True` - _cf._ [issue #2404](https://github.com/py-pdf/fpdf2/issues/2404)
 * SVG: the CSS rules of a `<style>` with an attribute selector, such as `rect[data-status="active"]`, now apply instead of being ignored - _cf._ [issue #537](https://github.com/py-pdf/fpdf2/issues/537)
 * SVG: the CSS rules of a `<style>` with a sibling combinator between supported selectors, such as `.start + rect` or `.start ~ rect`, now apply instead of being ignored - _cf._ [issue #537](https://github.com/py-pdf/fpdf2/issues/537)
 * `FPDF.page_no_placeholder()` and `FPDF.page_label_placeholder()` return deferred text placeholders for page references that are resolved after a multi-page table of contents is inserted
