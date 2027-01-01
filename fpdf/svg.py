@@ -344,6 +344,8 @@ def _stop_color(color: str) -> Any:
 
 def _is_valid_value(name: str, value: str) -> bool:
     """Whether the converter of a property accepts a value, as after a var()."""
+    if _is_negative_font_size(name, value):
+        return False
     converter = svg_attr_map.get(name)
     if name in ("opacity", "stop-opacity"):
         converter = clamp_float(0.0, 1.0)
@@ -1714,9 +1716,20 @@ def _get_attr_or_style(
     if style_map is None:
         inline = _parse_style_attribute(tag.attrib.get("style", ""))
         value = _normalize_css_value(inline.get(name))
-        if value is not None:
+        if value is not None and not _is_negative_font_size(name, value):
             return value
-    return _normalize_css_value(tag.attrib.get(name))
+    value = _normalize_css_value(tag.attrib.get(name))
+    if value is not None and _is_negative_font_size(name, value):
+        return None
+    return value
+
+
+def _is_negative_font_size(name: str, value: str) -> bool:
+    """A negative font-size is invalid in CSS, so it is ignored."""
+    if name != "font-size":
+        return False
+    match = unit_splitter.fullmatch(value.strip())
+    return match is not None and re.match(r"-[0.]*[1-9]", match["value"]) is not None
 
 
 # The absolute font-size keywords of CSS Fonts, as factors of medium (16px)
@@ -1816,9 +1829,11 @@ def _is_invalid_declaration(name: str, value: str) -> bool:
     Whether a stylesheet or inline declaration is to be dropped, so that it does not
     hide a valid one that comes before it in the cascade.
     """
+    value = _split_important(value)[0].strip().lower()
+    if name == "font-size":
+        return _is_negative_font_size(name, value)
     if name not in ("clip-rule", "dominant-baseline"):
         return False
-    value = _split_important(value)[0].strip().lower()
     if name == "clip-rule":
         return value not in _CLIP_RULE_VALUES and "var(" not in value
     # a var() is only known once substituted
@@ -3535,7 +3550,9 @@ class SVGObject:
         for attr in inheritable_attrs:
             if attr in tag.attrib:
                 norm_value = _normalize_css_value(tag.attrib.get(attr))
-                if norm_value is not None:
+                if norm_value is not None and not _is_negative_font_size(
+                    attr, norm_value
+                ):
                     style_map.setdefault(attr, norm_value)
         if str(style_map.get("visibility", "")).strip().lower() == "inherit":
             style_map.pop("visibility")

@@ -6170,3 +6170,46 @@ def test_svg_image_with_zero_size_viewbox_keeping_aspect_ratio(viewbox, size):
     svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{viewbox}"><rect width="5" height="5"/></svg>'
     pdf.image(BytesIO(svg.encode()), keep_aspect_ratio=True, **size)
     assert b" re" not in bytes(pdf.pages[1].contents)
+
+
+@pytest.mark.parametrize(
+    "declaration",
+    [
+        'font-size="-12"',
+        'font-size="-12pt"',
+        'font-size="-1em"',
+        'font-size="-50%"',
+        'style="font-size: -5px"',
+        'style="font-size: -5px !important"',
+        'class="negative"',
+        'style="--size: -5px; font-size: var(--size)"',
+    ],
+)
+@pytest.mark.parametrize("inherited", ['font-size="10"', ""])
+def test_svg_negative_font_size_is_ignored(declaration, inherited):
+    def render(attribute):
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50">'
+            "<style>.negative { font-size: -5px }</style>"
+            f'<g {inherited}><text y="25" {attribute}>Hello <tspan {attribute}>'
+            "World</tspan></text></g></svg>"
+        )
+        pdf = fpdf.FPDF()
+        pdf.set_compression(False)
+        pdf.add_page()
+        pdf.image(BytesIO(svg.encode()), w=100)
+        return bytes(pdf.pages[1].contents)
+
+    assert render(declaration) == render("")
+
+
+@pytest.mark.parametrize(
+    "root_font_size",
+    ['font-size="-40"', 'style="font-size: -40px"'],
+)
+def test_svg_negative_root_font_size_is_ignored_for_the_svg_size(root_font_size):
+    svg = fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="2em" height="1em" '
+        f'{root_font_size} viewBox="0 0 2 1"><rect width="2" height="1"/></svg>'
+    )
+    assert (svg.width, svg.height) == pytest.approx((24, 12))
