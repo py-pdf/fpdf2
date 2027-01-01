@@ -78,4 +78,4 @@ class PDFAComplianceError(ComplianceError):
 
 
 class FPDFSvgLimitExceeded(FPDFException):
-    """Raised when an SVG file exceeds the configured limits for use depth or resolved elements."""
+    """Raised when an SVG file exceeds a configured SVG complexity limit."""
