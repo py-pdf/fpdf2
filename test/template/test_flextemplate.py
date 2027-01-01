@@ -1850,6 +1850,23 @@ def test_flextemplate_write_element_line_height_is_scaled(scale):
     assert pdf.y == pytest.approx((10 + 5) * scale)
 
 
+@pytest.mark.filterwarnings("ignore:Code 39 input")
+@pytest.mark.parametrize("kind", ["BC", "C39"])
+def test_flextemplate_barcode_with_none_text(kind, tmp_path):
+    def render(text, set_text=False):
+        pdf = FPDF()
+        pdf.add_page()
+        element = {"name": "code", "type": kind, "x1": 10, "y1": 10, "x2": 60, "y2": 20}
+        templ = FlexTemplate(pdf, [{**element, "text": text}])
+        if set_text:
+            templ["code"] = None  # e.g. a missing value in a database
+        templ.render()
+        return pdf
+
+    assert_pdf_equal(render(None), render(""), tmp_path)
+    assert_pdf_equal(render("1234", set_text=True), render(""), tmp_path)
+
+
 @pytest.mark.parametrize("key", ["font", "align", "wrapmode"])
 def test_flextemplate_none_is_like_an_absent_key(key):
     element = {"name": "a", "type": "T", "x1": 10, "y1": 10, "x2": 60, "y2": 20}

@@ -859,6 +859,8 @@ class FlexTemplate:
                     if ele.get(key) is None:  # e.g. null in a JSON file
                         ele.pop(key, None)
                 ele["text"] = self.texts.get(ele["name"].lower(), ele.get("text", ""))
+                if ele["text"] is None:  # as an empty text
+                    ele["text"] = ""
                 if isinstance(ele["text"], Number) and ele["type"].upper() != "I":
                     ele["text"] = str(ele["text"])
                 # Apply scale/offset to the starting cursor once, for the first
