@@ -591,6 +591,7 @@ class HTML2FPDF(HTMLParser):
         self.follows_trailing_space = False  # The last write has ended with a space.
         self.follows_heading = False  # We don't want extra space below a heading.
         self.align: Optional[float | Align] = None
+        self._center_depth = 0  # number of open <center> elements
         self.heading_level: Optional[int] = None
         # outline section of the heading being parsed, None before its first text
         self._heading_section: Optional[OutlineSection] = None
@@ -786,6 +787,9 @@ class HTML2FPDF(HTMLParser):
             if not self.align:
                 self.align = indent
             indent = 0
+        # like browsers, <center> also centers the blocks nested in it
+        if not self.align and self._center_depth and bullet is None:
+            self.align = Align.C
         if not top_margin and bullet is None and not self.follows_heading:
             top_margin = self.font_size_pt / self.pdf.k
         prev_family = self.pdf.font_family
@@ -1170,6 +1174,8 @@ class HTML2FPDF(HTMLParser):
         ):
             if tag in BLOCK_TAGS:
                 self._end_paragraph()
+            if tag == "center":
+                self._center_depth += 1
             self.style_stack.append(
                 FontFace(
                     family=self.font_family,
@@ -1568,6 +1574,8 @@ class HTML2FPDF(HTMLParser):
             x: float | Align = self.pdf.get_x()
             if self.align:
                 x = self.align
+            elif self._center_depth:
+                x = Align.C
             width_str = (attrs_dict.get("width") or "").strip()
             if width_str.endswith("%"):  # as for <hr> and <table>
                 # a negative width is invalid: the image keeps its natural size
@@ -1679,6 +1687,8 @@ class HTML2FPDF(HTMLParser):
                 self.font_size_pt = font_face.size_pt or self.font_size_pt
                 self.font_emphasis = font_face.emphasis or TextEmphasis.NONE
                 self.font_color = font_face.color
+            if tag == "center" and self._center_depth:
+                self._center_depth -= 1
             if tag == "pre":
                 self._pre_formatted = False
                 self._pre_started = False
