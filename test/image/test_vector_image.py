@@ -225,6 +225,46 @@ def test_svg_image_from_url_with_query_string(tmp_path, monkeypatch):
     assert_pdf_equal(pdf, HERE / "svg_image_from_bytesio.pdf", tmp_path)
 
 
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.com/badge.svg?format=png",
+        "https://example.com/icon.png?source=LOGO.SVG",
+        "https://example.com/icon.png?source=logo.svg",
+    ],
+)
+def test_raster_image_from_url_mentioning_svg(monkeypatch, url):
+    loaded = []
+    png = (HERE / "png_images/6c853ed9dacd5716bc54eb59cec30889.png").read_bytes()
+
+    def load_image(filename, **_):
+        loaded.append(filename)
+        return BytesIO(png)
+
+    monkeypatch.setattr("fpdf.image_parsing.load_image", load_image)
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    pdf.image(url)
+    pdf.image(url)
+    assert loaded == [url]
+    assert [info["usages"] for info in pdf.image_cache.images.values()] == [2]
+
+
+def test_svg_image_from_url_ending_in_svg_in_its_query_string(tmp_path, monkeypatch):
+    svg = (
+        b'<svg width="180" height="180" xmlns="http://www.w3.org/2000/svg">'
+        b'  <rect x="60" y="60" width="60" height="60"/>'
+        b"</svg>"
+    )
+    monkeypatch.setattr(
+        "fpdf.image_parsing.load_image", lambda *args, **kwargs: BytesIO(svg)
+    )
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    pdf.image("https://example.com/render?file=square.svg")
+    assert_pdf_equal(pdf, HERE / "svg_image_from_bytesio.pdf", tmp_path)
+
+
 def test_svg_image_billion_laughs():
     "cf. https://docs.python.org/3/library/xml.html#xml-security"
     # Potential expansion: 30 MB, bounded even on an unprotected runtime.

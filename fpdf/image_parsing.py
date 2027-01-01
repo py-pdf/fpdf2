@@ -417,27 +417,30 @@ def preload_image(
                 info["usages"] = info["usages"] + 1  # type: ignore[operator]
                 return name, None, info
 
-    # A query string can follow the name of a SVG file in a URL, like "badge.svg?branch=main".
-    # The content is checked, as such an URL can also convert the SVG to a raster image:
-    if (
-        isinstance(name, str)
-        and name.startswith(("http://", "https://"))
-        and not name.lower().endswith(".svg")
-        and urlsplit(name).path.lower().endswith(".svg")
-    ):
-        data = load_image(name, resource_access_policy=resource_access_policy)
-        content = data.read()
-        if _is_svg(content.strip()):
-            name = content
+    svg_named = False
+    downloaded: Optional[BinaryIO] = None
+    if isinstance(name, str):
+        svg_named = name.lower().endswith(".svg")
+        if name.startswith(("http://", "https://")):
+            # With a query string, the URL path and the whole URL may disagree on the
+            # extension. The content then decides: "badge.svg?format=png" may be a PNG.
+            if urlsplit(name).path.lower().endswith(".svg") != svg_named:
+                svg_named = False
+                # only raster images are cached, so they are not downloaded again
+                if name not in image_cache.images:
+                    downloaded = load_image(
+                        name, resource_access_policy=resource_access_policy
+                    )
+                    svg_named = _is_svg(downloaded.read().strip())
+                    downloaded.seek(0)
 
     # Identify and load SVG data:
-    if isinstance(name, str) and (
-        name.lower().endswith(".svg") or _is_svg_data_uri(name)
-    ):
+    if isinstance(name, str) and (svg_named or _is_svg_data_uri(name)):
         try:
             return get_svg_info(
                 name,
-                load_image(name, resource_access_policy=resource_access_policy),
+                downloaded
+                or load_image(name, resource_access_policy=resource_access_policy),
                 image_cache=image_cache,
                 resource_access_policy=resource_access_policy,
                 svg_limits=svg_limits,
@@ -469,7 +472,7 @@ def preload_image(
     img: "PILImage | bytes | BinaryIO | Path | None"
     raster_name: str
     if isinstance(name, str):
-        raster_name, img = name, None
+        raster_name, img = name, downloaded
     elif _is_pil_image(name):
         _reject_eps_image(name)
         # Before tobytes(), that loads the image
