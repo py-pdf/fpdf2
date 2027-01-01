@@ -821,7 +821,8 @@ class FlexTemplate:
             style += "U"
         pdf.set_font(font, style, size * scale)
         pdf.set_xy(x1, y1)
-        line_height = 5 * get_scale_factor("mm") / pdf.k  # 5 mm in any unit
+        # 5 mm in any unit, scaled like the font
+        line_height = 5 * get_scale_factor("mm") / pdf.k * scale
         pdf.write(line_height, text, link)
 
     def render(
@@ -854,6 +855,8 @@ class FlexTemplate:
             for element in sorted_elements:
                 ele = element.copy()  # don't want to modify the callers original
                 ele["text"] = self.texts.get(ele["name"].lower(), ele.get("text", ""))
+                if ele["text"] is None:  # as an empty text
+                    ele["text"] = ""
                 if isinstance(ele["text"], Number) and ele["type"].upper() != "I":
                     ele["text"] = str(ele["text"])
                 # Apply scale/offset to the starting cursor once, for the first
