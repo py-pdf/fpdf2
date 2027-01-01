@@ -603,6 +603,9 @@ class HTML2FPDF(HTMLParser):
         self.heading_level: Optional[int] = None
         # outline section of the heading being parsed, None before its first text
         self._heading_section: Optional[OutlineSection] = None
+        # the outline sections to move where their heading gets rendered, by anchor:
+        self._heading_anchors: dict[str, OutlineSection] = {}
+        self._anchored_section: Optional[OutlineSection] = None
         self._tags_stack: list[str] = []
         self._column = self.pdf.text_columns(skip_leading_spaces=True)
         self._paragraph: Optional["Paragraph"] = self._column.paragraph()
@@ -867,6 +870,7 @@ class HTML2FPDF(HTMLParser):
         # anchors of text that rendered nothing (e.g. only spaces): current position
         self._set_anchors(paragraph.unrendered_anchors)
         self._set_anchors(paragraph.anchors)
+        self._move_bookmarks()
         self._paragraph = None
         self.follows_trailing_space = True
         if self._page_break_after_paragraph:
@@ -992,6 +996,22 @@ class HTML2FPDF(HTMLParser):
             self._heading_section = self.pdf._outline[-1]
         else:
             self._heading_section.name += data
+        if data.strip() and self._anchored_section is not self._heading_section:
+            # the text is not laid out yet: it may move to the next page
+            self._anchored_section = self._heading_section
+            # a NUL character cannot clash with the anchors of the document
+            anchor = f"\0{len(self._heading_anchors)} {id(self._heading_section)}"
+            self._heading_anchors[anchor] = self._heading_section
+            self._pending_anchors.append(anchor)
+
+    def _move_bookmarks(self) -> None:
+        "Move the outline sections to the page where their heading has been rendered"
+        for anchor in list(self._heading_anchors):
+            dest = self.pdf.named_destinations.pop(anchor, None)
+            if dest is not None:
+                section = self._heading_anchors.pop(anchor)
+                if dest.page_number != section.page_number:
+                    section.page_number, section.dest = dest.page_number, dest
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self._pre_started = False
@@ -1962,6 +1982,7 @@ class HTML2FPDF(HTMLParser):
             self._tags_stack.pop()
         self._end_paragraph()  # render the final chunk of text and clean up our local context.
         self._set_anchors(self._pending_anchors)
+        self._move_bookmarks()
         if self._tags_stack and self.warn_on_tags_not_matching:
             LOGGER.warning("Missing HTML end tag for <%s>", self._tags_stack[-1])
 

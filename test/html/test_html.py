@@ -2026,6 +2026,28 @@ def test_html_page_break_after(tmp_path):
     assert_pdf_equal(pdf, HERE / "html_page_break_after.pdf", tmp_path)
 
 
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "<h1>Title</h1>",
+        "<h1><br>Title</h1>",
+        '<h1><a href="https://example.com">Title</a></h1>',
+        "<ul><li><h2>Title</h2></li></ul>",
+    ],
+)
+def test_html_heading_bookmark_follows_the_heading_to_the_next_page(heading):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica")
+    pdf.set_y(270)
+    pdf.write_html(heading + "<p>text</p>")
+    # pylint: disable=protected-access
+    (section,) = pdf._outline
+    assert b"Title" in pdf.pages[2].contents
+    assert section.page_number == section.dest.page_number == 2
+    assert not pdf.named_destinations
+
+
 def test_html_heading_above_below(tmp_path):
     pdf = FPDF()
     pdf.add_page()
