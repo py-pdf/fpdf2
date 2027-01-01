@@ -6424,18 +6424,23 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             svg.viewbox = [float(0), float(0), svg.width, svg.height]
         if w == 0 and h == 0:
             if svg.width and svg.height:
+                # svg.width / svg.height are in points, so convert them to
+                # document units (self.k is the number of points per unit),
+                # as _raster_image() does for raster images:
                 w = (
                     svg.width * self.epw / 100
                     if isinstance(svg.width, Percent)
-                    else svg.width
+                    else svg.width / self.k
                 )
                 h = (
                     svg.height * self.eph / 100
                     if isinstance(svg.height, Percent)
-                    else svg.height
+                    else svg.height / self.k
                 )
             elif svg.viewbox:
                 _, _, w, h = svg.viewbox
+                w /= self.k
+                h /= self.k
             else:
                 svg_id = "<svg>" if isinstance(name, bytes) else name
                 raise ValueError(
