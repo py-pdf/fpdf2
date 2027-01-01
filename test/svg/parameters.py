@@ -187,10 +187,11 @@ test_svg_shape_tags = (
     ),
     pytest.param(
         '<circle r="-10"/>',
-        [M(0, 0), El(-10, -10, 0, 0)],
+        [],
         no_error(),
         id="circle negative r",
     ),
+    pytest.param('<circle r="-2em"/>', [], no_error(), id="circle negative r in em"),
     pytest.param('<circle cx="10" cy="10"/>', [], no_error(), id="circle no r"),
     pytest.param('<circle cx="10" cy="10" r="0"/>', [], no_error(), id="circle r 0"),
     pytest.param(
@@ -241,17 +242,21 @@ test_svg_shape_tags = (
         no_error(),
         id="ellipse cy cx",
     ),
+    pytest.param('<ellipse rx="-10"/>', [], no_error(), id="ellipse negative r"),
     pytest.param(
-        '<ellipse rx="-10"/>',
-        [M(0, 0), El(-10, -10, 0, 0)],
-        no_error(),
-        id="ellipse negative r",
+        '<ellipse rx="-15" ry="-10"/>', [], no_error(), id="ellipse negative rx ry"
     ),
     pytest.param(
-        '<ellipse rx="-10"/>',
-        [M(0, 0), El(-10, -10, 0, 0)],
+        '<ellipse rx="-15" ry="10"/>',
+        [M(0, 0), El(10, 10, 0, 0)],
         no_error(),
-        id="ellipse negative r",
+        id="ellipse negative rx takes ry",
+    ),
+    pytest.param(
+        '<ellipse rx="10" ry="-2ex"/>',
+        [M(0, 0), El(10, 10, 0, 0)],
+        no_error(),
+        id="ellipse negative ry takes rx",
     ),
     pytest.param(
         '<line x1="0" y1="0" x2="10" y2="10"/>',
@@ -396,6 +401,14 @@ test_svg_shape_tags_with_viewport = (
         '<ellipse rx="10%"/>',
         [M(0, 0), El(20, 20, 0, 0)],
         id="ellipse with a percent rx",
+    ),
+    pytest.param(
+        '<circle cx="50%" cy="50%" r="-10%"/>', [], id="circle negative percent r"
+    ),
+    pytest.param(
+        '<ellipse rx="-10%" ry="10%"/>',
+        [M(0, 0), El(10, 10, 0, 0)],
+        id="ellipse negative percent rx takes ry",
     ),
     pytest.param(
         '<line x1="0" y1="100%" x2="100%" y2="0"/>',
