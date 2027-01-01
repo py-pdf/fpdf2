@@ -23,6 +23,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.add_font()` accepts CSS wildcard `unicode_range` values such as `"U+4??"` (U+400 to U+4FF), as used in `@font-face` rules, instead of raising `ValueError`
 
 ### Fixed
+* SVG and HTML lengths that overflow during parsing or unit conversion are now treated as invalid instead of writing infinite coordinates to the PDF ([#2528](https://github.com/py-pdf/fpdf2/issues/2528)).
 * `FPDF.write_html()`: the whole text of a `<table>` cell now has the style it has outside tables: `<strong>`, `<em>`, `<u>`, `<s>`, `<sup>`, `<sub>`, `<font color="...">` and the style of links were ignored there - _cf._ [issue #1013](https://github.com/py-pdf/fpdf2/issues/1013)
 * a text with `FPDF.char_vpos` set to `SUP`, `SUB`, `NOM` or `DENOM` that comes first on a page no longer reduces the font size of all the text that follows: with a footnote mark at the top of every page, the text got smaller on each page
 * SVG: a shape with the same `stroke-dasharray` as its group, such as `<g stroke-dasharray="4 2"><path stroke-dasharray="4 2" .../></g>`, no longer fails with `TypeError: cannot produce PDF representation for value Ellipsis`; the same goes for a `FPDF.new_path()` with the dash pattern of the document
