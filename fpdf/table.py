@@ -244,11 +244,13 @@ class Table:
             else:
                 self._width = self._fpdf.epw
         elif self._col_widths and isinstance(self._col_widths, NumberClass):
-            if self._cols_count * self._col_widths != self._width:
+            if not math.isclose(self._cols_count * self._col_widths, self._width):
                 raise ValueError(
                     f"Invalid value provided width={self._width} should be a multiple of col_widths={self._col_widths}"
                 )
-        if self._width > self._fpdf.epw:
+        if self._width > self._fpdf.epw and not math.isclose(
+            self._width, self._fpdf.epw
+        ):
             raise ValueError(
                 f"Invalid value provided width={self._width}: effective page width is {self._fpdf.epw}"
             )
@@ -319,10 +321,8 @@ class Table:
             # We avoid having the heading rows alone on a page - issue #1391
             # pylint: disable=protected-access
             self._fpdf._perform_page_break_if_need_be(  # pyright: ignore[reportPrivateUsage]
-                sum(
-                    rows_info[i].pagebreak_height
-                    for i in range(self._num_heading_rows + 1)
-                )
+                sum(info.height for info in rows_info[: self._num_heading_rows])
+                + rows_info[self._num_heading_rows].pagebreak_height
                 + self._gutter_height * self._num_heading_rows
             )
         for i in range(len(self.rows)):
