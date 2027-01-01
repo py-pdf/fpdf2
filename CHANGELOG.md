@@ -321,6 +321,8 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `TableOfContents` renders about three times faster: the dots between a title and its page number are no longer added and measured one by one. It also no longer hangs with a font whose dot has no width - thanks to @ItsLimitlezz
 * `FPDF.multi_cell()`, `FPDF.write()`, `FPDF.write_html()` and text regions lay out text faster (about twice as fast for plain paragraphs): line breaking no longer measures the whole current line again for every character it adds, unless text shaping is enabled - thanks to @felipe1fan
 * `FPDF.write_html()` is a lot faster for long documents, 2 s instead of 30 s for 4000 paragraphs: it no longer goes through all the previous paragraphs again for every new one - thanks to @ItsLimitlezz
+* Moved page label resolution into `PDFPageLabel` and shared the logic for creating labels between `FPDF.add_page()` and `FPDF.set_page_label()` - _cf._ [PR #2234](https://github.com/py-pdf/fpdf2/pull/2234) - thanks to @heharsabrina
+* Built-in `TableCellFillMode` values now use the same `CellFillProtocol` as custom fill modes - _cf._ [PR #2236](https://github.com/py-pdf/fpdf2/pull/2236) - thanks to @heharsabrina
 
 ## [2.9.0] - 2026-10-29
 ### Added

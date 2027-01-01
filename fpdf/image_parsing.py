@@ -932,19 +932,17 @@ def get_img_info(
 
         # check if the P image has transparency, from a tRNS chunk or from the
         # alpha of an RGBA palette, as Image.quantize() gives to an RGBA image
-        has_transparency = img.info.get("transparency", None) is not None or (
-            img.palette is not None
-            and img.palette.mode == "RGBA"
-            and _has_alpha(img.convert("RGBA"))
-        )
-        if has_transparency and image_filter not in (
+        has_transparency = img.info.get("transparency") is not None
+        has_rgba_palette = img.palette is not None and img.palette.mode == "RGBA"
+        if (has_transparency or has_rgba_palette) and image_filter not in (
             "DCTDecode",
             "JPXDecode",
         ):
-            # convert to RGBA to get the alpha channel for creating the smask
-            info["smask"] = _to_data(
-                img.convert("RGBA"), image_filter, select_slice=slice(3, None, 4)
-            )
+            rgba = img.convert("RGBA")
+            if has_transparency or _has_alpha(rgba):
+                info["smask"] = _to_data(
+                    rgba, image_filter, select_slice=slice(3, None, 4)
+                )
     elif img.mode == "PA":
         dpn, bpc, colspace = 1, 8, "Indexed"
         info["pal"] = _rgb_palette(img)

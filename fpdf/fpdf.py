@@ -1286,6 +1286,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             raise ValueError(
                 f"'label_start' parameter must be equal or greater than 1: {label_start}"
             )
+        if duration == 0:
+            duration = self.page_duration
         if not math.isfinite(duration) or duration < 0:
             raise ValueError(
                 f"'duration' parameter must be equal or greater than 0: {duration}"
@@ -1330,7 +1332,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             orientation,
             format,
             same,
-            duration or self.page_duration,
+            duration,
             transition or self.page_transition,
             new_page=not self._has_next_page(),
         )
