@@ -19,6 +19,7 @@ import sys
 import warnings
 from collections import defaultdict
 from contextlib import contextmanager
+from copy import copy as shallow_copy
 from datetime import datetime, timezone
 from functools import wraps
 from itertools import groupby
@@ -5872,17 +5873,17 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 self.y += padding.top
 
             if box_required and (text_line_index == 0 or start_of_new_page):
-                # count the lines rendered before the next page break, if any,
-                # with the same condition as the check at the start of this loop
+                # count the lines rendered before the next page break, if any.
+                # This is done on a copy, because an overridden accept_page_break
+                # may move the position, for example to the next column
+                probe = shallow_copy(self)
                 num_lines = 1
-                next_y = self.y + line_height
-                while num_lines < len(text_lines) - text_line_index and (
-                    next_y + (h + padding.bottom) <= self.page_break_trigger
-                    or self.in_footer
-                    or not self.auto_page_break
-                ):
+                while num_lines < len(text_lines) - text_line_index:
+                    next_y = probe.y + line_height
+                    probe.y = next_y
+                    if probe.will_page_break(h + padding.bottom) or probe.y != next_y:
+                        break
                     num_lines += 1
-                    next_y += line_height
                 box_height = max(
                     h - text_line_index * line_height, num_lines * line_height
                 )

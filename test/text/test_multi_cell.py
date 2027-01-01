@@ -715,7 +715,7 @@ def assert_box_around_lines(contents):
     assert len(boxes) == 1
     bottom, height = (float(value) for value in boxes[0])
     baselines = [float(y) for y in re.findall(r"BT [\d.]+ ([\d.]+) Td", contents)]
-    assert baselines and bottom < min(baselines) < max(baselines) < bottom + height
+    assert baselines and bottom < min(baselines) <= max(baselines) < bottom + height
 
 
 def test_multi_cell_border_around_last_line_before_page_break():
@@ -754,3 +754,52 @@ def test_multi_cell_border_without_auto_page_break():
     pdf.set_y(-25)
     pdf.multi_cell(w=0, h=4, text="Company\nStreet\nCity", border=1)
     assert_box_around_lines(pdf.pages[1].contents.decode())
+
+
+def test_multi_cell_border_with_overridden_accept_page_break():
+    "The box must follow accept_page_break, and not only set_auto_page_break()"
+
+    class PDF(FPDF):
+        accept_page_break = True
+
+    pdf = PDF()
+    pdf.set_auto_page_break(False, margin=20)
+    pdf.set_font("Helvetica", size=8)
+    pdf.add_page()
+    pdf.set_y(-25)
+    pdf.multi_cell(w=0, h=4, text="Company\nStreet\nCity", border=1)
+    assert pdf.pages_count == 2
+    for page, lines_count in ((1, 1), (2, 2)):
+        contents = pdf.pages[page].contents.decode()
+        assert contents.count(") Tj") == lines_count
+        assert_box_around_lines(contents)
+        (height,) = re.findall(r"([\d.]+) re S", contents)
+        assert float(height) == pytest.approx(lines_count * 4 * pdf.k, abs=0.01)
+
+
+def test_multi_cell_border_with_accept_page_break_changing_column():
+    "The position must not change before the lines of the first column are rendered"
+
+    class PDF(FPDF):
+        column = 0
+
+        @property
+        def accept_page_break(self):
+            self.column += 1
+            self.set_xy(110, 20)
+            return False
+
+    pdf = PDF()
+    pdf.set_font("Helvetica", size=8)
+    pdf.add_page()
+    pdf.set_xy(20, -28)
+    pdf.multi_cell(w=80, h=4, text="One\nTwo\nThree\nFour", border=1)
+    assert pdf.column == 1
+    contents = pdf.pages[1].contents.decode()
+    lines = re.findall(r"BT ([\d.]+) [\d.]+ Td \((\w+)\) Tj", contents)
+    assert [text for x, text in lines if float(x) < 110 * pdf.k] == ["One", "Two"]
+    assert [text for x, text in lines if float(x) > 110 * pdf.k] == ["Three", "Four"]
+    (box,) = re.findall(r"([\d.]+) ([\d.-]+) [\d.]+ ([\d.]+) re S", contents)
+    assert [float(value) for value in box] == pytest.approx(
+        [20 * pdf.k, 20 * pdf.k, 8 * pdf.k], abs=0.01
+    )
