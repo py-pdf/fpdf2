@@ -1877,8 +1877,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
 
         dash_info = self.dash_pattern
         dash_pattern: Optional[tuple[float, float]] = (
-            (dash_info["dash"], dash_info["gap"])
-            if dash_info["dash"] != 0 and dash_info["gap"] != 0
+            # without a gap, the dash length is used
+            (dash_info["dash"], dash_info["gap"] or dash_info["dash"])
+            if dash_info["dash"] != 0
             else None
         )
 
@@ -4628,8 +4629,12 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                         # as it is rendered in the content stream
                         # BEFORE the text_lines /fragments,
                         # wrapped into BT / ET operators:
+                        # The reduced size of SUP / SUB / NOM / DENOM fragments
+                        # must not become the font size of the page: it is set below.
                         current_font = self.current_font = frag.font
-                        current_font_size_pt = self.font_size_pt = frag.font_size_pt
+                        current_font_size_pt = self.font_size_pt = (
+                            frag.graphics_state.font_size_pt
+                        )
                         current_font_style = frag.font_style
                         self._set_font_style(frag.font_style)
                         self._out(
@@ -4638,8 +4643,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                                 current_font_size_pt,
                             )
                         )
-                        current_char_vpos = frag.char_vpos
-                elif (
+                if (
                     current_font != frag.font
                     or current_font_size_pt != frag.font_size_pt
                     or current_font_style != frag.font_style
