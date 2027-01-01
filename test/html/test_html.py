@@ -2521,6 +2521,8 @@ def test_html_center_nested_blocks(tmp_path):
         "<p>after center</p>"
     )
     assert_pdf_equal(pdf, HERE / "html_center_nested_blocks.pdf", tmp_path)
+
+
 def test_html_div_starts_a_new_line(tmp_path):
     pdf = FPDF()
     pdf.add_page()
