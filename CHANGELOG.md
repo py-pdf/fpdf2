@@ -29,6 +29,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * SVG: a shape with the same `stroke-dasharray` as its group, such as `<g stroke-dasharray="4 2"><path stroke-dasharray="4 2" .../></g>`, no longer fails with `TypeError: cannot produce PDF representation for value Ellipsis`; the same goes for a `FPDF.new_path()` with the dash pattern of the document
 * `FPDF.multi_cell()` with `new_y="TOP"` now goes back to the top of its text on the new page after a page break, instead of its last line: the next cell of a row was too low
 * `v_align="top"`, `"middle"` and `"bottom"` are now accepted in any case, like other alignments: only `"TOP"`, `"MIDDLE"` and `"BOTTOM"` were, and the lowercase words raised `ValueError`
+* `FPDF.add_page()` with a background color set by `FPDF.set_page_background()` no longer fails with `AssertionError` when the fill color is a `DeviceCMYK`
 * `Template` and `FlexTemplate` now render a barcode element (`BC` or `C39`) whose text is `None`, such as `"text": null` in a JSON template, like one with an empty text, instead of failing with `TypeError` or `AttributeError`
 * `FPDF.text_columns()`: `.ln()` no longer applies the `line_height` twice: with `line_height=1.5`, `.ln(30)` moved the text down by 45 instead of 30, and `.ln()` left more space than a newline in the text
 * `FPDF.table()` with a cell spanning several heading rows no longer starts on a new page when it fits on the current one: the height of the merged rows was counted twice

@@ -1349,8 +1349,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             if isinstance(self.page_background, tuple):
                 self.set_fill_color(*self.page_background)
                 self.rect(0, 0, self.w, self.h, style="F")
-                assert isinstance(fc, (DeviceRGB, DeviceGray))
-                self.set_fill_color(*fc.colors255)
+                assert fc is not None
+                self.set_fill_color(fc)
             else:
                 self.image(
                     self.page_background,  # pyright: ignore[reportArgumentType]

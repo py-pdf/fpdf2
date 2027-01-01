@@ -5,6 +5,7 @@ import pytest
 from PIL import Image
 
 from fpdf import FPDF, drawing
+from fpdf.drawing import DeviceCMYK, DeviceGray, DeviceRGB
 from test.conftest import assert_pdf_equal
 
 HERE = Path(__file__).resolve().parent
@@ -154,3 +155,18 @@ def test_page_background_as_non_seekable_stream(tmp_path):
     # a subclass of BytesIO would not be read by set_page_background()
     stream = io.BufferedReader(NonSeekable(data))
     assert_pdf_equal(render(stream), render(io.BytesIO(data)), tmp_path)
+
+
+@pytest.mark.parametrize(
+    "fill_color",
+    [DeviceCMYK(0.1, 0.2, 0.3, 0.4), DeviceRGB(0.123, 0.5, 1), DeviceGray(0.123)],
+)
+def test_page_background_keeps_fill_color(fill_color):
+    pdf = FPDF()
+    pdf.set_page_background((252, 212, 255))
+    pdf.set_fill_color(fill_color)
+    pdf.add_page()
+    assert pdf.fill_color == fill_color
+    content = pdf.pages[1].contents.decode("latin-1")
+    # The color is set again after the rectangle of the background:
+    assert fill_color.serialize().lower() in content.split(" re f", 1)[1]
