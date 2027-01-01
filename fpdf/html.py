@@ -893,10 +893,6 @@ class HTML2FPDF(HTMLParser):
     def _write_paragraph(self, text: str, link: Optional[int | str] = None) -> None:
         if not text:
             return
-        if self._line_break_pending:
-            # like browsers, the white space around a <div> is not displayed
-            if text != "\n" and not text.strip(" \t\n\r\f"):
-                return
         if not self._paragraph:
             self._new_paragraph()
         # The following local stack is required

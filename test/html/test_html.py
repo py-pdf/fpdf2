@@ -2538,3 +2538,13 @@ def test_html_div_starts_a_new_line(tmp_path):
         "<ul><li>item<br>more</li></ul>"
     )
     assert_pdf_equal(pdf, expected, tmp_path)
+
+
+def test_html_div_keeps_the_white_space_of_pre(tmp_path):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html("<div><pre>    <b>x</b></pre></div>")
+    expected = FPDF()
+    expected.add_page()
+    expected.write_html("<pre>    <b>x</b></pre>")
+    assert_pdf_equal(pdf, expected, tmp_path)
