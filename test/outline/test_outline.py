@@ -791,6 +791,28 @@ def test_toc_no_reset_page_indices(tmp_path):  # cf. issue 1343
     assert_pdf_equal(pdf, HERE / "toc_no_reset_page_indices.pdf", tmp_path)
 
 
+@pytest.mark.parametrize("label_sections", (False, True))
+def test_toc_no_reset_page_indices_without_page_labels(label_sections):
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=12)
+    pdf.add_page()
+    pdf.insert_toc_placeholder(
+        TableOfContents().render_toc, allow_extra_pages=True, reset_page_indices=False
+    )
+    if label_sections:
+        pdf.set_page_label(label_prefix="S-", label_style="D")
+    for i in range(1, 61):
+        if i > 1:
+            pdf.add_page()
+        pdf.start_section(f"Section {i}")
+    reader = PdfReader(BytesIO(pdf.output()))
+    assert len(reader.pages) == 62
+    prefix = "S-" if label_sections else ""
+    assert reader.page_labels[2:] == [f"{prefix}{i}" for i in range(3, 63)]
+    # The page of the last section, in the ToC:
+    assert f"{prefix}62" in "".join(page.extract_text() for page in reader.pages)
+
+
 @pytest.mark.parametrize(
     "reset_page_indices,section_label_style",
     [(True, None), (True, "D"), (False, "D"), (True, "R"), (False, "R")],
