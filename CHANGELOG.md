@@ -21,6 +21,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.add_font()` accepts CSS wildcard `unicode_range` values such as `"U+4??"` (U+400 to U+4FF), as used in `@font-face` rules, instead of raising `ValueError`
 
 ### Fixed
+* SVG: a shape with the same `stroke-dasharray` as its group, such as `<g stroke-dasharray="4 2"><path stroke-dasharray="4 2" .../></g>`, no longer fails with `TypeError: cannot produce PDF representation for value Ellipsis`; the same goes for a `FPDF.new_path()` with the dash pattern of the document
 * `v_align="top"`, `"middle"` and `"bottom"` are now accepted in any case, like other alignments: only `"TOP"`, `"MIDDLE"` and `"BOTTOM"` were, and the lowercase words raised `ValueError`
 * `Template` and `FlexTemplate` now render a barcode element (`BC` or `C39`) whose text is `None`, such as `"text": null` in a JSON template, like one with an empty text, instead of failing with `TypeError` or `AttributeError`
 * `FPDF.cell()` and `FPDF.multi_cell()` now draw the borders given as lowercase letters, such as `border="lrtb"`: they were silently ignored
@@ -273,7 +274,6 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.link()`, `FPDF.ink_annotation()` and the other annotation methods raise a clear `ValueError` for a negative, NaN or infinite `border_width`, instead of writing `/Border [0 0 nan]` into the page - thanks to @RavSinghChandan
 * SVG: a percentage in the `x`, `y`, `width`, `height`, `rx` or `ry` of a `<rect>`, the `cx`, `cy` or `r` of a `<circle>`, the `cx`, `cy`, `rx` or `ry` of an `<ellipse>`, or the `x1`, `y1`, `x2` or `y2` of a `<line>` is now a percentage of the viewport, as in the SVG specification: the `<rect width="100%" height="100%">` background that `python-barcode` and draw.io write was drawn 100 units wide and high, so it covered more than the barcode of the [Code 128 example](https://py-pdf.github.io/fpdf2/Barcodes.html#code128), and a percentage in the other shapes failed with `ValueError` - thanks to @RavSinghChandan
 * `FPDF.rect_clip()`, `FPDF.elliptic_clip()` and `FPDF.round_clip()` raise a clear `ValueError` for NaN or infinite coordinates or dimensions, instead of writing them into the page, which is not a valid PDF number - thanks to @agustin18
-* SVG: a shape with the same `stroke-dasharray` as its group, such as `<g stroke-dasharray="4 2"><path stroke-dasharray="4 2" .../></g>`, no longer fails with `TypeError: cannot produce PDF representation for value Ellipsis`; the same goes for a `FPDF.new_path()` with the dash pattern of the document
 * `FPDF.image()` raises a clear `ValueError` for a NaN or infinite `x`, `y`, `w` or `h`, instead of writing `nan` or `inf` into the page, which is not a valid PDF number - thanks to @agustin18
 * Add image validation to properly reject EPS images.
 * Count newly rendered SVG pattern tiles toward the SVG complexity limit.
