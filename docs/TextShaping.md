@@ -86,6 +86,9 @@ Direction can be `ltr` (left to right) or `rtl` (right to left). The `ttb` (top 
 
 [Valid OpenType language codes](https://learn.microsoft.com/en-us/typography/opentype/spec/languagetags)
 
+### Copying and searching the text ##
+
+Some fonts draw a letter with several glyphs, for example a base shape and its dots, and some scripts draw a vowel before the consonant it follows. `fpdf2` adds the original characters (`/ActualText`) to such glyphs, so that the text can still be copied, searched and read aloud.
 
 ## Bidirectional Text #
 
