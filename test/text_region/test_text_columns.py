@@ -682,6 +682,32 @@ def test_tcols_ln_with_custom_height():
     assert heights[2] == heights[3] == heights[0]
 
 
+@pytest.mark.parametrize("line_height", (0.8, 1, 1.5, 2))
+def test_tcols_ln_with_line_height(line_height):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=16)
+
+    def rendered_height(paragraph, h):
+        y = pdf.y
+        with pdf.text_columns(line_height=line_height) as cols:
+            if paragraph:
+                with cols.paragraph() as par:
+                    par.write("A\n")
+                    par.ln(h)
+            else:
+                cols.write("A\n")
+                cols.ln(h)
+        return pdf.y - y
+
+    text_height = pdf.font_size * line_height
+    for paragraph in (False, True):
+        # without a height, the same as a line of text:
+        assert rendered_height(paragraph, None) == pytest.approx(2 * text_height)
+        # the given height is not multiplied by line_height:
+        assert rendered_height(paragraph, 30) == pytest.approx(text_height + 30)
+
+
 def test_tcols_bullets_indent(tmp_path):
     """Ensure that the top/bottom margins work with indented/bulleted
     paragraphs.
@@ -832,3 +858,24 @@ def test_tcols_write_link():
 
     assert len(links(write_all)) == 2
     assert links(write_all) == links(write_all_in_paragraph)
+
+
+@pytest.mark.parametrize("method", ["text_columns", "write_html"])
+def test_text_in_the_bottom_margin_of_footer(tmp_path, method):
+    def render(bottom_margin):
+        class PDF(FPDF):
+            def footer(self):
+                self.set_y(-15)
+                if method == "write_html":
+                    self.write_html("<p>Footer</p>")
+                else:
+                    self.text_columns(text="Footer").render()
+
+        pdf = PDF()
+        pdf.set_auto_page_break(True, margin=bottom_margin)
+        pdf.set_font("Helvetica", size=12)
+        pdf.add_page()
+        return pdf
+
+    # without a bottom margin, the footer is above the page break trigger
+    assert_pdf_equal(render(20), render(0), tmp_path)

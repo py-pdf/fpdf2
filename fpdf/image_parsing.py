@@ -433,6 +433,15 @@ def preload_image(
             raise
         except Exception as error:
             raise ValueError(f"Could not parse file: {name}") from error
+    if (
+        _is_binary_stream(name)
+        and not isinstance(name, io.BytesIO)
+        # a raster image already in the cache: its stream may be closed by now
+        and str(name) not in image_cache.images
+    ):
+        svg_data = _read_svg_stream(name)
+        if svg_data is not None:
+            name = svg_data
     if isinstance(name, bytes) and _is_svg(name.strip()):
         return get_svg_info(
             "vector_image",
@@ -517,7 +526,39 @@ def preload_image(
 
 def _is_svg(bytes_: bytes) -> bool:
     bytes_ = bytes_.removeprefix(b"\xef\xbb\xbf").lstrip(b" \t\r\n")
-    return bool(re.match(rb"(?:<\?xml[ \t\r\n]|<svg[ \t\r\n/>])", bytes_))
+    if re.match(rb"<\?xml[ \t\r\n]", bytes_):
+        return True
+    # comments may come before the DOCTYPE and the <svg> element
+    start = 0
+    while bytes_.startswith(b"<!--", start):
+        end = bytes_.find(b"-->", start + 4)
+        if end < 0:
+            return False
+        start = end + 3
+        while bytes_[start : start + 1] in (b" ", b"\t", b"\r", b"\n"):
+            start += 1
+    root = rb"<svg[ \t\r\n/>]|<!DOCTYPE[ \t\r\n]+svg[ \t\r\n>\[]"
+    return bool(re.compile(root).match(bytes_, start))
+
+
+def _read_svg_stream(stream: BinaryIO) -> Optional[bytes]:
+    "Content of a seekable binary stream holding SVG data, keeping its position"
+    try:
+        position = stream.tell()
+        stream.seek(0)
+        data = stream.read(1024)
+        if isinstance(data, bytes):
+            start = data.lstrip().removeprefix(b"\xef\xbb\xbf").lstrip()
+            # the rest is only needed for what can be SVG: no raster image starts
+            # with "<" or with 1 KiB of whitespace
+            if not start or start.startswith(b"<"):
+                data += stream.read()
+        stream.seek(position)
+    except (AttributeError, OSError):
+        return None
+    if isinstance(data, bytes) and _is_svg(data.strip()):
+        return data
+    return None
 
 
 def _is_pil_image(obj: Any) -> TypeGuard[PILImage]:
@@ -915,19 +956,17 @@ def get_img_info(
 
         # check if the P image has transparency, from a tRNS chunk or from the
         # alpha of an RGBA palette, as Image.quantize() gives to an RGBA image
-        has_transparency = img.info.get("transparency", None) is not None or (
-            img.palette is not None
-            and img.palette.mode == "RGBA"
-            and _has_alpha(img.convert("RGBA"))
-        )
-        if has_transparency and image_filter not in (
+        has_transparency = img.info.get("transparency") is not None
+        has_rgba_palette = img.palette is not None and img.palette.mode == "RGBA"
+        if (has_transparency or has_rgba_palette) and image_filter not in (
             "DCTDecode",
             "JPXDecode",
         ):
-            # convert to RGBA to get the alpha channel for creating the smask
-            info["smask"] = _to_data(
-                img.convert("RGBA"), image_filter, select_slice=slice(3, None, 4)
-            )
+            rgba = img.convert("RGBA")
+            if has_transparency or _has_alpha(rgba):
+                info["smask"] = _to_data(
+                    rgba, image_filter, select_slice=slice(3, None, 4)
+                )
     elif img.mode == "PA":
         dpn, bpc, colspace = 1, 8, "Indexed"
         info["pal"] = _rgb_palette(img)

@@ -179,7 +179,7 @@ from .svg import (
     apply_svg_transform_to_user_space_gradients,
 )
 from .syntax import DestinationXYZ, Name, PDFArray, PDFDate, PDFString
-from .table import Table, draw_box_borders
+from .table import Table, TextRun, draw_box_borders
 from .text_region import TextColumns, TextRegionMixin
 from .transitions import Transition
 from .unicode_font_utils import suggest_unicode_font_for_error
@@ -206,7 +206,7 @@ if TYPE_CHECKING:
     from .prefs import ViewerPreferences
 
 # Public global variables:
-FPDF_VERSION = "2.9.0"
+FPDF_VERSION = "2.9.1"
 __version__ = FPDF_VERSION
 PAGE_FORMATS = {
     "a3": (841.89, 1190.55),  # 297mm × 420mm
@@ -483,9 +483,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         self.draw_color = self.DEFAULT_DRAW_COLOR
         self.fill_color = self.DEFAULT_FILL_COLOR
         self.text_color = self.DEFAULT_TEXT_COLOR
-        self.page_background: Optional[str | BinaryIO | Image | tuple[float, ...]] = (
-            None
-        )
+        self.page_background: Optional[
+            str | Path | bytes | BinaryIO | Image | tuple[float, ...]
+        ] = None
         self.dash_pattern = dict(dash=0, gap=0, phase=0)
         self.line_width = 0.567 / self.k  # line width (0.2 mm)
         self.text_mode = TextMode.FILL
@@ -617,8 +617,14 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         # HTML2FPDF sets a font without any emphasis, that must not outlast it
         emphasis = self.emphasis
         html2pdf = self.HTML2FPDF_CLASS(self, *args, **kwargs)
-        with self.local_context():
-            html2pdf.feed(text)
+        # A local context is safe here in an unbreakable() block,
+        # as it only replays FPDF.write_html() as a whole:
+        prev_in_unbreakable, self._in_unbreakable = self._in_unbreakable, False
+        try:
+            with self.local_context():
+                html2pdf.feed(text)
+        finally:
+            self._in_unbreakable = prev_in_unbreakable
         if emphasis:
             self.emphasis = emphasis
 
@@ -1286,6 +1292,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             raise ValueError(
                 f"'label_start' parameter must be equal or greater than 1: {label_start}"
             )
+        if duration == 0:
+            duration = self.page_duration
         if not math.isfinite(duration) or duration < 0:
             raise ValueError(
                 f"'duration' parameter must be equal or greater than 0: {duration}"
@@ -1330,7 +1338,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             orientation,
             format,
             same,
-            duration or self.page_duration,
+            duration,
             transition or self.page_transition,
             new_page=not self._has_next_page(),
         )
@@ -1369,6 +1377,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             self._out(fc.serialize().lower())
         self.text_color = tc
 
+        # The dash pattern is only restored after the header, a new page starts with solid lines:
+        self.dash_pattern = dict(dash=0, gap=0, phase=0)
+
         # BEGIN Page header
         if (not self.in_toc_rendering) or self._toc_allow_page_insertion:
             self.header()
@@ -1388,14 +1399,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             self._out(fc.serialize().lower())
         self.text_color = tc
 
-        if stretching != 100:  # Restore stretching
-            self.set_stretching(stretching)
-        if char_spacing != 0:
-            self.set_char_spacing(char_spacing)
-        if dash_pattern != dict(dash=0, gap=0, phase=0):
-            self._write_dash_pattern(
-                dash_pattern["dash"], dash_pattern["gap"], dash_pattern["phase"]
-            )
+        self.set_stretching(stretching)  # Restore stretching
+        self.set_char_spacing(char_spacing)
+        self.set_dash_pattern(**dash_pattern)
         # END Page header
 
     def _render_footer(self) -> None:
@@ -1677,7 +1683,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             self.text_shaping = shaping.copy()
         try:
             fragments = self._preload_bidirectional_text(s, markdown)
-            return sum(frag.get_width() for frag in fragments)
+            return sum(
+                frag.get_width(initial_cs=i != 0) for i, frag in enumerate(fragments)
+            )
         finally:
             if shaping:
                 self.text_shaping = shaping
@@ -1699,20 +1707,31 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 self._out(f"{width * self.k:.2f} w")
 
     def set_page_background(
-        self, background: Optional[str | BinaryIO | Image | DeviceRGB | tuple[float]]
+        self,
+        background: Optional[
+            str | Path | bytes | BinaryIO | Image | DeviceRGB | tuple[float]
+        ],
     ) -> None:
         """
         Sets a background color or image to be drawn every time `FPDF.add_page()` is called, or removes a previously set background.
         The method can be called before the first page is created and the value is retained from page to page.
 
         Args:
-            background: either a string representing a file path or URL to an image,
-                an io.BytesIO containing an image as bytes, an instance of `PIL.Image.Image`, drawing.DeviceRGB
+            background: either a string or `Path` representing a file path or URL to an image,
+                the content of an image as `bytes`, a binary file object containing it, an instance of `PIL.Image.Image`, drawing.DeviceRGB
                 or a RGB tuple representing a color to fill the background with or `None` to remove the background
         """
 
+        if not isinstance(background, io.BytesIO) and hasattr(background, "read"):
+            # Read now: an open file cannot be copied, as unbreakable() does
+            stream = cast(BinaryIO, background)
+            # a pipe or a socket has a seek() method that raises: it is read from here
+            if getattr(stream, "seekable", lambda: hasattr(stream, "seek"))():
+                stream.seek(0)
+            background = io.BytesIO(stream.read())
         if isinstance(
-            background, (str, io.BytesIO, Image, DeviceRGB, tuple, type(None))
+            background,
+            (str, Path, bytes, io.BytesIO, Image, DeviceRGB, tuple, type(None)),
         ):
             if isinstance(background, DeviceRGB):
                 self.page_background = background.colors255
@@ -1727,7 +1746,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 self.page_background = background
         else:
             raise TypeError(
-                f"""background must be of type str, io.BytesIO, PIL.Image.Image, drawing.DeviceRGB, tuple or None
+                f"""background must be a str, Path, bytes, binary stream (including io.BytesIO), PIL.Image.Image, drawing.DeviceRGB, tuple or None
         got: {type(background)}"""
             )
 
@@ -1858,8 +1877,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         try:
             yield
         finally:
-            assert self.draw_color is not None
-            self._out(self.draw_color.serialize().lower())
+            assert self.fill_color is not None
+            self._out(self.fill_color.serialize().lower())
 
     def _current_graphic_style(self) -> GraphicsStyle:
         gs = GraphicsStyle()
@@ -1877,8 +1896,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
 
         dash_info = self.dash_pattern
         dash_pattern: Optional[tuple[float, float]] = (
-            (dash_info["dash"], dash_info["gap"])
-            if dash_info["dash"] != 0 and dash_info["gap"] != 0
+            # without a gap, the dash length is used
+            (dash_info["dash"], dash_info["gap"] or dash_info["dash"])
+            if dash_info["dash"] != 0
             else None
         )
 
@@ -2859,7 +2879,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                     y4,  # pyright: ignore[reportPossiblyUnboundVariable]
                 )
             elif points == 3:
-                path.curve_to(x2, y2, x2, y2, x3, y3)
+                path.quadratic_curve_to(x2, y2, x3, y3)
 
             ctxt.add_item(path)
 
@@ -4146,6 +4166,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         dash_pattern: Optional[tuple[float, float, float] | dict[str, float]] = None,
         char_spacing: Optional[float] = None,
         font_stretching: Optional[float] = None,
+        graphics_style: Optional[GraphicsStyle] = None,
         **kwargs: Any,
     ) -> None:
         """
@@ -4162,7 +4183,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 raise ValueError("font_size & font_size_pt cannot be both provided")
             font_size_pt = kwargs["font_size"] * self.k
             del kwargs["font_size"]
-        gs = None
+        gs = graphics_style
         for key, value in kwargs.items():
             if key in (
                 "stroke_color",
@@ -4204,6 +4225,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             assert gs_name is not None
             self._resource_catalog.add(PDFResourceType.EXT_G_STATE, gs_name, self.page)
             self._out(f"q /{gs_name} gs")
+            self._graphics_style = gs  # to set it again after a page break
         else:
             self._out("q")
         # All the following calls to .set*() methods invoke .out() and write to the stream buffer:
@@ -4298,7 +4320,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             border: Indicates if borders must be drawn around the cell.
                 The value can be either a number (`0`: no border ; `1`: frame)
                 or a string containing some or all of the following characters
-                (in any order):
+                (in any order, case-insensitive):
                 `L`: left ; `T`: top ; `R`: right ; `B`: bottom. Default value: 0.
             new_x (fpdf.enums.XPos, str): New current position in x after the call. Default: RIGHT
             new_y (fpdf.enums.YPos, str): New current position in y after the call. Default: TOP
@@ -4335,6 +4357,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 stacklevel=get_stack_level(),
             )
             border = 1
+        if isinstance(border, str):
+            border = border.upper()
         new_x = XPos.coerce(new_x)
         new_y = YPos.coerce(new_y)
         align = Align.coerce(align)
@@ -4624,8 +4648,12 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                         # as it is rendered in the content stream
                         # BEFORE the text_lines /fragments,
                         # wrapped into BT / ET operators:
+                        # The reduced size of SUP / SUB / NOM / DENOM fragments
+                        # must not become the font size of the page: it is set below.
                         current_font = self.current_font = frag.font
-                        current_font_size_pt = self.font_size_pt = frag.font_size_pt
+                        current_font_size_pt = self.font_size_pt = (
+                            frag.graphics_state.font_size_pt
+                        )
                         current_font_style = frag.font_style
                         self._set_font_style(frag.font_style)
                         self._out(
@@ -4634,8 +4662,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                                 current_font_size_pt,
                             )
                         )
-                        current_char_vpos = frag.char_vpos
-                elif (
+                if (
                     current_font != frag.font
                     or current_font_size_pt != frag.font_size_pt
                     or current_font_style != frag.font_style
@@ -4849,10 +4876,16 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         """ "
         Break the text into bidirectional segments and preload font styles for each fragment
         """
-        if not self.text_shaping:
-            return self._preload_font_styles(text, markdown, _initial_emphasis)
         # Markdown is parsed first, as its syntax is not drawn and must not change the order.
         styled_frags = self._preload_font_styles(text, markdown, _initial_emphasis)
+        return self._split_bidirectional_fragments(styled_frags, text)
+
+    def _split_bidirectional_fragments(
+        self, styled_frags: Sequence[Fragment], text: str
+    ) -> Sequence[Fragment]:
+        "Break the fragments of this text into bidirectional segments"
+        if not self.text_shaping:
+            return styled_frags
         # A line is ordered with its page numbers and labels, as far as they are known.
         drawn_texts: list[str] = []
         for frag in styled_frags:
@@ -5011,6 +5044,38 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             self.set_font(style=prev_font_style)
             self.page = page
         return styled_txt_frags
+
+    def _preload_text_runs(self, text_runs: Sequence[TextRun]) -> Sequence[Fragment]:
+        "Convert a text whose parts have their own style and link to fragments"
+        fragments: list[Fragment] = []
+        base_emphasis = self.emphasis
+        prev_page = self.page
+        # As in _preload_font_styles(), this must not write anything on the page:
+        self.page = 0
+        try:
+            for run in text_runs:
+                font_face = run.font_face
+                self._push_local_stack()
+                self.set_font(
+                    font_face.family or self.font_family,
+                    base_emphasis | (font_face.emphasis or TextEmphasis.NONE),
+                    font_face.size_pt or self.font_size_pt,
+                )
+                if font_face.color is not None:
+                    self.set_text_color(font_face.color)
+                self.char_vpos = run.char_vpos
+                run_fragments = self._preload_font_styles(
+                    self.normalize_text(run.text).replace("\r", ""), markdown=False
+                )
+                self._pop_local_stack()
+                for frag in run_fragments:
+                    frag.link = run.link
+                fragments.extend(run_fragments)
+        finally:
+            self.page = prev_page
+        return self._split_bidirectional_fragments(
+            fragments, "".join(frag.string for frag in fragments)
+        )
 
     def get_fallback_font(self, char: str, style: str = "") -> Optional[str]:
         """
@@ -5600,6 +5665,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         output: str | MethodReturnValue = MethodReturnValue.PAGE_BREAK,
         center: bool = False,
         padding: int | Sequence[int] | Padding = 0,
+        _text_runs: Optional[Sequence[TextRun]] = None,
     ) -> MultiCellResult:
         """
         This method allows printing text with line breaks. They can be automatic
@@ -5617,7 +5683,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             border: Indicates if borders must be drawn around the cell.
                 The value can be either a number (`0`: no border ; `1`: frame)
                 or a string containing some or all of the following characters
-                (in any order):
+                (in any order, case-insensitive):
                 `L`: left ; `T`: top ; `R`: right ; `B`: bottom. Default value: 0.
             align (fpdf.enums.Align, str): Set text alignment inside the cell.
                 Possible values are:
@@ -5665,6 +5731,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
 
         padding = Padding.new(padding)
         wrapmode = WrapMode.coerce(wrapmode)
+        if isinstance(border, str):
+            border = border.upper()
 
         if split_only:
             warnings.warn(
@@ -5697,6 +5765,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                     output=MethodReturnValue.LINES if split_only else output,
                     center=center,
                     padding=padding,
+                    _text_runs=_text_runs,
                 )
         if not self.font_family:
             raise FPDFException("No font set, you need to call set_font() beforehand")
@@ -5774,7 +5843,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             prev_x = self.x
 
         # Calculate text length
-        text = self.normalize_text(text)
+        if not _text_runs:  # else, each run is normalized with its own font
+            text = self.normalize_text(text)
         normalized_string = text.replace("\r", "")
 
         prev_current_font = self.current_font
@@ -5790,6 +5860,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             markdown,
             print_sh,
             wrapmode,
+            _text_runs,
         )
 
         if not text_lines:  # ensure we display at least one cell - cf. issue #349
@@ -5813,32 +5884,60 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         box_required = fill or border
         page_break_triggered = False
 
+        # page, offset in its contents, x, y & index of the first line in the box
+        box_start: Optional[tuple[int, int, float, float, int]] = None
+
+        def render_box(next_line_index: int) -> None:
+            """
+            Insert the box below the lines that have been rendered since box_start.
+            Its height is only known at this point: a page break depends on
+            accept_page_break, which must not be called in advance,
+            because it can be overridden by a method that changes the document.
+            """
+            assert box_start is not None
+            page, offset, x, y, line_index = box_start
+            box_height = max(
+                h - line_index * line_height,
+                (next_line_index - line_index) * line_height,
+            )
+            current_page, self.page = self.page, page
+            contents = self.pages[page].contents
+            assert isinstance(contents, bytearray)
+            lines = contents[offset:]
+            del contents[offset:]
+            draw_box_borders(
+                self,
+                x - padding.left,
+                y - padding.top,
+                x + w + padding.right,
+                y + box_height + padding.bottom,
+                border,
+                self.fill_color if fill else None,
+            )
+            contents.extend(lines)
+            self.page = current_page
+
         for text_line_index, text_line in enumerate(text_lines):
+            position = self.x, self.y
             start_of_new_page = self._perform_page_break_if_need_be(h + padding.bottom)
+            if box_start and (start_of_new_page or (self.x, self.y) != position):
+                # accept_page_break can also move to another column
+                render_box(text_line_index)
+                box_start = None
             if start_of_new_page:
                 page_break_triggered = True
+                # For new_y=TOP, pretend we started at the top of the new page.
+                # cf. test_multi_cell_table_with_automatic_page_break
+                prev_y = self.y
                 self.y += padding.top
 
             if box_required and (text_line_index == 0 or start_of_new_page):
-                # estimate how many cells can fit on this page
-                top_gap = self.y  # Top padding has already been added
-                bottom_gap = padding.bottom + self.b_margin
-                lines_before_break = int((self.h - top_gap - bottom_gap) // line_height)
-                # check how many cells should be rendered
-                num_lines = min(lines_before_break, len(text_lines) - text_line_index)
-                box_height = max(
-                    h - text_line_index * line_height, num_lines * line_height
-                )
-                # render the box
-                x = self.x - (w / 2 if align == Align.X else 0)
-                draw_box_borders(
-                    self,
-                    x - padding.left,
-                    self.y - padding.top,
-                    x + w + padding.right,
-                    self.y + box_height + padding.bottom,
-                    border,
-                    self.fill_color if fill else None,
+                box_start = (
+                    self.page,
+                    len(self.pages[self.page].contents),  # type: ignore[arg-type]
+                    self.x - (w / 2 if align == Align.X else 0),
+                    self.y,
+                    text_line_index,
                 )
             is_last_line = text_line_index == len(text_lines) - 1
             list_x = self.x
@@ -5864,7 +5963,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 fill=False,  # already rendered
                 link=link,
                 padding=Padding(0, padding.right, 0, padding.left),
-                prevent_font_change=markdown,
+                prevent_font_change=markdown or bool(_text_runs),
             )
             if list_offsets and (not is_last_line or new_x == XPos.LEFT):
                 self.x = list_x
@@ -5873,17 +5972,14 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 # prevent cumulative shift to the left
                 self.x = prev_x
 
+        if box_start:
+            render_box(len(text_lines))
+
         if total_height < h:
             # Move to the bottom of the multi_cell
             if new_y == YPos.NEXT:
                 self.y += h - total_height
             total_height = h
-
-        if page_break_triggered and new_y == YPos.TOP:
-            # When a page jump is performed and the requested y is TOP,
-            # pretend we started at the top of the text block on the new page.
-            # cf. test_multi_cell_table_with_automatic_page_break
-            prev_y = self.y
 
         last_line = text_lines[-1]
         if last_line and last_line.trailing_nl and new_y in (YPos.LAST, YPos.NEXT):
@@ -5933,20 +6029,23 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         markdown: bool,
         print_sh: bool,
         wrapmode: WrapMode,
+        text_runs: Optional[Sequence[TextRun]] = None,
     ) -> tuple[list[TextLine], list[float], list[bool]]:
         """
         Break a normalized text into lines, before rendering them.
+        If `text_runs` is provided, `text` & `markdown` are ignored.
         The 2nd & 3rd values returned are empty if the text has no Markdown list.
         """
-        if markdown and self.MARKDOWN_BULLET_REGEX.search(text):
+        if not text_runs and markdown and self.MARKDOWN_BULLET_REGEX.search(text):
             return self._break_markdown_list(
                 text, width, clearance_margins, align, print_sh, wrapmode
             )
-        styled_text_fragments = (
-            self._preload_bidirectional_text(text, markdown)
-            if self.text_shaping
-            else self._preload_font_styles(text, markdown)
-        )
+        if text_runs:
+            styled_text_fragments = self._preload_text_runs(text_runs)
+        elif self.text_shaping:
+            styled_text_fragments = self._preload_bidirectional_text(text, markdown)
+        else:
+            styled_text_fragments = self._preload_font_styles(text, markdown)
         multi_line_break = MultiLineBreak(
             styled_text_fragments,
             width,
@@ -7292,7 +7391,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         _check_coordinate("y", y)
         if not (math.isfinite(w) and math.isfinite(h)):
             raise ValueError(f"Clip dimensions must be finite numbers: w={w}, h={h}")
-        prev_font_set = self.current_font_is_set_on_page
+        # registered like a local context, for a page break to close and reopen it
+        self._push_local_stack()
         self._out(
             (
                 f"q {x * self.k:.2f} {(self.h - y - h) * self.k:.2f} {w * self.k:.2f} "
@@ -7303,7 +7403,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             yield
         finally:
             self._out("Q")
-            self.current_font_is_set_on_page = prev_font_set
+            self._pop_local_stack()
 
     @check_page
     @contextmanager
@@ -7324,14 +7424,15 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         _check_coordinate("y", y)
         if not (math.isfinite(w) and math.isfinite(h)):
             raise ValueError(f"Clip dimensions must be finite numbers: w={w}, h={h}")
-        prev_font_set = self.current_font_is_set_on_page
+        # registered like a local context, for a page break to close and reopen it
+        self._push_local_stack()
         self._out("q")
         self._draw_ellipse(x, y, w, h, "W n")
         try:
             yield
         finally:
             self._out("Q")
-            self.current_font_is_set_on_page = prev_font_set
+            self._pop_local_stack()
 
     @check_page
     @contextmanager
@@ -7370,7 +7471,10 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         LOGGER.debug("Starting unbreakable block")
         yield recorder
         y_scroll = recorder.y - prev_y + (recorder.page - prev_page) * self.eph
-        if prev_y + y_scroll > self.page_break_trigger or recorder.page > prev_page:
+        # there is no page break in footer(), as in FPDF.will_page_break()
+        if not self.in_footer and (
+            prev_y + y_scroll > self.page_break_trigger or recorder.page > prev_page
+        ):
             LOGGER.debug("Performing page jump due to unbreakable height")
             recorder.rewind()
             # pylint: disable=protected-access
