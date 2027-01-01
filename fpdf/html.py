@@ -160,6 +160,10 @@ _WS_CHARS = "".join(
     )
 )
 _WS_SUB_PAT = re.compile(f"[{_WS_CHARS}]+")
+# the same characters, with the ranges spelled out, for str.strip()
+_WS_STRIP_CHARS = "".join(
+    char for char in (chr(code) for code in range(0x3001)) if _WS_SUB_PAT.match(char)
+)
 
 COLOR_DICT = {
     "black": "#000000",
@@ -402,10 +406,14 @@ def _collapse_text_runs(line: Sequence[TextRun]) -> list[TextRun]:
     """
     Remove the whitespaces at the start & end of this line. If it has several parts, like browsers,
     also replace every other sequence of whitespaces by a single space.
+    Like browsers, non-breaking spaces are kept, but a line made of spaces only, of any
+    kind, is empty.
     """
-    texts = [run for run in line if run.text.strip()]
-    if len(texts) <= 1:
-        return [run._replace(text=run.text.strip()) for run in texts]
+    if not any(run.text.strip() for run in line):
+        return []
+    texts = [run for run in line if run.text.strip(_WS_STRIP_CHARS)]
+    if len(texts) == 1:
+        return [texts[0]._replace(text=texts[0].text.strip(_WS_STRIP_CHARS))]
     runs: list[TextRun] = []
     follows_space = True
     for run in line:
@@ -1779,11 +1787,16 @@ class HTML2FPDF(HTMLParser):
         "Add some text to the current <td> or <th>, with the current style and link"
         assert self.td_th is not None
         if not data.strip():
-            if any(self._td_th_lines) and not self._td_th_unsupported_tag:
-                # it may separate two words, as in <b>a</b> <i>b</i>
+            # it may separate two words, as in <b>a</b> <i>b</i>, or be non-breaking
+            # spaces before the first word, as in &nbsp;<b>a</b>
+            if (
+                any(self._td_th_lines) or data.strip(_WS_STRIP_CHARS)
+            ) and not self._td_th_unsupported_tag:
                 self._append_table_cell_run(data)
             return
-        if not any(self._td_th_lines) and "inserted" not in self.td_th:
+        if "inserted" not in self.td_th and not any(
+            run.text.strip() for line in self._td_th_lines for run in line
+        ):
             # a single block of text can be nested in any tags
             self._td_th_unsupported_tag = None
         if self._td_th_unsupported_tag:
