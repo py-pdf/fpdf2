@@ -1877,8 +1877,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
 
         dash_info = self.dash_pattern
         dash_pattern: Optional[tuple[float, float]] = (
-            (dash_info["dash"], dash_info["gap"])
-            if dash_info["dash"] != 0 and dash_info["gap"] != 0
+            # without a gap, the dash length is used
+            (dash_info["dash"], dash_info["gap"] or dash_info["dash"])
+            if dash_info["dash"] != 0
             else None
         )
 
