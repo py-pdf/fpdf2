@@ -311,18 +311,19 @@ def test_html_table_invalid(caplog):
     assert caplog.text == ""
 
 
-def test_html_table_with_nested_tags():  # issue 845
+def test_html_table_with_nested_tags(tmp_path):  # issue 845
     pdf = FPDF()
     pdf.set_font_size(24)
     pdf.add_page()
-    with pytest.raises(NotImplementedError):
-        pdf.write_html("""<table><tr>
+    pdf.write_html("""<table><tr>
             <th>LEFT</th>
-            <th>RIGHT</th>
+            <th>RIGHT <i>italics</i></th>
         </tr><tr>
             <td><font size=7>This is supported</font></td>
-            <td>This <font size=20>is not</font> <b>supported</b></td>
+            <td>This <font size=20 color="red">is</font> <b>supported <i>as</i></b>
+                <a href="https://py-pdf.github.io/fpdf2/">well</a>, m<sup>2</sup> &amp; H<sub>2</sub>O</td>
         </tr></table>""")
+    assert_pdf_equal(pdf, HERE / "html_table_with_nested_tags.pdf", tmp_path)
 
 
 @pytest.mark.parametrize("cell", ["td", "th"])
@@ -756,8 +757,8 @@ def test_html_table_widths_do_not_shrink_with_cellspacing(monkeypatch):
     assert sum(widths.values()) + 30 == pytest.approx(pdf.epw)
 
 
-def _cell_texts(monkeypatch, html):
-    "The text of the cells of the single row of a write_html() table"
+def _cells(monkeypatch, html):
+    "The cells of the single row of a write_html() table"
     rows = []
     original_row = Table.row
 
@@ -770,7 +771,12 @@ def _cell_texts(monkeypatch, html):
     pdf.add_page()
     pdf.write_html(f"<table><tr>{html}</tr></table>")
     assert len(rows) == 1
-    return [cell.text for cell in rows[0].cells if hasattr(cell, "text")]
+    return [cell for cell in rows[0].cells if hasattr(cell, "text")]
+
+
+def _cell_texts(monkeypatch, html):
+    "The text of the cells of the single row of a write_html() table"
+    return [cell.text for cell in _cells(monkeypatch, html)]
 
 
 @pytest.mark.parametrize(
@@ -800,52 +806,156 @@ def test_html_table_cell_with_br_renders():
     assert ["a", "b"] == text.split()
 
 
+def _cell_runs(monkeypatch, html):
+    "The parts of the text of the first cell, with their emphasis, size, color & link"
+    cell = _cells(monkeypatch, html)[0]
+    return [
+        (
+            run.text,
+            run.font_face.emphasis.style,
+            run.font_face.size_pt,
+            run.font_face.color.serialize(),
+            run.link,
+        )
+        for run in cell.text_runs
+    ]
+
+
+BLACK, RED, BLUE = "0 g", "1 0 0 rg", "0 0 1 rg"
+
+
 @pytest.mark.parametrize(
-    "html, tag",
+    "html, runs",
     [
-        ("<td><b>a</b><br>b</td>", "br"),
-        ("<td>a<br><b>b</b></td>", "b"),
+        (
+            "<td><b>a</b><br>b</td>",
+            [("a", "B", 12, BLACK, None), ("\nb", "", 12, BLACK, None)],
+        ),
+        (
+            "<td>a<br><b>b</b></td>",
+            [("a", "", 12, BLACK, None), ("\nb", "B", 12, BLACK, None)],
+        ),
+        (
+            "<th>a <i>b</i></th>",
+            [("a ", "B", 12, BLACK, None), ("b", "BI", 12, BLACK, None)],
+        ),
+        (
+            '<td><font size="10" color="red">a</font>b</td>',
+            [("a", "", 10, RED, None), ("b", "", 12, BLACK, None)],
+        ),
+        (
+            '<td><a href="/first">First</a><br><a href="/second">Second</a></td>',
+            [
+                ("First", "U", 12, BLUE, "/first"),
+                ("\nSecond", "U", 12, BLUE, "/second"),
+            ],
+        ),
+        # like browsers, whitespaces are collapsed, but the ones between words are kept:
+        (
+            "<td>\n  <b> a </b>\n  <i> b</i>  c\n</td>",
+            [
+                ("a ", "B", 12, BLACK, None),
+                ("b", "I", 12, BLACK, None),
+                (" c", "", 12, BLACK, None),
+            ],
+        ),
     ],
 )
-def test_html_table_cell_with_br_and_another_style(html, tag):
-    "A cell has a single style: text after a <br> with another style is still unsupported."
+def test_html_table_cell_with_several_styles_or_links(monkeypatch, html, runs):
+    assert _cell_runs(monkeypatch, html) == runs
+
+
+def test_html_table_cell_links_are_on_their_text():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(
+        '<table><tr><td>See <a href="https://a.org">A</a> or <a href="https://b.org">B</a>'
+        "</td></tr></table>"
+    )
+    page = PdfReader(BytesIO(pdf.output())).pages[0]
+    annots = [annot.get_object() for annot in page["/Annots"]]
+    assert [annot["/A"]["/URI"] for annot in annots] == [
+        "https://a.org",
+        "https://b.org",
+    ]
+    assert annots[0]["/Rect"][2] < annots[1]["/Rect"][0]
+
+
+@pytest.mark.parametrize(
+    "tag", ["b", 'a href="https://example.org"', "sup", "sub", 'font color="red"']
+)
+def test_html_table_cell_with_unclosed_tag(tag):
+    "Like browsers, a tag that is not closed in a cell has no effect on the next ones."
+    pdf = FPDF()
+    pdf.add_page()
+    html = "<table><tr><td>{}<td>b</tr><tr><td>c <i>d</i></tr></table><p>after</p>"
+    pdf.write_html(html.format(f"<{tag}>a"))
+    expected = FPDF()
+    expected.add_page()
+    expected.write_html(html.format(f"<{tag}>a</{tag.split()[0]}>"))
+    pdf.set_creation_date(EPOCH)
+    expected.set_creation_date(EPOCH)
+    assert pdf.output() == expected.output()
+
+
+def test_html_table_cell_mixing_core_and_unicode_fonts():
+    "The text of each font is only encoded with this font"
+    pdf = FPDF()
+    pdf.add_font("dejavu", fname=ROOT / "test/fonts/DejaVuSans.ttf")
+    pdf.add_page()
+    pdf.write_html(
+        '<table><tr><td>A <font face="dejavu">\u03a9</font></td></tr></table>'
+    )
+    page = PdfReader(BytesIO(pdf.output())).pages[0]
+    text = page.extract_text()  # pylint: disable=no-member
+    assert text.split() == ["A", "\u03a9"]
+
+
+@pytest.mark.parametrize("markup", ["a<p>b</p>", "<p>a</p><p>b</p>", "a<ul><li>b</ul>"])
+def test_html_table_cell_with_several_blocks(markup):
+    "Only inline tags are supported inside the text of a cell."
     pdf = FPDF()
     pdf.add_page()
     with pytest.raises(NotImplementedError) as error:
-        pdf.write_html(f"<table><tr>{html}</tr></table>")
-    assert str(error.value) == (
-        f"Unsupported nested HTML tags inside <td> element: <{tag}>"
+        pdf.write_html(f"<table><tr><td>{markup}</td></tr></table>")
+    assert "Unsupported nested HTML tags inside <td> element" in str(error.value)
+
+
+def test_html_table_cell_with_several_styles_and_page_break(tmp_path):
+    pdf = FPDF(format=(100, 60))
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=10)
+    row = (
+        "<tr><td>A <b>bold</b> and <i>italic</i> text, <u>long</u> enough to be wrapped"
+        '</td><td align="right"><s>12.00</s> <font color="#cc0000"><b>9.99</b></font></td></tr>'
+    )
+    pdf.write_html(f"<table border=1>{row * 5}</table><p>after <b>it</b></p>")
+    assert_pdf_equal(
+        pdf,
+        HERE / "html_table_cell_with_several_styles_and_page_break.pdf",
+        tmp_path,
     )
 
 
-@pytest.mark.parametrize(
-    "html, tag",
-    [
-        (
-            '<td><a href="/first">First</a><br><a href="/second">Second</a></td>',
-            "a",
-        ),
-        (
-            '<td><font size="10">First</font><br><font size="20">Second</font></td>',
-            "font",
-        ),
-        (
-            '<td><font color="red">First</font><br><font color="blue">Second</font></td>',
-            "font",
-        ),
-    ],
-)
-def test_html_table_cell_with_br_and_another_link_or_font(html, tag):
-    """
-    A cell has a single link and a single style: text after a <br> in the same tags,
-    but with another link or font, is still unsupported.
-    """
+def test_html_table_cell_with_several_styles_and_text_shaping(tmp_path):
     pdf = FPDF()
     pdf.add_page()
-    with pytest.raises(NotImplementedError) as error:
-        pdf.write_html(f"<table><tr>{html}</tr></table>")
-    assert str(error.value) == (
-        f"Unsupported nested HTML tags inside <td> element: <{tag}>"
+    fonts = HERE / "../fonts"
+    pdf.add_font("DejaVu", fname=fonts / "DejaVuSans.ttf")
+    pdf.add_font("DejaVu", style="B", fname=fonts / "DejaVuSans-Bold.ttf")
+    pdf.set_font("DejaVu", size=12)
+    pdf.set_text_shaping(True)
+    pdf.write_html(
+        """<table border="1"><tr>
+            <td>السلام <b>عليكم</b> 123 <a href="https://a.org">عالم</a></td>
+            <td>abc <b>שלום</b> def</td>
+        </tr></table>""",
+        font_family="DejaVu",
+    )
+    assert_pdf_equal(
+        pdf,
+        HERE / "html_table_cell_with_several_styles_and_text_shaping.pdf",
+        tmp_path,
     )
 
 
@@ -1090,6 +1200,25 @@ def test_html_table_cell_keeps_non_breaking_spaces(tag):
     pdf.write_html(f"<table><tr>{cell}</tr></table>")
     # non-breaking spaces are written as spaces in the PDF
     assert b"(  indented ) Tj" in bytes(pdf.pages[1].contents)
+
+
+@pytest.mark.parametrize(
+    "html, texts",
+    [
+        ("<td>&nbsp;<b>item</b></td>", [b"( ) Tj", b"(item) Tj"]),
+        ("<td>&nbsp; <i>item</i></td>", [b"(  ) Tj", b"(item) Tj"]),
+        ("<td>&nbsp;<p>item</p></td>", [b"( item) Tj"]),
+    ],
+)
+def test_html_table_cell_keeps_non_breaking_spaces_before_a_tag(html, texts):
+    pdf = FPDF()
+    pdf.set_compression(False)
+    pdf.set_font("helvetica", size=12)
+    pdf.add_page()
+    pdf.write_html(f"<table><tr>{html}</tr></table>")
+    content = bytes(pdf.pages[1].contents)
+    for text in texts:
+        assert text in content
 
 
 @pytest.mark.parametrize("cell", ["&nbsp;{img}", "{img}&nbsp;"])
