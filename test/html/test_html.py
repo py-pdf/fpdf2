@@ -2026,6 +2026,45 @@ def test_html_page_break_after(tmp_path):
     assert_pdf_equal(pdf, HERE / "html_page_break_after.pdf", tmp_path)
 
 
+@pytest.mark.parametrize(
+    "html",
+    [
+        '<ul style="{br}"><li>first</li><li>last</li></ul>next',
+        '<blockquote style="{br}"><p>first</p><p>last</p></blockquote>next',
+        '<p style="{br}"><b>first</b> last</p>next',
+        '<h1 style="{br}">first <i>last</i></h1>next',
+        '<p style="{br}">first<br>last</p>next',
+        '<table style="{br}"><tr><td>last</td></tr></table><p>next</p>',
+        '<table><tr style="{br}"><td>last</td></tr></table>next',
+        '<div style="{br}"><p style="{br}">last</p></div>next',
+        '<div><p style="{br}">last</div>next',
+        # omitted end tags
+        '<p style="{br}">last<p>next</p>',
+        '<ul><li style="{br}">last<li>next</ul>',
+        '<ul><li style="{br}">first<ul><li>last</li></ul></li></ul>next',
+        '<dl><dt style="{br}">last<dd>next</dl>',
+    ],
+)
+def test_html_page_break_after_the_whole_element(html):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica")
+    pdf.write_html(html.format(br="break-after: page"))
+    assert len(pdf.pages) == 2
+    assert b"last" in pdf.pages[1].contents
+    assert b"next" not in pdf.pages[1].contents
+    assert b"next" in pdf.pages[2].contents
+
+
+def test_html_page_break_after_an_element_missing_its_end_tag():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica")
+    pdf.write_html('<p style="break-after: page">last')
+    assert len(pdf.pages) == 2
+    assert b"last" in pdf.pages[1].contents
+
+
 def test_html_heading_above_below(tmp_path):
     pdf = FPDF()
     pdf.add_page()
