@@ -877,6 +877,8 @@ def test_html_table_cell_with_br_and_the_same_link_or_font(monkeypatch, html, te
         ("<td>A\n<!-- note -->B</td>", "<td>A\nB</td>"),
         ("<td>A<!-- note -->\nB</td>", "<td>A\nB</td>"),
         ("<td>A<!-- x -->\n<!-- y -->B</td>", "<td>A\nB</td>"),
+        ("<td>&nbsp;<!-- x -->item</td>", "<td>&nbsp;item</td>"),
+        ("<td>&nbsp;<!-- x --> <!-- y -->item</td>", "<td>&nbsp; item</td>"),
     ],
 )
 def test_html_table_cell_text_split_by_a_comment(html, text, tmp_path):

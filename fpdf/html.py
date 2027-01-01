@@ -157,7 +157,10 @@ _WS_CHARS = "".join(
     )
 )
 _WS_SUB_PAT = re.compile(f"[{_WS_CHARS}]+")
-_WS_TRIM_PAT = re.compile(f"^[{_WS_CHARS}]+|[{_WS_CHARS}]+$")  # keeps non-breaking
+# the same characters, with the ranges spelled out, for str.strip()
+_WS_STRIP_CHARS = "".join(
+    char for char in (chr(code) for code in range(0x3001)) if _WS_SUB_PAT.match(char)
+)
 
 COLOR_DICT = {
     "black": "#000000",
@@ -887,7 +890,7 @@ class HTML2FPDF(HTMLParser):
             raw_data = data
             # like browsers, keep the non-breaking spaces around the text of a cell;
             # a chunk made of spaces only, of any kind, is still ignored
-            data = _WS_TRIM_PAT.sub("", data) if data.strip() else ""
+            data = data.strip(_WS_STRIP_CHARS) if data.strip() else ""
             if self.td_th.get("text_continues"):
                 # the text of the cell was only split by a comment (or a processing
                 # instruction or declaration), which is not displayed: like browsers,
@@ -899,11 +902,20 @@ class HTML2FPDF(HTMLParser):
                 cell = self.table_row.cells[index]
                 assert isinstance(cell, Cell)
                 self.table_row.cells[index] = replace(
-                    cell, text=_WS_TRIM_PAT.sub("", self.td_th["raw_text"])
+                    cell, text=self.td_th["raw_text"].strip(_WS_STRIP_CHARS)
                 )
                 return
             if not data:
+                if "inserted" not in self.td_th:
+                    # only a comment may split these spaces from the text after them
+                    self.td_th["leading_spaces"] = (
+                        self.td_th.get("leading_spaces", "") + raw_data
+                    )
                 return
+            leading_spaces = self.td_th.pop("leading_spaces", "")
+            if leading_spaces:
+                raw_data = leading_spaces + raw_data
+                data = raw_data.strip(_WS_STRIP_CHARS)
             if "inserted" in self.td_th:
                 cell = self._td_th_cell
                 if (
@@ -1048,6 +1060,7 @@ class HTML2FPDF(HTMLParser):
         self._pre_started = False
         if self.td_th is not None:
             self.td_th["text_continues"] = False
+            self.td_th.pop("leading_spaces", None)
         attrs_dict: dict[str, str | None] = dict(attrs)
         del attrs
         css_style = parse_css_style(attrs_dict.get("style") or "")
@@ -1694,6 +1707,7 @@ class HTML2FPDF(HTMLParser):
     def handle_endtag(self, tag: str) -> None:
         if self.td_th is not None:
             self.td_th["text_continues"] = False
+            self.td_th.pop("leading_spaces", None)
         while (
             self._tags_stack
             and tag != self._tags_stack[-1]
