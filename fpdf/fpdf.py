@@ -1683,7 +1683,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             self.text_shaping = shaping.copy()
         try:
             fragments = self._preload_bidirectional_text(s, markdown)
-            return sum(frag.get_width() for frag in fragments)
+            return sum(
+                frag.get_width(initial_cs=i != 0) for i, frag in enumerate(fragments)
+            )
         finally:
             if shaping:
                 self.text_shaping = shaping
