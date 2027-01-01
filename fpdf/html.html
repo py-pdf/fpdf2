@@ -56,7 +56,7 @@ in non-backward-compatible ways.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/f357b0b88de34fdc18398fc4b57f1b0d056ff8a6/fpdf/html.py#L320-L338" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1b835bf4f83ea840f6e111187d7ded59e19a7270/fpdf/html.py#L320-L338" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def color_as_decimal(
     color: Optional[str] = &#34;#000000&#34;,
@@ -88,7 +88,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/f357b0b88de34fdc18398fc4b57f1b0d056ff8a6/fpdf/html.py#L2040-L2055" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1b835bf4f83ea840f6e111187d7ded59e19a7270/fpdf/html.py#L2056-L2071" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def ol_prefix(ol_type: str, index: int) -&gt; int | str:
     if ol_type == &#34;1&#34;:
@@ -116,7 +116,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/f357b0b88de34fdc18398fc4b57f1b0d056ff8a6/fpdf/html.py#L365-L380" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1b835bf4f83ea840f6e111187d7ded59e19a7270/fpdf/html.py#L365-L380" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def parse_css_style(style_attr: str) -&gt; dict[str, str]:
     &#34;&#34;&#34;Parse `style=&#34;...&#34;` HTML attributes, and return a dict of key-value&#34;&#34;&#34;
@@ -144,7 +144,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/f357b0b88de34fdc18398fc4b57f1b0d056ff8a6/fpdf/html.py#L2022-L2037" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1b835bf4f83ea840f6e111187d7ded59e19a7270/fpdf/html.py#L2038-L2053" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def ul_prefix(ul_type: str, is_ttf_font: bool) -&gt; str:
     # Like browsers, the keywords are case-insensitive: type=&#34;DISC&#34; is a disc
@@ -178,7 +178,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/f357b0b88de34fdc18398fc4b57f1b0d056ff8a6/fpdf/html.py#L502-L1993" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1b835bf4f83ea840f6e111187d7ded59e19a7270/fpdf/html.py#L502-L2009" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class HTML2FPDF(HTMLParser):
     &#34;Render basic HTML to FPDF&#34;
@@ -291,6 +291,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
         self._li_paragraph: Optional[&#34;Paragraph&#34;] = None
         # &lt;pre&gt;-related properties:
         self._pre_formatted = False  # preserve whitespace while True.
+        self._line_break_pending = False  # set by &lt;div&gt;
         # nothing written yet to &lt;pre&gt;, remove one initial nl:
         self._pre_started = False
         # &lt;a&gt;-related properties:
@@ -594,6 +595,13 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
         assert self._paragraph is not None
         self._paragraph.anchors.extend(self._pending_anchors)
         self._pending_anchors.clear()
+        if self._line_break_pending:
+            self._line_break_pending = False
+            fragments = (
+                self._paragraph._text_fragments  # pyright: ignore[reportPrivateUsage]
+            )
+            if fragments and not fragments[-1].string.endswith(&#34;\n&#34;):
+                self._paragraph.write(&#34;\n&#34;)
         self._paragraph.write(text, link=link)
         self.pdf.page = prev_page
         self.pdf._pop_local_stack()  # pyright: ignore[reportPrivateUsage]
@@ -719,6 +727,10 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
                     self.href = self.pdf.add_link(page=page)
                 except ValueError:
                     pass
+        if tag == &#34;div&#34; and self.td_th is None:
+            # its content starts on a new line
+            self._line_break_pending = True
+            self.follows_trailing_space = True
         if tag == &#34;br&#34;:
             if self.heading_level and self._heading_section is not None:
                 self._heading_section.name += &#34; &#34;
@@ -1336,6 +1348,10 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
             )
         if tag == &#34;a&#34;:
             self.href = &#34;&#34;
+        if tag == &#34;div&#34; and self.td_th is None:
+            # what follows starts on a new line
+            self._line_break_pending = True
+            self.follows_trailing_space = True
         if tag == &#34;p&#34;:
             if self.style_stack:
                 font_face = self.style_stack.pop()
@@ -1739,7 +1755,7 @@ mapping of HTML tag names to numeric values representing their horizontal left i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/f357b0b88de34fdc18398fc4b57f1b0d056ff8a6/fpdf/html.py#L1992-L1993" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1b835bf4f83ea840f6e111187d7ded59e19a7270/fpdf/html.py#L2008-L2009" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def error(self, message: str) -&gt; None:
     raise RuntimeError(message)</code></pre>
@@ -1753,7 +1769,7 @@ mapping of HTML tag names to numeric values representing their horizontal left i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/f357b0b88de34fdc18398fc4b57f1b0d056ff8a6/fpdf/html.py#L1941-L1950" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1b835bf4f83ea840f6e111187d7ded59e19a7270/fpdf/html.py#L1957-L1966" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def feed(self, data: str) -&gt; None:
     super().feed(data)
@@ -1777,7 +1793,7 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/f357b0b88de34fdc18398fc4b57f1b0d056ff8a6/fpdf/html.py#L927-L961" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1b835bf4f83ea840f6e111187d7ded59e19a7270/fpdf/html.py#L935-L969" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def handle_data(self, data: str) -&gt; None:
     if self._in_style_or_script:
@@ -1824,7 +1840,7 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/f357b0b88de34fdc18398fc4b57f1b0d056ff8a6/fpdf/html.py#L1635-L1779" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1b835bf4f83ea840f6e111187d7ded59e19a7270/fpdf/html.py#L1647-L1795" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def handle_endtag(self, tag: str) -&gt; None:
     self._track_table_cell_tag(tag)
@@ -1849,6 +1865,10 @@ as you want (may include '\n').</p></div>
         )
     if tag == &#34;a&#34;:
         self.href = &#34;&#34;
+    if tag == &#34;div&#34; and self.td_th is None:
+        # what follows starts on a new line
+        self._line_break_pending = True
+        self.follows_trailing_space = True
     if tag == &#34;p&#34;:
         if self.style_stack:
             font_face = self.style_stack.pop()
@@ -1981,7 +2001,7 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/f357b0b88de34fdc18398fc4b57f1b0d056ff8a6/fpdf/html.py#L988-L1633" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1b835bf4f83ea840f6e111187d7ded59e19a7270/fpdf/html.py#L996-L1645" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -&gt; None:
     self._pre_started = False
@@ -2036,6 +2056,10 @@ as you want (may include '\n').</p></div>
                 self.href = self.pdf.add_link(page=page)
             except ValueError:
                 pass
+    if tag == &#34;div&#34; and self.td_th is None:
+        # its content starts on a new line
+        self._line_break_pending = True
+        self.follows_trailing_space = True
     if tag == &#34;br&#34;:
         if self.heading_level and self._heading_section is not None:
             self._heading_section.name += &#34; &#34;
@@ -2639,7 +2663,7 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/f357b0b88de34fdc18398fc4b57f1b0d056ff8a6/fpdf/html.py#L1952-L1972" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1b835bf4f83ea840f6e111187d7ded59e19a7270/fpdf/html.py#L1968-L1988" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def put_link(self, text: str) -&gt; None:
     &#34;Insert a hyperlink&#34;
@@ -2672,7 +2696,7 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/f357b0b88de34fdc18398fc4b57f1b0d056ff8a6/fpdf/html.py#L1975-L1989" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1b835bf4f83ea840f6e111187d7ded59e19a7270/fpdf/html.py#L1991-L2005" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render_toc(self, pdf: &#34;FPDF&#34;, outline: list[OutlineSection]) -&gt; None:
     &#34;This method can be overridden by subclasses to customize the Table of Contents style.&#34;
@@ -2702,7 +2726,7 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/f357b0b88de34fdc18398fc4b57f1b0d056ff8a6/fpdf/html.py#L488-L499" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1b835bf4f83ea840f6e111187d7ded59e19a7270/fpdf/html.py#L488-L499" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class HTMLFragment(PDFString):
     &#34;&#34;&#34;A percent-encoded HTML target that may refer to a later anchor.&#34;&#34;&#34;
@@ -2752,7 +2776,7 @@ but then there can be a risk of badly encoding some unicode strings - cf. issue 
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/f357b0b88de34fdc18398fc4b57f1b0d056ff8a6/fpdf/html.py#L491-L499" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1b835bf4f83ea840f6e111187d7ded59e19a7270/fpdf/html.py#L491-L499" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def resolve(self, names: Container[str]) -&gt; PDFString:
     if self in names:
@@ -2776,7 +2800,7 @@ but then there can be a risk of badly encoding some unicode strings - cf. issue 
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/f357b0b88de34fdc18398fc4b57f1b0d056ff8a6/fpdf/html.py#L2058-L2073" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/1b835bf4f83ea840f6e111187d7ded59e19a7270/fpdf/html.py#L2074-L2089" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class HTMLMixin:
     &#34;&#34;&#34;
