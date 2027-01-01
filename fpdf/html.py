@@ -631,6 +631,7 @@ class HTML2FPDF(HTMLParser):
         self._li_paragraph: Optional["Paragraph"] = None
         # <pre>-related properties:
         self._pre_formatted = False  # preserve whitespace while True.
+        self._line_break_pending = False  # set by <div>
         # nothing written yet to <pre>, remove one initial nl:
         self._pre_started = False
         # <a>-related properties:
@@ -934,6 +935,13 @@ class HTML2FPDF(HTMLParser):
         assert self._paragraph is not None
         self._paragraph.anchors.extend(self._pending_anchors)
         self._pending_anchors.clear()
+        if self._line_break_pending:
+            self._line_break_pending = False
+            fragments = (
+                self._paragraph._text_fragments  # pyright: ignore[reportPrivateUsage]
+            )
+            if fragments and not fragments[-1].string.endswith("\n"):
+                self._paragraph.write("\n")
         self._paragraph.write(text, link=link)
         self.pdf.page = prev_page
         self.pdf._pop_local_stack()  # pyright: ignore[reportPrivateUsage]
@@ -1059,6 +1067,10 @@ class HTML2FPDF(HTMLParser):
                     self.href = self.pdf.add_link(page=page)
                 except ValueError:
                     pass
+        if tag == "div" and self.td_th is None:
+            # its content starts on a new line
+            self._line_break_pending = True
+            self.follows_trailing_space = True
         if tag == "br":
             if self.heading_level and self._heading_section is not None:
                 self._heading_section.name += " "
@@ -1676,6 +1688,10 @@ class HTML2FPDF(HTMLParser):
             )
         if tag == "a":
             self.href = ""
+        if tag == "div" and self.td_th is None:
+            # what follows starts on a new line
+            self._line_break_pending = True
+            self.follows_trailing_space = True
         if tag == "p":
             if self.style_stack:
                 font_face = self.style_stack.pop()
