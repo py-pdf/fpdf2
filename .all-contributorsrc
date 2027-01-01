@@ -2433,6 +2433,33 @@
       "contributions": [
         "code"
       ]
+    },
+    {
+      "login": "praffulomg",
+      "name": "Prafful Gupta",
+      "avatar_url": "https://avatars.githubusercontent.com/u/259022864?v=4",
+      "profile": "https://prafful.pages.dev/",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "FounderByAI",
+      "name": "Evgeny Reshetnikov",
+      "avatar_url": "https://avatars.githubusercontent.com/u/257325716?v=4",
+      "profile": "https://www.relosale.com/en",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "itsdanielyc",
+      "name": "Daniel",
+      "avatar_url": "https://avatars.githubusercontent.com/u/97357730?v=4",
+      "profile": "https://github.com/itsdanielyc",
+      "contributions": [
+        "code"
+      ]
     }
   ],
   "contributorsPerLine": 7,

@@ -457,6 +457,11 @@ This library could only exist thanks to the dedication of many volunteers around
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/GharsallahDev"><img src="https://avatars.githubusercontent.com/u/118175079?v=4&size=100" width="100px" height="100px" alt="Malek Gharsallah"/><br /><sub><b>Malek Gharsallah</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=GharsallahDev" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/Rachi40"><img src="https://avatars.githubusercontent.com/u/77092625?v=4&size=100" width="100px" height="100px" alt="Rachi40"/><br /><sub><b>Rachi40</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=Rachi40" title="Code">💻</a></td>
     </tr>
+    <tr>
+      <td align="center" valign="top" width="14.28%"><a href="https://prafful.pages.dev/"><img src="https://avatars.githubusercontent.com/u/259022864?v=4&size=100" width="100px" height="100px" alt="Prafful Gupta"/><br /><sub><b>Prafful Gupta</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=praffulomg" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://www.relosale.com/en"><img src="https://avatars.githubusercontent.com/u/257325716?v=4&size=100" width="100px" height="100px" alt="Evgeny Reshetnikov"/><br /><sub><b>Evgeny Reshetnikov</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=FounderByAI" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/itsdanielyc"><img src="https://avatars.githubusercontent.com/u/97357730?v=4&size=100" width="100px" height="100px" alt="Daniel"/><br /><sub><b>Daniel</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=itsdanielyc" title="Code">💻</a></td>
+    </tr>
   </tbody>
 </table>
 
