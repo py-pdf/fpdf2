@@ -373,6 +373,27 @@ def parse_css_style(style_attr: str) -> dict[str, str]:
     return style
 
 
+_IMPORTANT_PAT = re.compile(r"\s*!\s*important\s*$", re.IGNORECASE)
+
+
+def _parse_style_attribute(style_attr: str) -> dict[str, str]:
+    """
+    The declarations of a style attribute, without their "!important" flags.
+    Like in browsers, an !important declaration wins over a later normal one.
+    """
+    style: dict[str, str] = {}
+    important: set[str] = set()
+    for declaration in style_attr.split(";"):
+        for attr, raw_value in parse_css_style(declaration).items():
+            value, is_important = _IMPORTANT_PAT.subn("", raw_value)
+            if is_important:
+                important.add(attr)
+            elif attr in important:
+                continue
+            style[attr] = value
+    return style
+
+
 def _parse_html_dimension(val: str | None, default_unit: str = "pt") -> float:
     """Parse a numeric HTML attribute length into points (pt)."""
     if not val:
@@ -1047,7 +1068,7 @@ class HTML2FPDF(HTMLParser):
             self.td_th["text_continues"] = False
         attrs_dict: dict[str, str | None] = dict(attrs)
         del attrs
-        css_style = parse_css_style(attrs_dict.get("style") or "")
+        css_style = _parse_style_attribute(attrs_dict.get("style") or "")
         self._tags_stack.append(tag)
         # like browsers, an id and the name of an <a> are targets for href="#..." links;
         # the destination is set where the target is rendered (see _write_paragraph)
