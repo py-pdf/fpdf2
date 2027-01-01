@@ -27,6 +27,9 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.set_dash_pattern()` in `header()` now works on every page: a dashed line was solid from the second page on, unless the header also reset the pattern. A pattern set in `header()` no longer applies to the content of the page, as it already was for colors and the line width
 * the `fill_opacity`, `stroke_opacity`, `blend_mode` and other graphics settings of `FPDF.local_context()` are now set again after an automatic page break, like its font and colors: transparent text became opaque on the next page
 
+### Changed
+* `FPDF.multi_cell()`, `FPDF.table()`, `FPDF.write()`, `FPDF.write_html()` and text regions lay out text faster again (plain paragraphs in about half the time): line breaking now measures each different character of a text fragment once, and no longer measures the current line again at every space - thanks to @itsdanielyc
+
 ## [2.9.1] - 2026-12-31
 ### Added
 * SVG: the CSS rules of a `<style>` with an attribute selector, such as `rect[data-status="active"]`, now apply instead of being ignored - _cf._ [issue #537](https://github.com/py-pdf/fpdf2/issues/537)
