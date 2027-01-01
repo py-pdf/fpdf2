@@ -460,6 +460,7 @@ This library could only exist thanks to the dedication of many volunteers around
     <tr>
       <td align="center" valign="top" width="14.28%"><a href="https://prafful.pages.dev/"><img src="https://avatars.githubusercontent.com/u/259022864?v=4&size=100" width="100px" height="100px" alt="Prafful Gupta"/><br /><sub><b>Prafful Gupta</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=praffulomg" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://www.relosale.com/en"><img src="https://avatars.githubusercontent.com/u/257325716?v=4&size=100" width="100px" height="100px" alt="Evgeny Reshetnikov"/><br /><sub><b>Evgeny Reshetnikov</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=FounderByAI" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/itsdanielyc"><img src="https://avatars.githubusercontent.com/u/97357730?v=4&size=100" width="100px" height="100px" alt="Daniel"/><br /><sub><b>Daniel</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=itsdanielyc" title="Code">💻</a></td>
     </tr>
   </tbody>
 </table>
