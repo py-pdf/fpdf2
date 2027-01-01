@@ -54,7 +54,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/56095ff246780ffa785b4f8a70c1ad9ff874ffc8/fpdf/actions.py#L12-L38" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/d47aad3b59f1a87f9fe29c9c76a2efa63c133d3d/fpdf/actions.py#L18-L44" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class Action(ABC):
     def __init__(self, next_action: Optional[&#34;Action&#34;] = None) -&gt; None:
@@ -113,7 +113,7 @@ inheritance.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/56095ff246780ffa785b4f8a70c1ad9ff874ffc8/fpdf/actions.py#L20-L25" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/d47aad3b59f1a87f9fe29c9c76a2efa63c133d3d/fpdf/actions.py#L26-L31" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def serialize(
     self,
@@ -134,7 +134,7 @@ inheritance.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/56095ff246780ffa785b4f8a70c1ad9ff874ffc8/fpdf/actions.py#L77-L95" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/d47aad3b59f1a87f9fe29c9c76a2efa63c133d3d/fpdf/actions.py#L83-L101" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class GoToAction(Action):
     def __init__(
@@ -178,7 +178,7 @@ inheritance.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/56095ff246780ffa785b4f8a70c1ad9ff874ffc8/fpdf/actions.py#L86-L95" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/d47aad3b59f1a87f9fe29c9c76a2efa63c133d3d/fpdf/actions.py#L92-L101" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def serialize(
     self,
@@ -203,7 +203,7 @@ inheritance.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/56095ff246780ffa785b4f8a70c1ad9ff874ffc8/fpdf/actions.py#L98-L115" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/d47aad3b59f1a87f9fe29c9c76a2efa63c133d3d/fpdf/actions.py#L104-L126" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class GoToRemoteAction(Action):
     def __init__(
@@ -218,8 +218,13 @@ inheritance.</p>
         _security_handler: Optional[&#34;StandardSecurityHandler&#34;] = None,
         _obj_id: Optional[int] = None,
     ) -&gt; str:
+        dest = self.dest
+        if isinstance(dest, DestinationXYZ):
+            # A page of another document is given by its index, and not by an object reference:
+            dest = copy(dest)
+            dest.page_ref = str(dest.page_number - 1)
         return super()._serialize(
-            {&#34;s&#34;: &#34;/GoToR&#34;, &#34;f&#34;: PDFString(self.file, encrypt=True), &#34;d&#34;: self.dest},
+            {&#34;s&#34;: &#34;/GoToR&#34;, &#34;f&#34;: PDFString(self.file, encrypt=True), &#34;d&#34;: dest},
             _security_handler=_security_handler,
             _obj_id=_obj_id,
         )</code></pre>
@@ -246,15 +251,20 @@ inheritance.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/56095ff246780ffa785b4f8a70c1ad9ff874ffc8/fpdf/actions.py#L106-L115" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/d47aad3b59f1a87f9fe29c9c76a2efa63c133d3d/fpdf/actions.py#L112-L126" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def serialize(
     self,
     _security_handler: Optional[&#34;StandardSecurityHandler&#34;] = None,
     _obj_id: Optional[int] = None,
 ) -&gt; str:
+    dest = self.dest
+    if isinstance(dest, DestinationXYZ):
+        # A page of another document is given by its index, and not by an object reference:
+        dest = copy(dest)
+        dest.page_ref = str(dest.page_number - 1)
     return super()._serialize(
-        {&#34;s&#34;: &#34;/GoToR&#34;, &#34;f&#34;: PDFString(self.file, encrypt=True), &#34;d&#34;: self.dest},
+        {&#34;s&#34;: &#34;/GoToR&#34;, &#34;f&#34;: PDFString(self.file, encrypt=True), &#34;d&#34;: dest},
         _security_handler=_security_handler,
         _obj_id=_obj_id,
     )</code></pre>
@@ -271,7 +281,7 @@ inheritance.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/56095ff246780ffa785b4f8a70c1ad9ff874ffc8/fpdf/actions.py#L118-L134" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/d47aad3b59f1a87f9fe29c9c76a2efa63c133d3d/fpdf/actions.py#L129-L145" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class LaunchAction(Action):
     &#34;As of 2022, this does not seem honored by neither Adobe Acrobat nor Sumatra readers.&#34;
@@ -312,7 +322,7 @@ inheritance.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/56095ff246780ffa785b4f8a70c1ad9ff874ffc8/fpdf/actions.py#L125-L134" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/d47aad3b59f1a87f9fe29c9c76a2efa63c133d3d/fpdf/actions.py#L136-L145" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def serialize(
     self,
@@ -337,7 +347,7 @@ inheritance.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/56095ff246780ffa785b4f8a70c1ad9ff874ffc8/fpdf/actions.py#L58-L74" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/d47aad3b59f1a87f9fe29c9c76a2efa63c133d3d/fpdf/actions.py#L64-L80" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class NamedAction(Action):
     def __init__(self, action_name: str, next_action: Optional[Action] = None) -&gt; None:
@@ -379,7 +389,7 @@ inheritance.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/56095ff246780ffa785b4f8a70c1ad9ff874ffc8/fpdf/actions.py#L65-L74" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/d47aad3b59f1a87f9fe29c9c76a2efa63c133d3d/fpdf/actions.py#L71-L80" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def serialize(
     self,
@@ -404,7 +414,7 @@ inheritance.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/56095ff246780ffa785b4f8a70c1ad9ff874ffc8/fpdf/actions.py#L41-L55" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/d47aad3b59f1a87f9fe29c9c76a2efa63c133d3d/fpdf/actions.py#L47-L61" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class URIAction(Action):
     def __init__(self, uri: str, next_action: Optional[Action] = None) -&gt; None:
@@ -444,7 +454,7 @@ inheritance.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/56095ff246780ffa785b4f8a70c1ad9ff874ffc8/fpdf/actions.py#L46-L55" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/d47aad3b59f1a87f9fe29c9c76a2efa63c133d3d/fpdf/actions.py#L52-L61" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def serialize(
     self,
