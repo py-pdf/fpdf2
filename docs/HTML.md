@@ -201,8 +201,7 @@ Top of a new page.
 `fpdf2` HTML renderer does not support some configurations of nested tags.
 For example:
 
-* `<table>` cells can contain `<td><b><em>nested tags forming a single text block</em></b></td>`, but **not** `<td><b>arbitrarily</b> nested <em>tags</em></td>` - _cf._ [issue #845](https://github.com/py-pdf/fpdf2/issues/845)
-* a `<br>` in a `<table>` cell starts a new line of the cell: `<td>first line<br>second line</td>`, as long as the text after it has the same style as the text before it
+* `<table>` cells can contain text with several styles and links, `<br>`, or an `<img>`, as in `<td><b>arbitrarily</b> nested <em>tags</em><br>and a <a href="https://py-pdf.github.io/fpdf2/">link</a></td>`, but **not** several blocks of text, such as several `<p>`, a list with several `<li>`, or another `<table>`
 
 You can also check the currently open GitHub issues with the tag `html`:
 [label:html is:open](https://github.com/py-pdf/fpdf2/issues?q=is%3Aopen+label%3Ahtml)
