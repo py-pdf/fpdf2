@@ -33,16 +33,31 @@ def test_add_page_duration(tmp_path):
     assert_pdf_equal(pdf, HERE / "add_page_duration.pdf", tmp_path)
 
 
-@pytest.mark.parametrize("duration", [-1, -0.5, float("nan"), float("inf")])
-def test_add_page_negative_duration(duration):
+@pytest.mark.parametrize(
+    "duration", [-1, -0.5, float("nan"), float("inf"), float("-inf")]
+)
+@pytest.mark.parametrize("use_default", [False, True])
+def test_add_page_invalid_duration(duration, use_default):
     pdf = fpdf.FPDF()
+    if use_default:
+        pdf.page_duration = duration
     with pytest.raises(ValueError) as error:
-        pdf.add_page(duration=duration)
+        if use_default:
+            pdf.add_page()
+        else:
+            pdf.add_page(duration=duration)
     assert (
         str(error.value)
         == f"'duration' parameter must be equal or greater than 0: {duration}"
     )
     assert pdf.page == 0
+
+
+def test_add_page_duration_overrides_invalid_default():
+    pdf = fpdf.FPDF()
+    pdf.page_duration = float("nan")
+    pdf.add_page(duration=3)
+    assert pdf.pages[1].dur == 3
 
 
 def test_break_or_add_page(tmp_path):

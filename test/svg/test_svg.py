@@ -1754,6 +1754,24 @@ class TestSVGObject:
         rect = svg.base_group.path_items[0]
         assert rect.style.fill_color == fpdf.drawing.color_from_hex_string("#f00")
 
+    def test_svg_css_block_start(self):
+        # Only the first character of a selector is a possible match start.
+        css = "rect{fill:red}"
+        assert fpdf.svg.CSS_BLOCK_RE.match(css, 1) is None
+
+    @pytest.mark.parametrize(
+        "prefix", ["", "}", "invalid{", "invalid{incomplete{", "unused{}"]
+    )
+    def test_svg_css_block_boundaries(self, prefix):
+        css = prefix + ".a{fill:red}rect{fill:blue}unfinished"
+        assert fpdf.svg._extract_css_rules(css) == [
+            (".a", {"fill": "red"}),
+            ("rect", {"fill": "blue"}),
+        ]
+
+    def test_svg_css_without_blocks(self):
+        assert not fpdf.svg._extract_css_rules("unmatched " * 5000)
+
     @pytest.mark.parametrize(
         "repeated, rule_kept",
         [("@media screen {", True), ("@media (prefers-color-scheme: dark) {", False)],
@@ -2410,7 +2428,6 @@ class TestSVGObject:
             ("#m .a.b { fill: red }", None),
             # a rule with a selector that is not supported is ignored
             ("rect:first-child { fill: red }", None),
-            ("g + rect { fill: red }", None),
             ("> rect { fill: red }", None),
             ("rect > { fill: red }", None),
             ("g > > rect { fill: red }", None),
@@ -2440,6 +2457,53 @@ class TestSVGObject:
         rect = svg.base_group.path_items[0].path_items[0]
         expected = fpdf.drawing.color_from_hex_string(fill) if fill else None
         assert rect.style.fill_color == (expected or fpdf.drawing.GraphicsStyle.INHERIT)
+
+    @pytest.mark.parametrize(
+        "css, fills",
+        [
+            (".a + rect { fill: red }", "r--"),
+            (".a~rect { fill: red }", "r-r"),
+            (".a+rect~rect { fill: red }", "--r"),
+            ("g > rect.a#start[data-x] + rect { fill: red }", "r--"),
+            (".a ~ g rect { fill: red }", "-r-"),
+            ('[data-x="+ ~"][data-x~="~"]+rect { fill: red }', "r--"),
+            (".a + rect { fill: red } .a ~ rect { fill: blue }", "b-b"),
+            ("#b { fill: blue } .a + rect { fill: red }", "b--"),
+            ("+ rect, .a + + rect, .a ~, .a > + rect { fill: red }", "---"),
+            ("* ~ svg rect, * + svg rect { fill: red }", "---"),
+        ],
+    )
+    def test_svg_css_sibling_selectors(self, css, fills):
+        svg = fpdf.svg.SVGObject(
+            f'<svg xmlns="http://www.w3.org/2000/svg"><style>{css}</style>'
+            '<g><rect id="start" class="a" data-x="+ ~" width="1" height="1"/>'
+            'text<!-- comment --><rect id="b" width="1" height="1"/>'
+            '<g><rect id="c" width="1" height="1"/></g>'
+            '<rect id="d" width="1" height="1"/></g></svg>'
+        )
+        colors = {
+            "r": fpdf.drawing.color_from_hex_string("#f00"),
+            "b": fpdf.drawing.color_from_hex_string("#00f"),
+            "-": fpdf.drawing.GraphicsStyle.INHERIT,
+        }
+        assert [
+            svg.cross_references[f"#{name}"].style.fill_color for name in "bcd"
+        ] == [colors[fill] for fill in fills]
+
+    def test_svg_css_sibling_selectors_linear_time(self):
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg"><style>'
+            "rect + rect + rect { fill: red } rect ~ rect { stroke: red }"
+            ".first ~ #last { stroke-width: 3 } .missing ~ rect { fill: blue }"
+            '</style><rect class="first" width="1" height="1"/>'
+            + '<rect width="1" height="1"/>' * 4998
+            + '<rect id="last" width="1" height="1"/></svg>'
+        )
+        rects = svg.base_group.path_items
+        red = fpdf.drawing.color_from_hex_string("#f00")
+        assert all(rect.style.fill_color == red for rect in rects[2:])
+        assert all(rect.style.stroke_color == red for rect in rects[1:])
+        assert rects[-1].style.stroke_width == 3
 
     @pytest.mark.parametrize(
         "selector, attributes, matches",
@@ -2609,6 +2673,39 @@ class TestSVGObject:
         )
         content = b"".join(zlib.decompress(stream) for stream in streams)
         assert (b"0 1 0 rg" in content) == lime
+
+    @pytest.mark.parametrize("href", [False, True])
+    def test_svg_css_sibling_selectors_in_a_pattern(self, href):
+        content = (
+            '<circle class="start" r="1"/><g/>'
+            '<rect width="1" height="1"/><rect width="2" height="2"/>'
+        )
+        attributes = 'width="10" height="10" patternUnits="userSpaceOnUse"'
+        if href:
+            patterns = (
+                f'<pattern class="anchor" id="t" {attributes}>{content}</pattern>'
+                '<pattern id="p" href="#t"/>'
+            )
+        else:
+            patterns = (
+                f'<g class="anchor"/><pattern id="p" {attributes}>{content}</pattern>'
+            )
+        pdf = fpdf.FPDF()
+        pdf.add_page()
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+            "<style>.anchor + #p > .start ~ rect { fill: lime } "
+            "#p > rect + rect { stroke: red } "
+            "#p > .start + rect { fill: red !important }</style>"
+            f'{patterns}<rect width="10" height="10" fill="url(#p)"/></svg>'
+        ).draw_to_page(pdf)
+        streams = re.findall(
+            rb"/FlateDecode.*?stream\r?\n(.*?)\r?\nendstream", bytes(pdf.output()), re.S
+        )
+        tile = b"".join(zlib.decompress(stream) for stream in streams)
+        assert tile.count(b"0 1 0 rg") == 2
+        assert tile.count(b"1 0 0 RG") == 1
+        assert b"1 0 0 rg" not in tile
 
     def test_svg_css_descendant_selectors_linear_time(self):
         # what is known of each element is kept, so a long selector over deeply
@@ -3705,9 +3802,11 @@ def test_svg_image_percentages():
         'width="0%" height="0%"',
         'width="0" height="50"',
         'width="50" height="0px"',
+        'width="-50" height="50" preserveAspectRatio="xMidYMid slice"',
+        'width="50" height="-50" preserveAspectRatio="xMidYMid slice"',
     ],
 )
-def test_svg_image_of_zero_size_is_not_rendered(size):
+def test_svg_image_of_nonpositive_size_is_not_rendered(size):
     pdf = FPDF()
     pdf.add_page()
     svg = (
@@ -3918,6 +4017,7 @@ def test_svg_image_length_units(unit, scale):
         ('width="auto" height="30"', (0, 30)),
         ('width="AUTO" height="auto"', (0, 0)),
         ('width="40" height=" auto "', (40, 0)),
+        ('width="40" height="auto" preserveAspectRatio="xMidYMid slice"', (40, 0)),
     ],
 )
 def test_svg_image_size_auto(size, expected):
@@ -3974,27 +4074,72 @@ def test_svg_image_opacity_and_style(style_attr, caplog):
 
 
 @pytest.mark.parametrize(
-    "aspect_ratio_attr",
+    "aspect_ratio, width, height, x, y",
     [
-        'preserveAspectRatio="xMidYMid slice"',
-        'preserveAspectRatio="xMinYMin slice"',
+        ("xMidYMin slice", 100, 50, 10, 20),
+        ("xMidYMid slice", 100, 50, 10, -5),
+        ("xMidYMax slice", 100, 50, 10, -30),
+        ("xMinYMid slice", 50, 100, 10, 20),
+        ("defer xMidYMid slice", 50, 100, -15, 20),
+        ("xMaxYMid slice", 50, 100, -40, 20),
     ],
 )
-def test_svg_image_preserve_aspect_ratio_unsupported_mode_warning(
-    aspect_ratio_attr, caplog
-):
-    pdf = fpdf.FPDF()
+def test_svg_image_slice(aspect_ratio, width, height, x, y, caplog):
+    pdf = FPDF()
     pdf.add_page()
     svg = (
-        '<svg width="200" height="200" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">'
-        f'<image href="{TINY_PNG_DATA_URI}" x="10" y="20" width="100" height="50" {aspect_ratio_attr}/>'
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">'
+        f'<image href="{TINY_PNG_DATA_URI}" x="10" y="20" width="{width}" height="{height}" '
+        f'preserveAspectRatio="{aspect_ratio}"/>'
         "</svg>"
     )
     with caplog.at_level("WARNING"):
-        pdf.image(BytesIO(svg.encode()))
-    assert "slice mode" in caplog.text
+        pdf.image(BytesIO(svg.encode()), w=100)
+    assert "preserveAspectRatio" not in caplog.text
     content = pdf.pages[1].contents.decode("latin1")
-    assert "50.00 0 0 -50.00" in content
+    # The square image fills the larger side, clipped to its original viewport.
+    assert f"10 20 {width} {height} re W" in content
+    assert f"100.00 0 0 -100.00 {x:.2f} {y + 100:.2f} cm" in content
+
+
+@pytest.mark.parametrize(
+    "overflow", ['overflow="visible"', 'style="overflow: visible"']
+)
+def test_svg_image_slice_visible_overflow(overflow):
+    pdf = FPDF()
+    pdf.add_page()
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">'
+        f'<image href="{TINY_PNG_DATA_URI}" x="10" y="20" width="100" height="50" '
+        f'preserveAspectRatio="xMidYMid slice" {overflow}/>'
+        "</svg>"
+    )
+    pdf.image(BytesIO(svg.encode()), w=100)
+    content = bytes(pdf.pages[1].contents)
+    assert b"10 20 100 50 re W" not in content
+    assert b"100.00 0 0 -100.00 10.00 95.00 cm" in content
+
+
+def test_svg_image_slice_with_transform_and_clip_path():
+    pdf = FPDF()
+    pdf.add_page()
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">'
+        '<defs><clipPath id="c"><rect x="30" width="20" height="120"/></clipPath></defs>'
+        f'<image href="{TINY_PNG_DATA_URI}" x="10" y="20" width="100" height="50" '
+        'transform="translate(4 7)" clip-path="url(#c)" preserveAspectRatio="xMidYMid slice"/>'
+        "</svg>"
+    )
+    pdf.image(BytesIO(svg.encode()), w=100)
+    content = bytes(pdf.pages[1].contents)
+    # Both clips apply in the image's local coordinates.
+    assert (
+        content.index(b"1 0 0 1 4 7 cm")
+        < content.index(b"30 0 20 120 re W")
+        < content.index(b"10 20 100 50 re W")
+        < content.index(b"100.00 0 0 -100.00 10.00 95.00 cm")
+        < content.index(b"/I1 Do")
+    )
 
 
 @pytest.mark.parametrize(
@@ -4050,7 +4195,10 @@ def test_svg_image_aspect_ratio_alignment():
     ) == draw('<image href="' + TINY_PNG_DATA_URI + '" y="50" width="50" height="50"/>')
 
 
-@pytest.mark.parametrize("value", ["xMaxYTypo meet", "xMaxYMinn", "xmaxymin", "xMax"])
+@pytest.mark.parametrize(
+    "value",
+    ["xMaxYTypo meet", "xMaxYMinn", "xmaxymin", "xMax", "xMidYMid meet slice"],
+)
 def test_svg_image_invalid_aspect_ratio_alignment(value, caplog):
     def draw(attribute):
         pdf = FPDF()
@@ -4919,31 +5067,21 @@ def test_svg_opacity_inherit(attributes):
     assert pdf_bytes.count(b"/CA 0.5") == 1
 
 
-def test_svg_stroke_percentages():
-    def draw(body):
-        pdf = FPDF()
-        pdf.add_page()
-        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
-        pdf.image(io.BytesIO(svg.encode()), w=100)
-        return bytes(pdf.pages[1].contents)
-
-    assert draw(
-        '<line x1="0" y1="50" x2="200" y2="50" stroke="black" stroke-width="10%"/>'
-    ) == draw(
-        '<line x1="0" y1="50" x2="200" y2="50" stroke="black" stroke-width="15.811388300841898"/>'
-    )
-    assert draw(
-        '<line x1="0" y1="50" x2="200" y2="50" stroke="black" style="stroke-dasharray: 10%, 5"/>'
-    ) == draw(
-        '<line x1="0" y1="50" x2="200" y2="50" stroke="black"'
-        ' stroke-dasharray="15.811388300841898 5"/>'
-    )
-    assert draw(
-        '<g stroke-width="10%"><line x1="0" y1="50" x2="200" y2="50" stroke="black" /></g>'
-    ) == draw(
-        '<g stroke-width="15.811388300841898"><line x1="0" y1="50" x2="200" y2="50"'
-        ' stroke="black" /></g>'
-    )
+def test_svg_stroke_percentages(tmp_path):
+    # The reference uses 0.1 * sqrt((200² + 100²) / 2) for each 10% length.
+    svg = b"""
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+        <line x1="0" y1="20" x2="200" y2="20" stroke="black" stroke-width="10%"/>
+        <g stroke-width="10%">
+            <line x1="0" y1="50" x2="200" y2="50" stroke="black"/>
+        </g>
+        <line x1="0" y1="80" x2="200" y2="80" stroke="black" style="stroke-dasharray: 10%, 5"/>
+    </svg>
+    """
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.image(io.BytesIO(svg), w=100)
+    assert_pdf_equal(pdf, HERE / "stroke_percentages.pdf", tmp_path)
 
 
 @pytest.mark.parametrize("value", ["nan%", "inf%"])
@@ -5052,6 +5190,30 @@ def test_svg_css_ancestor_selector_does_not_match_a_use_copy(selector):
         '<use href="#r"/></svg>'
     ).draw_to_page(pdf)
     assert "1 0 0 rg" not in bytes(pdf.output()).decode("latin-1")
+
+
+@pytest.mark.parametrize("use_first", [False, True])
+@pytest.mark.parametrize("combinator", ["+", "~"])
+def test_svg_css_sibling_selectors_in_a_use_copy(combinator, use_first):
+    definition = (
+        '<g class="a"/><g id="r"><rect class="a" width="1" height="1"/>'
+        '<rect width="1" height="1"/></g>'
+    )
+    use = '<use href="#r"/>'
+    content = use + definition if use_first else definition + use
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    fpdf.svg.SVGObject(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+        f"<style>.a {combinator} g > rect {{ fill: red }} "
+        f"g > .a {combinator} rect {{ fill: lime }}</style>{content}</svg>"
+    ).draw_to_page(pdf)
+    output = bytes(pdf.output())
+    red, lime = b"1 0 0", b"0 1 0"
+    assert re.findall(rb"(1 0 0|0 1 0) rg\b", output) == (
+        [lime, red, lime] if use_first else [red, lime, lime]
+    )
 
 
 def _clipped_content(body, root=""):
@@ -5205,6 +5367,18 @@ def test_svg_unset_paint_inherits_current_color_like_inherit(prop, declaration):
     assert getattr(style_of("unset"), attribute) == getattr(
         style_of("inherit"), attribute
     )
+
+
+def test_svg_same_dash_pattern_as_group():
+    pdf = fpdf.FPDF(unit="pt")
+    pdf.add_page()
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+        '<g stroke="red" stroke-dasharray="4 2" stroke-dashoffset="1">'
+        '<path stroke-dasharray="4 2" d="M10 10 L90 90"/></g></svg>'
+    )
+    pdf.image(BytesIO(svg.encode()), x=0, y=0, w=100)
+    assert b" gs [4 2] 1 d 10 10 m 90 90 l" in pdf.pages[1].contents
 
 
 @pytest.mark.parametrize("keyword", ["unset", "initial"])
@@ -5779,6 +5953,18 @@ def test_svg_comma_rgb_channels_out_of_range_are_clamped(color, expected):
     # as in CSS, rather than failing with "1.17 not in range [0.0, 1.0]"
     rgb = fpdf.svg.svgcolor(color)
     assert (rgb.r, rgb.g, rgb.b) == pytest.approx(expected)
+
+
+def test_svg_clamping_rgb_preserves_percentage_rounding():
+    assert fpdf.svg.svgcolor("rgb(120%,50%,0%)") == fpdf.svg.svgcolor(
+        "rgb(100%,50%,0%)"
+    )
+
+
+def test_svg_clamping_rgb_preserves_integer_alpha():
+    rgb = fpdf.svg.svgcolor("rgb(300,0,0,128)")
+    assert rgb.r == 1
+    assert rgb.a == pytest.approx(128 / 255)
 
 
 @pytest.mark.parametrize(
