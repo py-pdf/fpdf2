@@ -5924,6 +5924,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 box_start = None
             if start_of_new_page:
                 page_break_triggered = True
+                # For new_y=TOP, pretend we started at the top of the new page.
+                # cf. test_multi_cell_table_with_automatic_page_break
+                prev_y = self.y
                 self.y += padding.top
 
             if box_required and (text_line_index == 0 or start_of_new_page):
@@ -5975,12 +5978,6 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             if new_y == YPos.NEXT:
                 self.y += h - total_height
             total_height = h
-
-        if page_break_triggered and new_y == YPos.TOP:
-            # When a page jump is performed and the requested y is TOP,
-            # pretend we started at the top of the text block on the new page.
-            # cf. test_multi_cell_table_with_automatic_page_break
-            prev_y = self.y
 
         last_line = text_lines[-1]
         if last_line and last_line.trailing_nl and new_y in (YPos.LAST, YPos.NEXT):
@@ -7472,7 +7469,10 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         LOGGER.debug("Starting unbreakable block")
         yield recorder
         y_scroll = recorder.y - prev_y + (recorder.page - prev_page) * self.eph
-        if prev_y + y_scroll > self.page_break_trigger or recorder.page > prev_page:
+        # there is no page break in footer(), as in FPDF.will_page_break()
+        if not self.in_footer and (
+            prev_y + y_scroll > self.page_break_trigger or recorder.page > prev_page
+        ):
             LOGGER.debug("Performing page jump due to unbreakable height")
             recorder.rewind()
             # pylint: disable=protected-access

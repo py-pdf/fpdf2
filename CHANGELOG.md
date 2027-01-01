@@ -27,6 +27,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.write_html()`: the whole text of a `<table>` cell now has the style it has outside tables: `<strong>`, `<em>`, `<u>`, `<s>`, `<sup>`, `<sub>`, `<font color="...">` and the style of links were ignored there - _cf._ [issue #1013](https://github.com/py-pdf/fpdf2/issues/1013)
 * a text with `FPDF.char_vpos` set to `SUP`, `SUB`, `NOM` or `DENOM` that comes first on a page no longer reduces the font size of all the text that follows: with a footnote mark at the top of every page, the text got smaller on each page
 * SVG: a shape with the same `stroke-dasharray` as its group, such as `<g stroke-dasharray="4 2"><path stroke-dasharray="4 2" .../></g>`, no longer fails with `TypeError: cannot produce PDF representation for value Ellipsis`; the same goes for a `FPDF.new_path()` with the dash pattern of the document
+* `FPDF.multi_cell()` with `new_y="TOP"` now goes back to the top of its text on the new page after a page break, instead of its last line: the next cell of a row was too low
 * `v_align="top"`, `"middle"` and `"bottom"` are now accepted in any case, like other alignments: only `"TOP"`, `"MIDDLE"` and `"BOTTOM"` were, and the lowercase words raised `ValueError`
 * `Template` and `FlexTemplate` now render a barcode element (`BC` or `C39`) whose text is `None`, such as `"text": null` in a JSON template, like one with an empty text, instead of failing with `TypeError` or `AttributeError`
 * `FPDF.text_columns()`: `.ln()` no longer applies the `line_height` twice: with `line_height=1.5`, `.ln(30)` moved the text down by 45 instead of 30, and `.ln()` left more space than a newline in the text
@@ -40,10 +41,13 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FlexTemplate` and `Template`: an element whose `font`, `align` or `wrapmode` is `None`, such as `null` in a JSON file, is now rendered with the default, as when the key is absent: `render()` failed with `AttributeError` or `TypeError`
 * `FPDF.multi_cell()`: the border and the background now go around all the lines: in a footer, or with `set_auto_page_break(False)`, they stopped at the bottom margin, and before a page break they could leave out the last line of the page, for example on a `letter` page with margins of 1 inch and lines of 0.2 inch
 * `FPDF.write_html()` now keeps the non-breaking spaces at the start and end of the text of a table cell, such as the indentation of `<td>&nbsp;&nbsp;item</td>`: they were removed, unlike in browsers and in paragraphs
+* `FPDF.unbreakable()` used in `FPDF.footer()` no longer raises `RecursionError` when its content is in the bottom margin, such as after `set_y(-15)`
 * `FPDF.write_html()` and `FPDF.text_columns()` called in `FPDF.footer()` now render text placed in the bottom margin, such as after `set_y(-15)`, like `FPDF.cell()`: nothing was written
 * `FPDF.write_html()` can be used inside `FPDF.unbreakable()`: it always failed with `FPDFException: cannot create a local context inside an unbreakable() code block`
 * `FPDF.rect_clip()`, `FPDF.elliptic_clip()` and `FPDF.round_clip()`: an automatic page break inside them no longer leaves unbalanced `q` / `Q` operators in the two pages; as with `FPDF.local_context()`, settings changed inside are now restored on exit
 * `FPDF.set_page_background()` now accepts an image given as a `Path`, as `bytes` or as an open binary file, like `FPDF.image()`: it raised `TypeError`
+* `FPDF.write_html()` now starts a new line for a `<div>`, like browsers: `<div>one</div><div>two</div>` was written as `onetwo`
+* `FPDF.image()` now renders SVG data given as a binary file object other than `BytesIO`, such as `open("logo.svg", "rb")`: it failed with `PIL.UnidentifiedImageError`
 
 ### Changed
 * `FPDF.multi_cell()`, `FPDF.table()`, `FPDF.write()`, `FPDF.write_html()` and text regions lay out text faster again (plain paragraphs in about half the time): line breaking now measures each different character of a text fragment once, and no longer measures the current line again at every space - thanks to @itsdanielyc
