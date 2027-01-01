@@ -38,6 +38,7 @@ from fontTools.svgLib.path import (
 )
 
 from . import html
+from .clip_outline import outline_for_union
 from .drawing import (
     BoundingBox,
     ClippingPath,
@@ -493,6 +494,8 @@ class SVGLimits:
 
 def _path_segment_count(item: Any, *, include_clip: bool = True) -> int:
     """Count drawing commands, including any clip copied with the drawing."""
+    if isinstance(item, _SVGClippingPathUnion):
+        return sum(_path_segment_count(shape) for shape in item.shapes)
     if isinstance(item, PaintedPath):
         item = item.get_graphics_context()
     if not isinstance(item, GraphicsContext):
@@ -2563,21 +2566,24 @@ class _SVGClippingPathUnion(ClippingPath):
     """
     The clipping path of a `<clipPath>` with several shapes, which clips with the area
     covered by any of them, as in SVG. PDF intersects successive clipping paths, so the
-    shapes are subpaths of a single one, that all use the same rule: a point covered by
-    several shapes is left out where evenodd or opposite directions cancel them out.
+    shapes are subpaths of a single one, with a single rule: nonzero. The outline of each
+    shape is changed if needed, to keep the area it covers with its own clip-rule.
     """
 
-    __slots__ = ("shapes",)
+    __slots__ = ("shapes", "rules")
 
     def __init__(self, shapes: Sequence[PaintedPath] = ()) -> None:
         super().__init__()
         self.shapes = list(shapes)
-        rules = [shape.style.intersection_rule for shape in self.shapes]
-        self.style.intersection_rule = (
-            IntersectionRule.EVENODD
-            if IntersectionRule.EVENODD in rules
-            else IntersectionRule.NONZERO
-        )
+        self.rules = [
+            (
+                IntersectionRule.EVENODD
+                if shape.style.intersection_rule is IntersectionRule.EVENODD
+                else IntersectionRule.NONZERO
+            )
+            for shape in self.shapes
+        ]
+        self.style.intersection_rule = IntersectionRule.NONZERO
         for shape in self.shapes:
             # The style of the shapes does not matter, and once the first subpath is
             # started, no operator that sets a color or a graphics state is allowed
@@ -2586,6 +2592,7 @@ class _SVGClippingPathUnion(ClippingPath):
     def __deepcopy__(self, memo: dict[int, Any]) -> "_SVGClippingPathUnion":
         copied: _SVGClippingPathUnion = super().__deepcopy__(memo)
         copied.shapes = deepcopy(self.shapes, memo)
+        copied.rules = list(self.rules)
         return copied
 
     def render(
@@ -2596,7 +2603,7 @@ class _SVGClippingPathUnion(ClippingPath):
         initial_point: Any,
     ) -> tuple[str, Any, Any]:
         render_list: list[str] = []
-        for shape in self.shapes:
+        for shape, rule in zip(self.shapes, self.rules):
             context = shape.get_graphics_context()
             transform = context.transform
             if transform and transform.a * transform.d == transform.b * transform.c:
@@ -2613,15 +2620,13 @@ class _SVGClippingPathUnion(ClippingPath):
                     )
             finally:
                 context.transform = transform
-            render_list.extend(rendered)
-        if not render_list:
+            if rendered:
+                render_list.append(outline_for_union(" ".join(rendered), rule))
+        if not any(render_list):
             empty = ClippingPath()
             empty.rectangle(0, 0, 0, 0)
             return empty.render(resource_registry, style, last_item, initial_point)
-        assert isinstance(self.style.intersection_rule, IntersectionRule)
-        render_list.append(
-            ClippingPathIntersectionRule[self.style.intersection_rule.name].value
-        )
+        render_list.append(ClippingPathIntersectionRule.NONZERO.value)
         render_list.append(PathPaintRule.DONT_PAINT.value)
         return " ".join(render_list), last_item, initial_point
 
