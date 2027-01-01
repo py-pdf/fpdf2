@@ -1858,8 +1858,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         try:
             yield
         finally:
-            assert self.draw_color is not None
-            self._out(self.draw_color.serialize().lower())
+            assert self.fill_color is not None
+            self._out(self.fill_color.serialize().lower())
 
     def _current_graphic_style(self) -> GraphicsStyle:
         gs = GraphicsStyle()
