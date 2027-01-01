@@ -53,13 +53,13 @@ in non-backward-compatible ways.</p>
 <dl>
 <dt id="fpdf.graphics_state.GraphicsState"><code class="flex name class">
 <span>class <span class="ident">GraphicsState</span></span>
-<span>(</span><span>draw_color: <a title="fpdf.drawing_primitives.DeviceGray" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceGray">DeviceGray</a> | <a title="fpdf.drawing_primitives.DeviceRGB" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceRGB">DeviceRGB</a> | <a title="fpdf.drawing_primitives.DeviceCMYK" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceCMYK">DeviceCMYK</a> | None = DeviceGray(g=0.0, a=None),<br>fill_color: <a title="fpdf.drawing_primitives.DeviceGray" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceGray">DeviceGray</a> | <a title="fpdf.drawing_primitives.DeviceRGB" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceRGB">DeviceRGB</a> | <a title="fpdf.drawing_primitives.DeviceCMYK" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceCMYK">DeviceCMYK</a> | None = DeviceGray(g=0.0, a=None),<br>text_color: <a title="fpdf.drawing_primitives.DeviceGray" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceGray">DeviceGray</a> | <a title="fpdf.drawing_primitives.DeviceRGB" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceRGB">DeviceRGB</a> | <a title="fpdf.drawing_primitives.DeviceCMYK" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceCMYK">DeviceCMYK</a> | None = DeviceGray(g=0.0, a=None),<br>underline: bool = False,<br>strikethrough: bool = False,<br>font_style: str = '',<br>font_stretching: float = 100,<br>char_spacing: float = 0,<br>font_family: str = '',<br>font_size_pt: float = 0,<br>current_font: <a title="fpdf.fonts.CoreFont" href="fonts.html#fpdf.fonts.CoreFont">CoreFont</a> | <a title="fpdf.fonts.TTFFont" href="fonts.html#fpdf.fonts.TTFFont">TTFFont</a> | None = None,<br>current_font_is_set_on_page: bool = False,<br>dash_pattern: dict[str, float] = &lt;factory&gt;,<br>line_width: float = 0,<br>text_mode: <a title="fpdf.enums.TextMode" href="enums.html#fpdf.enums.TextMode">TextMode</a> = 0,<br>char_vpos: <a title="fpdf.enums.CharVPos" href="enums.html#fpdf.enums.CharVPos">CharVPos</a> = CharVPos.LINE,<br>sub_scale: float = 0.7,<br>sup_scale: float = 0.7,<br>nom_scale: float = 0.75,<br>denom_scale: float = 0.75,<br>sub_lift: float = -0.15,<br>sup_lift: float = 0.4,<br>nom_lift: float = 0.2,<br>denom_lift: float = 0.0,<br>text_shaping: dict[str, typing.Any] | None = None)</span>
+<span>(</span><span>draw_color: <a title="fpdf.drawing_primitives.DeviceGray" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceGray">DeviceGray</a> | <a title="fpdf.drawing_primitives.DeviceRGB" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceRGB">DeviceRGB</a> | <a title="fpdf.drawing_primitives.DeviceCMYK" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceCMYK">DeviceCMYK</a> | None = DeviceGray(g=0.0, a=None),<br>fill_color: <a title="fpdf.drawing_primitives.DeviceGray" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceGray">DeviceGray</a> | <a title="fpdf.drawing_primitives.DeviceRGB" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceRGB">DeviceRGB</a> | <a title="fpdf.drawing_primitives.DeviceCMYK" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceCMYK">DeviceCMYK</a> | None = DeviceGray(g=0.0, a=None),<br>text_color: <a title="fpdf.drawing_primitives.DeviceGray" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceGray">DeviceGray</a> | <a title="fpdf.drawing_primitives.DeviceRGB" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceRGB">DeviceRGB</a> | <a title="fpdf.drawing_primitives.DeviceCMYK" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceCMYK">DeviceCMYK</a> | None = DeviceGray(g=0.0, a=None),<br>underline: bool = False,<br>strikethrough: bool = False,<br>font_style: str = '',<br>font_stretching: float = 100,<br>char_spacing: float = 0,<br>font_family: str = '',<br>font_size_pt: float = 0,<br>current_font: <a title="fpdf.fonts.CoreFont" href="fonts.html#fpdf.fonts.CoreFont">CoreFont</a> | <a title="fpdf.fonts.TTFFont" href="fonts.html#fpdf.fonts.TTFFont">TTFFont</a> | None = None,<br>current_font_is_set_on_page: bool = False,<br>dash_pattern: dict[str, float] = &lt;factory&gt;,<br>line_width: float = 0,<br>text_mode: <a title="fpdf.enums.TextMode" href="enums.html#fpdf.enums.TextMode">TextMode</a> = 0,<br>char_vpos: <a title="fpdf.enums.CharVPos" href="enums.html#fpdf.enums.CharVPos">CharVPos</a> = CharVPos.LINE,<br>sub_scale: float = 0.7,<br>sup_scale: float = 0.7,<br>nom_scale: float = 0.75,<br>denom_scale: float = 0.75,<br>sub_lift: float = -0.15,<br>sup_lift: float = 0.4,<br>nom_lift: float = 0.2,<br>denom_lift: float = 0.0,<br>text_shaping: dict[str, typing.Any] | None = None,<br>graphics_style: GraphicsStyle | None = None)</span>
 </code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -92,6 +92,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -107,12 +109,12 @@ class GraphicsState:
 <div class="desc"><p>Mutable snapshot of the current graphics state for fragments and local contexts.</p></div>
 <h3>Instance variables</h3>
 <dl>
-<dt id="fpdf.graphics_state.GraphicsState.char_spacing"><code class="name">var <span class="ident">char_spacing</span> : float</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.char_spacing"><code class="name">var <span class="ident">char_spacing</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -145,6 +147,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -159,12 +163,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.char_vpos"><code class="name">var <span class="ident">char_vpos</span> : <a title="fpdf.enums.CharVPos" href="enums.html#fpdf.enums.CharVPos">CharVPos</a></code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.char_vpos"><code class="name">var <span class="ident">char_vpos</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -197,6 +201,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -211,12 +217,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.current_font"><code class="name">var <span class="ident">current_font</span> : <a title="fpdf.fonts.CoreFont" href="fonts.html#fpdf.fonts.CoreFont">CoreFont</a> | <a title="fpdf.fonts.TTFFont" href="fonts.html#fpdf.fonts.TTFFont">TTFFont</a> | None</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.current_font"><code class="name">var <span class="ident">current_font</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -249,6 +255,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -263,12 +271,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.current_font_is_set_on_page"><code class="name">var <span class="ident">current_font_is_set_on_page</span> : bool</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.current_font_is_set_on_page"><code class="name">var <span class="ident">current_font_is_set_on_page</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -301,6 +309,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -315,12 +325,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.dash_pattern"><code class="name">var <span class="ident">dash_pattern</span> : dict[str, float]</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.dash_pattern"><code class="name">var <span class="ident">dash_pattern</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -353,6 +363,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -367,12 +379,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.denom_lift"><code class="name">var <span class="ident">denom_lift</span> : float</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.denom_lift"><code class="name">var <span class="ident">denom_lift</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -405,6 +417,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -419,12 +433,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.denom_scale"><code class="name">var <span class="ident">denom_scale</span> : float</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.denom_scale"><code class="name">var <span class="ident">denom_scale</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -457,6 +471,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -471,12 +487,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.draw_color"><code class="name">var <span class="ident">draw_color</span> : <a title="fpdf.drawing_primitives.DeviceGray" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceGray">DeviceGray</a> | <a title="fpdf.drawing_primitives.DeviceRGB" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceRGB">DeviceRGB</a> | <a title="fpdf.drawing_primitives.DeviceCMYK" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceCMYK">DeviceCMYK</a> | None</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.draw_color"><code class="name">var <span class="ident">draw_color</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -509,6 +525,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -523,12 +541,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.fill_color"><code class="name">var <span class="ident">fill_color</span> : <a title="fpdf.drawing_primitives.DeviceGray" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceGray">DeviceGray</a> | <a title="fpdf.drawing_primitives.DeviceRGB" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceRGB">DeviceRGB</a> | <a title="fpdf.drawing_primitives.DeviceCMYK" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceCMYK">DeviceCMYK</a> | None</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.fill_color"><code class="name">var <span class="ident">fill_color</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -561,6 +579,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -575,12 +595,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.font_family"><code class="name">var <span class="ident">font_family</span> : str</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.font_family"><code class="name">var <span class="ident">font_family</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -613,6 +633,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -627,12 +649,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.font_size_pt"><code class="name">var <span class="ident">font_size_pt</span> : float</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.font_size_pt"><code class="name">var <span class="ident">font_size_pt</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -665,6 +687,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -679,12 +703,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.font_stretching"><code class="name">var <span class="ident">font_stretching</span> : float</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.font_stretching"><code class="name">var <span class="ident">font_stretching</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -717,6 +741,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -731,12 +757,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.font_style"><code class="name">var <span class="ident">font_style</span> : str</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.font_style"><code class="name">var <span class="ident">font_style</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -769,6 +795,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -783,12 +811,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.line_width"><code class="name">var <span class="ident">line_width</span> : float</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.graphics_style"><code class="name">var <span class="ident">graphics_style</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -821,6 +849,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -835,12 +865,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.nom_lift"><code class="name">var <span class="ident">nom_lift</span> : float</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.line_width"><code class="name">var <span class="ident">line_width</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -873,6 +903,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -887,12 +919,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.nom_scale"><code class="name">var <span class="ident">nom_scale</span> : float</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.nom_lift"><code class="name">var <span class="ident">nom_lift</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -925,6 +957,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -939,12 +973,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.strikethrough"><code class="name">var <span class="ident">strikethrough</span> : bool</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.nom_scale"><code class="name">var <span class="ident">nom_scale</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -977,6 +1011,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -991,12 +1027,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.sub_lift"><code class="name">var <span class="ident">sub_lift</span> : float</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.strikethrough"><code class="name">var <span class="ident">strikethrough</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -1029,6 +1065,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -1043,12 +1081,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.sub_scale"><code class="name">var <span class="ident">sub_scale</span> : float</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.sub_lift"><code class="name">var <span class="ident">sub_lift</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -1081,6 +1119,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -1095,12 +1135,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.sup_lift"><code class="name">var <span class="ident">sup_lift</span> : float</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.sub_scale"><code class="name">var <span class="ident">sub_scale</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -1133,6 +1173,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -1147,12 +1189,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.sup_scale"><code class="name">var <span class="ident">sup_scale</span> : float</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.sup_lift"><code class="name">var <span class="ident">sup_lift</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -1185,6 +1227,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -1199,12 +1243,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.text_color"><code class="name">var <span class="ident">text_color</span> : <a title="fpdf.drawing_primitives.DeviceGray" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceGray">DeviceGray</a> | <a title="fpdf.drawing_primitives.DeviceRGB" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceRGB">DeviceRGB</a> | <a title="fpdf.drawing_primitives.DeviceCMYK" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceCMYK">DeviceCMYK</a> | None</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.sup_scale"><code class="name">var <span class="ident">sup_scale</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -1237,6 +1281,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -1251,12 +1297,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.text_mode"><code class="name">var <span class="ident">text_mode</span> : <a title="fpdf.enums.TextMode" href="enums.html#fpdf.enums.TextMode">TextMode</a></code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.text_color"><code class="name">var <span class="ident">text_color</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -1289,6 +1335,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -1303,12 +1351,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.text_shaping"><code class="name">var <span class="ident">text_shaping</span> : dict[str, typing.Any] | None</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.text_mode"><code class="name">var <span class="ident">text_mode</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -1341,6 +1389,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -1355,12 +1405,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.underline"><code class="name">var <span class="ident">underline</span> : bool</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.text_shaping"><code class="name">var <span class="ident">text_shaping</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -1393,6 +1443,62 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
+
+    def copy(self) -&gt; &#34;GraphicsState&#34;:
+        new_state = copy(self)
+        new_state.text_shaping = copy(new_state.text_shaping)
+        return new_state
+
+    def as_kwargs(self) -&gt; dict[str, Any]:
+        return {
+            state_field.name: getattr(self, state_field.name)
+            for state_field in fields(self)
+        }</code></pre>
+</details>
+<div class="desc"></div>
+</dd>
+<dt id="fpdf.graphics_state.GraphicsState.underline"><code class="name">var <span class="ident">underline</span></code></dt>
+<dd>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
+</summary>
+<pre><code class="python">@dataclass(slots=True)
+class GraphicsState:
+    &#34;&#34;&#34;Mutable snapshot of the current graphics state for fragments and local contexts.&#34;&#34;&#34;
+
+    draw_color: Optional[DeviceRGB | DeviceCMYK | DeviceGray] = _DEFAULT_DRAW_COLOR
+    fill_color: Optional[DeviceRGB | DeviceCMYK | DeviceGray] = _DEFAULT_FILL_COLOR
+    text_color: Optional[DeviceRGB | DeviceCMYK | DeviceGray] = _DEFAULT_TEXT_COLOR
+    underline: bool = False
+    strikethrough: bool = False
+    font_style: str = &#34;&#34;
+    font_stretching: float = 100
+    char_spacing: float = 0
+    font_family: str = &#34;&#34;
+    font_size_pt: float = 0
+    current_font: Optional[CoreFont | TTFFont] = None
+    current_font_is_set_on_page: bool = False
+    dash_pattern: dict[str, float] = field(
+        default_factory=lambda: dict(dash=0, gap=0, phase=0)
+    )
+    line_width: float = 0
+    text_mode: TextMode = TextMode.FILL
+    char_vpos: CharVPos = CharVPos.LINE
+    sub_scale: float = 0.7
+    sup_scale: float = 0.7
+    nom_scale: float = 0.75
+    denom_scale: float = 0.75
+    sub_lift: float = -0.15
+    sup_lift: float = 0.4
+    nom_lift: float = 0.2
+    denom_lift: float = 0.0
+    text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -1417,7 +1523,7 @@ class GraphicsState:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L67-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L72-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def as_kwargs(self) -&gt; dict[str, Any]:
     return {
@@ -1434,7 +1540,7 @@ class GraphicsState:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L62-L65" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L67-L70" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def copy(self) -&gt; &#34;GraphicsState&#34;:
     new_state = copy(self)
@@ -1447,13 +1553,13 @@ class GraphicsState:
 </dd>
 <dt id="fpdf.graphics_state.GraphicsState"><code class="flex name class">
 <span>class <span class="ident">StateStackType</span></span>
-<span>(</span><span>draw_color: <a title="fpdf.drawing_primitives.DeviceGray" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceGray">DeviceGray</a> | <a title="fpdf.drawing_primitives.DeviceRGB" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceRGB">DeviceRGB</a> | <a title="fpdf.drawing_primitives.DeviceCMYK" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceCMYK">DeviceCMYK</a> | None = DeviceGray(g=0.0, a=None),<br>fill_color: <a title="fpdf.drawing_primitives.DeviceGray" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceGray">DeviceGray</a> | <a title="fpdf.drawing_primitives.DeviceRGB" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceRGB">DeviceRGB</a> | <a title="fpdf.drawing_primitives.DeviceCMYK" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceCMYK">DeviceCMYK</a> | None = DeviceGray(g=0.0, a=None),<br>text_color: <a title="fpdf.drawing_primitives.DeviceGray" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceGray">DeviceGray</a> | <a title="fpdf.drawing_primitives.DeviceRGB" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceRGB">DeviceRGB</a> | <a title="fpdf.drawing_primitives.DeviceCMYK" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceCMYK">DeviceCMYK</a> | None = DeviceGray(g=0.0, a=None),<br>underline: bool = False,<br>strikethrough: bool = False,<br>font_style: str = '',<br>font_stretching: float = 100,<br>char_spacing: float = 0,<br>font_family: str = '',<br>font_size_pt: float = 0,<br>current_font: <a title="fpdf.fonts.CoreFont" href="fonts.html#fpdf.fonts.CoreFont">CoreFont</a> | <a title="fpdf.fonts.TTFFont" href="fonts.html#fpdf.fonts.TTFFont">TTFFont</a> | None = None,<br>current_font_is_set_on_page: bool = False,<br>dash_pattern: dict[str, float] = &lt;factory&gt;,<br>line_width: float = 0,<br>text_mode: <a title="fpdf.enums.TextMode" href="enums.html#fpdf.enums.TextMode">TextMode</a> = 0,<br>char_vpos: <a title="fpdf.enums.CharVPos" href="enums.html#fpdf.enums.CharVPos">CharVPos</a> = CharVPos.LINE,<br>sub_scale: float = 0.7,<br>sup_scale: float = 0.7,<br>nom_scale: float = 0.75,<br>denom_scale: float = 0.75,<br>sub_lift: float = -0.15,<br>sup_lift: float = 0.4,<br>nom_lift: float = 0.2,<br>denom_lift: float = 0.0,<br>text_shaping: dict[str, typing.Any] | None = None)</span>
+<span>(</span><span>draw_color: <a title="fpdf.drawing_primitives.DeviceGray" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceGray">DeviceGray</a> | <a title="fpdf.drawing_primitives.DeviceRGB" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceRGB">DeviceRGB</a> | <a title="fpdf.drawing_primitives.DeviceCMYK" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceCMYK">DeviceCMYK</a> | None = DeviceGray(g=0.0, a=None),<br>fill_color: <a title="fpdf.drawing_primitives.DeviceGray" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceGray">DeviceGray</a> | <a title="fpdf.drawing_primitives.DeviceRGB" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceRGB">DeviceRGB</a> | <a title="fpdf.drawing_primitives.DeviceCMYK" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceCMYK">DeviceCMYK</a> | None = DeviceGray(g=0.0, a=None),<br>text_color: <a title="fpdf.drawing_primitives.DeviceGray" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceGray">DeviceGray</a> | <a title="fpdf.drawing_primitives.DeviceRGB" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceRGB">DeviceRGB</a> | <a title="fpdf.drawing_primitives.DeviceCMYK" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceCMYK">DeviceCMYK</a> | None = DeviceGray(g=0.0, a=None),<br>underline: bool = False,<br>strikethrough: bool = False,<br>font_style: str = '',<br>font_stretching: float = 100,<br>char_spacing: float = 0,<br>font_family: str = '',<br>font_size_pt: float = 0,<br>current_font: <a title="fpdf.fonts.CoreFont" href="fonts.html#fpdf.fonts.CoreFont">CoreFont</a> | <a title="fpdf.fonts.TTFFont" href="fonts.html#fpdf.fonts.TTFFont">TTFFont</a> | None = None,<br>current_font_is_set_on_page: bool = False,<br>dash_pattern: dict[str, float] = &lt;factory&gt;,<br>line_width: float = 0,<br>text_mode: <a title="fpdf.enums.TextMode" href="enums.html#fpdf.enums.TextMode">TextMode</a> = 0,<br>char_vpos: <a title="fpdf.enums.CharVPos" href="enums.html#fpdf.enums.CharVPos">CharVPos</a> = CharVPos.LINE,<br>sub_scale: float = 0.7,<br>sup_scale: float = 0.7,<br>nom_scale: float = 0.75,<br>denom_scale: float = 0.75,<br>sub_lift: float = -0.15,<br>sup_lift: float = 0.4,<br>nom_lift: float = 0.2,<br>denom_lift: float = 0.0,<br>text_shaping: dict[str, typing.Any] | None = None,<br>graphics_style: GraphicsStyle | None = None)</span>
 </code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -1486,6 +1592,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -1501,12 +1609,12 @@ class GraphicsState:
 <div class="desc"><p>Mutable snapshot of the current graphics state for fragments and local contexts.</p></div>
 <h3>Instance variables</h3>
 <dl>
-<dt id="fpdf.graphics_state.GraphicsState.char_spacing"><code class="name">var <span class="ident">char_spacing</span> : float</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.char_spacing"><code class="name">var <span class="ident">char_spacing</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -1539,6 +1647,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -1553,12 +1663,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.char_vpos"><code class="name">var <span class="ident">char_vpos</span> : <a title="fpdf.enums.CharVPos" href="enums.html#fpdf.enums.CharVPos">CharVPos</a></code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.char_vpos"><code class="name">var <span class="ident">char_vpos</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -1591,6 +1701,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -1605,12 +1717,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.current_font"><code class="name">var <span class="ident">current_font</span> : <a title="fpdf.fonts.CoreFont" href="fonts.html#fpdf.fonts.CoreFont">CoreFont</a> | <a title="fpdf.fonts.TTFFont" href="fonts.html#fpdf.fonts.TTFFont">TTFFont</a> | None</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.current_font"><code class="name">var <span class="ident">current_font</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -1643,6 +1755,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -1657,12 +1771,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.current_font_is_set_on_page"><code class="name">var <span class="ident">current_font_is_set_on_page</span> : bool</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.current_font_is_set_on_page"><code class="name">var <span class="ident">current_font_is_set_on_page</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -1695,6 +1809,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -1709,12 +1825,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.dash_pattern"><code class="name">var <span class="ident">dash_pattern</span> : dict[str, float]</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.dash_pattern"><code class="name">var <span class="ident">dash_pattern</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -1747,6 +1863,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -1761,12 +1879,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.denom_lift"><code class="name">var <span class="ident">denom_lift</span> : float</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.denom_lift"><code class="name">var <span class="ident">denom_lift</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -1799,6 +1917,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -1813,12 +1933,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.denom_scale"><code class="name">var <span class="ident">denom_scale</span> : float</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.denom_scale"><code class="name">var <span class="ident">denom_scale</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -1851,6 +1971,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -1865,12 +1987,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.draw_color"><code class="name">var <span class="ident">draw_color</span> : <a title="fpdf.drawing_primitives.DeviceGray" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceGray">DeviceGray</a> | <a title="fpdf.drawing_primitives.DeviceRGB" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceRGB">DeviceRGB</a> | <a title="fpdf.drawing_primitives.DeviceCMYK" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceCMYK">DeviceCMYK</a> | None</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.draw_color"><code class="name">var <span class="ident">draw_color</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -1903,6 +2025,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -1917,12 +2041,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.fill_color"><code class="name">var <span class="ident">fill_color</span> : <a title="fpdf.drawing_primitives.DeviceGray" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceGray">DeviceGray</a> | <a title="fpdf.drawing_primitives.DeviceRGB" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceRGB">DeviceRGB</a> | <a title="fpdf.drawing_primitives.DeviceCMYK" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceCMYK">DeviceCMYK</a> | None</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.fill_color"><code class="name">var <span class="ident">fill_color</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -1955,6 +2079,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -1969,12 +2095,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.font_family"><code class="name">var <span class="ident">font_family</span> : str</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.font_family"><code class="name">var <span class="ident">font_family</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -2007,6 +2133,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -2021,12 +2149,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.font_size_pt"><code class="name">var <span class="ident">font_size_pt</span> : float</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.font_size_pt"><code class="name">var <span class="ident">font_size_pt</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -2059,6 +2187,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -2073,12 +2203,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.font_stretching"><code class="name">var <span class="ident">font_stretching</span> : float</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.font_stretching"><code class="name">var <span class="ident">font_stretching</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -2111,6 +2241,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -2125,12 +2257,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.font_style"><code class="name">var <span class="ident">font_style</span> : str</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.font_style"><code class="name">var <span class="ident">font_style</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -2163,6 +2295,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -2177,12 +2311,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.line_width"><code class="name">var <span class="ident">line_width</span> : float</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.graphics_style"><code class="name">var <span class="ident">graphics_style</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -2215,6 +2349,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -2229,12 +2365,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.nom_lift"><code class="name">var <span class="ident">nom_lift</span> : float</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.line_width"><code class="name">var <span class="ident">line_width</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -2267,6 +2403,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -2281,12 +2419,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.nom_scale"><code class="name">var <span class="ident">nom_scale</span> : float</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.nom_lift"><code class="name">var <span class="ident">nom_lift</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -2319,6 +2457,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -2333,12 +2473,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.strikethrough"><code class="name">var <span class="ident">strikethrough</span> : bool</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.nom_scale"><code class="name">var <span class="ident">nom_scale</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -2371,6 +2511,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -2385,12 +2527,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.sub_lift"><code class="name">var <span class="ident">sub_lift</span> : float</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.strikethrough"><code class="name">var <span class="ident">strikethrough</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -2423,6 +2565,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -2437,12 +2581,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.sub_scale"><code class="name">var <span class="ident">sub_scale</span> : float</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.sub_lift"><code class="name">var <span class="ident">sub_lift</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -2475,6 +2619,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -2489,12 +2635,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.sup_lift"><code class="name">var <span class="ident">sup_lift</span> : float</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.sub_scale"><code class="name">var <span class="ident">sub_scale</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -2527,6 +2673,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -2541,12 +2689,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.sup_scale"><code class="name">var <span class="ident">sup_scale</span> : float</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.sup_lift"><code class="name">var <span class="ident">sup_lift</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -2579,6 +2727,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -2593,12 +2743,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.text_color"><code class="name">var <span class="ident">text_color</span> : <a title="fpdf.drawing_primitives.DeviceGray" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceGray">DeviceGray</a> | <a title="fpdf.drawing_primitives.DeviceRGB" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceRGB">DeviceRGB</a> | <a title="fpdf.drawing_primitives.DeviceCMYK" href="drawing_primitives.html#fpdf.drawing_primitives.DeviceCMYK">DeviceCMYK</a> | None</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.sup_scale"><code class="name">var <span class="ident">sup_scale</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -2631,6 +2781,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -2645,12 +2797,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.text_mode"><code class="name">var <span class="ident">text_mode</span> : <a title="fpdf.enums.TextMode" href="enums.html#fpdf.enums.TextMode">TextMode</a></code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.text_color"><code class="name">var <span class="ident">text_color</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -2683,6 +2835,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -2697,12 +2851,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.text_shaping"><code class="name">var <span class="ident">text_shaping</span> : dict[str, typing.Any] | None</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.text_mode"><code class="name">var <span class="ident">text_mode</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -2735,6 +2889,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -2749,12 +2905,12 @@ class GraphicsState:
 </details>
 <div class="desc"></div>
 </dd>
-<dt id="fpdf.graphics_state.GraphicsState.underline"><code class="name">var <span class="ident">underline</span> : bool</code></dt>
+<dt id="fpdf.graphics_state.GraphicsState.text_shaping"><code class="name">var <span class="ident">text_shaping</span></code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L30-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass(slots=True)
 class GraphicsState:
@@ -2787,6 +2943,62 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
+
+    def copy(self) -&gt; &#34;GraphicsState&#34;:
+        new_state = copy(self)
+        new_state.text_shaping = copy(new_state.text_shaping)
+        return new_state
+
+    def as_kwargs(self) -&gt; dict[str, Any]:
+        return {
+            state_field.name: getattr(self, state_field.name)
+            for state_field in fields(self)
+        }</code></pre>
+</details>
+<div class="desc"></div>
+</dd>
+<dt id="fpdf.graphics_state.GraphicsState.underline"><code class="name">var <span class="ident">underline</span></code></dt>
+<dd>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L33-L76" class="git-link" target="_blank">Browse git</a>
+</summary>
+<pre><code class="python">@dataclass(slots=True)
+class GraphicsState:
+    &#34;&#34;&#34;Mutable snapshot of the current graphics state for fragments and local contexts.&#34;&#34;&#34;
+
+    draw_color: Optional[DeviceRGB | DeviceCMYK | DeviceGray] = _DEFAULT_DRAW_COLOR
+    fill_color: Optional[DeviceRGB | DeviceCMYK | DeviceGray] = _DEFAULT_FILL_COLOR
+    text_color: Optional[DeviceRGB | DeviceCMYK | DeviceGray] = _DEFAULT_TEXT_COLOR
+    underline: bool = False
+    strikethrough: bool = False
+    font_style: str = &#34;&#34;
+    font_stretching: float = 100
+    char_spacing: float = 0
+    font_family: str = &#34;&#34;
+    font_size_pt: float = 0
+    current_font: Optional[CoreFont | TTFFont] = None
+    current_font_is_set_on_page: bool = False
+    dash_pattern: dict[str, float] = field(
+        default_factory=lambda: dict(dash=0, gap=0, phase=0)
+    )
+    line_width: float = 0
+    text_mode: TextMode = TextMode.FILL
+    char_vpos: CharVPos = CharVPos.LINE
+    sub_scale: float = 0.7
+    sup_scale: float = 0.7
+    nom_scale: float = 0.75
+    denom_scale: float = 0.75
+    sub_lift: float = -0.15
+    sup_lift: float = 0.4
+    nom_lift: float = 0.2
+    denom_lift: float = 0.0
+    text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional[&#34;GraphicsStyle&#34;] = None
 
     def copy(self) -&gt; &#34;GraphicsState&#34;:
         new_state = copy(self)
@@ -2811,7 +3023,7 @@ class GraphicsState:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L67-L71" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L72-L76" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def as_kwargs(self) -&gt; dict[str, Any]:
     return {
@@ -2828,7 +3040,7 @@ class GraphicsState:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L62-L65" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L67-L70" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def copy(self) -&gt; &#34;GraphicsState&#34;:
     new_state = copy(self)
@@ -2847,7 +3059,7 @@ class GraphicsState:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L77-L449" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L82-L462" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class GraphicsStateMixin:
     &#34;&#34;&#34;Mixin class for managing a stack of graphics state variables.
@@ -2887,6 +3099,14 @@ class GraphicsState:
     def _is_current_graphics_state_nested(self) -&gt; bool:
         &#34;Indicate if a nested graphics state is active&#34;
         return len(self.__statestack) &gt; 1
+
+    @property
+    def _graphics_style(self) -&gt; Optional[&#34;GraphicsStyle&#34;]:
+        return self.__statestack[-1].graphics_style
+
+    @_graphics_style.setter
+    def _graphics_style(self, v: Optional[&#34;GraphicsStyle&#34;]) -&gt; None:
+        self.__statestack[-1].graphics_style = v
 
     @property
     def draw_color(self) -&gt; Optional[DeviceRGB | DeviceCMYK | DeviceGray]:
@@ -3256,7 +3476,7 @@ directly by user code.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L190-L192" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L203-L205" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def char_spacing(self) -&gt; float:
@@ -3269,7 +3489,7 @@ def char_spacing(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L264-L272" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L277-L285" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def char_vpos(self) -&gt; CharVPos:
@@ -3289,7 +3509,7 @@ def char_vpos(self) -&gt; CharVPos:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L224-L226" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L237-L239" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def current_font(self) -&gt; Optional[CoreFont | TTFFont]:
@@ -3302,7 +3522,7 @@ def current_font(self) -&gt; Optional[CoreFont | TTFFont]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L232-L234" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L245-L247" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def current_font_is_set_on_page(self) -&gt; bool:
@@ -3315,7 +3535,7 @@ def current_font_is_set_on_page(self) -&gt; bool:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L240-L242" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L253-L255" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def dash_pattern(self) -&gt; dict[str, float]:
@@ -3328,7 +3548,7 @@ def dash_pattern(self) -&gt; dict[str, float]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L408-L416" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L421-L429" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def denom_lift(self) -&gt; float:
@@ -3348,7 +3568,7 @@ def denom_lift(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L336-L344" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L349-L357" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def denom_scale(self) -&gt; float:
@@ -3368,7 +3588,7 @@ def denom_scale(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L116-L118" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L129-L131" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def draw_color(self) -&gt; Optional[DeviceRGB | DeviceCMYK | DeviceGray]:
@@ -3381,7 +3601,7 @@ def draw_color(self) -&gt; Optional[DeviceRGB | DeviceCMYK | DeviceGray]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L129-L131" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L142-L144" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def fill_color(self) -&gt; Optional[DeviceRGB | DeviceCMYK | DeviceGray]:
@@ -3394,7 +3614,7 @@ def fill_color(self) -&gt; Optional[DeviceRGB | DeviceCMYK | DeviceGray]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L198-L200" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L211-L213" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def font_family(self) -&gt; str:
@@ -3407,7 +3627,7 @@ def font_family(self) -&gt; str:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L214-L218" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L227-L231" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def font_size(self) -&gt; float:
@@ -3422,7 +3642,7 @@ def font_size(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L206-L208" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L219-L221" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def font_size_pt(self) -&gt; float:
@@ -3435,7 +3655,7 @@ def font_size_pt(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L182-L184" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L195-L197" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def font_stretching(self) -&gt; float:
@@ -3448,7 +3668,7 @@ def font_stretching(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L171-L173" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L184-L186" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def font_style(self) -&gt; str:
@@ -3461,7 +3681,7 @@ def font_style(self) -&gt; str:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L248-L250" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L261-L263" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def line_width(self) -&gt; float:
@@ -3474,7 +3694,7 @@ def line_width(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L390-L398" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L403-L411" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def nom_lift(self) -&gt; float:
@@ -3494,7 +3714,7 @@ def nom_lift(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L318-L326" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L331-L339" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def nom_scale(self) -&gt; float:
@@ -3514,7 +3734,7 @@ def nom_scale(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L163-L165" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L176-L178" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def strikethrough(self) -&gt; bool:
@@ -3527,7 +3747,7 @@ def strikethrough(self) -&gt; bool:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L354-L362" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L367-L375" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def sub_lift(self) -&gt; float:
@@ -3547,7 +3767,7 @@ def sub_lift(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L282-L290" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L295-L303" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def sub_scale(self) -&gt; float:
@@ -3567,7 +3787,7 @@ def sub_scale(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L372-L380" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L385-L393" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def sup_lift(self) -&gt; float:
@@ -3587,7 +3807,7 @@ def sup_lift(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L300-L308" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L313-L321" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def sup_scale(self) -&gt; float:
@@ -3607,7 +3827,7 @@ def sup_scale(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L142-L144" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L155-L157" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def text_color(self) -&gt; Optional[DeviceRGB | DeviceCMYK | DeviceGray]:
@@ -3620,7 +3840,7 @@ def text_color(self) -&gt; Optional[DeviceRGB | DeviceCMYK | DeviceGray]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L256-L258" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L269-L271" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def text_mode(self) -&gt; TextMode:
@@ -3633,7 +3853,7 @@ def text_mode(self) -&gt; TextMode:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L426-L428" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L439-L441" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def text_shaping(self) -&gt; Optional[dict[str, Any]]:
@@ -3646,7 +3866,7 @@ def text_shaping(self) -&gt; Optional[dict[str, Any]]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L155-L157" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L168-L170" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def underline(self) -&gt; bool:
@@ -3664,7 +3884,7 @@ def underline(self) -&gt; bool:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L108-L110" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L113-L115" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def _get_current_graphics_state(self) -&gt; StateStackType:
     &#34;Retrieve the current graphics state&#34;
@@ -3679,7 +3899,7 @@ def underline(self) -&gt; bool:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L112-L114" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L117-L119" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def _is_current_graphics_state_nested(self) -&gt; bool:
     &#34;Indicate if a nested graphics state is active&#34;
@@ -3694,7 +3914,7 @@ def underline(self) -&gt; bool:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L104-L106" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L109-L111" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def _pop_local_stack(self) -&gt; StateStackType:
     &#34;Pop the last graphics state on the stack&#34;
@@ -3709,7 +3929,7 @@ def underline(self) -&gt; bool:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L97-L102" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L102-L107" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def _push_local_stack(self, new: Optional[StateStackType] = None) -&gt; StateStackType:
     &#34;Push a graphics state on the stack&#34;
@@ -3727,7 +3947,7 @@ def underline(self) -&gt; bool:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/5c1b315b60c090adbb92bc99e1ec25d8d714badf/fpdf/graphics_state.py#L434-L449" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/099ddf550da0ef69365ba0245ea808f468e39fec/fpdf/graphics_state.py#L447-L462" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def font_face(self) -&gt; FontFace:
     &#34;&#34;&#34;
@@ -3784,6 +4004,7 @@ representing a subset of properties of this GraphicsState.</p></div>
 <li><code><a title="fpdf.graphics_state.GraphicsState.font_size_pt" href="#fpdf.graphics_state.GraphicsState.font_size_pt">font_size_pt</a></code></li>
 <li><code><a title="fpdf.graphics_state.GraphicsState.font_stretching" href="#fpdf.graphics_state.GraphicsState.font_stretching">font_stretching</a></code></li>
 <li><code><a title="fpdf.graphics_state.GraphicsState.font_style" href="#fpdf.graphics_state.GraphicsState.font_style">font_style</a></code></li>
+<li><code><a title="fpdf.graphics_state.GraphicsState.graphics_style" href="#fpdf.graphics_state.GraphicsState.graphics_style">graphics_style</a></code></li>
 <li><code><a title="fpdf.graphics_state.GraphicsState.line_width" href="#fpdf.graphics_state.GraphicsState.line_width">line_width</a></code></li>
 <li><code><a title="fpdf.graphics_state.GraphicsState.nom_lift" href="#fpdf.graphics_state.GraphicsState.nom_lift">nom_lift</a></code></li>
 <li><code><a title="fpdf.graphics_state.GraphicsState.nom_scale" href="#fpdf.graphics_state.GraphicsState.nom_scale">nom_scale</a></code></li>
@@ -3816,6 +4037,7 @@ representing a subset of properties of this GraphicsState.</p></div>
 <li><code><a title="fpdf.graphics_state.GraphicsState.font_size_pt" href="#fpdf.graphics_state.GraphicsState.font_size_pt">font_size_pt</a></code></li>
 <li><code><a title="fpdf.graphics_state.GraphicsState.font_stretching" href="#fpdf.graphics_state.GraphicsState.font_stretching">font_stretching</a></code></li>
 <li><code><a title="fpdf.graphics_state.GraphicsState.font_style" href="#fpdf.graphics_state.GraphicsState.font_style">font_style</a></code></li>
+<li><code><a title="fpdf.graphics_state.GraphicsState.graphics_style" href="#fpdf.graphics_state.GraphicsState.graphics_style">graphics_style</a></code></li>
 <li><code><a title="fpdf.graphics_state.GraphicsState.line_width" href="#fpdf.graphics_state.GraphicsState.line_width">line_width</a></code></li>
 <li><code><a title="fpdf.graphics_state.GraphicsState.nom_lift" href="#fpdf.graphics_state.GraphicsState.nom_lift">nom_lift</a></code></li>
 <li><code><a title="fpdf.graphics_state.GraphicsState.nom_scale" href="#fpdf.graphics_state.GraphicsState.nom_scale">nom_scale</a></code></li>
