@@ -327,7 +327,6 @@ def test_presentation_step_annotations_associated_with_step_ocg(tmp_path):
         "/Link",
         "/FreeText",
         "/Ink",
-        "/Action",
         "/Highlight",
         "/FileAttachment",
     }
