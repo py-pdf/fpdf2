@@ -6196,3 +6196,18 @@ def test_svg_empty_coordinate_is_zero(shape):
         return bytes(pdf.pages[1].contents)
 
     assert render("") == render("0")
+
+
+@pytest.mark.parametrize("value", ["", " "])
+def test_svg_empty_root_size_is_ignored(value):
+    def render(size):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = (
+            f'<svg xmlns="http://www.w3.org/2000/svg" {size} viewBox="0 0 100 100">'
+            '<rect width="50" height="50"/></svg>'
+        )
+        pdf.image(svg.encode(), w=50)
+        return bytes(pdf.pages[1].contents)
+
+    assert render(f'width="{value}" height="{value}"') == render("")
