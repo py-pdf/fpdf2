@@ -315,7 +315,9 @@ class Table:
             + self._gutter_height * max(self._num_heading_rows - 1, 0)
         )
         self._fpdf.y += self._outer_border_margin[1]
-        if len(self.rows) > self._num_heading_rows > 0:
+        if len(self.rows) > self._num_heading_rows > 0 and self._fits_in_a_page(
+            rows_info[: self._num_heading_rows + 1]
+        ):
             # We avoid having the heading rows alone on a page - issue #1391
             # pylint: disable=protected-access
             self._fpdf._perform_page_break_if_need_be(  # pyright: ignore[reportPrivateUsage]
@@ -374,6 +376,12 @@ class Table:
         # Restoring altered FPDF settings:
         self._fpdf.l_margin = prev_l_margin
         self._fpdf.x = self._fpdf.l_margin
+
+    def _fits_in_a_page(self, rows_info: Sequence["RowLayoutInfo"]) -> bool:
+        "Whether these first rows of the table can be rendered together on a page"
+        height = sum(info.pagebreak_height for info in rows_info)
+        height += self._gutter_height * (len(rows_info) - 1)
+        return height <= self._fpdf.page_break_trigger - self._fpdf.t_margin
 
     def _render_table_row(
         self,

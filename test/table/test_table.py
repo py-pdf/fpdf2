@@ -1667,6 +1667,19 @@ def test_table_gutter_keeps_heading_with_first_row():
     assert [page for page, _ in table.row_positions] == [2, 2]
 
 
+@pytest.mark.parametrize("y", [10, 100])
+def test_table_row_too_high_to_follow_the_heading_leaves_no_blank_page(y):
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=12)
+    pdf.add_page()
+    pdf.set_y(y)
+    with pdf.table(line_height=10) as table:
+        table.row(["Heading"])
+        table.row(["\n".join("x" * 26)])  # fits in a page, but not below the heading
+    assert [page for page, _ in table.row_positions] == [1, 2]
+    assert len(pdf.pages) == 2
+
+
 @pytest.mark.parametrize(
     "v_align, expected", [("top", "T"), ("Middle", "M"), ("bottom", "B")]
 )
