@@ -18,9 +18,12 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 
 ## [2.9.2] - Not yet released
 ### Added
+* `FPDF.write_html()` supports several styles and links in the text of a `<table>` cell, as in `<td><b>Total</b> (see <a href="...">details</a>)</td>`, where it raised `NotImplementedError: Unsupported nested HTML tags inside <td> element`. The text after a `<br>` in a cell can also have another style than the text before it - _cf._ [issue #845](https://github.com/py-pdf/fpdf2/issues/845)
+* SVG: raster `<image>` elements support `preserveAspectRatio="xMidYMid slice"` and the other `slice` alignments to fill the viewport and crop the excess - _cf._ [issue #537](https://github.com/py-pdf/fpdf2/issues/537)
 * `FPDF.add_font()` accepts CSS wildcard `unicode_range` values such as `"U+4??"` (U+400 to U+4FF), as used in `@font-face` rules, instead of raising `ValueError`
 
 ### Fixed
+* `FPDF.write_html()`: the whole text of a `<table>` cell now has the style it has outside tables: `<strong>`, `<em>`, `<u>`, `<s>`, `<sup>`, `<sub>`, `<font color="...">` and the style of links were ignored there - _cf._ [issue #1013](https://github.com/py-pdf/fpdf2/issues/1013)
 * SVG: a negative length in `stroke-dasharray`, such as `stroke-dasharray="-1"`, now raises a `ValueError`, like a negative `stroke-width`: it was written to the PDF, which viewers reject
 * a text with `FPDF.char_vpos` set to `SUP`, `SUB`, `NOM` or `DENOM` that comes first on a page no longer reduces the font size of all the text that follows: with a footnote mark at the top of every page, the text got smaller on each page
 * SVG: a shape with the same `stroke-dasharray` as its group, such as `<g stroke-dasharray="4 2"><path stroke-dasharray="4 2" .../></g>`, no longer fails with `TypeError: cannot produce PDF representation for value Ellipsis`; the same goes for a `FPDF.new_path()` with the dash pattern of the document
@@ -32,6 +35,11 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.bezier()`, `FPDF.new_path()` and `FPDF.draw_path()` now draw dashes after `FPDF.set_dash_pattern()` with only a dash length, such as `set_dash_pattern(3)`, like lines and rectangles: they were drawn solid
 * the `fill_opacity`, `stroke_opacity`, `blend_mode` and other graphics settings of `FPDF.local_context()` are now set again after an automatic page break, like its font and colors: transparent text became opaque on the next page
 * `FPDF.use_pattern()` with a gradient now restores the fill color when it ends, instead of using the draw color as fill color: shapes and cells filled after a gradient had the color of the lines
+* `FPDF.write_html()` now centers the paragraphs, headings, text and images nested in a `<center>`, like browsers: only text directly in it was centered
+* `FPDF.image()` now recognizes SVG data given as `bytes` or `BytesIO` that starts with a comment or a `<!DOCTYPE svg>`: it failed with `PIL.UnidentifiedImageError`
+* `FlexTemplate` and `Template`: an element whose `font`, `align` or `wrapmode` is `None`, such as `null` in a JSON file, is now rendered with the default, as when the key is absent: `render()` failed with `AttributeError` or `TypeError`
+* `FPDF.multi_cell()`: the border and the background now go around all the lines: in a footer, or with `set_auto_page_break(False)`, they stopped at the bottom margin, and before a page break they could leave out the last line of the page, for example on a `letter` page with margins of 1 inch and lines of 0.2 inch
+* `FPDF.write_html()` now keeps the non-breaking spaces at the start and end of the text of a table cell, such as the indentation of `<td>&nbsp;&nbsp;item</td>`: they were removed, unlike in browsers and in paragraphs
 
 ### Changed
 * `FPDF.multi_cell()`, `FPDF.table()`, `FPDF.write()`, `FPDF.write_html()` and text regions lay out text faster again (plain paragraphs in about half the time): line breaking now measures each different character of a text fragment once, and no longer measures the current line again at every space - thanks to @itsdanielyc
@@ -317,6 +325,8 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `TableOfContents` renders about three times faster: the dots between a title and its page number are no longer added and measured one by one. It also no longer hangs with a font whose dot has no width - thanks to @ItsLimitlezz
 * `FPDF.multi_cell()`, `FPDF.write()`, `FPDF.write_html()` and text regions lay out text faster (about twice as fast for plain paragraphs): line breaking no longer measures the whole current line again for every character it adds, unless text shaping is enabled - thanks to @felipe1fan
 * `FPDF.write_html()` is a lot faster for long documents, 2 s instead of 30 s for 4000 paragraphs: it no longer goes through all the previous paragraphs again for every new one - thanks to @ItsLimitlezz
+* Moved page label resolution into `PDFPageLabel` and shared the logic for creating labels between `FPDF.add_page()` and `FPDF.set_page_label()` - _cf._ [PR #2234](https://github.com/py-pdf/fpdf2/pull/2234) - thanks to @heharsabrina
+* Built-in `TableCellFillMode` values now use the same `CellFillProtocol` as custom fill modes - _cf._ [PR #2236](https://github.com/py-pdf/fpdf2/pull/2236) - thanks to @heharsabrina
 
 ## [2.9.0] - 2026-10-29
 ### Added

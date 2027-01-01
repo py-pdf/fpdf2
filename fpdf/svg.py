@@ -644,10 +644,11 @@ def _comma_rgb_color(lowered: str) -> DeviceRGB | DeviceGray:
         return _css_rgb_color(lowered)
     # and its R, G and B are integers or percentages: other numbers, such as
     # rgb(0.8, 127.5, 14.2), are those of CSS Color 4, and so are the values
-    # that are out of range, rgb(300, 0, 0), which CSS clamps
+    # that are out of range, rgb(300, 0, 0), which CSS clamps.
+    # color_from_rgb_string already clamps percentages before rounding to 8 bits.
     if any(
         not re.fullmatch(r"[+-]?\d+%?", channel.strip())
-        or not 0 <= int(channel.strip().rstrip("%")) <= (100 if "%" in channel else 255)
+        or ("%" not in channel and not 0 <= int(channel) <= 255)
         for channel in channels[:3]
     ):
         if len(channels) not in (3, 4) or not re.fullmatch(
@@ -2729,6 +2730,9 @@ class ShapeBuilder:
         coordinates = []
         position = 0
         while match := COORDINATE_RE.match(points, position):
+            # An incomplete exponent invalidates the whole coordinate.
+            if points.startswith(("e", "E"), match.end(1)):
+                break
             coordinates.append(match.group(1))
             position = match.end()
         if len(coordinates) % 2:
@@ -5822,6 +5826,7 @@ class SVGObject:
 
     @force_nodocument
     def build_image(self, image: "Element") -> "SVGImage | GraphicsContext":
+        """Build a raster image, clipping a slice to the image viewport by default."""
         self._record_resolved_elements(1)
         href = None
         for key in xmlns_lookup("xlink", "href"):
@@ -5842,9 +5847,10 @@ class SVGObject:
             0 if size == "auto" else length(size, axis)
             for axis, size in enumerate(sizes)
         )
-        # unlike "auto", a size of zero disables rendering, as for a <rect>
+        # An explicit non-positive size cannot define a drawable viewport.
+        # Keep the zero sentinel for "auto" so we can use the intrinsic size.
         if any(
-            size != "auto" and resolved == 0
+            size != "auto" and resolved <= 0
             for size, resolved in zip(sizes, (width, height))
         ):
             empty = GraphicsContext()
@@ -5853,26 +5859,20 @@ class SVGObject:
 
         keep_aspect_ratio = True
         alignment = "xMidYMid"
+        slice_to_fill = False
         preserve_aspect_ratio = image.attrib.get("preserveAspectRatio")
         if preserve_aspect_ratio is not None:
-            parts = preserve_aspect_ratio.strip().split()
-            align = (
-                parts[1]
-                if parts and parts[0] == "defer" and len(parts) > 1
-                else (parts[0] if parts else "")
-            )
+            parts = preserve_aspect_ratio.split()
+            if parts and parts[0] == "defer":
+                parts = parts[1:]
+            align = parts[0] if parts else ""
             if align == "none":
                 keep_aspect_ratio = False
             elif re.fullmatch(r"x(Min|Mid|Max)Y(Min|Mid|Max)", align) and (
-                "meet" in parts or "slice" in parts or len(parts) <= 2
+                len(parts) == 1 or (len(parts) == 2 and parts[1] in ("meet", "slice"))
             ):
-                keep_aspect_ratio = True
                 alignment = align
-                if "slice" in parts:
-                    LOGGER.warning(
-                        'Ignoring preserveAspectRatio slice mode "%s" on <image> (only "meet" and "none" are supported)',
-                        preserve_aspect_ratio,
-                    )
+                slice_to_fill = parts[-1] == "slice"
             else:
                 LOGGER.warning(
                     '"preserveAspectRatio" value "%s" defined on <image> is currently not supported (contributions are welcome to add support for it)',
@@ -5889,9 +5889,22 @@ class SVGObject:
             svg_obj=self,
             keep_aspect_ratio=keep_aspect_ratio,
             alignment=alignment,
+            slice_to_fill=slice_to_fill,
         )
 
         style_map = self._style_map_for(image)
+        result: SVGImage | GraphicsContext = svg_image
+        if slice_to_fill and width and height:
+            # Keep the viewport clip inside any transform or explicit clip-path.
+            # With an auto dimension the image already fits its viewport.
+            overflow = _get_attr_or_style(image, "overflow", style_map) or "hidden"
+            if overflow.strip().lower() not in ("visible", "auto"):
+                viewport = ClippingPath()
+                viewport.rectangle(svg_image.x, svg_image.y, width, height)
+                result = GraphicsContext()
+                result.clipping_path = viewport
+                result.add_item(svg_image, clone=False)
+
         has_transform = "transform" in image.attrib or "transform" in style_map
         has_opacity = "opacity" in image.attrib or "opacity" in style_map
         has_clip = "clip-path" in image.attrib or "clip-path" in style_map
@@ -5908,10 +5921,8 @@ class SVGObject:
                 ),
             )
             self.apply_clipping_path(wrapper, image, style_map)
-            wrapper.add_item(svg_image, clone=False)
-            result: SVGImage | GraphicsContext = wrapper
-        else:
-            result = svg_image
+            wrapper.add_item(result, clone=False)
+            result = wrapper
 
         self.update_xref(image.attrib.get("id"), result)
         return result
@@ -6219,6 +6230,7 @@ class SVGImage(NamedTuple):
     svg_obj: SVGObject
     keep_aspect_ratio: bool = True
     alignment: str = "xMidYMid"
+    slice_to_fill: bool = False
 
     @property
     def is_image_mask(self) -> bool:
@@ -6236,6 +6248,7 @@ class SVGImage(NamedTuple):
             svg_obj=self.svg_obj,
             keep_aspect_ratio=self.keep_aspect_ratio,
             alignment=self.alignment,
+            slice_to_fill=self.slice_to_fill,
         )
 
     # pylint: disable=unused-argument
@@ -6270,10 +6283,16 @@ class SVGImage(NamedTuple):
             return "", last_item, initial_point
         w, h = info.size_in_document_units(self.width, self.height)
         x, y = self.x, self.y
-        if self.keep_aspect_ratio and self.alignment != "xMidYMid":
-            # fit the image here: stream_content_for_raster_image() would centre it
+        if self.keep_aspect_ratio and (
+            self.slice_to_fill or self.alignment != "xMidYMid"
+        ):
+            # The raster helper only supports a centred meet.
             img_w, img_h = info.size_in_document_units(0, 0)
-            ratio = min(w / img_w, h / img_h)
+            ratio = (
+                max(w / img_w, h / img_h)
+                if self.slice_to_fill
+                else min(w / img_w, h / img_h)
+            )
             fitted_w, fitted_h = img_w * ratio, img_h * ratio
             x += (w - fitted_w) * (
                 0
