@@ -6117,3 +6117,13 @@ def test_svg_image_with_zero_size_viewbox_keeping_aspect_ratio(viewbox, size):
     svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{viewbox}"><rect width="5" height="5"/></svg>'
     pdf.image(BytesIO(svg.encode()), keep_aspect_ratio=True, **size)
     assert b" re" not in bytes(pdf.pages[1].contents)
+
+
+@pytest.mark.parametrize("dasharray", ["-1", "4 -2", "-4px, 2px"])
+def test_svg_negative_stroke_dasharray(dasharray):
+    "A negative length is an error: a PDF dash array cannot hold one."
+    with pytest.raises(ValueError, match="cannot have negative lengths"):
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg">'
+            f'<line x2="9" y2="9" stroke="red" stroke-dasharray="{dasharray}"/></svg>'
+        )

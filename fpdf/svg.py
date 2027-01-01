@@ -873,6 +873,8 @@ def convert_dasharray(dasharray: str) -> Optional[list[float]]:
     pattern = [
         convert_dash_length(item) for item in NUMBER_SPLIT.split(dasharray) if item
     ]
+    if any(length < 0 for length in pattern):
+        raise ValueError(f"stroke dasharray {dasharray} cannot have negative lengths")
     return pattern if any(pattern) else None
 
 
