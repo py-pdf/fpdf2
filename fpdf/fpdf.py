@@ -7100,8 +7100,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 indices_remap[page.index()] = page_index
                 page.set_index(page_index)
                 # Fix page labels:
-                if tocp.reset_page_indices is False:
-                    page.get_page_label().st = page_index  # type: ignore[union-attr]
+                page_label = page.get_page_label()
+                if tocp.reset_page_indices is False and page_label:
+                    page_label.st = page_index
             assert len(new_pages) == 0, f"#new_pages: {len(new_pages)}"
             # Fix links & named destinations, taking care to update only once those shared by both:
             destinations = {
