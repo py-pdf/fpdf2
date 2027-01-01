@@ -1467,6 +1467,42 @@ def test_html_anchor_on_a_row_or_cell_of_a_multi_page_table():
     assert destinations["cell75"].top < destinations["row70"].top
 
 
+@pytest.mark.parametrize(
+    "first",
+    [
+        '<p>First page<a id="target"></a></p>',
+        '<p>First page<a name="target"></a></p>',
+        '<p>First page<a id="target"></a>',
+        '<h2>First page<a id="target"></a></h2>',
+        "<ul><li>First page<a id='target'></a></li></ul>",
+    ],
+)
+def test_html_empty_anchor_at_the_end_of_a_paragraph(first):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(
+        first
+        + '<p id="next" style="break-before:page">Second page</p>'
+        + '<a href="#target">Back to the first page</a>'
+    )
+    pdf.output()
+    assert pdf.named_destinations["target"].page_number == 1
+    assert pdf.named_destinations["next"].page_number == 2
+
+
+def test_html_empty_anchor_between_paragraphs_points_to_the_next_one():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(
+        "<p>First page</p>"
+        '<a id="target"></a>'
+        '<p id="next" style="break-before:page">Second page</p>'
+    )
+    pdf.output()
+    assert pdf.named_destinations["target"].page_number == 2
+    assert pdf.named_destinations["next"].page_number == 2
+
+
 def test_html_anchor_without_href(tmp_path):
     "An <a> without href, such as a named anchor, renders as plain text and is a link target."
     pdf = FPDF()

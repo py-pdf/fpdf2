@@ -861,6 +861,12 @@ class HTML2FPDF(HTMLParser):
             self.pdf._perform_page_break()  # pyright: ignore[reportPrivateUsage]
             self._page_break_after_paragraph = False
 
+    def _attach_trailing_anchors(self) -> None:
+        "Keep empty anchors at the end of a paragraph with that paragraph."
+        if self._paragraph and self.table is None and self._pending_anchors:
+            self._paragraph.anchors.extend(self._pending_anchors)
+            self._pending_anchors.clear()
+
     def _take_table_anchors(self) -> None:
         "Keep the pending anchors of a table with the index of the row they are in."
         assert self.table is not None
@@ -980,6 +986,10 @@ class HTML2FPDF(HTMLParser):
         del attrs
         css_style = parse_css_style(attrs_dict.get("style") or "")
         self._tags_stack.append(tag)
+        # A new block also ends a paragraph that was not explicitly closed.
+        # Do this before collecting the new block's own anchors.
+        if tag in BLOCK_TAGS or tag in ("table", "hr"):
+            self._attach_trailing_anchors()
         # like browsers, an id and the name of an <a> are targets for href="#..." links;
         # the destination is set where the target is rendered (see _write_paragraph)
         for anchor in (
@@ -1639,6 +1649,8 @@ class HTML2FPDF(HTMLParser):
             )
         if tag == "a":
             self.href = ""
+        if tag in BLOCK_TAGS:
+            self._attach_trailing_anchors()
         if tag == "p":
             if self.style_stack:
                 font_face = self.style_stack.pop()
