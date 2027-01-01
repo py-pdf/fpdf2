@@ -14,6 +14,7 @@ from fpdf.enums import (
     TableCellStyle,
     TableSpan,
     TextEmphasis,
+    VAlign,
 )
 from fpdf.fonts import FontFace
 from test.conftest import EPOCH, LOREM_IPSUM, assert_pdf_equal
@@ -1676,3 +1677,20 @@ def test_table_heading_with_rowspan_fits_at_the_bottom_of_the_page():
     with pdf.table(rows, num_heading_rows=2, line_height=10):
         pass
     assert pdf.page == 1
+
+
+@pytest.mark.parametrize(
+    "v_align, expected", [("top", "T"), ("Middle", "M"), ("bottom", "B")]
+)
+def test_table_v_align_in_any_case(v_align, expected, tmp_path):
+    def render(value):
+        pdf = FPDF()
+        pdf.set_font("helvetica", size=12)
+        pdf.add_page()
+        with pdf.table(v_align=value) as table:
+            row = table.row()
+            row.cell("a")
+            row.cell("b\nb\nb")
+        return pdf
+
+    assert_pdf_equal(render(v_align), render(VAlign[expected]), tmp_path)

@@ -9,6 +9,7 @@ from typing import (
     Any,
     Iterator,
     Literal,
+    NamedTuple,
     Optional,
     Sequence,
 )
@@ -17,6 +18,7 @@ from .drawing_primitives import DeviceCMYK, DeviceGray, DeviceRGB
 from .enums import (
     Align,
     CellBordersLayout,
+    CharVPos,
     MethodReturnValue,
     TableBordersLayout,
     TableCellFillMode,
@@ -33,6 +35,13 @@ if TYPE_CHECKING:
     from .fpdf import FPDF
 
 DEFAULT_HEADINGS_STYLE = FontFace(emphasis="BOLD")
+MAX_TABLE_COLUMNS = 1000
+
+
+def check_column_count(count: int) -> None:
+    """Check the effective row width before allocating per-column storage."""
+    if count > MAX_TABLE_COLUMNS:
+        raise FPDFException(f"Tables support at most {MAX_TABLE_COLUMNS} columns")
 
 
 class Table:
@@ -207,6 +216,7 @@ class Table:
         "This is an internal method called by `fpdf.FPDF.table()` once the table is finished"
         # Starting with some sanity checks:
         self._cols_count = max(row.cols_count for row in self.rows) if self.rows else 0
+        check_column_count(self._cols_count)
         if self._width is not None and (
             not math.isfinite(self._width) or self._width <= 0
         ):
@@ -224,12 +234,10 @@ class Table:
             raise ValueError(
                 f"Invalid value provided col_widths={self._col_widths}: column widths can not be negative"
             )
-        if (
-            self._col_widths
-            and not isinstance(self._col_widths, NumberClass)
-            and sum(self._col_widths) <= 0
-        ):
-            self._col_widths = None
+        if self._col_widths and not isinstance(self._col_widths, NumberClass):
+            self._total_col_widths = sum(self._col_widths)
+            if self._total_col_widths <= 0:
+                self._col_widths = None
         if self._width is None:
             if self._col_widths and isinstance(self._col_widths, NumberClass):
                 self._width = self._cols_count * self._col_widths
@@ -624,6 +632,7 @@ class Table:
                     wrapmode=self._wrapmode,
                     padding=padding,
                     link=cell.link,
+                    _text_runs=cell.text_runs,
                     **kwargs,
                 )
                 assert isinstance(page_break_text, bool)
@@ -823,16 +832,13 @@ class Table:
             return float(colspan * (width / cols_count) + gutter_within_cell)
         if isinstance(self._col_widths, NumberClass):
             return colspan * self._col_widths + gutter_within_cell
-        total_col_widths = sum(self._col_widths)
-        if total_col_widths <= 0:
-            return float(colspan * (width / cols_count) + gutter_within_cell)
         if j >= len(self._col_widths):
             raise ValueError(
                 f"Invalid .col_widths specified: missing width for table() column {j + 1} on row {i + 1}"
             )
         col_width: float = 0
         for k in range(j, j + colspan):
-            col_ratio = self._col_widths[k] / total_col_widths
+            col_ratio = self._col_widths[k] / self._total_col_widths
             col_width += col_ratio * width
             if k != j:
                 col_width += self._gutter_width
@@ -1022,6 +1028,7 @@ class Row:
     def convert_spans(
         self, active_rowspans: dict[int, int]
     ) -> tuple[dict[int, int], Sequence[int]]:
+        check_column_count(self.cols_count + len(active_rowspans))
         # convert colspans
         prev_col = 0
         cells: list[Optional[Cell | TableSpan]] = []
@@ -1153,9 +1160,19 @@ class Row:
             CellBordersLayout.coerce(border),
             rotate,
             alt_text,
+            None,
         )
         self.cells.append(cell)
         return cell
+
+
+class TextRun(NamedTuple):
+    "A part of a text, with its own style & link"
+
+    text: str
+    font_face: FontFace  # its emphasis is added to the one of the text
+    char_vpos: CharVPos = CharVPos.LINE
+    link: Optional[str | int] = None
 
 
 @dataclass(frozen=True)
@@ -1176,6 +1193,7 @@ class Cell:
         "border",
         "rotate",
         "alt_text",
+        "text_runs",
     )
     text: str
     align: Optional[str | Align]
@@ -1190,6 +1208,8 @@ class Cell:
     border: CellBordersLayout
     rotate: int
     alt_text: Optional[str]
+    # when the parts of the text have different styles or links, those parts:
+    text_runs: Optional[Sequence[TextRun]]
 
     def write(self, text: str, align: Optional[Align | str] = None) -> None:
         raise NotImplementedError("Not implemented yet")

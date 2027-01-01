@@ -87,6 +87,8 @@ class ImageSettings:
     compression_level: int = -1
     # Applied to remote HTTP(S) image fetches. Set to None to use the Python default.
     network_timeout: float | None = 10.0
+    # Maximum bytes per HTTP(S) response. None disables the size limit.
+    max_download_bytes: int | None = 32 * 1024 * 1024
 
 
 LOGGER = logging.getLogger(__name__)
@@ -94,9 +96,26 @@ SUPPORTED_IMAGE_FILTERS = ("AUTO", "FlateDecode", "DCTDecode", "JPXDecode", "LZW
 SETTINGS = ImageSettings()
 
 
+_IPV4_COMPATIBLE = ipaddress.IPv6Network("::/96")
+_NAT64_WELL_KNOWN = ipaddress.IPv6Network("64:ff9b::/96")
+_NAT64_LOCAL = ipaddress.IPv6Network("64:ff9b:1::/48")
+
+
 def _resource_scope_for_ip(
     address: ipaddress.IPv4Address | ipaddress.IPv6Address,
 ) -> tuple[ResourceAccessPolicy, str]:
+    if isinstance(address, ipaddress.IPv6Address):
+        # Classify mapped addresses consistently across Python versions.
+        mapped = address.ipv4_mapped
+        if mapped is not None:
+            address = mapped
+        elif address in _NAT64_LOCAL:
+            # RFC 8215 reserves the whole prefix for local translation.
+            return ResourceAccessPolicy.REMOTE_PRIVATE, "private"
+        elif address in _IPV4_COMPATIBLE or address in _NAT64_WELL_KNOWN:
+            # Both /96 formats carry the IPv4 destination in the last 32 bits.
+            if not ipaddress.IPv4Address(address.packed[-4:]).is_global:
+                return ResourceAccessPolicy.REMOTE_PRIVATE, "private"
     if address.is_global:
         return ResourceAccessPolicy.REMOTE_PUBLIC, "public"
     return ResourceAccessPolicy.REMOTE_PRIVATE, "private"
@@ -201,10 +220,16 @@ class _ResourceAccessPolicyRedirectHandler(HTTPRedirectHandler):
         headers: Any,
         newurl: str,
     ) -> Optional[Request]:
-        self.pinned_addresses_by_url[newurl] = _validate_remote_url_access(
-            newurl, self.resource_access_policy
-        )
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
+        try:
+            self.pinned_addresses_by_url[newurl] = _validate_remote_url_access(
+                newurl, self.resource_access_policy
+            )
+            return super().redirect_request(req, fp, code, msg, headers, newurl)
+        finally:
+            # urllib otherwise reads the entire redirect body before following it.
+            # A closed HTTPResponse returns empty bytes on subsequent reads.
+            if fp is not None:
+                fp.close()
 
 
 class _PinnedRemoteHTTPConnection(http.client.HTTPConnection):
@@ -492,7 +517,19 @@ def preload_image(
 
 def _is_svg(bytes_: bytes) -> bool:
     bytes_ = bytes_.removeprefix(b"\xef\xbb\xbf").lstrip(b" \t\r\n")
-    return bool(re.match(rb"(?:<\?xml[ \t\r\n]|<svg[ \t\r\n/>])", bytes_))
+    if re.match(rb"<\?xml[ \t\r\n]", bytes_):
+        return True
+    # comments may come before the DOCTYPE and the <svg> element
+    start = 0
+    while bytes_.startswith(b"<!--", start):
+        end = bytes_.find(b"-->", start + 4)
+        if end < 0:
+            return False
+        start = end + 3
+        while bytes_[start : start + 1] in (b" ", b"\t", b"\r", b"\n"):
+            start += 1
+    root = rb"<svg[ \t\r\n/>]|<!DOCTYPE[ \t\r\n]+svg[ \t\r\n>\[]"
+    return bool(re.compile(root).match(bytes_, start))
 
 
 def _is_pil_image(obj: Any) -> TypeGuard[PILImage]:
@@ -501,6 +538,31 @@ def _is_pil_image(obj: Any) -> TypeGuard[PILImage]:
 
 def _is_binary_stream(obj: Any) -> TypeGuard[BinaryIO]:
     return hasattr(obj, "read") and not isinstance(obj, (str, Path))
+
+
+def _read_remote_image(response: http.client.HTTPResponse) -> BytesIO:
+    """Bound the response before decoding, even without a Content-Length."""
+    limit = SETTINGS.max_download_bytes
+    if limit is None:
+        return BytesIO(response.read())
+    if limit < 0:
+        raise ValueError("max_download_bytes must be non-negative or None")
+    error = f"Remote image exceeds max_download_bytes limit ({limit} bytes)"
+    # HTTPResponse parses Content-Length and ignores it for chunked responses.
+    length = getattr(response, "length", None)
+    if length is not None and length > limit:
+        raise FPDFResourceAccessError(error)
+    data = BytesIO()
+    remaining = limit
+    while chunk := response.read(min(64 * 1024, remaining + 1)):
+        remaining -= len(chunk)
+        if remaining < 0:
+            raise FPDFResourceAccessError(error)
+        data.write(chunk)
+    if length is not None and data.tell() < length:
+        raise http.client.IncompleteRead(data.getvalue(), length - data.tell())
+    data.seek(0)
+    return data
 
 
 def load_image(
@@ -533,7 +595,7 @@ def load_image(
         with opener.open(
             filename, timeout=SETTINGS.network_timeout
         ) as url_file:  # nosec B310
-            return BytesIO(url_file.read())
+            return _read_remote_image(url_file)
     elif filename.startswith("data:"):
         return _decode_data_uri(filename)
     _validate_resource_access(filename, resource_access_policy)
@@ -870,19 +932,17 @@ def get_img_info(
 
         # check if the P image has transparency, from a tRNS chunk or from the
         # alpha of an RGBA palette, as Image.quantize() gives to an RGBA image
-        has_transparency = img.info.get("transparency", None) is not None or (
-            img.palette is not None
-            and img.palette.mode == "RGBA"
-            and _has_alpha(img.convert("RGBA"))
-        )
-        if has_transparency and image_filter not in (
+        has_transparency = img.info.get("transparency") is not None
+        has_rgba_palette = img.palette is not None and img.palette.mode == "RGBA"
+        if (has_transparency or has_rgba_palette) and image_filter not in (
             "DCTDecode",
             "JPXDecode",
         ):
-            # convert to RGBA to get the alpha channel for creating the smask
-            info["smask"] = _to_data(
-                img.convert("RGBA"), image_filter, select_slice=slice(3, None, 4)
-            )
+            rgba = img.convert("RGBA")
+            if has_transparency or _has_alpha(rgba):
+                info["smask"] = _to_data(
+                    rgba, image_filter, select_slice=slice(3, None, 4)
+                )
     elif img.mode == "PA":
         dpn, bpc, colspace = 1, 8, "Indexed"
         info["pal"] = _rgb_palette(img)
