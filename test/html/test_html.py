@@ -2026,6 +2026,23 @@ def test_html_page_break_after(tmp_path):
     assert_pdf_equal(pdf, HERE / "html_page_break_after.pdf", tmp_path)
 
 
+@pytest.mark.parametrize(
+    "tag",
+    "abbr acronym big cite data dfn ins kbd label mark q samp small strike time tt var".split(),
+)
+def test_html_table_cell_with_an_unstyled_inline_tag(tmp_path, tag):
+    def render(cell):
+        pdf = FPDF()
+        pdf.add_page()
+        pdf.set_font("Helvetica")
+        pdf.write_html(f"<table><tr><th>h</th></tr><tr><td>{cell}</td></tr></table>")
+        return pdf
+
+    assert_pdf_equal(
+        render(f"one <{tag}>two</{tag}> three"), render("one two three"), tmp_path
+    )
+
+
 def test_html_heading_above_below(tmp_path):
     pdf = FPDF()
     pdf.add_page()
