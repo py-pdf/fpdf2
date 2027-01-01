@@ -178,6 +178,7 @@ pdf.output("html_helvetica.pdf")
     + `<tr>`: rows (with `align`, `bgcolor` attributes)
     + `<th>`: heading cells (with `align`, `bgcolor`, `width` attributes)
     * `<td>`: cells (with `align`, `bgcolor`, `width`, `rowspan`, `colspan` attributes)
+        * Tables support up to 1,000 columns, including spanned columns. Wider tables raise `FPDFException`.
 
 ### Page breaks
 

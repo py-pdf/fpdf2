@@ -34,7 +34,7 @@ from .errors import FPDFException
 from .fonts import FontFace, TextStyle
 from .outline import OutlineSection
 from .syntax import PDFString
-from .table import Cell, Row, Table
+from .table import Cell, Row, Table, check_column_count
 from .util import (
     get_scale_factor,
     int2roman,
@@ -1092,6 +1092,18 @@ class HTML2FPDF(HTMLParser):
             elif self.href.startswith("#") and "%" in self.href:
                 self.href = HTMLFragment(self.href[1:], encrypt=True)
             else:
+                name = self.href[1:]
+                destination = self.pdf.named_destinations.get(name)
+                if (
+                    self.href.startswith("#")
+                    and name.lower() == "top"
+                    # missing, or a placeholder left by FPDF.link() on page 0
+                    and (destination is None or not destination.page_number)
+                ):
+                    # Like browsers, "#top" is the top of the document, unless an
+                    # element has this id: its anchor then moves the destination
+                    link = self.pdf.add_link(page=1, name=name)
+                    self.pdf.links[link].top = self.pdf.pages[1].dimensions()[1]
                 try:
                     page = int(self.href)
                     self.href = self.pdf.add_link(page=page)
@@ -1608,6 +1620,7 @@ class HTML2FPDF(HTMLParser):
             if len(self.table.rows) == 1:
                 # a cell that spans several columns gives each of them an equal part
                 span = _parse_html_span(attrs_dict.get("colspan"))
+                check_column_count(len(self.first_row_widths) + span)
                 if cell_width is None:
                     self.first_row_widths.extend([None] * span)
                 else:

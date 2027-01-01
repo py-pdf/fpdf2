@@ -327,6 +327,7 @@ def get_parsed_unicode_range(
     Supports CSS-style formats:
 
     - String with comma-separated ranges: "U+1F600-1F64F, U+2600-26FF, U+2615"
+    - CSS wildcard ranges: "U+4??" (U+400 to U+4FF, as in @font-face)
     - List of strings: ["U+1F600-1F64F", "U+2600", "U+26FF"]
     - List of tuples: [(0x1F600, 0x1F64F), (0x2600, 0x26FF)]
     - List of integers: [0x1F600, 0x2600, 128512]
@@ -363,7 +364,22 @@ def get_parsed_unicode_range(
         elif isinstance(item, str):
             item_stripped = item.strip().replace("u+", "U+")
 
-            if "-" in item_stripped and not item_stripped.startswith("-"):
+            if "?" in item_stripped:
+                # CSS wildcard range, e.g. U+4?? means U+400 to U+4FF:
+                # https://www.w3.org/TR/css-fonts-4/#unicode-range-desc
+                digits = item_stripped.removeprefix("U+")
+                if (
+                    not item_stripped.startswith("U+")
+                    or len(digits) > 6
+                    or re.fullmatch(r"[0-9A-Fa-f]*\?+", digits) is None
+                ):
+                    raise ValueError(f"Invalid wildcard range format: {item_stripped}")
+                start = int(digits.replace("?", "0"), 16)
+                end = int(digits.replace("?", "F"), 16)
+                _validate_codepoint(start)
+                _validate_codepoint(end)
+                codepoints.update(range(start, end + 1))
+            elif "-" in item_stripped and not item_stripped.startswith("-"):
                 parts = item_stripped.split("-")
                 if len(parts) != 2:
                     raise ValueError(f"Invalid range format: {item_stripped}")
