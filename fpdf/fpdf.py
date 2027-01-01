@@ -206,7 +206,7 @@ if TYPE_CHECKING:
     from .prefs import ViewerPreferences
 
 # Public global variables:
-FPDF_VERSION = "2.9.0"
+FPDF_VERSION = "2.9.1"
 __version__ = FPDF_VERSION
 PAGE_FORMATS = {
     "a3": (841.89, 1190.55),  # 297mm × 420mm
@@ -1375,6 +1375,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             self._out(fc.serialize().lower())
         self.text_color = tc
 
+        # The dash pattern is only restored after the header, a new page starts with solid lines:
+        self.dash_pattern = dict(dash=0, gap=0, phase=0)
+
         # BEGIN Page header
         if (not self.in_toc_rendering) or self._toc_allow_page_insertion:
             self.header()
@@ -1398,10 +1401,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             self.set_stretching(stretching)
         if char_spacing != 0:
             self.set_char_spacing(char_spacing)
-        if dash_pattern != dict(dash=0, gap=0, phase=0):
-            self._write_dash_pattern(
-                dash_pattern["dash"], dash_pattern["gap"], dash_pattern["phase"]
-            )
+        self.set_dash_pattern(**dash_pattern)
         # END Page header
 
     def _render_footer(self) -> None:
@@ -1676,9 +1676,17 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             raise FPDFException("No font set, you need to call set_font() beforehand")
         # normalized is parameter for internal use
         s = s if normalized else self.normalize_text(s)
-        return sum(
-            frag.get_width() for frag in self._preload_bidirectional_text(s, markdown)
-        )
+        # Bidi layout records the last fragment's level for rendering. Measuring
+        # text must not change the direction used to shape subsequent text.
+        shaping = self.text_shaping
+        if shaping:
+            self.text_shaping = shaping.copy()
+        try:
+            fragments = self._preload_bidirectional_text(s, markdown)
+            return sum(frag.get_width() for frag in fragments)
+        finally:
+            if shaping:
+                self.text_shaping = shaping
 
     def set_line_width(self, width: float) -> None:
         """
@@ -1856,8 +1864,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         try:
             yield
         finally:
-            assert self.draw_color is not None
-            self._out(self.draw_color.serialize().lower())
+            assert self.fill_color is not None
+            self._out(self.fill_color.serialize().lower())
 
     def _current_graphic_style(self) -> GraphicsStyle:
         gs = GraphicsStyle()
@@ -1875,8 +1883,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
 
         dash_info = self.dash_pattern
         dash_pattern: Optional[tuple[float, float]] = (
-            (dash_info["dash"], dash_info["gap"])
-            if dash_info["dash"] != 0 and dash_info["gap"] != 0
+            # without a gap, the dash length is used
+            (dash_info["dash"], dash_info["gap"] or dash_info["dash"])
+            if dash_info["dash"] != 0
             else None
         )
 
@@ -4144,6 +4153,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         dash_pattern: Optional[tuple[float, float, float] | dict[str, float]] = None,
         char_spacing: Optional[float] = None,
         font_stretching: Optional[float] = None,
+        graphics_style: Optional[GraphicsStyle] = None,
         **kwargs: Any,
     ) -> None:
         """
@@ -4160,7 +4170,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 raise ValueError("font_size & font_size_pt cannot be both provided")
             font_size_pt = kwargs["font_size"] * self.k
             del kwargs["font_size"]
-        gs = None
+        gs = graphics_style
         for key, value in kwargs.items():
             if key in (
                 "stroke_color",
@@ -4202,6 +4212,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             assert gs_name is not None
             self._resource_catalog.add(PDFResourceType.EXT_G_STATE, gs_name, self.page)
             self._out(f"q /{gs_name} gs")
+            self._graphics_style = gs  # to set it again after a page break
         else:
             self._out("q")
         # All the following calls to .set*() methods invoke .out() and write to the stream buffer:
@@ -4296,7 +4307,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             border: Indicates if borders must be drawn around the cell.
                 The value can be either a number (`0`: no border ; `1`: frame)
                 or a string containing some or all of the following characters
-                (in any order):
+                (in any order, case-insensitive):
                 `L`: left ; `T`: top ; `R`: right ; `B`: bottom. Default value: 0.
             new_x (fpdf.enums.XPos, str): New current position in x after the call. Default: RIGHT
             new_y (fpdf.enums.YPos, str): New current position in y after the call. Default: TOP
@@ -4333,6 +4344,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 stacklevel=get_stack_level(),
             )
             border = 1
+        if isinstance(border, str):
+            border = border.upper()
         new_x = XPos.coerce(new_x)
         new_y = YPos.coerce(new_y)
         align = Align.coerce(align)
@@ -4622,8 +4635,12 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                         # as it is rendered in the content stream
                         # BEFORE the text_lines /fragments,
                         # wrapped into BT / ET operators:
+                        # The reduced size of SUP / SUB / NOM / DENOM fragments
+                        # must not become the font size of the page: it is set below.
                         current_font = self.current_font = frag.font
-                        current_font_size_pt = self.font_size_pt = frag.font_size_pt
+                        current_font_size_pt = self.font_size_pt = (
+                            frag.graphics_state.font_size_pt
+                        )
                         current_font_style = frag.font_style
                         self._set_font_style(frag.font_style)
                         self._out(
@@ -4632,8 +4649,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                                 current_font_size_pt,
                             )
                         )
-                        current_char_vpos = frag.char_vpos
-                elif (
+                if (
                     current_font != frag.font
                     or current_font_size_pt != frag.font_size_pt
                     or current_font_style != frag.font_style
@@ -4673,6 +4689,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 )
                 if r_text:
                     sl.append(r_text)
+                    if frag.has_actual_text:
+                        self._set_min_pdf_version("1.5")
 
                 frag_width = frag.get_width(
                     initial_cs=i != 0
@@ -5613,7 +5631,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             border: Indicates if borders must be drawn around the cell.
                 The value can be either a number (`0`: no border ; `1`: frame)
                 or a string containing some or all of the following characters
-                (in any order):
+                (in any order, case-insensitive):
                 `L`: left ; `T`: top ; `R`: right ; `B`: bottom. Default value: 0.
             align (fpdf.enums.Align, str): Set text alignment inside the cell.
                 Possible values are:
@@ -5661,6 +5679,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
 
         padding = Padding.new(padding)
         wrapmode = WrapMode.coerce(wrapmode)
+        if isinstance(border, str):
+            border = border.upper()
 
         if split_only:
             warnings.warn(
@@ -6967,7 +6987,11 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         self._push_local_stack(new=self._toc_gstate)
         # flag rendering ToC for page breaking function
         self.in_toc_rendering = True
-        self._set_orientation(tocp.page_orientation, self.dw_pt, self.dh_pt)
+        # The page of the ToC can have another format than the default one:
+        width_pt, height_pt = self.pages[tocp.start_page].dimensions()
+        if tocp.page_orientation == PageOrientation.LANDSCAPE:
+            width_pt, height_pt = height_pt, width_pt
+        self._set_orientation(tocp.page_orientation, width_pt, height_pt)
         tocp.render_function(self, self._outline)
         self.in_toc_rendering = False  # set ToC rendering flag off
         expected_final_page = tocp.start_page + tocp.pages - 1
@@ -7015,11 +7039,14 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 if new_index is not None:
                     section.dest = section.dest.replace(page=new_index)
                     section.page_number = new_index
-                    if section.struct_elem:
-                        # pylint: disable=protected-access
-                        section.struct_elem._page_number = (  # pyright: ignore[reportPrivateUsage]
-                            new_index
-                        )
+            # Fix structure tree, with the section titles and the alternative texts of images:
+            for struct_elem in self.struct_builder.doc_struct_elem.k:
+                new_index = indices_remap.get(struct_elem.page_number())
+                if new_index is not None:
+                    # pylint: disable=protected-access
+                    struct_elem._page_number = (  # pyright: ignore[reportPrivateUsage]
+                        new_index
+                    )
             # Fix resource catalog:
             resources_per_page = self._resource_catalog.resources_per_page
             new_resources_per_page: dict[

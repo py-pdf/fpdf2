@@ -89,6 +89,24 @@ def test_write_font_stretching(tmp_path):  # issue #478
     assert_pdf_equal(pdf, HERE / "write_font_stretching.pdf", tmp_path)
 
 
+@pytest.mark.parametrize("char_vpos", ("SUP", "SUB", "NOM", "DENOM"))
+def test_write_char_vpos_first_on_page_keeps_font_size(char_vpos):
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=12)
+    for _ in range(3):
+        pdf.add_page()
+        pdf.char_vpos = char_vpos
+        pdf.write(text="1")
+        pdf.char_vpos = "LINE"
+        assert pdf.font_size_pt == 12
+        pdf.write(text="note")
+        content = pdf.pages[pdf.page].contents.decode("latin-1")
+        # The font of the page is set in full size, and the reduced one only applies
+        # to the first text, that is wrapped in q ... Q:
+        assert "BT /F1 12.00 Tf ET" in content
+        assert content.index("(1) Tj ET Q") < content.index("(note) Tj")
+
+
 def test_write_superscript(tmp_path):
     pdf = FPDF()
     pdf.add_page()
