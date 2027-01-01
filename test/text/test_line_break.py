@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from fpdf import FPDF, FPDFException, TextMode
 from fpdf.line_break import (
     Fragment,
@@ -1595,6 +1597,23 @@ def test_write_char_wrapmode_wraps_when_remaining_width_is_narrow():
     pdf.write(text="WWW", wrapmode="CHAR")
     assert pdf.get_x() > pdf.l_margin
     assert pdf.get_y() > pdf.t_margin
+
+
+def test_repeated_characters_reuse_widths():
+    text = "ab" * 500
+    widths = {"a": 1, "b": 1}
+    fragment = FxFragment(
+        text, gs_with_font(_gs_normal, widths), 1, None, {"normal": widths}
+    )
+    with patch.object(
+        fragment, "get_character_width", wraps=fragment.get_character_width
+    ) as measure:
+        line = MultiLineBreak([fragment], len(text), [0, 0]).get_line()
+
+    assert line.fragments[0].string == text
+    # The first character has no initial spacing, then each distinct character
+    # needs only one measurement with spacing.
+    assert measure.call_count == 3
 
 
 def test_same_character_with_another_width_in_next_fragment():
