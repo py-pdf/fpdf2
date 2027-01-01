@@ -25,6 +25,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `Template` and `FlexTemplate` now render a barcode element (`BC` or `C39`) whose text is `None`, such as `"text": null` in a JSON template, like one with an empty text, instead of failing with `TypeError` or `AttributeError`
 * `FPDF.cell()` and `FPDF.multi_cell()` now draw the borders given as lowercase letters, such as `border="lrtb"`: they were silently ignored
 * `FPDF.set_dash_pattern()` in `header()` now works on every page: a dashed line was solid from the second page on, unless the header also reset the pattern. A pattern set in `header()` no longer applies to the content of the page, as it already was for colors and the line width
+* `FPDF.table()` and `FPDF.write_html()` now resolve `rowspan` and `colspan` placeholders in a single column-cursor pass: overlapping `colspan`/`rowspan` cells and misaligned `TableSpan.COL`/`TableSpan.ROW` placeholders now raise `FPDFException` instead of silently overlapping cells, clobbering longer rowspans, misplacing placeholders, or raising `IndexError`/`KeyError`
 
 ## [2.9.1] - 2026-12-31
 ### Added
