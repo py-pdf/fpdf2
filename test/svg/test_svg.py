@@ -5955,6 +5955,12 @@ def test_svg_comma_rgb_channels_out_of_range_are_clamped(color, expected):
     assert (rgb.r, rgb.g, rgb.b) == pytest.approx(expected)
 
 
+def test_svg_clamping_rgb_preserves_percentage_rounding():
+    assert fpdf.svg.svgcolor("rgb(120%,50%,0%)") == fpdf.svg.svgcolor(
+        "rgb(100%,50%,0%)"
+    )
+
+
 def test_svg_clamping_rgb_preserves_integer_alpha():
     rgb = fpdf.svg.svgcolor("rgb(300,0,0,128)")
     assert rgb.r == 1

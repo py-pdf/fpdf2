@@ -1537,6 +1537,22 @@ def test_html_ol_unknown_type_uses_numbers(tmp_path, ol_type):
             '<ol type="i"><li value="4">a</li><li>b</li></ol>',
             '<ol type="i" start="4"><li>a</li><li>b</li></ol>',
         ),
+        (
+            '<ol><li value="5junk">a</li><li>b</li></ol>',
+            '<ol start="5"><li>a</li><li>b</li></ol>',
+        ),
+        (
+            '<ol start="3"><li value="1_0">a</li><li>b</li></ol>',
+            "<ol><li>a</li><li>b</li></ol>",
+        ),
+        (
+            '<ol start="  -2junk"><li>a</li><li>b</li></ol>',
+            '<ol start="-2"><li>a</li><li>b</li></ol>',
+        ),
+        (
+            '<ol start="3"><li value="+0">a</li><li>b</li></ol>',
+            '<ol start="0"><li>a</li><li>b</li></ol>',
+        ),
         ('<ol><li value="x">a</li><li>b</li></ol>', "<ol><li>a</li><li>b</li></ol>"),
         ('<ul><li value="5">a</li></ul>', "<ul><li>a</li></ul>"),
     ],

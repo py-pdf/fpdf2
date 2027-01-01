@@ -422,6 +422,17 @@ def _collapse_text_runs(line: Sequence[TextRun]) -> list[TextRun]:
     return runs
 
 
+def _parse_html_integer(value: str | None, default: int) -> int:
+    """Read a signed ASCII integer prefix after optional HTML whitespace."""
+    match = re.match(r"[ \t\n\f\r]*([+-]?[0-9]+)", value or "")
+    if not match:
+        return default
+    try:
+        return int(match.group(1))
+    except ValueError:  # Exceeds Python's integer string conversion limit.
+        return default
+
+
 def _parse_html_span(val: str | None) -> int:
     """Parse a colspan / rowspan attribute like browsers do: an invalid value or one below 1 means 1."""
     match = re.match(r"\s*\+?(\d+)", val or "")
@@ -1237,13 +1248,7 @@ class HTML2FPDF(HTMLParser):
             self._end_paragraph()
         if tag == "ol":
             self.indent += 1
-            start = 1
-            if "start" in attrs_dict:
-                start_str = attrs_dict["start"] or "1"
-                try:
-                    start = int(start_str)
-                except ValueError:
-                    start = 1
+            start = _parse_html_integer(attrs_dict.get("start"), 1)
             self.bullet.append(start - 1)
             ol_type = attrs_dict.get("type") or "1"
             # like browsers, an unknown type (they are case-sensitive) gives numbers
@@ -1288,12 +1293,8 @@ class HTML2FPDF(HTMLParser):
             if not isinstance(bullet, int):
                 bullet = ul_prefix(bullet, self.pdf.is_ttf_font)
             if not isinstance(bullet, str):
-                bullet += 1
-                # like browsers, <li value="N"> numbers this item N and the next ones from there
-                try:
-                    bullet = int((attrs_dict.get("value") or "").strip())
-                except ValueError:
-                    pass
+                # A value attribute restarts numbering at this item.
+                bullet = _parse_html_integer(attrs_dict.get("value"), bullet + 1)
                 self.bullet[self.indent - 1] = bullet
                 ol_type = self.ol_type[self.indent]
                 bullet = f"{ol_prefix(ol_type, bullet)}."

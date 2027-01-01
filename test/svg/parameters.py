@@ -279,6 +279,24 @@ test_svg_shape_tags = (
         id="polyline",
     ),
     pytest.param(
+        '<polyline points="0,0 5,5 10,20e 30,30"/>',
+        [M(0, 0), L(5, 5)],
+        no_error(),
+        id="polyline stops before an incomplete exponent",
+    ),
+    pytest.param(
+        '<polygon points="0,0 10,1e+ 20,20"/>',
+        [M(0, 0), Z()],
+        no_error(),
+        id="polygon stops before an incomplete signed exponent",
+    ),
+    pytest.param(
+        '<polyline points="0,0 1e+1,2E-1"/>',
+        [M(0, 0), L(10, 0.2)],
+        no_error(),
+        id="polyline with signed exponents",
+    ),
+    pytest.param(
         "<polyline/>",
         [],
         no_error(),
