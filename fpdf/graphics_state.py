@@ -22,6 +22,9 @@ from .drawing_primitives import (
 from .enums import CharVPos, TextEmphasis, TextMode
 from .fonts import CoreFont, FontFace, TTFFont
 
+if TYPE_CHECKING:
+    from .drawing import GraphicsStyle
+
 _DEFAULT_DRAW_COLOR = DeviceGray(0)
 _DEFAULT_FILL_COLOR = DeviceGray(0)
 _DEFAULT_TEXT_COLOR = DeviceGray(0)
@@ -58,6 +61,8 @@ class GraphicsState:
     nom_lift: float = 0.2
     denom_lift: float = 0.0
     text_shaping: Optional[dict[str, Any]] = None
+    # Opacity, blend mode, etc. set by FPDF.local_context():
+    graphics_style: Optional["GraphicsStyle"] = None
 
     def copy(self) -> "GraphicsState":
         new_state = copy(self)
@@ -112,6 +117,14 @@ class GraphicsStateMixin:
     def _is_current_graphics_state_nested(self) -> bool:
         "Indicate if a nested graphics state is active"
         return len(self.__statestack) > 1
+
+    @property
+    def _graphics_style(self) -> Optional["GraphicsStyle"]:
+        return self.__statestack[-1].graphics_style
+
+    @_graphics_style.setter
+    def _graphics_style(self, v: Optional["GraphicsStyle"]) -> None:
+        self.__statestack[-1].graphics_style = v
 
     @property
     def draw_color(self) -> Optional[DeviceRGB | DeviceCMYK | DeviceGray]:
