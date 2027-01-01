@@ -766,6 +766,30 @@ class TestSVGObject:
         info = pdf.image(BytesIO(svg_data.encode()), w=48)
         assert (info.rendered_width, info.rendered_height) == pytest.approx((48, 32))
 
+    @pytest.mark.parametrize(
+        "size, expected",
+        [
+            ('width="-100" height="50"', (None, 50)),
+            ('width="-50%" height="50"', (None, 50)),
+            ('width="-2em" height="50"', (None, 50)),
+            ('width="100" height="-50"', (100, None)),
+            ('width="100" height="-50%"', (100, None)),
+            ('width="-100" height="-50%"', (None, None)),
+        ],
+    )
+    def test_document_size_negative(self, size, expected):
+        # it is invalid, so ignored: sized like an <svg> without it
+        svg_data = (
+            f'<svg xmlns="http://www.w3.org/2000/svg" {size} viewBox="0 0 24 16"/>'
+        )
+        svg = fpdf.svg.SVGObject(svg_data)
+        assert (svg.width, svg.height) == expected
+
+        pdf = fpdf.FPDF()
+        pdf.add_page()
+        info = pdf.image(BytesIO(svg_data.encode()), w=48)
+        assert (info.rendered_width, info.rendered_height) == pytest.approx((48, 32))
+
     @pytest.mark.parametrize("whitespace", ["100% ", " 100%", " 100% ", "100%\n"])
     def test_document_shape_info_percent_surrounded_by_whitespace(self, whitespace):
         svg_data = (
@@ -3540,6 +3564,44 @@ class TestSVGObject:
             '<circle cx="1" cy="1" r="1" />'
             "</symbol>"
             f'<use href="#myDot" x="5" y="5" width="{size[0]}" height="{size[1]}" />'
+            "</svg>"
+        )
+        svg = fpdf.svg.SVGObject(svg_data)
+        symbol_use = svg.base_group.path_items[0]
+        assert tuple(symbol_use.transform) == pytest.approx(transform)
+
+    @pytest.mark.parametrize(
+        "use_size, symbol_size, transform",
+        [
+            # the size of the symbol instead, or else 100% of the viewport of 80 x 80
+            ('width="-20" height="20"', "", (20, 0, 0, 20, 30, 0)),
+            ('width="-20%" height="20"', "", (20, 0, 0, 20, 30, 0)),
+            ('width="20" height="-20"', "", (20, 0, 0, 20, 0, 30)),
+            ('width="20" height="-20%"', "", (20, 0, 0, 20, 0, 30)),
+            (
+                'width="-20" height="20"',
+                'width="30" height="30"',
+                (20, 0, 0, 20, 5, 0),
+            ),
+            (
+                'width="-20%" height="20"',
+                'width="30" height="30"',
+                (20, 0, 0, 20, 5, 0),
+            ),
+            ("", 'width="-30" height="30"', (30, 0, 0, 30, 25, 0)),
+            ("", 'width="-30%" height="30"', (30, 0, 0, 30, 25, 0)),
+            ("", 'width="30" height="-30"', (30, 0, 0, 30, 0, 25)),
+        ],
+    )
+    def test_svg_symbol_ignores_negative_dimensions(
+        self, use_size, symbol_size, transform
+    ):
+        svg_data = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">'
+            f'<symbol id="myDot" viewBox="0 0 2 2" {symbol_size}>'
+            '<circle cx="1" cy="1" r="1" />'
+            "</symbol>"
+            f'<use href="#myDot" {use_size} />'
             "</svg>"
         )
         svg = fpdf.svg.SVGObject(svg_data)
