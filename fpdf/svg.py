@@ -2650,8 +2650,9 @@ class ShapeBuilder:
         r = length(tag.attrib.get("r", "0"))
 
         path = cls.new_path(tag, clipping_path, font_size)
-        if r == 0:
-            # 0, the initial value, disables rendering, as for an <ellipse>
+        if r <= 0:
+            # 0, the initial value, disables rendering, as for an <ellipse>;
+            # a negative radius is invalid, so it is the initial value
             return path
         path.circle(cx, cy, r)
         return path
@@ -2672,21 +2673,23 @@ class ShapeBuilder:
         cx = length(tag.attrib.get("cx", "0"), 0)
         cy = length(tag.attrib.get("cy", "0"), 1)
 
-        rx_str = tag.attrib.get("rx") or "auto"
-        ry_str = tag.attrib.get("ry") or "auto"
+        def radius(name: str, axis: int) -> Optional[float]:
+            """The radius, or None if it is auto, as a negative one is invalid"""
+            value = tag.attrib.get(name) or "auto"
+            if value == "auto":
+                return None
+            resolved = length(value, axis)
+            return None if resolved < 0 else resolved
+
+        rx, ry = radius("rx", 0), radius("ry", 1)
 
         path = cls.new_path(tag, clipping_path, font_size)
 
-        if (rx_str == ry_str == "auto") or (rx_str == "0") or (ry_str == "0"):
+        # an auto radius is the same as the other one
+        rx = ry if rx is None else rx
+        ry = rx if ry is None else ry
+        if not rx or not ry:
             return path
-
-        if rx_str == "auto":
-            rx = ry = length(ry_str, 1)
-        elif ry_str == "auto":
-            rx = ry = length(rx_str, 0)
-        else:
-            rx = length(rx_str, 0)
-            ry = length(ry_str, 1)
 
         path.ellipse(cx, cy, rx, ry)
         return path
