@@ -258,3 +258,16 @@ def test_linear_gradient_rgb_background_with_cmyk_colors():
     colors = [DeviceCMYK(0, 0, 0, 1), DeviceCMYK(0, 0, 0, 0)]
     with pytest.raises(ValueError, match="Can't mix RGB background with CMYK"):
         LinearGradient(0, 0, 1, 0, colors=colors, background="#ff0000")
+
+
+def test_fill_color_after_use_pattern():
+    pdf = FPDF(unit="pt")
+    pdf.add_page()
+    pdf.set_draw_color(255, 0, 0)
+    pdf.set_fill_color(0, 0, 255)
+    with pdf.use_pattern(LinearGradient(0, 0, 100, 0, colors=["#fff", "#000"])):
+        pdf.rect(0, 0, 100, 100, style="F")
+    pdf.rect(0, 200, 100, 100, style="F")
+    content = pdf.pages[1].contents.decode("latin-1")
+    # the 2nd rectangle is filled with the fill color, not with the draw color
+    assert content.partition(" scn\n")[2].splitlines()[1] == "0 0 1 rg"

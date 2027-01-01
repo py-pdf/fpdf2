@@ -34,6 +34,7 @@ from .enums import (
 from .errors import FPDFException
 from .font_type_3 import Type3Font
 from .fonts import CORE_FONTS, CoreFont, TTFFont
+from .html import HTMLFragment
 from .image_datastructures import RasterImageInfo
 from .line_break import TotalPagesSubstitutionFragment
 from .outline import OutlineDictionary, OutlineItemDictionary, build_outline_objs
@@ -1311,6 +1312,10 @@ class OutputProducer:
         for page_obj in self.fpdf.pages.values():
             assert isinstance(page_obj.annots, PDFArray)
             for annot_obj in page_obj.annots:
+                if isinstance(annot_obj.dest, HTMLFragment):
+                    annot_obj.dest = annot_obj.dest.resolve(
+                        self.fpdf.named_destinations
+                    )
                 if isinstance(annot_obj, PDFAnnotation):  # distinct from AnnotationDict
                     self._add_pdf_obj(annot_obj)
                     if isinstance(annot_obj.v, Signature):
