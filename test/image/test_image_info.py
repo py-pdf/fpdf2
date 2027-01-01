@@ -464,3 +464,29 @@ def test_cmyk_image_keeps_its_colors(source, dims, image_filter):
     pixel = page.images[0].image.convert("CMYK").getpixel((8, 8))
     # JPEG is lossy, so allow for a small difference:
     assert pixel == pytest.approx((0, 255, 255, 0), abs=5)
+
+
+@pytest.mark.parametrize("image_filter", ["FlateDecode", "LZWDecode"])
+@pytest.mark.parametrize("mode", ["RGBA", "LA", "PA", "P"])
+def test_lossless_filters_keep_transparency(mode, image_filter):
+    # LZWDecode used to drop the alpha channel, so these images were drawn opaque
+    img = Image.new("RGBA", (4, 4), (255, 0, 0, 255))
+    img.paste((255, 0, 0, 0), (0, 0, 2, 4))
+    if mode == "P":
+        img = img.quantize()
+    elif mode == "PA":
+        alpha = img.getchannel("A")
+        img = img.convert("RGB").convert("P").convert("PA")
+        img.putalpha(alpha)
+    else:
+        img = img.convert(mode)
+    assert img.mode == mode
+    pdf = fpdf.FPDF()
+    pdf.set_image_filter(image_filter)
+    pdf.add_page()
+    pdf.image(img, w=4, h=4)
+    page = PdfReader(BytesIO(pdf.output())).get_page(0)
+    actual = page["/Resources"]["/XObject"]["/I1"]
+    assert actual["/Filter"] == f"/{image_filter}"
+    assert actual["/SMask"]["/Filter"] == f"/{image_filter}"
+    assert actual["/SMask"].get_data() == bytes([0, 0, 255, 255] * 4)

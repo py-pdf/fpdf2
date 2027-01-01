@@ -1,8 +1,14 @@
 import warnings
 from abc import ABC
+from copy import copy
 from typing import TYPE_CHECKING, Optional
 
-from .syntax import PDFString, build_obj_dict, create_dictionary_string
+from .syntax import (
+    DestinationXYZ,
+    PDFString,
+    build_obj_dict,
+    create_dictionary_string,
+)
 
 if TYPE_CHECKING:
     from .encryption import StandardSecurityHandler
@@ -108,8 +114,13 @@ class GoToRemoteAction(Action):
         _security_handler: Optional["StandardSecurityHandler"] = None,
         _obj_id: Optional[int] = None,
     ) -> str:
+        dest = self.dest
+        if isinstance(dest, DestinationXYZ):
+            # A page of another document is given by its index, and not by an object reference:
+            dest = copy(dest)
+            dest.page_ref = str(dest.page_number - 1)
         return super()._serialize(
-            {"s": "/GoToR", "f": PDFString(self.file, encrypt=True), "d": self.dest},
+            {"s": "/GoToR", "f": PDFString(self.file, encrypt=True), "d": dest},
             _security_handler=_security_handler,
             _obj_id=_obj_id,
         )

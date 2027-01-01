@@ -2478,6 +2478,24 @@
       "contributions": [
         "code"
       ]
+    },
+    {
+      "login": "jonhvito",
+      "name": "João Victor",
+      "avatar_url": "https://avatars.githubusercontent.com/u/121761406?v=4",
+      "profile": "https://jonhvito.com.br",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "FranciscoDanielMunguiaZertuche",
+      "name": "FranciscoDanielMunguiaZertuche",
+      "avatar_url": "https://avatars.githubusercontent.com/u/227081033?v=4",
+      "profile": "https://github.com/FranciscoDanielMunguiaZertuche",
+      "contributions": [
+        "code"
+      ]
     }
   ],
   "contributorsPerLine": 7,

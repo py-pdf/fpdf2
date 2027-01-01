@@ -63,7 +63,7 @@ except ImportError:
         pass
 
 
-from .actions import Action, GoToAction, URIAction
+from .actions import Action, URIAction
 from .annotations import (
     DEFAULT_ANNOT_FLAGS,
     AnnotationDict,
@@ -483,9 +483,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         self.draw_color = self.DEFAULT_DRAW_COLOR
         self.fill_color = self.DEFAULT_FILL_COLOR
         self.text_color = self.DEFAULT_TEXT_COLOR
-        self.page_background: Optional[str | BinaryIO | Image | tuple[float, ...]] = (
-            None
-        )
+        self.page_background: Optional[
+            str | Path | bytes | BinaryIO | Image | tuple[float, ...]
+        ] = None
         self.dash_pattern = dict(dash=0, gap=0, phase=0)
         self.line_width = 0.567 / self.k  # line width (0.2 mm)
         self.text_mode = TextMode.FILL
@@ -617,8 +617,14 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         # HTML2FPDF sets a font without any emphasis, that must not outlast it
         emphasis = self.emphasis
         html2pdf = self.HTML2FPDF_CLASS(self, *args, **kwargs)
-        with self.local_context():
-            html2pdf.feed(text)
+        # A local context is safe here in an unbreakable() block,
+        # as it only replays FPDF.write_html() as a whole:
+        prev_in_unbreakable, self._in_unbreakable = self._in_unbreakable, False
+        try:
+            with self.local_context():
+                html2pdf.feed(text)
+        finally:
+            self._in_unbreakable = prev_in_unbreakable
         if emphasis:
             self.emphasis = emphasis
 
@@ -1286,6 +1292,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             raise ValueError(
                 f"'label_start' parameter must be equal or greater than 1: {label_start}"
             )
+        if duration == 0:
+            duration = self.page_duration
         if not math.isfinite(duration) or duration < 0:
             raise ValueError(
                 f"'duration' parameter must be equal or greater than 0: {duration}"
@@ -1330,7 +1338,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             orientation,
             format,
             same,
-            duration or self.page_duration,
+            duration,
             transition or self.page_transition,
             new_page=not self._has_next_page(),
         )
@@ -1391,10 +1399,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             self._out(fc.serialize().lower())
         self.text_color = tc
 
-        if stretching != 100:  # Restore stretching
-            self.set_stretching(stretching)
-        if char_spacing != 0:
-            self.set_char_spacing(char_spacing)
+        self.set_stretching(stretching)  # Restore stretching
+        self.set_char_spacing(char_spacing)
         self.set_dash_pattern(**dash_pattern)
         # END Page header
 
@@ -1677,7 +1683,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             self.text_shaping = shaping.copy()
         try:
             fragments = self._preload_bidirectional_text(s, markdown)
-            return sum(frag.get_width() for frag in fragments)
+            return sum(
+                frag.get_width(initial_cs=i != 0) for i, frag in enumerate(fragments)
+            )
         finally:
             if shaping:
                 self.text_shaping = shaping
@@ -1699,20 +1707,31 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 self._out(f"{width * self.k:.2f} w")
 
     def set_page_background(
-        self, background: Optional[str | BinaryIO | Image | DeviceRGB | tuple[float]]
+        self,
+        background: Optional[
+            str | Path | bytes | BinaryIO | Image | DeviceRGB | tuple[float]
+        ],
     ) -> None:
         """
         Sets a background color or image to be drawn every time `FPDF.add_page()` is called, or removes a previously set background.
         The method can be called before the first page is created and the value is retained from page to page.
 
         Args:
-            background: either a string representing a file path or URL to an image,
-                an io.BytesIO containing an image as bytes, an instance of `PIL.Image.Image`, drawing.DeviceRGB
+            background: either a string or `Path` representing a file path or URL to an image,
+                the content of an image as `bytes`, a binary file object containing it, an instance of `PIL.Image.Image`, drawing.DeviceRGB
                 or a RGB tuple representing a color to fill the background with or `None` to remove the background
         """
 
+        if not isinstance(background, io.BytesIO) and hasattr(background, "read"):
+            # Read now: an open file cannot be copied, as unbreakable() does
+            stream = cast(BinaryIO, background)
+            # a pipe or a socket has a seek() method that raises: it is read from here
+            if getattr(stream, "seekable", lambda: hasattr(stream, "seek"))():
+                stream.seek(0)
+            background = io.BytesIO(stream.read())
         if isinstance(
-            background, (str, io.BytesIO, Image, DeviceRGB, tuple, type(None))
+            background,
+            (str, Path, bytes, io.BytesIO, Image, DeviceRGB, tuple, type(None)),
         ):
             if isinstance(background, DeviceRGB):
                 self.page_background = background.colors255
@@ -1727,7 +1746,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 self.page_background = background
         else:
             raise TypeError(
-                f"""background must be of type str, io.BytesIO, PIL.Image.Image, drawing.DeviceRGB, tuple or None
+                f"""background must be a str, Path, bytes, binary stream (including io.BytesIO), PIL.Image.Image, drawing.DeviceRGB, tuple or None
         got: {type(background)}"""
             )
 
@@ -2860,7 +2879,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                     y4,  # pyright: ignore[reportPossiblyUnboundVariable]
                 )
             elif points == 3:
-                path.curve_to(x2, y2, x2, y2, x3, y3)
+                path.quadratic_curve_to(x2, y2, x3, y3)
 
             ctxt.add_item(path)
 
@@ -3684,11 +3703,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             w (float): width of the link rectangle
             h (float): height of the link rectangle
         """
-        annotation_action_type = "Action"
-        if isinstance(action, GoToAction):
-            annotation_action_type = "Link"
         annotation = AnnotationDict(
-            annotation_action_type,
+            "Link",
             x * self.k,
             self.h_pt - y * self.k,
             w * self.k,
@@ -5865,32 +5881,60 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         box_required = fill or border
         page_break_triggered = False
 
+        # page, offset in its contents, x, y & index of the first line in the box
+        box_start: Optional[tuple[int, int, float, float, int]] = None
+
+        def render_box(next_line_index: int) -> None:
+            """
+            Insert the box below the lines that have been rendered since box_start.
+            Its height is only known at this point: a page break depends on
+            accept_page_break, which must not be called in advance,
+            because it can be overridden by a method that changes the document.
+            """
+            assert box_start is not None
+            page, offset, x, y, line_index = box_start
+            box_height = max(
+                h - line_index * line_height,
+                (next_line_index - line_index) * line_height,
+            )
+            current_page, self.page = self.page, page
+            contents = self.pages[page].contents
+            assert isinstance(contents, bytearray)
+            lines = contents[offset:]
+            del contents[offset:]
+            draw_box_borders(
+                self,
+                x - padding.left,
+                y - padding.top,
+                x + w + padding.right,
+                y + box_height + padding.bottom,
+                border,
+                self.fill_color if fill else None,
+            )
+            contents.extend(lines)
+            self.page = current_page
+
         for text_line_index, text_line in enumerate(text_lines):
+            position = self.x, self.y
             start_of_new_page = self._perform_page_break_if_need_be(h + padding.bottom)
+            if box_start and (start_of_new_page or (self.x, self.y) != position):
+                # accept_page_break can also move to another column
+                render_box(text_line_index)
+                box_start = None
             if start_of_new_page:
                 page_break_triggered = True
+                # For new_y=TOP, pretend we started at the top of the new page.
+                # cf. test_multi_cell_table_with_automatic_page_break
+                prev_y = self.y
                 self.y += padding.top
 
             if box_required and (text_line_index == 0 or start_of_new_page):
-                # estimate how many cells can fit on this page
-                top_gap = self.y  # Top padding has already been added
-                bottom_gap = padding.bottom + self.b_margin
-                lines_before_break = int((self.h - top_gap - bottom_gap) // line_height)
-                # check how many cells should be rendered
-                num_lines = min(lines_before_break, len(text_lines) - text_line_index)
-                box_height = max(
-                    h - text_line_index * line_height, num_lines * line_height
-                )
-                # render the box
-                x = self.x - (w / 2 if align == Align.X else 0)
-                draw_box_borders(
-                    self,
-                    x - padding.left,
-                    self.y - padding.top,
-                    x + w + padding.right,
-                    self.y + box_height + padding.bottom,
-                    border,
-                    self.fill_color if fill else None,
+                box_start = (
+                    self.page,
+                    len(self.pages[self.page].contents),  # type: ignore[arg-type]
+                    self.x - (w / 2 if align == Align.X else 0),
+                    self.y,
+                    text_line_index,
                 )
             is_last_line = text_line_index == len(text_lines) - 1
             list_x = self.x
@@ -5925,17 +5969,14 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 # prevent cumulative shift to the left
                 self.x = prev_x
 
+        if box_start:
+            render_box(len(text_lines))
+
         if total_height < h:
             # Move to the bottom of the multi_cell
             if new_y == YPos.NEXT:
                 self.y += h - total_height
             total_height = h
-
-        if page_break_triggered and new_y == YPos.TOP:
-            # When a page jump is performed and the requested y is TOP,
-            # pretend we started at the top of the text block on the new page.
-            # cf. test_multi_cell_table_with_automatic_page_break
-            prev_y = self.y
 
         last_line = text_lines[-1]
         if last_line and last_line.trailing_nl and new_y in (YPos.LAST, YPos.NEXT):
@@ -7347,7 +7388,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         _check_coordinate("y", y)
         if not (math.isfinite(w) and math.isfinite(h)):
             raise ValueError(f"Clip dimensions must be finite numbers: w={w}, h={h}")
-        prev_font_set = self.current_font_is_set_on_page
+        # registered like a local context, for a page break to close and reopen it
+        self._push_local_stack()
         self._out(
             (
                 f"q {x * self.k:.2f} {(self.h - y - h) * self.k:.2f} {w * self.k:.2f} "
@@ -7358,7 +7400,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             yield
         finally:
             self._out("Q")
-            self.current_font_is_set_on_page = prev_font_set
+            self._pop_local_stack()
 
     @check_page
     @contextmanager
@@ -7379,14 +7421,15 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         _check_coordinate("y", y)
         if not (math.isfinite(w) and math.isfinite(h)):
             raise ValueError(f"Clip dimensions must be finite numbers: w={w}, h={h}")
-        prev_font_set = self.current_font_is_set_on_page
+        # registered like a local context, for a page break to close and reopen it
+        self._push_local_stack()
         self._out("q")
         self._draw_ellipse(x, y, w, h, "W n")
         try:
             yield
         finally:
             self._out("Q")
-            self.current_font_is_set_on_page = prev_font_set
+            self._pop_local_stack()
 
     @check_page
     @contextmanager
@@ -7425,7 +7468,10 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         LOGGER.debug("Starting unbreakable block")
         yield recorder
         y_scroll = recorder.y - prev_y + (recorder.page - prev_page) * self.eph
-        if prev_y + y_scroll > self.page_break_trigger or recorder.page > prev_page:
+        # there is no page break in footer(), as in FPDF.will_page_break()
+        if not self.in_footer and (
+            prev_y + y_scroll > self.page_break_trigger or recorder.page > prev_page
+        ):
             LOGGER.debug("Performing page jump due to unbreakable height")
             recorder.rewind()
             # pylint: disable=protected-access
@@ -7563,35 +7609,22 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         text_style = self.section_title_styles.get(level)
         align = Align.L
         if text_style is not None:
-            # We first check if adding this multi-cell will trigger a page break:
-            if text_style.size_pt is not None:
-                prev_font_size_pt = self.font_size_pt
-                self.font_size_pt = text_style.size_pt
             # check if l_margin value is of type Align or string
             if isinstance(text_style.l_margin, (Align, str)):
                 align = Align.coerce(text_style.l_margin)
-            page_break_triggered = self.multi_cell(
-                w=self.epw,
-                h=self.font_size,
-                text=name,
-                new_x=XPos.LMARGIN,
-                new_y=YPos.NEXT,
-                dry_run=True,  # => does not produce any output
-                output=MethodReturnValue.PAGE_BREAK,
-                align=align,
-                padding=Padding(
-                    top=text_style.t_margin or 0,
-                    left=(
-                        text_style.l_margin
-                        if isinstance(text_style.l_margin, (int, float))
-                        else 0
-                    ),
-                    bottom=text_style.b_margin or 0,
-                ),
-            )
-            if text_style.size_pt is not None:
-                self.font_size_pt = (
-                    prev_font_size_pt  # pyright: ignore[reportPossiblyUnboundVariable]
+            # We first check if adding this multi-cell will trigger a page break,
+            # with the font and margins of the title, as they define how it wraps:
+            with self._disable_writing(), self.use_text_style(text_style):
+                page_break_triggered = self.multi_cell(
+                    w=self.epw,
+                    h=self.font_size,
+                    text=name,
+                    new_x=XPos.LMARGIN,
+                    new_y=YPos.NEXT,
+                    dry_run=True,  # => does not produce any output
+                    output=MethodReturnValue.PAGE_BREAK,
+                    align=align,
+                    padding=Padding(bottom=text_style.b_margin or 0),
                 )
             if page_break_triggered:
                 # If so, we trigger a page break manually beforehand:
