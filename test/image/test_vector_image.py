@@ -292,6 +292,7 @@ def test_svg_image_from_url_with_query_string(tmp_path, monkeypatch):
         "https://example.com/badge.svg?format=png",
         "https://example.com/icon.png?source=LOGO.SVG",
         "https://example.com/icon.png?source=logo.svg",
+        "https://example.com/icon.svg?format=png&source=LOGO.SVG",
     ],
 )
 def test_raster_image_from_url_mentioning_svg(monkeypatch, url):

@@ -422,9 +422,12 @@ def preload_image(
     if isinstance(name, str):
         svg_named = name.lower().endswith(".svg")
         if name.startswith(("http://", "https://")):
-            # With a query string, the URL path and the whole URL may disagree on the
-            # extension. The content then decides: "badge.svg?format=png" may be a PNG.
-            if urlsplit(name).path.lower().endswith(".svg") != svg_named:
+            # With a query string or a fragment, the extension does not tell the format,
+            # as "badge.svg?format=png" may be a PNG: the content then decides.
+            url = urlsplit(name)
+            if (url.query or url.fragment) and (
+                svg_named or url.path.lower().endswith(".svg")
+            ):
                 svg_named = False
                 # only raster images are cached, so they are not downloaded again
                 if name not in image_cache.images:
