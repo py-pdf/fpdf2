@@ -846,11 +846,6 @@ def get_img_info(
         img = img.convert("RGBA")
         img_altered = True
 
-    if img.mode in ("P", "RGBA") and image_filter == "LZWDecode":
-        img = img.convert("RGB")
-    elif img.mode in ("LA") and image_filter == "LZWDecode":
-        img = img.convert("L")
-
     w, h = img.size
     info = RasterImageInfo()
 

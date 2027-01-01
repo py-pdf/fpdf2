@@ -52,6 +52,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.set_page_background()` now accepts an image given as a `Path`, as `bytes` or as an open binary file, like `FPDF.image()`: it raised `TypeError`
 * `FPDF.write_html()` now starts a new line for a `<div>`, like browsers: `<div>one</div><div>two</div>` was written as `onetwo`
 * `FPDF.image()` now renders SVG data given as a binary file object other than `BytesIO`, such as `open("logo.svg", "rb")`: it failed with `PIL.UnidentifiedImageError`
+* images with transparency keep it with `FPDF.set_image_filter("LZWDecode")`, as with the default `FlateDecode`: they were drawn opaque
 
 ### Changed
 * `FPDF.multi_cell()`, `FPDF.table()`, `FPDF.write()`, `FPDF.write_html()` and text regions lay out text faster again (plain paragraphs in about half the time): line breaking now measures each different character of a text fragment once, and no longer measures the current line again at every space - thanks to @itsdanielyc
