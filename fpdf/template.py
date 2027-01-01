@@ -431,6 +431,7 @@ class FlexTemplate:
                 " depends on the cursor position. Please specify 'h' or both"
                 " 'y1' and 'y2'."
             )
+        wrapmode = element.get("wrapmode")
         return self.splitting_pdf.multi_cell(  # type: ignore[return-value]
             w=w_cell,
             h=h_cell,
@@ -438,7 +439,7 @@ class FlexTemplate:
             align=element.get("align") or "",
             dry_run=True,
             output="LINES",
-            wrapmode=element.get("wrapmode") or WrapMode.WORD,
+            wrapmode=WrapMode.WORD if wrapmode is None else wrapmode,
         )
 
     def _text(

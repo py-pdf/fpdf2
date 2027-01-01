@@ -1883,3 +1883,15 @@ def test_flextemplate_none_is_like_an_absent_key(key):
         outputs.append(pdf.output())
     assert outputs[0] == outputs[1]
     assert lines[0] == lines[1]
+
+
+def test_flextemplate_empty_wrapmode_is_rejected():
+    element = {"name": "a", "type": "T", "x1": 10, "y1": 10, "x2": 60, "y2": 20}
+    element.update(text="hello world " * 5, multiline=True, wrapmode="")
+    pdf = FPDF()
+    pdf.add_page()
+    template = FlexTemplate(pdf, [element])
+    with pytest.raises(ValueError):
+        template.split_multicell(element["text"], "a")
+    with pytest.raises(ValueError):
+        template.render()
