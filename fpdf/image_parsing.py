@@ -433,7 +433,12 @@ def preload_image(
             raise
         except Exception as error:
             raise ValueError(f"Could not parse file: {name}") from error
-    if _is_binary_stream(name) and not isinstance(name, io.BytesIO):
+    if (
+        _is_binary_stream(name)
+        and not isinstance(name, io.BytesIO)
+        # a raster image already in the cache: its stream may be closed by now
+        and str(name) not in image_cache.images
+    ):
         svg_data = _read_svg_stream(name)
         if svg_data is not None:
             name = svg_data
@@ -541,7 +546,13 @@ def _read_svg_stream(stream: BinaryIO) -> Optional[bytes]:
     try:
         position = stream.tell()
         stream.seek(0)
-        data = stream.read()
+        data = stream.read(1024)
+        if isinstance(data, bytes):
+            start = data.lstrip().removeprefix(b"\xef\xbb\xbf").lstrip()
+            # the rest is only needed for what can be SVG: no raster image starts
+            # with "<" or with 1 KiB of whitespace
+            if not start or start.startswith(b"<"):
+                data += stream.read()
         stream.seek(position)
     except (AttributeError, OSError):
         return None

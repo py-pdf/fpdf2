@@ -1,5 +1,6 @@
-from io import BytesIO
+from io import BytesIO, StringIO
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from xml.etree.ElementTree import ParseError
@@ -170,8 +171,55 @@ def test_svg_image_from_file_object(tmp_path):
     pdf = fpdf.FPDF()
     pdf.add_page()
     with svg_path.open("rb") as svg_file:
+        svg_file.seek(5)
         pdf.image(svg_file)
+        assert svg_file.tell() == 5
     assert_pdf_equal(pdf, HERE / "svg_image_from_bytesio.pdf", tmp_path)
+
+
+def test_raster_image_from_file_object_drawn_twice():
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    png = HERE / "png_images" / "c636287a4d7cb1a36362f7f236564cef.png"
+    with png.open("rb") as image:
+        pdf.image(image)
+        pdf.image(image)  # the first call closed the file
+    (info,) = pdf.image_cache.images.values()
+    assert info["usages"] == 2
+
+
+@pytest.mark.parametrize(
+    "data, read_size",
+    [
+        (b"\x89PNG" + bytes(5000), 1024),
+        (b" " * 2000 + b"<svg/>", 2006),
+        (b"<!--" + b"a" * 2000 + b"--><svg/>", 2013),
+    ],
+    ids=["raster", "leading-whitespace", "leading-comment"],
+)
+def test_svg_detection_only_reads_what_it_needs(data, read_size):
+    sizes = []
+
+    class Stream(BytesIO):
+        def read(self, size=-1):
+            chunk = super().read(size)
+            sizes.append(len(chunk))
+            return chunk
+
+    # pylint: disable=protected-access
+    svg = fpdf.image_parsing._read_svg_stream(Stream(data))
+    assert (svg is None) == data.startswith(b"\x89PNG")
+    assert sum(sizes) == read_size
+
+
+@pytest.mark.parametrize(
+    "stream",
+    [StringIO("<svg/>"), SimpleNamespace(read=lambda *_: b"<svg/>")],
+    ids=["text", "not-seekable"],
+)
+def test_svg_detection_ignores_unusable_streams(stream):
+    # pylint: disable=protected-access
+    assert fpdf.image_parsing._read_svg_stream(stream) is None
 
 
 def test_svg_image_from_bytes(tmp_path):
