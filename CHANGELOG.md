@@ -34,6 +34,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.bezier()`, `FPDF.new_path()` and `FPDF.draw_path()` now draw dashes after `FPDF.set_dash_pattern()` with only a dash length, such as `set_dash_pattern(3)`, like lines and rectangles: they were drawn solid
 * the `fill_opacity`, `stroke_opacity`, `blend_mode` and other graphics settings of `FPDF.local_context()` are now set again after an automatic page break, like its font and colors: transparent text became opaque on the next page
 * `FPDF.use_pattern()` with a gradient now restores the fill color when it ends, instead of using the draw color as fill color: shapes and cells filled after a gradient had the color of the lines
+* `FPDF.image()` now recognizes SVG data given as `bytes` or `BytesIO` that starts with a comment or a `<!DOCTYPE svg>`: it failed with `PIL.UnidentifiedImageError`
 * `FlexTemplate` and `Template`: an element whose `font`, `align` or `wrapmode` is `None`, such as `null` in a JSON file, is now rendered with the default, as when the key is absent: `render()` failed with `AttributeError` or `TypeError`
 
 ### Changed
