@@ -879,11 +879,20 @@ class TTFFont:
             else:
                 cluster_mapping[cl] = [i]
 
+        # A font can draw a letter with several glyphs, for example a base shape and its dots.
+        # The text of a cluster then belongs to the base shape, the only glyph with an advance.
+        clusters: dict[int, list[int]] = defaultdict(list)
+        for cluster_seq, gi in enumerate(glyph_infos):
+            clusters[gi.cluster].append(cluster_seq)
+        main_glyphs = set()
+        for sequence in clusters.values():
+            advancing = [seq for seq in sequence if glyph_positions[seq].x_advance]
+            main_glyphs.add(advancing[0] if len(advancing) == 1 else sequence[0])
+
         for cluster_seq, gi in enumerate(glyph_infos):
             unicode = []
-            if gi.cluster in cluster_mapping:
-                unicode = [ord(text[i]) for i in cluster_mapping[gi.cluster]]
-                cluster_mapping.pop(gi.cluster)
+            if cluster_seq in main_glyphs:
+                unicode = [ord(text[i]) for i in cluster_mapping.get(gi.cluster, ())]
 
             gname = self.ttfont.getGlyphName(gi.codepoint)
             gwidth = round(self.scale * self.ttfont["hmtx"].metrics[gname][0])
@@ -911,6 +920,8 @@ class TTFFont:
                     "x_offset": glyph_positions[cluster_seq].x_offset,
                     "y_offset": glyph_positions[cluster_seq].y_offset,
                     "force_positioning": force_positioning,
+                    "cluster": gi.cluster,
+                    "text": "".join(chr(code) for code in unicode),
                 }
             )
         return text_info
