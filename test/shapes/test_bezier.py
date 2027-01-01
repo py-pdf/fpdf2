@@ -36,6 +36,15 @@ def test_quadratic_beziers(tmp_path):
     assert_pdf_equal(pdf, HERE / "quadratic_bezier_curve.pdf", tmp_path)
 
 
+def test_quadratic_bezier_control_points():
+    pdf = fpdf.FPDF(unit="pt", format=(100, 100))
+    pdf.add_page()
+    pdf.bezier([(0, 0), (30, 60), (60, 0)])
+    # PDF only has cubic curves: the same curve has its control points at 2/3 of
+    # the way to (30, 60), so that it is 30 high in the middle
+    assert b"0 0 m 20 40 40 40 60 0 c" in pdf.pages[1].contents
+
+
 def test_cubic_beziers(tmp_path):
     pdf = fpdf.FPDF(unit="mm")
     pdf.add_page()
