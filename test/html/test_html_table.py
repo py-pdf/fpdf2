@@ -676,6 +676,42 @@ def test_html_table_rowspan_past_the_last_row(tmp_path, html, equivalent):
     "html, equivalent",
     [
         (
+            "<table><thead><tr><th rowspan='99'>A</th><th>B</th></tr></thead>"
+            "<tbody><tr><td>C</td><td>D</td></tr></tbody></table>",
+            "<table><thead><tr><th rowspan='1'>A</th><th>B</th></tr></thead>"
+            "<tbody><tr><td>C</td><td>D</td></tr></tbody></table>",
+        ),
+        (
+            "<table><tbody><tr><td rowspan='99'>A</td><td>B</td></tr><tr><td>C</td></tr></tbody>"
+            "<tbody><tr><td>D</td><td>E</td></tr></tbody>"
+            "<tfoot><tr><td rowspan='5'>F</td><td>G</td></tr></tfoot></table>",
+            "<table><tbody><tr><td rowspan='2'>A</td><td>B</td></tr><tr><td>C</td></tr></tbody>"
+            "<tbody><tr><td>D</td><td>E</td></tr></tbody>"
+            "<tfoot><tr><td rowspan='1'>F</td><td>G</td></tr></tfoot></table>",
+        ),
+        (
+            "<table><thead><tr><th rowspan='99'>A</th><th>B</th></tr></thead>"
+            "<tr><td>C</td><td>D</td></tr></table>",
+            "<table><thead><tr><th rowspan='1'>A</th><th>B</th></tr></thead>"
+            "<tr><td>C</td><td>D</td></tr></table>",
+        ),
+    ],
+)
+def test_html_table_rowspan_clamped_to_row_group(tmp_path, html, equivalent):
+    "Oversized rowspans stop at the end of their containing row group."
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(html)
+    expected = FPDF()
+    expected.add_page()
+    expected.write_html(equivalent)
+    assert_pdf_equal(pdf, expected, tmp_path)
+
+
+@pytest.mark.parametrize(
+    "html, equivalent",
+    [
+        (
             '<table><tr><td width="50%">a</td><td>b</td></tr></table>',
             '<table><tr><td width="50%">a</td><td width="50%">b</td></tr></table>',
         ),
