@@ -81,6 +81,14 @@ class TestUnits:
             fpdf.svg.resolve_length(length)
 
     @pytest.mark.parametrize(
+        "length", ["1e309pt", "-1e309pt", "1e308in", "1e309"]
+    )
+    def test_resolve_non_finite_length(self, length):
+        # 1e308in only overflows after the unit conversion to pt:
+        with pytest.raises(ValueError, match="not a finite length"):
+            fpdf.svg.resolve_length(length)
+
+    @pytest.mark.parametrize(
         "length", ["10px10", "10px garbage", "10px;", "10 px extra"]
     )
     def test_resolve_length_with_trailing_junk(self, length):
