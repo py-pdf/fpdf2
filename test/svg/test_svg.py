@@ -3429,6 +3429,55 @@ class TestSVGObject:
         assert "(ef) Tj" in output
         assert "cd" not in output
 
+    def test_svg_display_none_nested_tspan(self):
+        # #2530: a hidden <tspan> nested inside another <tspan> still reached
+        # the PDF, because a run's text came from Element.itertext(), which
+        # walks hidden children too.
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50">'
+            '<text x="1" y="10">'
+            '<tspan>Hello <tspan display="none">HIDDEN</tspan>world</tspan>'
+            "</text></svg>"
+        )
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        svg.draw_to_page(pdf)
+        output = bytes(pdf.output()).decode("latin-1")
+        assert "(Hello world) Tj" in output
+        assert "HIDDEN" not in output
+
+    def test_svg_display_none_nested_tspan_keeps_the_text_after_it(self):
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50">'
+            '<text x="1" y="10">'
+            '<tspan>A<tspan>B<tspan display="none">X</tspan>C</tspan>D</tspan>'
+            "</text></svg>"
+        )
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        svg.draw_to_page(pdf)
+        output = bytes(pdf.output()).decode("latin-1")
+        assert "(ABCD) Tj" in output
+        assert "X" not in output
+
+    def test_svg_display_none_nested_tspan_keeps_text_that_repeats_its_tail(self):
+        # #2530 review: <tspan>A<tspan display="none">X</tspan></tspan>A lost the
+        # second A, because the run's own text had the following tail stripped off.
+        svg = fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50">'
+            '<text x="1" y="10">'
+            '<tspan>A<tspan display="none">X</tspan></tspan>A</text></svg>'
+        )
+        pdf = fpdf.FPDF()
+        pdf.compress = False
+        pdf.add_page()
+        svg.draw_to_page(pdf)
+        output = bytes(pdf.output()).decode("latin-1")
+        assert re.findall(r"\((.*?)\) Tj", output) == ["A", "A"]
+        assert "X" not in output
+
     @pytest.mark.parametrize(
         "declaration, file_encoding, from_file_kwargs",
         [

@@ -6106,6 +6106,20 @@ class SVGObject:
                 )
             )
 
+        def _visible_itertext(tag: "Element") -> str:
+            """`tag`'s text and its descendants', skipping display:none subtrees.
+
+            ``Element.itertext()`` walks hidden children too, so a nested
+            ``<tspan display="none">`` still reached the PDF (#2530). A hidden
+            element's ``tail`` is not hidden, so it stays.
+            """
+            parts = [tag.text or ""]
+            for sub in tag:
+                if not self._is_display_none(sub):
+                    parts.append(_visible_itertext(sub))
+                parts.append(sub.tail or "")
+            return "".join(parts)
+
         base_baseline = _dominant_baseline(effective_style)
         base_spacing = _letter_spacing(effective_style)
         # each run has the visibility of the text or <tspan> it is in
@@ -6143,12 +6157,14 @@ class SVGObject:
                 )
 
                 child_preserve = _preserve_ws(child_effective_style, child)
-                raw_itertext = "".join(child.itertext())
+                run_text = _visible_itertext(child)
                 tail_text = child.tail or ""
-                if tail_text and raw_itertext.endswith(tail_text):
-                    run_text = raw_itertext[: -len(tail_text)]
-                else:
-                    run_text = raw_itertext
+                # The run and its tail are written as separate runs, so the whitespace the run
+                # already ends with is dropped from it to keep it from being written twice. Only
+                # whitespace is dropped: text that happens to repeat the tail is the run's own
+                # (#2530 review).
+                if tail_text and not tail_text.strip() and run_text.endswith(tail_text):
+                    run_text = run_text[: -len(tail_text)]
                 abs_x = None
                 abs_y = None
                 if "x" in child.attrib or (
