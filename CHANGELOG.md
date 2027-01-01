@@ -23,9 +23,11 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.add_font()` accepts CSS wildcard `unicode_range` values such as `"U+4??"` (U+400 to U+4FF), as used in `@font-face` rules, instead of raising `ValueError`
 
 ### Fixed
+* `FPDF.set_char_spacing()` and `FPDF.set_stretching()` called in `header()` no longer apply to the content of the page, like the font and colors set there
 * `FPDF.write_html()`: the whole text of a `<table>` cell now has the style it has outside tables: `<strong>`, `<em>`, `<u>`, `<s>`, `<sup>`, `<sub>`, `<font color="...">` and the style of links were ignored there - _cf._ [issue #1013](https://github.com/py-pdf/fpdf2/issues/1013)
 * a text with `FPDF.char_vpos` set to `SUP`, `SUB`, `NOM` or `DENOM` that comes first on a page no longer reduces the font size of all the text that follows: with a footnote mark at the top of every page, the text got smaller on each page
 * SVG: a shape with the same `stroke-dasharray` as its group, such as `<g stroke-dasharray="4 2"><path stroke-dasharray="4 2" .../></g>`, no longer fails with `TypeError: cannot produce PDF representation for value Ellipsis`; the same goes for a `FPDF.new_path()` with the dash pattern of the document
+* `FPDF.multi_cell()` with `new_y="TOP"` now goes back to the top of its text on the new page after a page break, instead of its last line: the next cell of a row was too low
 * SVG: a `<circle>` with a negative `r` is no longer drawn, and a negative `rx` or `ry` of an `<ellipse>` is ignored, so that it takes the value of the other radius: both shapes were drawn with the absolute values of their radii
 * `v_align="top"`, `"middle"` and `"bottom"` are now accepted in any case, like other alignments: only `"TOP"`, `"MIDDLE"` and `"BOTTOM"` were, and the lowercase words raised `ValueError`
 * `Template` and `FlexTemplate` now render a barcode element (`BC` or `C39`) whose text is `None`, such as `"text": null` in a JSON template, like one with an empty text, instead of failing with `TypeError` or `AttributeError`
@@ -35,10 +37,15 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.bezier()`, `FPDF.new_path()` and `FPDF.draw_path()` now draw dashes after `FPDF.set_dash_pattern()` with only a dash length, such as `set_dash_pattern(3)`, like lines and rectangles: they were drawn solid
 * the `fill_opacity`, `stroke_opacity`, `blend_mode` and other graphics settings of `FPDF.local_context()` are now set again after an automatic page break, like its font and colors: transparent text became opaque on the next page
 * `FPDF.use_pattern()` with a gradient now restores the fill color when it ends, instead of using the draw color as fill color: shapes and cells filled after a gradient had the color of the lines
+* `FPDF.write_html()` now centers the paragraphs, headings, text and images nested in a `<center>`, like browsers: only text directly in it was centered
 * `FPDF.image()` now recognizes SVG data given as `bytes` or `BytesIO` that starts with a comment or a `<!DOCTYPE svg>`: it failed with `PIL.UnidentifiedImageError`
 * `FlexTemplate` and `Template`: an element whose `font`, `align` or `wrapmode` is `None`, such as `null` in a JSON file, is now rendered with the default, as when the key is absent: `render()` failed with `AttributeError` or `TypeError`
 * `FPDF.multi_cell()`: the border and the background now go around all the lines: in a footer, or with `set_auto_page_break(False)`, they stopped at the bottom margin, and before a page break they could leave out the last line of the page, for example on a `letter` page with margins of 1 inch and lines of 0.2 inch
-
+* `FPDF.write_html()` now keeps the non-breaking spaces at the start and end of the text of a table cell, such as the indentation of `<td>&nbsp;&nbsp;item</td>`: they were removed, unlike in browsers and in paragraphs
+* `FPDF.unbreakable()` used in `FPDF.footer()` no longer raises `RecursionError` when its content is in the bottom margin, such as after `set_y(-15)`
+* `FPDF.write_html()` and `FPDF.text_columns()` called in `FPDF.footer()` now render text placed in the bottom margin, such as after `set_y(-15)`, like `FPDF.cell()`: nothing was written
+* `FPDF.write_html()` can be used inside `FPDF.unbreakable()`: it always failed with `FPDFException: cannot create a local context inside an unbreakable() code block`
+* `FPDF.rect_clip()`, `FPDF.elliptic_clip()` and `FPDF.round_clip()`: an automatic page break inside them no longer leaves unbalanced `q` / `Q` operators in the two pages; as with `FPDF.local_context()`, settings changed inside are now restored on exit
 ### Changed
 * `FPDF.multi_cell()`, `FPDF.table()`, `FPDF.write()`, `FPDF.write_html()` and text regions lay out text faster again (plain paragraphs in about half the time): line breaking now measures each different character of a text fragment once, and no longer measures the current line again at every space - thanks to @itsdanielyc
 

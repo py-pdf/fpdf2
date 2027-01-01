@@ -225,3 +225,20 @@ def test_set_margins_default_right_margin():
     pdf.add_page()
     pdf.set_margins(15, 20)
     assert (pdf.l_margin, pdf.t_margin, pdf.r_margin) == (15, 20, 15)
+
+
+def test_char_spacing_and_stretching_set_in_header():
+    class PDF(fpdf.FPDF):
+        def header(self):
+            self.set_char_spacing(3)
+            self.set_stretching(150)
+
+    pdf = PDF()
+    pdf.set_font("Helvetica")
+    for _ in range(2):
+        pdf.add_page()
+        assert pdf.char_spacing == 0
+        assert pdf.font_stretching == 100
+        assert pdf.pages[pdf.page].contents.endswith(
+            b"BT 100.00 Tz ET\nBT 0.00 Tc ET\n"
+        )

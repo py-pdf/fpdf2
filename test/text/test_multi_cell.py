@@ -709,6 +709,18 @@ def test_multi_cell_justified_with_other_spaces(space, text_shaping):
     )
 
 
+@pytest.mark.parametrize("padding", (0, 3))
+def test_multi_cell_new_y_top_after_page_break(padding):
+    "The next cell must start at the top of the text on the new page, not on its last line"
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=12)
+    pdf.add_page()
+    pdf.set_y(-25)
+    pdf.multi_cell(w=50, h=8, text="1\n2\n3", new_y="TOP", padding=padding)
+    assert pdf.page == 2
+    assert pdf.y == pytest.approx(pdf.t_margin)
+
+
 def assert_box_around_lines(contents):
     "Check that the box of a multi_cell() goes around all of its lines"
     boxes = re.findall(r"[\d.]+ ([\d.-]+) [\d.]+ ([\d.]+) re S", contents)
