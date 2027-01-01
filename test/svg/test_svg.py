@@ -6170,3 +6170,14 @@ def test_svg_image_with_zero_size_viewbox_keeping_aspect_ratio(viewbox, size):
     svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{viewbox}"><rect width="5" height="5"/></svg>'
     pdf.image(BytesIO(svg.encode()), keep_aspect_ratio=True, **size)
     assert b" re" not in bytes(pdf.pages[1].contents)
+
+
+@pytest.mark.parametrize(
+    "transform",
+    ["translate (5,5)", "scale (2)", "rotate (45)", "matrix (1,0,0,1,5,5)"]
+    + ["translateX\n(5)", "skewY\t(30) translate (1,1)"],
+)
+def test_svg_transform_with_space_before_parenthesis(transform):
+    expected = fpdf.svg.convert_transforms(re.sub(r"\s+\(", "(", transform))
+    assert str(expected) != str(fpdf.drawing.Transform.identity())
+    assert str(fpdf.svg.convert_transforms(transform)) == str(expected)
