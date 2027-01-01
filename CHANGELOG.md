@@ -32,6 +32,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `Template` and `FlexTemplate` now render a barcode element (`BC` or `C39`) whose text is `None`, such as `"text": null` in a JSON template, like one with an empty text, instead of failing with `TypeError` or `AttributeError`
 * `FPDF.text_columns()`: `.ln()` no longer applies the `line_height` twice: with `line_height=1.5`, `.ln(30)` moved the text down by 45 instead of 30, and `.ln()` left more space than a newline in the text
 * `FPDF.table()` with a cell spanning several heading rows no longer starts on a new page when it fits on the current one: the height of the merged rows was counted twice
+* `FPDF.multi_cell()` and other methods that wrap text: with text shaping, a word split over several lines, for example in Arabic, no longer makes a line wider than the available width - _cf._ [issue #2526](https://github.com/py-pdf/fpdf2/issues/2526)
 * `FPDF.cell()` and `FPDF.multi_cell()` now draw the borders given as lowercase letters, such as `border="lrtb"`: they were silently ignored
 * `FPDF.set_dash_pattern()` in `header()` now works on every page: a dashed line was solid from the second page on, unless the header also reset the pattern. A pattern set in `header()` no longer applies to the content of the page, as it already was for colors and the line width
 * `FPDF.bezier()`, `FPDF.new_path()` and `FPDF.draw_path()` now draw dashes after `FPDF.set_dash_pattern()` with only a dash length, such as `set_dash_pattern(3)`, like lines and rectangles: they were drawn solid

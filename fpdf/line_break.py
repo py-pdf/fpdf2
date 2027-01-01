@@ -939,6 +939,11 @@ class CurrentLine:
         )
 
 
+def _is_mark(character: str) -> bool:
+    "Whether this character is combined with the letter before it, like an accent"
+    return category(character)[0] == "M"
+
+
 class MultiLineBreak:
     def __init__(
         self,
@@ -1018,27 +1023,35 @@ class MultiLineBreak:
         ]
         return line._replace(anchors=tuple(anchors)) if anchors else line
 
-    def _fits_once_shaped(self, line: CurrentLine, max_width: float) -> bool:
+    def _count_fitting_once_shaped(self, line: CurrentLine, max_width: float) -> int:
         """
-        Whether the next character fits when it is shaped together with the line: most
-        Arabic letters, for example, are narrower next to other letters than alone.
+        How many of the next characters fit when they are shaped together with the line:
+        most Arabic letters, for example, are narrower next to other letters than alone.
+        They only fit together: the line can be wider if it ends before the last of them.
+        Return 0 if the next character does not fit.
         """
         fragment = self.fragments[self.fragment_index]
+        characters = fragment.characters
         start = self.character_index
-        following = fragment.characters[start : start + 20]
+        end = start + 20
         # The letter must fit with its marks: with character spacing, they take room.
-        marks = takewhile(lambda c: category(c)[0] == "M", following[1:])
+        marks = takewhile(_is_mark, characters[start + 1 : end])
+        letter = [characters[start], *marks]
         if not FloatTolerance.greater_than(
-            line.width_with(fragment, [following[0], *marks]), max_width
+            line.width_with(fragment, letter), max_width
         ):
-            return True
+            return len(letter)
         # Also try the rest of the word: a letter is often wider at the end of a word
         # than inside it, so the first letters alone can be wider than the whole word.
-        # A few more letters settle that, so looking 20 characters ahead is enough.
+        # A few more letters settle that, so looking 20 characters ahead is enough,
+        # with all the marks of the last letter.
+        while end < len(characters) and _is_mark(characters[end]):
+            end += 1
+        following = characters[start:end]
         word = list(takewhile(lambda c: c not in WORD_END_SYMBOLS_STR, following))
-        return not FloatTolerance.greater_than(
-            line.width_with(fragment, word), max_width
-        )
+        if not FloatTolerance.greater_than(line.width_with(fragment, word), max_width):
+            return len(word)
+        return 0
 
     # pylint: disable=too-many-return-statements
     def _get_line(self) -> Optional[TextLine]:
@@ -1050,6 +1063,8 @@ class MultiLineBreak:
             return None
 
         current_font_height: float = 0
+        # Index in the current fragment up to which the characters are known to fit.
+        fitting_end = 0
 
         max_width = self.get_width(current_font_height) - self.indent
         # The full max width will be passed on via TextLine to FPDF._render_styled_text_line().
@@ -1088,6 +1103,7 @@ class MultiLineBreak:
             if self.character_index >= len(current_fragment.characters):
                 self.character_index = 0
                 self.fragment_index += 1
+                fitting_end = 0
                 continue
 
             if FloatTolerance.greater_than(
@@ -1142,8 +1158,13 @@ class MultiLineBreak:
                     trailing_nl=character == NEWLINE,
                     trailing_form_feed=character == FORM_FEED,
                 )
-            if in_place:
-                fits = self._fits_once_shaped(current_line, max_width)
+            if self.character_index < fitting_end:
+                fits = True
+            elif in_place:
+                fitting_end = self.character_index + self._count_fitting_once_shaped(
+                    current_line, max_width
+                )
+                fits = self.character_index < fitting_end
             else:
                 line_width = current_line.summed_width
                 if (
@@ -1154,7 +1175,13 @@ class MultiLineBreak:
                     line_width = current_line.width
                 fits = not FloatTolerance.greater_than(
                     line_width + character_width, max_width
-                ) or (shaped and self._fits_once_shaped(current_line, max_width))
+                )
+                if shaped and not fits:
+                    fitting_end = (
+                        self.character_index
+                        + self._count_fitting_once_shaped(current_line, max_width)
+                    )
+                    fits = self.character_index < fitting_end
             if not fits:
                 self._is_first_line = False
                 if (

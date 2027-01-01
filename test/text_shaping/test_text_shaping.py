@@ -255,6 +255,42 @@ def test_multi_cell_keeps_shaped_words_that_fit():
     assert lines("قلمٌ", width_of("قلمٌ") - 0.5) == ["قل", "مٌ"]
 
 
+@pytest.mark.parametrize("wrapmode", ("WORD", "CHAR"))
+def test_multi_cell_splits_shaped_words_where_they_fit(wrapmode):  # issue #2526
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.add_font("DejaVuSans", fname=FONTS_DIR / "DejaVuSans.ttf")
+    pdf.set_font("DejaVuSans", size=16)
+    pdf.set_text_shaping(True)
+
+    def lines(text, width):
+        return pdf.multi_cell(
+            w=width + 2 * pdf.c_margin,
+            text=text,
+            dry_run=True,
+            output=MethodReturnValue.LINES,
+            wrapmode=wrapmode,
+        )
+
+    width_of = pdf.get_string_width
+    fatha = "\u064e"
+    # The first 20 characters after the lam fit, but not with the last letter. Without
+    # the first alef, the line would be too wide: noon is wider at the end of a word.
+    first_line = "لن" + fatha * 18 + "ا"
+    assert width_of("لن") > width_of(first_line)
+    assert lines(first_line + "ا", width_of(first_line)) == [first_line, "ا"]
+    # The same when the first letter of the line only fits with the next ones
+    first_line = "ن" + fatha * 18 + "ا"
+    assert width_of("ن") > width_of(first_line)
+    assert lines(first_line + "ا", width_of(first_line)) == [first_line, "ا"]
+    # The 20th character would fit without its mark, but is not separated from it
+    pdf.set_char_spacing(1)
+    first_line = "لن" + fatha * 17 + "ا"
+    last_line = "ب" + fatha
+    width = width_of(first_line + last_line) - 0.5
+    assert lines(first_line + last_line, width) == [first_line, last_line]
+
+
 def test_multilingual_string(tmp_path):
     pdf = FPDF()
     pdf.add_page()
