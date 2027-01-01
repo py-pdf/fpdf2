@@ -156,6 +156,20 @@ def test_table_with_varying_col_widths(tmp_path):
     assert_pdf_equal(pdf, HERE / "table_with_varying_col_widths.pdf", tmp_path)
 
 
+def test_table_col_widths_with_rounding_error():
+    "3 * 40.2 and 3 * (pdf.epw / 3) are slightly more than 120.6 and pdf.epw"
+    pdf = FPDF(unit="in", format="letter")
+    pdf.set_font("Helvetica", size=12)
+    pdf.add_page()
+    with pdf.table([["A", "B", "C"]], col_widths=pdf.epw / 3):
+        pass
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=12)
+    pdf.add_page()
+    with pdf.table([["A", "B", "C"]], width=120.6, col_widths=40.2):
+        pass
+
+
 def test_table_with_invalid_col_widths():
     pdf = FPDF()
     pdf.add_page()
