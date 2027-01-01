@@ -2042,7 +2042,8 @@ def test_html_heading_bookmark_follows_the_heading_to_the_next_page(heading):
     pdf.set_y(270)
     pdf.write_html(heading + "<p>text</p>")
     # pylint: disable=protected-access
-    (section,) = pdf._outline
+    assert len(pdf._outline) == 1
+    section = pdf._outline[0]
     assert b"Title" in pdf.pages[2].contents
     assert section.page_number == section.dest.page_number == 2
     assert not pdf.named_destinations

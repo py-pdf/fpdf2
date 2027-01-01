@@ -1000,18 +1000,17 @@ class HTML2FPDF(HTMLParser):
             # the text is not laid out yet: it may move to the next page
             self._anchored_section = self._heading_section
             # a NUL character cannot clash with the anchors of the document
-            anchor = f"\0{len(self._heading_anchors)} {id(self._heading_section)}"
+            anchor = f"\0{id(self._heading_section)}"
             self._heading_anchors[anchor] = self._heading_section
             self._pending_anchors.append(anchor)
 
     def _move_bookmarks(self) -> None:
         "Move the outline sections to the page where their heading has been rendered"
-        for anchor in list(self._heading_anchors):
+        for anchor, section in self._heading_anchors.items():
             dest = self.pdf.named_destinations.pop(anchor, None)
-            if dest is not None:
-                section = self._heading_anchors.pop(anchor)
-                if dest.page_number != section.page_number:
-                    section.page_number, section.dest = dest.page_number, dest
+            if dest is not None and dest.page_number != section.page_number:
+                section.page_number, section.dest = dest.page_number, dest
+        self._heading_anchors.clear()
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self._pre_started = False
