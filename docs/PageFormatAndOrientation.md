@@ -13,7 +13,8 @@ Additional standard formats are welcome and can be suggested through pull reques
 
 ## Per-page format, orientation and background
 [`.set_page_background()`](https://py-pdf.github.io/fpdf2/fpdf/fpdf.html#fpdf.fpdf.FPDF.set_page_background) lets you set a background for all pages following this call until the background is removed.
-The value must be of type `str`, `io.BytesIO`, `PIL.Image.Image`, `drawing.DeviceRGB`, `tuple` or `None`
+For an image, pass a file path (`str` or `Path`), a URL (`str`), image data (`bytes`), a binary stream (including `io.BytesIO`), or a `PIL.Image.Image`.
+For a color, pass a `drawing.DeviceRGB` or a tuple containing one grayscale value or three RGB components. Pass `None` to remove the background.
 
 The following code snippet illustrates how to configure different page formats for specific pages as well as setting different backgrounds and then removing it:
 

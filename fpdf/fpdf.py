@@ -483,9 +483,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         self.draw_color = self.DEFAULT_DRAW_COLOR
         self.fill_color = self.DEFAULT_FILL_COLOR
         self.text_color = self.DEFAULT_TEXT_COLOR
-        self.page_background: Optional[str | BinaryIO | Image | tuple[float, ...]] = (
-            None
-        )
+        self.page_background: Optional[
+            str | Path | bytes | BinaryIO | Image | tuple[float, ...]
+        ] = None
         self.dash_pattern = dict(dash=0, gap=0, phase=0)
         self.line_width = 0.567 / self.k  # line width (0.2 mm)
         self.text_mode = TextMode.FILL
@@ -1705,20 +1705,31 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 self._out(f"{width * self.k:.2f} w")
 
     def set_page_background(
-        self, background: Optional[str | BinaryIO | Image | DeviceRGB | tuple[float]]
+        self,
+        background: Optional[
+            str | Path | bytes | BinaryIO | Image | DeviceRGB | tuple[float]
+        ],
     ) -> None:
         """
         Sets a background color or image to be drawn every time `FPDF.add_page()` is called, or removes a previously set background.
         The method can be called before the first page is created and the value is retained from page to page.
 
         Args:
-            background: either a string representing a file path or URL to an image,
-                an io.BytesIO containing an image as bytes, an instance of `PIL.Image.Image`, drawing.DeviceRGB
+            background: either a string or `Path` representing a file path or URL to an image,
+                the content of an image as `bytes`, a binary file object containing it, an instance of `PIL.Image.Image`, drawing.DeviceRGB
                 or a RGB tuple representing a color to fill the background with or `None` to remove the background
         """
 
+        if not isinstance(background, io.BytesIO) and hasattr(background, "read"):
+            # Read now: an open file cannot be copied, as unbreakable() does
+            stream = cast(BinaryIO, background)
+            # a pipe or a socket has a seek() method that raises: it is read from here
+            if getattr(stream, "seekable", lambda: hasattr(stream, "seek"))():
+                stream.seek(0)
+            background = io.BytesIO(stream.read())
         if isinstance(
-            background, (str, io.BytesIO, Image, DeviceRGB, tuple, type(None))
+            background,
+            (str, Path, bytes, io.BytesIO, Image, DeviceRGB, tuple, type(None)),
         ):
             if isinstance(background, DeviceRGB):
                 self.page_background = background.colors255
@@ -1733,7 +1744,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 self.page_background = background
         else:
             raise TypeError(
-                f"""background must be of type str, io.BytesIO, PIL.Image.Image, drawing.DeviceRGB, tuple or None
+                f"""background must be a str, Path, bytes, binary stream (including io.BytesIO), PIL.Image.Image, drawing.DeviceRGB, tuple or None
         got: {type(background)}"""
             )
 
