@@ -10,7 +10,9 @@ Usage documentation at: <https://py-pdf.github.io/fpdf2/LineBreaks.html>
 """
 
 import warnings
-from itertools import takewhile
+from collections import defaultdict
+from itertools import groupby, takewhile
+from operator import itemgetter
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -93,6 +95,8 @@ class Fragment:
         self.link = link
         # named destinations to set where the first character of this fragment is rendered
         self.anchors: Sequence[str] = ()
+        # set by render_pdf_text(), as /ActualText requires PDF 1.5
+        self.has_actual_text = False
 
     def __repr__(self) -> str:
         return (
@@ -375,11 +379,17 @@ class Fragment:
             )
 
         char_spacing = self.char_spacing * (self.font_stretching / 100) / self.k
-        for i, ti in enumerate(
-            self.font.shape_text(
-                self.string, self.font_size_pt, self.text_shaping_parameters
-            )
-        ):
+        glyphs = self.font.shape_text(
+            self.string, self.font_size_pt, self.text_shaping_parameters
+        )
+        actual_texts = self._get_actual_texts(glyphs)
+        self.has_actual_text = bool(actual_texts)
+        for i, ti in enumerate(glyphs):
+            if i in actual_texts:
+                if text:
+                    ret += f"({text}) Tj "
+                    text = ""
+                ret += actual_texts[i]
             if ti["mapped_char"] is None:  # Missing glyph
                 continue
             char = self.font.escape_text(chr(ti["mapped_char"]))
@@ -414,7 +424,37 @@ class Fragment:
 
         if text:
             ret += f"({text}) Tj"
+        if len(glyphs) in actual_texts:
+            ret += f" {actual_texts[len(glyphs)]}"
         return ret
+
+    @staticmethod
+    def _get_actual_texts(glyphs: Sequence[dict[str, Any]]) -> dict[int, str]:
+        """
+        Find the characters drawn with several glyphs, that cannot be read back from them.
+        Return the operators to insert before the glyphs at the given indexes, to provide
+        an /ActualText that is used to copy, search or read the text aloud.
+        """
+        operators: dict[int, str] = defaultdict(str)
+
+        def add_span(start: int, end: int, text: str) -> None:
+            encoded_text = text.encode("utf-16-be", "surrogatepass").hex().upper()
+            operators[start] += f"/Span <</ActualText <FEFF{encoded_text}>>> BDC "
+            operators[end] += "EMC "
+
+        start = 0
+        for _, group in groupby(glyphs, key=itemgetter("cluster")):
+            cluster = list(group)
+            end = start + len(cluster)
+            if sum(ti["x_advance"] != 0 for ti in cluster) > 1:
+                add_span(start, end, "".join(ti["text"] for ti in cluster))
+            else:
+                # Marks above or below a single letter
+                for i, ti in enumerate(cluster, start):
+                    if not ti["text"]:
+                        add_span(i, i + 1, "")
+            start = end
+        return operators
 
     def render_pdf_text_core(self, frag_ws: float, current_ws: float) -> str:
         ret = ""
@@ -654,7 +694,6 @@ class SpaceHint(NamedTuple):
     original_character_index: int
     current_line_fragment_index: int
     current_line_character_index: int
-    line_width: float
     number_of_spaces: int
 
 
@@ -663,7 +702,6 @@ class HyphenHint(NamedTuple):
     original_character_index: int
     current_line_fragment_index: int
     current_line_character_index: int
-    line_width: float
     number_of_spaces: int
     curchar: str
     curchar_width: float
@@ -706,6 +744,9 @@ class CurrentLine:
         # the line holds text whose width is not that sum (text shaping, the
         # page-count alias, a NBSP stored as a space).
         self.summed_width: Optional[float] = 0
+        # The fragment of the last added character: the next character from it has
+        # the same style and link, so they do not have to be compared again.
+        self.last_original_fragment: Optional[Fragment | HyphenHint] = None
 
     @property
     def width(self) -> float:
@@ -713,6 +754,16 @@ class CurrentLine:
         for i, fragment in enumerate(self.fragments):
             width += fragment.get_width(initial_cs=i > 0)
         return width
+
+    def _width_at(self, break_hint: SpaceHint | HyphenHint) -> float:
+        "Width that the line had when this hint was set: text was only added since then"
+        *fragments, last = self.fragments[: break_hint.current_line_fragment_index]
+        width: float = 0
+        for i, fragment in enumerate(fragments):
+            width += fragment.get_width(initial_cs=i > 0)
+        return width + last.get_width(
+            end=break_hint.current_line_character_index, initial_cs=bool(fragments)
+        )
 
     def width_with(self, fragment: Fragment, characters: list[str]) -> float:
         """
@@ -753,7 +804,10 @@ class CurrentLine:
         # characters are expected to be grouped into fragments by font and
         # character attributes. If the last existing fragment doesn't match
         # the properties of the pending character -> add a new fragment.
-        elif isinstance(original_fragment, Fragment):
+        elif (
+            isinstance(original_fragment, Fragment)
+            and original_fragment is not self.last_original_fragment
+        ):
             if isinstance(self.fragments[-1], Fragment) and not (
                 original_fragment.has_same_style(self.fragments[-1])
                 and url == self.fragments[-1].link
@@ -764,6 +818,7 @@ class CurrentLine:
                         link=url,
                     )
                 )
+        self.last_original_fragment = original_fragment
         active_fragment = self.fragments[-1]
 
         if character in BREAKING_SPACE_SYMBOLS_STR:
@@ -772,7 +827,6 @@ class CurrentLine:
                 original_character_index,
                 len(self.fragments),
                 len(active_fragment.characters),
-                self.width,
                 self.number_of_spaces,
             )
             if character == SPACE:
@@ -789,7 +843,6 @@ class CurrentLine:
                 original_character_index,
                 len(self.fragments),
                 len(active_fragment.characters),
-                self.width,
                 self.number_of_spaces,
                 HYPHEN,
                 character_width,
@@ -860,7 +913,8 @@ class CurrentLine:
         assert self.automatic_break_possible()
         if self.hyphen_break_hint is not None and (
             self.space_break_hint is None
-            or self.hyphen_break_hint.line_width > self.space_break_hint.line_width
+            or self._width_at(self.hyphen_break_hint)
+            > self._width_at(self.space_break_hint)
         ):
             self._apply_automatic_hint(self.hyphen_break_hint)
             self.add_character(
@@ -944,6 +998,10 @@ class MultiLineBreak:
         self.first_line_indent = first_line_indent
         self.indent = indent
         self._is_first_line = True
+        # Widths of the characters already measured in _measured_fragment: the
+        # fragments must not be modified while they are being split into lines.
+        self._measured_fragment: Optional[Fragment] = None
+        self._character_widths: dict[str, float] = {}
 
     def get_line(self) -> Optional[TextLine]:
         start = (self.fragment_index, self.character_index)
@@ -1051,11 +1109,23 @@ class MultiLineBreak:
             # Shaped letters change each other's width, so they are measured in place.
             in_place = shaped and bool(current_line.fragments)
             character_width: float = 0
-            if not in_place:
+            if first_char:
+                # Measured without char spacing, so not kept in _character_widths.
                 character_width = current_fragment.get_character_width(
-                    character, self.print_sh, initial_cs=not first_char
+                    character, self.print_sh, initial_cs=False
                 )
-            first_char = False
+                first_char = False
+            elif not in_place:
+                if current_fragment is not self._measured_fragment:
+                    self._measured_fragment = current_fragment
+                    self._character_widths = {}
+                if character not in self._character_widths:
+                    self._character_widths[character] = (
+                        current_fragment.get_character_width(
+                            character, self.print_sh, initial_cs=True
+                        )
+                    )
+                character_width = self._character_widths[character]
 
             if character in (NEWLINE, FORM_FEED):
                 self.character_index += 1
