@@ -716,6 +716,24 @@ test_svg_attribute_conversion = (
         id="invalid rgba() color",
     ),
     pytest.param(
+        '<path fill="ReD" stroke="bLuE"/>',
+        Gs(fill_color="#f00", stroke_color="#00f"),
+        no_error(),
+        id="mixed-case color names",
+    ),
+    pytest.param(
+        '<path fill=" RED " stroke=" Transparent "/>',
+        Gs(fill_color="#f00", stroke_color=None),
+        no_error(),
+        id="whitespace around color names",
+    ),
+    pytest.param(
+        '<path fill="RGB(255,0,0)" stroke="RGB(0,0,255)"/>',
+        Gs(fill_color="#f00", stroke_color="#00f"),
+        no_error(),
+        id="uppercase RGB function",
+    ),
+    pytest.param(
         '<path fill="BLACK"/>',
         Gs(fill_color="#000"),
         no_error(),

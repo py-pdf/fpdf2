@@ -334,14 +334,14 @@ def color_as_decimal(
     return color_from_hex_string(hexcolor)
 
 
-def _without_transparent(color: Optional[str]) -> Optional[str]:
+def _html_color(color: Optional[str]) -> Optional[DeviceRGB | DeviceGray]:
     """
     A color or bgcolor attribute value, or None for "transparent": in these HTML
     attributes it is an error that browsers ignore, keeping the inherited color.
     """
     if color is not None and color.strip().lower() == "transparent":
         return None
-    return color
+    return _css_color(color)
 
 
 def _css_color(color: Optional[str]) -> Optional[DeviceRGB | DeviceGray]:
@@ -1127,7 +1127,7 @@ class HTML2FPDF(HTMLParser):
             if css_color is None:
                 # "color" attributes are not valid in HTML,
                 # but we support it for backward compatibility:
-                attr_color = _css_color(_without_transparent(attrs_dict.get("color")))
+                attr_color = _html_color(attrs_dict.get("color"))
             if css_color is not None:
                 self.font_color = css_color
             elif attr_color is not None:
@@ -1325,7 +1325,7 @@ class HTML2FPDF(HTMLParser):
                     color=self.font_color,
                 )
             )
-            font_color = _css_color(_without_transparent(attrs_dict.get("color")))
+            font_color = _html_color(attrs_dict.get("color"))
             if font_color is not None:
                 self.font_color = font_color
             if "font-size" in css_style:
@@ -1831,10 +1831,10 @@ class HTML2FPDF(HTMLParser):
                 # like browsers, and like <p>, ignore a value such as "middle",
                 # keeping the default: <th> cells are centered
                 align = Align.C if self.td_th.get("tag") == "th" else None
-        bgcolor = _css_color(_without_transparent(self.td_th.get("bgcolor")))
+        bgcolor = _html_color(self.td_th.get("bgcolor"))
         if bgcolor is None and self.tr is not None:
             # like for a missing one, the color of the row is used
-            bgcolor = _css_color(_without_transparent(self.tr.get("bgcolor")))
+            bgcolor = _html_color(self.tr.get("bgcolor"))
         style = None
         if has_text_runs:
             if bgcolor:
@@ -1887,9 +1887,9 @@ class HTML2FPDF(HTMLParser):
             and self.table_row is not None
         ):
             # the cell has no text and no image => we insert an empty cell:
-            bgcolor = _css_color(_without_transparent(self.td_th.get("bgcolor")))
+            bgcolor = _html_color(self.td_th.get("bgcolor"))
             if bgcolor is None:
-                bgcolor = _css_color(_without_transparent(self.tr.get("bgcolor")))
+                bgcolor = _html_color(self.tr.get("bgcolor"))
             style = FontFace(fill_color=bgcolor) if bgcolor else None
             colspan = _parse_html_span(self.td_th.get("colspan"))
             rowspan = _parse_html_span(self.td_th.get("rowspan"))

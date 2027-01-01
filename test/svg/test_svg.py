@@ -5067,31 +5067,21 @@ def test_svg_opacity_inherit(attributes):
     assert pdf_bytes.count(b"/CA 0.5") == 1
 
 
-def test_svg_stroke_percentages():
-    def draw(body):
-        pdf = FPDF()
-        pdf.add_page()
-        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
-        pdf.image(io.BytesIO(svg.encode()), w=100)
-        return bytes(pdf.pages[1].contents)
-
-    assert draw(
-        '<line x1="0" y1="50" x2="200" y2="50" stroke="black" stroke-width="10%"/>'
-    ) == draw(
-        '<line x1="0" y1="50" x2="200" y2="50" stroke="black" stroke-width="15.811388300841898"/>'
-    )
-    assert draw(
-        '<line x1="0" y1="50" x2="200" y2="50" stroke="black" style="stroke-dasharray: 10%, 5"/>'
-    ) == draw(
-        '<line x1="0" y1="50" x2="200" y2="50" stroke="black"'
-        ' stroke-dasharray="15.811388300841898 5"/>'
-    )
-    assert draw(
-        '<g stroke-width="10%"><line x1="0" y1="50" x2="200" y2="50" stroke="black" /></g>'
-    ) == draw(
-        '<g stroke-width="15.811388300841898"><line x1="0" y1="50" x2="200" y2="50"'
-        ' stroke="black" /></g>'
-    )
+def test_svg_stroke_percentages(tmp_path):
+    # The reference uses 0.1 * sqrt((200² + 100²) / 2) for each 10% length.
+    svg = b"""
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+        <line x1="0" y1="20" x2="200" y2="20" stroke="black" stroke-width="10%"/>
+        <g stroke-width="10%">
+            <line x1="0" y1="50" x2="200" y2="50" stroke="black"/>
+        </g>
+        <line x1="0" y1="80" x2="200" y2="80" stroke="black" style="stroke-dasharray: 10%, 5"/>
+    </svg>
+    """
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.image(io.BytesIO(svg), w=100)
+    assert_pdf_equal(pdf, HERE / "stroke_percentages.pdf", tmp_path)
 
 
 @pytest.mark.parametrize("value", ["nan%", "inf%"])
@@ -5963,6 +5953,12 @@ def test_svg_comma_rgb_channels_out_of_range_are_clamped(color, expected):
     # as in CSS, rather than failing with "1.17 not in range [0.0, 1.0]"
     rgb = fpdf.svg.svgcolor(color)
     assert (rgb.r, rgb.g, rgb.b) == pytest.approx(expected)
+
+
+def test_svg_clamping_rgb_preserves_integer_alpha():
+    rgb = fpdf.svg.svgcolor("rgb(300,0,0,128)")
+    assert rgb.r == 1
+    assert rgb.a == pytest.approx(128 / 255)
 
 
 @pytest.mark.parametrize(
