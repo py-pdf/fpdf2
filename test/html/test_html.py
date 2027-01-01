@@ -2521,6 +2521,8 @@ def test_html_center_nested_blocks(tmp_path):
         "<p>after center</p>"
     )
     assert_pdf_equal(pdf, HERE / "html_center_nested_blocks.pdf", tmp_path)
+
+
 @pytest.mark.parametrize(
     ("html", "without_stray_tag"),
     [
