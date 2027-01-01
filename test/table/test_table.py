@@ -156,6 +156,20 @@ def test_table_with_varying_col_widths(tmp_path):
     assert_pdf_equal(pdf, HERE / "table_with_varying_col_widths.pdf", tmp_path)
 
 
+def test_table_col_widths_with_rounding_error():
+    "3 * 40.2 and 3 * (pdf.epw / 3) are slightly more than 120.6 and pdf.epw"
+    pdf = FPDF(unit="in", format="letter")
+    pdf.set_font("Helvetica", size=12)
+    pdf.add_page()
+    with pdf.table([["A", "B", "C"]], col_widths=pdf.epw / 3):
+        pass
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=12)
+    pdf.add_page()
+    with pdf.table([["A", "B", "C"]], width=120.6, col_widths=40.2):
+        pass
+
+
 def test_table_with_invalid_col_widths():
     pdf = FPDF()
     pdf.add_page()
@@ -1665,6 +1679,18 @@ def test_table_gutter_keeps_heading_with_first_row():
         table.row(("Heading",))
         table.row(("Value",))
     assert [page for page, _ in table.row_positions] == [2, 2]
+
+
+def test_table_heading_with_rowspan_fits_at_the_bottom_of_the_page():
+    "The height of the rows merged in the headings must not be counted twice"
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=12)
+    pdf.add_page()
+    pdf.set_y(pdf.page_break_trigger - 35)
+    rows = [["Item", "Stock"], [TableSpan.ROW, "Qty"], ["Apples", "4"]]
+    with pdf.table(rows, num_heading_rows=2, line_height=10):
+        pass
+    assert pdf.page == 1
 
 
 @pytest.mark.parametrize(

@@ -88,6 +88,24 @@ def test_unbreakable_replays_table_after_page_break(tmp_path):
     assert_pdf_equal(pdf, expected, tmp_path)
 
 
+def test_unbreakable_replays_write_html_after_page_break(tmp_path):
+    html = "<h1>Title</h1><p>Some <b>bold</b> text</p><ul><li>item</li></ul>"
+
+    pdf = init_pdf()
+    pdf.set_y(pdf.page_break_trigger - 5)
+    with pdf.unbreakable() as recorder:
+        recorder.write_html(html)
+
+    assert recorder.page_break_triggered
+    assert pdf.pages_count == 2
+
+    expected = init_pdf()
+    expected.set_y(expected.page_break_trigger - 5)
+    expected.add_page()
+    expected.write_html(html)
+    assert_pdf_equal(pdf, expected, tmp_path)
+
+
 def test_recorder_with_ttf_font(tmp_path):
     pdf = init_pdf()
     pdf.add_font(fname=str(HERE / "fonts" / "Roboto-Regular.ttf"))
@@ -139,3 +157,24 @@ def test_recorder_replay_warns_on_context_manager(cm_callable):
         match=r"Detected usage of a context manager inside an unbreakable\(\) section",
     ):
         recorder.replay()
+
+
+def test_unbreakable_in_the_bottom_margin_of_footer(tmp_path):
+    class UnbreakableFooter(FPDF):
+        def footer(self):
+            self.set_y(-15)
+            with self.unbreakable() as recorder:
+                recorder.cell(text="Footer")
+
+    class PlainFooter(FPDF):
+        def footer(self):
+            self.set_y(-15)
+            self.cell(text="Footer")
+
+    documents = []
+    for pdf in (UnbreakableFooter(), PlainFooter()):
+        pdf.creation_date = EPOCH
+        pdf.set_font("helvetica", size=12)
+        pdf.add_page()
+        documents.append(pdf)
+    assert_pdf_equal(documents[0], documents[1], tmp_path)
