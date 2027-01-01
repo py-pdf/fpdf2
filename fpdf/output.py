@@ -16,6 +16,7 @@ import re
 from abc import ABC, abstractmethod
 from collections import OrderedDict, defaultdict
 from contextlib import contextmanager
+from copy import deepcopy
 from datetime import datetime, timezone
 from html import escape as _html_escape
 from io import BytesIO
@@ -613,6 +614,25 @@ class PDFPage(PDFObject):
         self._page_label: Optional[PDFPageLabel] = None
         self._text_substitution_fragments: list[TotalPagesSubstitutionFragment] = []
 
+    def __deepcopy__(self, memo: dict[int, Any]) -> "PDFPage":
+        """
+        Same as the default implementation, but a lot faster, because
+        FPDFRecorder copies all the pages every time it is used.
+        """
+        copy = PDFPage.__new__(PDFPage)
+        memo[id(self)] = copy
+        for name in PDFPage.__slots__:
+            value: Any = getattr(self, name)
+            if isinstance(value, bytearray):
+                value = value[:]
+            elif isinstance(value, list):  # annots & _text_substitution_fragments
+                items: list[Any] = value
+                value = type(items)([deepcopy(item, memo) for item in items])
+            elif value is not None and not isinstance(value, (int, float, str)):
+                value = deepcopy(value, memo)
+            setattr(copy, name, value)
+        return copy
+
     def index(self) -> int:
         return self._index
 
@@ -869,6 +889,22 @@ class ResourceCatalog:
             OrderedDict()
         )
         self._ocg_names_by_state: dict[tuple[bool, bool], str] = {}
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> "ResourceCatalog":
+        """
+        Same as the default implementation, but a lot faster, because
+        FPDFRecorder copies the resources of all the pages every time it is used.
+        """
+        copy = ResourceCatalog.__new__(ResourceCatalog)
+        memo[id(self)] = copy
+        for name, value in vars(self).items():
+            if name != "resources_per_page":
+                setattr(copy, name, deepcopy(value, memo))
+        # The keys and the items of the sets are immutable:
+        copy.resources_per_page = defaultdict(
+            set, {key: set(items) for key, items in self.resources_per_page.items()}
+        )
+        return copy
 
     def add(
         self,
