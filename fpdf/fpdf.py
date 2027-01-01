@@ -4234,12 +4234,18 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             or font_style is not None
             or font_size_pt is not None
         ):
+            underline, strikethrough = self.underline, self.strikethrough
             self.set_font(
                 font_family or self.font_family,
                 # Beware: font_style='' must be handled distinctly from font_style=None
                 self.font_style if font_style is None else font_style,
                 font_size_pt or self.font_size_pt,
             )
+            # .set_font() also resets these, unless font_style contains "U" / "S":
+            if font_style is None or "underline" in kwargs:
+                self.underline = underline
+            if font_style is None or "strikethrough" in kwargs:
+                self.strikethrough = strikethrough
         if line_width is not None:
             self.set_line_width(line_width)
         if draw_color is not None:

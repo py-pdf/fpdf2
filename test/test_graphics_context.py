@@ -31,6 +31,52 @@ def test_graphics_context(tmp_path):
     assert_pdf_equal(pdf, HERE / "graphics_context.pdf", tmp_path)
 
 
+@pytest.mark.parametrize(
+    "font_settings",
+    [
+        {"font_style": "B"},
+        {"font_size_pt": 20},
+        {"font_size": 8},
+        {"font_family": "times"},
+    ],
+)
+def test_local_context_underline_with_font_settings(font_settings):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica", size=12)
+    with pdf.local_context(underline=True, **font_settings):
+        assert (pdf.underline, pdf.strikethrough) == (True, False)
+    with pdf.local_context(strikethrough=True, **font_settings):
+        assert (pdf.underline, pdf.strikethrough) == (False, True)
+    assert (pdf.underline, pdf.strikethrough) == (False, False)
+
+
+def test_local_context_keeps_underline_unless_font_style_is_set():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica", style="US", size=12)
+    with pdf.local_context(font_size_pt=20):
+        assert (pdf.underline, pdf.strikethrough) == (True, True)
+    with pdf.local_context(font_family="times", underline=False):
+        assert (pdf.underline, pdf.strikethrough) == (False, True)
+    with pdf.local_context(font_style="B"):
+        assert (pdf.underline, pdf.strikethrough) == (False, False)
+    with pdf.local_context(font_style="BU"):
+        assert (pdf.underline, pdf.strikethrough) == (True, False)
+
+
+def test_local_context_keeps_underline_after_page_break():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica", size=12)
+    with pdf.local_context(underline=True, strikethrough=True):
+        pdf.set_y(-20)
+        pdf.multi_cell(0, 10, "one\ntwo\nthree")
+        assert pdf.page == 2
+        assert (pdf.underline, pdf.strikethrough) == (True, True)
+    assert (pdf.underline, pdf.strikethrough) == (False, False)
+
+
 def test_change_settings():
     """
     Make sure all the the set_xxx() methods stored in the graphics context
