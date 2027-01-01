@@ -5903,15 +5903,16 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         for text_line_index, text_line in enumerate(text_lines):
             position = self.x, self.y
             start_of_new_page = self._perform_page_break_if_need_be(h + padding.bottom)
-            if box_start and (start_of_new_page or (self.x, self.y) != position):
-                # accept_page_break can also move to another column
+            # accept_page_break can also move to another column
+            box_break = start_of_new_page or (self.x, self.y) != position
+            if box_start and box_break:
                 render_box(text_line_index)
                 box_start = None
             if start_of_new_page:
                 page_break_triggered = True
                 self.y += padding.top
 
-            if box_required and (text_line_index == 0 or start_of_new_page):
+            if box_required and (text_line_index == 0 or box_break):
                 box_start = (
                     self.page,
                     len(self.pages[self.page].contents),  # type: ignore[arg-type]

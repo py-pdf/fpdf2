@@ -777,7 +777,8 @@ def test_multi_cell_border_with_overridden_accept_page_break():
         assert float(height) == pytest.approx(lines_count * 4 * pdf.k, abs=0.01)
 
 
-def test_multi_cell_border_with_accept_page_break_changing_column():
+@pytest.mark.parametrize("fill", [False, True])
+def test_multi_cell_border_with_accept_page_break_changing_column(fill):
     "accept_page_break must only be called when a page break is needed: it can have side effects"
 
     class PDF(FPDF):
@@ -795,14 +796,19 @@ def test_multi_cell_border_with_accept_page_break_changing_column():
     pdf = PDF()
     pdf.set_font("Helvetica", size=8)
     pdf.add_page()
+    pdf.set_fill_color(220, 235, 255)
     pdf.set_xy(20, -28)
-    pdf.multi_cell(w=80, h=4, text="One\nTwo\nThree\nFour", border=1)
+    pdf.multi_cell(w=80, h=4, text="One\nTwo\nThree\nFour", border=1, fill=fill)
     assert pdf.pages_count == 1
     contents = pdf.pages[1].contents.decode()
-    lines = re.findall(r"BT ([\d.]+) [\d.]+ Td \((\w+)\) Tj", contents)
+    lines = re.findall(r"BT ([\d.]+) [\d.]+ Td [^(]*\((\w+)\) Tj", contents)
     assert [text for x, text in lines if float(x) < 110 * pdf.k] == ["One", "Two"]
     assert [text for x, text in lines if float(x) > 110 * pdf.k] == ["Three", "Four"]
-    (box,) = re.findall(r"([\d.]+) ([\d.-]+) [\d.]+ ([\d.]+) re S", contents)
-    assert [float(value) for value in box] == pytest.approx(
-        [20 * pdf.k, 20 * pdf.k, 8 * pdf.k], abs=0.01
+    # each column has its own box, around its two lines
+    operator = "B" if fill else "S"
+    boxes = re.findall(rf"([\d.]+) ([\d.-]+) [\d.]+ ([\d.]+) re {operator}", contents)
+    assert [float(value) for box in boxes for value in box] == pytest.approx(
+        [20 * pdf.k, 20 * pdf.k, 8 * pdf.k]
+        + [110 * pdf.k, (pdf.h - 28) * pdf.k, 8 * pdf.k],
+        abs=0.01,
     )
