@@ -18,6 +18,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 
 ## [2.9.2] - Not yet released
 ### Added
+* Hindi translations of the multi-column and table examples in the [tutorial](https://py-pdf.github.io/fpdf2/Tutorial-hi.html) - _cf._ [issue #267](https://github.com/py-pdf/fpdf2/issues/267)
 * SVG: raster `<image>` elements support `preserveAspectRatio="xMidYMid slice"` and the other `slice` alignments to fill the viewport and crop the excess - _cf._ [issue #537](https://github.com/py-pdf/fpdf2/issues/537)
 * `FPDF.add_font()` accepts CSS wildcard `unicode_range` values such as `"U+4??"` (U+400 to U+4FF), as used in `@font-face` rules, instead of raising `ValueError`
 
