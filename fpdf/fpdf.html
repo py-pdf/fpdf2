@@ -58,7 +58,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L259-L305" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L259-L305" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_page_format(
     format: str | tuple[float, float], k: Optional[float] = None
@@ -136,7 +136,7 @@ case insensitive key (the name of the new format) and 2-tuple value of
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L334-L7831" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L334-L7833" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class FPDF(GraphicsStateMixin, TextRegionMixin):
     &#34;PDF Generation class&#34;
@@ -1093,6 +1093,8 @@ case insensitive key (the name of the new format) and 2-tuple value of
             raise ValueError(
                 f&#34;&#39;label_start&#39; parameter must be equal or greater than 1: {label_start}&#34;
             )
+        if duration == 0:
+            duration = self.page_duration
         if not math.isfinite(duration) or duration &lt; 0:
             raise ValueError(
                 f&#34;&#39;duration&#39; parameter must be equal or greater than 0: {duration}&#34;
@@ -1137,7 +1139,7 @@ case insensitive key (the name of the new format) and 2-tuple value of
             orientation,
             format,
             same,
-            duration or self.page_duration,
+            duration,
             transition or self.page_transition,
             new_page=not self._has_next_page(),
         )
@@ -7767,7 +7769,7 @@ The class bool is a subclass of the class int, and cannot be subclassed.</p></di
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L4252-L4265" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L4254-L4267" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def accept_page_break(self) -&gt; bool:
@@ -7809,7 +7811,7 @@ a value according to the mode selected by <code><a title="fpdf.fpdf.FPDF.set_aut
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L839-L846" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L839-L846" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def default_page_dimensions(self) -&gt; tuple[float, float]:
@@ -7845,7 +7847,7 @@ def default_page_dimensions(self) -&gt; tuple[float, float]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L646-L654" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L646-L654" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def emphasis(self) -&gt; TextEmphasis:
@@ -7864,7 +7866,7 @@ def emphasis(self) -&gt; TextEmphasis:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L734-L739" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L734-L739" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def eph(self) -&gt; float:
@@ -7880,7 +7882,7 @@ def eph(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L727-L732" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L727-L732" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def epw(self) -&gt; float:
@@ -7896,7 +7898,7 @@ def epw(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L628-L630" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L628-L630" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def font_style(self) -&gt; str:
@@ -7909,7 +7911,7 @@ def font_style(self) -&gt; str:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L549-L551" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L549-L551" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def fonts(self) -&gt; dict[str, CoreFont | TTFFont]:
@@ -7922,7 +7924,7 @@ def fonts(self) -&gt; dict[str, CoreFont | TTFFont]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L667-L669" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L667-L669" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def is_ttf_font(self) -&gt; bool:
@@ -7953,7 +7955,7 @@ def is_ttf_font(self) -&gt; bool:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L683-L685" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L683-L685" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def output_intents(self) -&gt; ValuesView[OutputIntentDictionary]:
@@ -7972,7 +7974,7 @@ matches FPDF's instance attributes. Manually setting the page does not.</p></div
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L994-L996" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L994-L996" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def page_layout(self) -&gt; Optional[PageLayout]:
@@ -7985,7 +7987,7 @@ def page_layout(self) -&gt; Optional[PageLayout]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L671-L673" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L671-L673" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def page_mode(self) -&gt; Optional[PageMode]:
@@ -7998,7 +8000,7 @@ def page_mode(self) -&gt; Optional[PageMode]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L741-L750" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L741-L750" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def pages_count(self) -&gt; int:
@@ -8108,7 +8110,7 @@ but is less compatible with the PDF spec.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L3673-L3700" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L3675-L3702" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 def add_action(
@@ -8162,7 +8164,7 @@ def add_action(
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L2867-L2973" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L2869-L2975" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@deprecated_parameter([(&#34;uni&#34;, &#34;2.5.1&#34;)])
 def add_font(
@@ -8306,7 +8308,7 @@ Only applicable to fonts with CPAL table (color fonts).</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L3190-L3239" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L3192-L3241" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def add_link(
     self,
@@ -8394,7 +8396,7 @@ or from external documents.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L687-L725" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L687-L725" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def add_output_intent(
     self,
@@ -8466,7 +8468,7 @@ readable description of profile</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1239-L1399" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1239-L1401" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def add_page(
     self,
@@ -8518,6 +8520,8 @@ readable description of profile</p></div>
         raise ValueError(
             f&#34;&#39;label_start&#39; parameter must be equal or greater than 1: {label_start}&#34;
         )
+    if duration == 0:
+        duration = self.page_duration
     if not math.isfinite(duration) or duration &lt; 0:
         raise ValueError(
             f&#34;&#39;duration&#39; parameter must be equal or greater than 0: {duration}&#34;
@@ -8562,7 +8566,7 @@ readable description of profile</p></div>
         orientation,
         format,
         same,
-        duration or self.page_duration,
+        duration,
         transition or self.page_transition,
         new_page=not self._has_next_page(),
     )
@@ -8680,7 +8684,7 @@ Must be equal or greater than 1.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L3753-L3805" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L3755-L3807" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 def add_text_markup_annotation(
@@ -8769,7 +8773,7 @@ such as "#ff0000". Defaults to yellow.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1156-L1183" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1156-L1183" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def alias_nb_pages(self, alias: str = &#34;{nb}&#34;, align: Align | str = Align.L) -&gt; None:
     &#34;&#34;&#34;
@@ -8828,7 +8832,7 @@ which can causes slight positioning differences.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L2585-L2741" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L2587-L2743" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 def arc(
@@ -9029,7 +9033,7 @@ It can be drawn (border only), filled (with no border) or both.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L2788-L2865" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L2790-L2867" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def bezier(
     self,
@@ -9139,7 +9143,7 @@ for it to be drawn as an open path.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L4267-L4400" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L4269-L4402" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 @support_deprecated_txt_arg
@@ -9335,7 +9339,7 @@ Supports <code>\</code> as escape character. Default to False.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L2466-L2491" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L2468-L2493" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 def circle(
@@ -9392,7 +9396,7 @@ It can be drawn (border only), filled (with no border) or both.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L7259-L7329" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L7261-L7331" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 @support_deprecated_txt_arg
@@ -9475,7 +9479,7 @@ def code39(
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1778-L1823" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1780-L1825" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@contextmanager
 def create_pattern(
@@ -9539,7 +9543,7 @@ drawing paint with tile.with_color(&hellip;).</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L2123-L2159" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L2125-L2161" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 def dashed_line(
@@ -9608,7 +9612,7 @@ def dashed_line(
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1915-L1932" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1917-L1934" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def draw_path(
     self,
@@ -9649,7 +9653,7 @@ caution.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1997-L2028" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1999-L2030" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def draw_vector_glyph(
     self, path: PaintedPath | GraphicsContext, font: &#34;Type3Font&#34;
@@ -9693,7 +9697,7 @@ caution.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1734-L1776" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1736-L1778" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@contextmanager
 @check_page
@@ -9750,7 +9754,7 @@ raise an exception, as base drawing contexts cannot be nested.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L2394-L2423" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L2396-L2425" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 def ellipse(
@@ -9812,7 +9816,7 @@ It can be drawn (border only), filled (with no border) or both.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L7363-L7389" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L7365-L7391" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 @contextmanager
@@ -9864,7 +9868,7 @@ useful to render only part of an image.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L3419-L3519" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L3421-L3521" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def embed_file(
     self,
@@ -10009,7 +10013,7 @@ Associated File).</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L3521-L3579" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L3523-L3581" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 def file_attachment_annotation(
@@ -10116,7 +10120,7 @@ stays embedded and accessible - <code>DEFAULT</code> by default</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L7106-L7114" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L7108-L7116" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def file_id(self) -&gt; Optional[str | Literal[-1]]:  # pylint: disable=no-self-use
     &#34;&#34;&#34;
@@ -10152,7 +10156,7 @@ representing a subset of properties of this GraphicsState.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1473-L1481" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1475-L1483" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def footer(self) -&gt; None:
     &#34;&#34;&#34;
@@ -10177,7 +10181,7 @@ in a subclass to implement your own rendering logic.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L3619-L3671" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L3621-L3673" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 def free_text_annotation(
@@ -10265,7 +10269,7 @@ to the current font size</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L5061-L5083" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L5063-L5085" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_fallback_font(self, char: str, style: str = &#34;&#34;) -&gt; Optional[str]:
     &#34;&#34;&#34;
@@ -10302,7 +10306,7 @@ of <code><a title="fpdf.fpdf.FPDF.set_fallback_fonts" href="#fpdf.fpdf.FPDF.set_
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L3241-L3261" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L3243-L3263" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_named_destination(self, name: str) -&gt; str:
     &#34;&#34;&#34;
@@ -10349,7 +10353,7 @@ of <code><a title="fpdf.fpdf.FPDF.set_fallback_fonts" href="#fpdf.fpdf.FPDF.set_
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1487-L1493" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1489-L1495" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_page_label(self) -&gt; str:
     &#34;&#34;&#34;
@@ -10370,7 +10374,7 @@ This will be displayed by some PDF readers to identify pages.
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1654-L1683" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1656-L1685" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_string_width(
     self, s: str, normalized: bool = False, markdown: bool = False
@@ -10425,7 +10429,7 @@ on the left &amp; right sides, equal to the .c_margin property.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L6838-L6840" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L6840-L6842" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_x(self) -&gt; float:
     &#34;&#34;&#34;Returns the abscissa of the current position.&#34;&#34;&#34;
@@ -10440,7 +10444,7 @@ on the left &amp; right sides, equal to the .c_margin property.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L6853-L6859" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L6855-L6861" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_y(self) -&gt; float:
     &#34;&#34;&#34;Returns the ordinate of the current position.&#34;&#34;&#34;
@@ -10459,7 +10463,7 @@ on the left &amp; right sides, equal to the .c_margin property.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1977-L1995" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1979-L1997" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@contextmanager
 def glyph_drawing_context(self) -&gt; Generator[DrawingContext, None, None]:
@@ -10490,7 +10494,7 @@ def glyph_drawing_context(self) -&gt; Generator[DrawingContext, None, None]:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1460-L1471" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1462-L1473" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def header(self) -&gt; None:
     &#34;&#34;&#34;
@@ -10520,7 +10524,7 @@ in a subclass to implement your own rendering logic.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L3702-L3741" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L3704-L3743" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@contextmanager
 def highlight(
@@ -10590,7 +10594,7 @@ such as "#ff0000". Defaults to yellow.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L6225-L6353" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L6227-L6355" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def image(
     self,
@@ -10791,7 +10795,7 @@ otherwise, auto page break detection will be performed.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L3807-L3852" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L3809-L3854" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 def ink_annotation(
@@ -10866,7 +10870,7 @@ such as "#ff0000". Defaults to yellow.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L7455-L7506" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L7457-L7508" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 def insert_toc_placeholder(
@@ -10951,7 +10955,7 @@ separate numbering style for the ToC is recommended.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L7200-L7257" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L7202-L7259" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 @support_deprecated_txt_arg
@@ -11021,7 +11025,7 @@ def interleaved2of5(
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L2030-L2048" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L2032-L2050" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 def line(self, x1: float, y1: float, x2: float, y2: float) -&gt; None:
@@ -11064,7 +11068,7 @@ def line(self, x1: float, y1: float, x2: float, y2: float) -&gt; None:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L3330-L3407" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L3332-L3409" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def link(
     self,
@@ -11179,7 +11183,7 @@ Not all PDF readers honor this: Acrobat renders it but not Sumatra.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L6817-L6836" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L6819-L6838" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 def ln(self, h: Optional[float] = None) -&gt; None:
@@ -11222,7 +11226,7 @@ the document, then the current font height is used.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L4075-L4136" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L4077-L4138" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 @contextmanager
@@ -11345,7 +11349,7 @@ This method must be used as a context manager using <code>with</code>:</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L4018-L4051" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L4020-L4053" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 @contextmanager
@@ -11404,7 +11408,7 @@ context (with the exception of clickable areas).</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L5626-L5977" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L5628-L5979" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 @support_deprecated_txt_arg
@@ -11846,7 +11850,7 @@ useful to build tables with multiline text in cells.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1891-L1913" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1893-L1915" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@contextmanager
 def new_path(
@@ -11893,7 +11897,7 @@ on the path style settings.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L6887-L6903" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L6889-L6905" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def normalize_text(self, text: str) -&gt; str:
     &#34;&#34;&#34;Check that text input is in the correct format/encoding&#34;&#34;&#34;
@@ -11922,7 +11926,7 @@ on the path style settings.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L7439-L7453" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L7441-L7455" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@contextmanager
 def offset_rendering(self) -&gt; Generator[FPDFRecorder, None, None]:
@@ -11951,7 +11955,7 @@ before performing them "for real".</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L6746-L6786" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L6748-L6788" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 @contextmanager
@@ -12020,7 +12024,7 @@ not get printed::</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L7744-L7831" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L7746-L7833" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@deprecated_parameter([(&#34;dest&#34;, &#34;2.2.0&#34;)])
 def output(
@@ -12132,7 +12136,7 @@ If a <code>name</code> is given, the PDF is written to a new file.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1524-L1551" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1526-L1553" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 def page_label_placeholder(
@@ -12189,7 +12193,7 @@ wide enough for the final page label when using another style.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1483-L1485" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1485-L1487" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def page_no(self) -&gt; int:
     &#34;&#34;&#34;Get the current page number&#34;&#34;&#34;
@@ -12204,7 +12208,7 @@ wide enough for the final page label when using another style.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1495-L1522" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1497-L1524" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 def page_no_placeholder(
@@ -12261,7 +12265,7 @@ longer value when the final page number can exceed that width.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L2102-L2121" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L2104-L2123" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 def polygon(
@@ -12308,7 +12312,7 @@ def polygon(
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L2050-L2100" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L2052-L2102" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 def polyline(
@@ -12389,7 +12393,7 @@ segments that should be drawn</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L6686-L6697" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L6688-L6699" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def preload_glyph_image(self, glyph_image_bytes: bytes | BinaryIO) -&gt; tuple[
     str,
@@ -12413,7 +12417,7 @@ segments that should be drawn</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L6654-L6684" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L6656-L6686" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def preload_image(
     self,
@@ -12460,7 +12464,7 @@ segments that should be drawn</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L6699-L6744" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L6701-L6746" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 @contextmanager
@@ -12530,7 +12534,7 @@ until the step is revealed.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L2161-L2217" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L2163-L2219" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 def rect(
@@ -12634,7 +12638,7 @@ It can be drawn (border only), filled (with no border) or both.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L7331-L7361" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L7333-L7363" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 @contextmanager
@@ -12690,7 +12694,7 @@ useful to render only part of an image.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L2493-L2539" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L2495-L2541" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 def regular_polygon(
@@ -12772,7 +12776,7 @@ Style can also be applied (fill, border&hellip;)</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L3910-L3945" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L3912-L3947" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 def rotate(
@@ -12823,7 +12827,7 @@ def rotate(
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L3947-L3981" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L3949-L3983" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 @contextmanager
@@ -12892,7 +12896,7 @@ invoked after it has finished.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L7391-L7405" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L7393-L7407" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 @contextmanager
@@ -12930,7 +12934,7 @@ useful to render only part of an image.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1056-L1063" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1056-L1063" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_author(self, author: str | Sequence[str]) -&gt; None:
     &#34;&#34;&#34;
@@ -12953,7 +12957,7 @@ author(str): the name of the author</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L819-L837" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L819-L837" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_auto_page_break(self, auto: bool, margin: float = 0) -&gt; None:
     &#34;&#34;&#34;
@@ -12995,7 +12999,7 @@ in the unit specified to FPDF constructor. Must be zero or a positive number.</d
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L3114-L3130" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L3116-L3132" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_char_spacing(self, spacing: float) -&gt; None:
     &#34;&#34;&#34;
@@ -13033,7 +13037,7 @@ By default, no spacing is set (which is equivalent to a value of 0).</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1004-L1017" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1004-L1017" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_compression(self, compress: bool) -&gt; None:
     &#34;&#34;&#34;
@@ -13069,7 +13073,7 @@ of about 2 for the resulting document.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1088-L1098" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1088-L1098" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_creation_date(self, date: Optional[datetime] = None) -&gt; None:
     &#34;&#34;&#34;Sets Creation of Date time, or current time if None given.&#34;&#34;&#34;
@@ -13092,7 +13096,7 @@ of about 2 for the resulting document.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1074-L1082" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1074-L1082" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_creator(self, creator: str) -&gt; None:
     &#34;&#34;&#34;
@@ -13120,7 +13124,7 @@ This is typically the name of the application that generates the PDF.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1934-L1965" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1936-L1967" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_dash_pattern(
     self, dash: float = 0, gap: float = 0, phase: float = 0
@@ -13176,7 +13180,7 @@ If omitted, the dash length will be used.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L867-L913" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L867-L913" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_display_mode(
     self,
@@ -13252,7 +13256,7 @@ The layout set by default is "continuous".</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1109-L1131" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1109-L1131" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_doc_option(self, opt: Literal[&#34;core_fonts_encoding&#34;], value: str) -&gt; None:
     &#34;&#34;&#34;
@@ -13298,7 +13302,7 @@ The layout set by default is "continuous".</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1580-L1601" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1582-L1603" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_draw_color(
     self, r: Number | Color | str | Sequence[Number], g: Number = -1, b: Number = -1
@@ -13346,7 +13350,7 @@ Else, this indicates the grey level. The value must be between 0 and 255.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L553-L589" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L553-L589" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_encryption(
     self,
@@ -13415,7 +13419,7 @@ Defaults to False.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L3148-L3177" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L3150-L3179" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_fallback_fonts(
     self, fallback_fonts: Sequence[str], exact_match: bool = True
@@ -13470,7 +13474,7 @@ To get even more control over this logic, you can also override <code><a title="
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1603-L1624" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1605-L1626" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_fill_color(
     self, r: Number | Color | str | Sequence[Number], g: Number = -1, b: Number = -1
@@ -13518,7 +13522,7 @@ Else, this indicates the grey level. The value must be between 0 and 255.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L2975-L3081" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L2977-L3083" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_font(
     self,
@@ -13662,7 +13666,7 @@ Must be zero or a positive number.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L3083-L3095" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L3085-L3097" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_font_size(self, size: float) -&gt; None:
     &#34;&#34;&#34;
@@ -13693,7 +13697,7 @@ Must be zero or a positive number.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1133-L1154" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1133-L1154" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_image_filter(self, image_filter: str) -&gt; None:
     &#34;&#34;&#34;
@@ -13740,7 +13744,7 @@ will improve performances, reducing execution time.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1065-L1072" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1065-L1072" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_keywords(self, keywords: str | Sequence[str]) -&gt; None:
     &#34;&#34;&#34;
@@ -13766,7 +13770,7 @@ will improve performances, reducing execution time.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1033-L1045" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1033-L1045" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_lang(self, lang: str) -&gt; None:
     &#34;&#34;&#34;
@@ -13800,7 +13804,7 @@ or a Language-Tag as defined in RFC 3066, "Tags for the Identification of Langua
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L786-L797" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L786-L797" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_left_margin(self, margin: float) -&gt; None:
     &#34;&#34;&#34;
@@ -13831,7 +13835,7 @@ Also sets the current FPDF.x on the page to this minimum horizontal position.</p
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1685-L1699" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1687-L1701" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_line_width(self, width: float) -&gt; None:
     &#34;&#34;&#34;
@@ -13866,7 +13870,7 @@ The method can be called before the first page is created and the value is retai
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L3263-L3328" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L3265-L3330" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_link(
     self,
@@ -13968,7 +13972,7 @@ or from external documents.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L752-L760" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L752-L760" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_margin(self, margin: float) -&gt; None:
     &#34;&#34;&#34;
@@ -13995,7 +13999,7 @@ or from external documents.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L762-L784" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L762-L784" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_margins(self, left: float, top: float, right: float = -1) -&gt; None:
     &#34;&#34;&#34;
@@ -14042,7 +14046,7 @@ Also sets the current FPDF.y on the page to this minimum vertical position.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1701-L1732" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1703-L1734" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_page_background(
     self, background: Optional[str | BinaryIO | Image | DeviceRGB | tuple[float]]
@@ -14095,7 +14099,7 @@ or a RGB tuple representing a color to fill the background with or <code>None</c
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1185-L1221" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1185-L1221" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 def set_page_label(
@@ -14145,7 +14149,7 @@ This will be displayed by some PDF readers to identify pages.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1084-L1086" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1084-L1086" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_producer(self, producer: str) -&gt; None:
     &#34;&#34;&#34;Producer of document&#34;&#34;&#34;
@@ -14160,7 +14164,7 @@ This will be displayed by some PDF readers to identify pages.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L809-L817" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L809-L817" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_right_margin(self, margin: float) -&gt; None:
     &#34;&#34;&#34;
@@ -14187,7 +14191,7 @@ This will be displayed by some PDF readers to identify pages.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L7508-L7541" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L7510-L7543" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_section_title_styles(
     self,
@@ -14252,7 +14256,7 @@ After calling this method, calls to <code><a title="fpdf.fpdf.FPDF.start_section
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L3132-L3146" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L3134-L3148" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_stretching(self, stretching: float) -&gt; None:
     &#34;&#34;&#34;
@@ -14286,7 +14290,7 @@ By default, no stretching is set (which is equivalent to a value of 100).</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1047-L1054" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1047-L1054" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_subject(self, subject: str) -&gt; None:
     &#34;&#34;&#34;
@@ -14312,7 +14316,7 @@ By default, no stretching is set (which is equivalent to a value of 100).</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1626-L1652" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1628-L1654" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_text_color(
     self,
@@ -14365,7 +14369,7 @@ Else, this indicates the grey level. The value must be between 0 and 255.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L915-L992" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L915-L992" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_text_shaping(
     self,
@@ -14474,7 +14478,7 @@ or "rtl" (right to left).</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1019-L1031" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1019-L1031" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_title(self, title: str) -&gt; None:
     &#34;&#34;&#34;
@@ -14509,7 +14513,7 @@ There is also a related <code><a title="fpdf.prefs.ViewerPreferences" href="pref
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L799-L807" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L799-L807" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_top_margin(self, margin: float) -&gt; None:
     &#34;&#34;&#34;
@@ -14536,7 +14540,7 @@ There is also a related <code><a title="fpdf.prefs.ViewerPreferences" href="pref
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L6842-L6851" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L6844-L6853" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_x(self, x: float) -&gt; None:
     &#34;&#34;&#34;
@@ -14565,7 +14569,7 @@ If the value provided is negative, it is relative to the right of the page.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1100-L1107" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1100-L1107" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_xmp_metadata(self, xmp_metadata: str) -&gt; None:
     if &#34;&lt;?xpacket&#34; in xmp_metadata[:50]:
@@ -14585,7 +14589,7 @@ If the value provided is negative, it is relative to the right of the page.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L6873-L6885" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L6875-L6887" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_xy(self, x: float, y: float) -&gt; None:
     &#34;&#34;&#34;
@@ -14619,7 +14623,7 @@ If the values provided are negative, they are relative respectively to the right
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L6861-L6871" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L6863-L6873" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def set_y(self, y: float) -&gt; None:
     &#34;&#34;&#34;
@@ -14649,7 +14653,7 @@ If the value provided is negative, it is relative to the bottom of the page.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L6956-L7014" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L6958-L7016" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 def sign(
@@ -14742,7 +14746,7 @@ a recipient to contact the signer to verify the signature</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L6905-L6954" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L6907-L6956" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def sign_pkcs12(
     self,
@@ -14826,7 +14830,7 @@ a recipient to contact the signer to verify the signature</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L3983-L4016" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L3985-L4018" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 @contextmanager
@@ -14890,7 +14894,7 @@ context (with the exception of clickable areas).</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L2743-L2786" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L2745-L2788" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def solid_arc(
     self,
@@ -14974,7 +14978,7 @@ It can be drawn (border only), filled (with no border) or both.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L2541-L2583" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L2543-L2585" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 def star(
@@ -15054,7 +15058,7 @@ It can be drawn (border only), filled (with no border) or both.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L7543-L7616" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L7545-L7618" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 def start_section(self, name: str, level: int = 0, strict: bool = True) -&gt; None:
@@ -15153,7 +15157,7 @@ for example with a level-3 section following a level-1 section.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L7683-L7726" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L7685-L7728" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 @contextmanager
@@ -15266,7 +15270,7 @@ first_row_as_headings is used in case num_heading_rows is 1.</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L3854-L3908" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L3856-L3910" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 @support_deprecated_txt_arg
@@ -15350,7 +15354,7 @@ but it is usually easier to use the <code><a title="fpdf.fpdf.FPDF.cell" href="#
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L3581-L3617" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L3583-L3619" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 def text_annotation(
@@ -15420,7 +15424,7 @@ pop-up window when open and active. This entry shall identify the user who added
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L6171-L6223" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L6173-L6225" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 def text_columns(
@@ -15517,7 +15521,7 @@ beginning will be skipped if True. (Default: False)</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L4053-L4073" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L4055-L4075" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 @contextmanager
@@ -15560,7 +15564,7 @@ to PDF Device Units (points, bottom-left origin).</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L7407-L7437" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L7409-L7439" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@contextmanager
 def unbreakable(self) -&gt; Generator[FPDFRecorder, None, None]:
@@ -15608,7 +15612,7 @@ when generating large PDFs, doubling memory usage may be troublesome.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L7642-L7681" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L7644-L7683" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@contextmanager
 def use_font_face(self, font_face: FontFace) -&gt; Generator[None, None, None]:
@@ -15667,7 +15671,7 @@ the temporary style may "leak" in the header() &amp; footer().</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L1825-L1862" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L1827-L1864" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@contextmanager
 @check_page
@@ -15721,7 +15725,7 @@ a page or triggering an automatic page break.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L7618-L7640" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L7620-L7642" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@contextmanager
 def use_text_style(self, text_style: TextStyle) -&gt; Generator[None, None, None]:
@@ -15756,7 +15760,7 @@ def use_text_style(self, text_style: TextStyle) -&gt; Generator[None, None, None
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L5437-L5453" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L5439-L5455" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def will_page_break(self, height: float) -&gt; bool:
     &#34;&#34;&#34;
@@ -15794,7 +15798,7 @@ based on its height and the current ordinate (<code>y</code> position).</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L6083-L6169" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L6085-L6171" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@check_page
 @support_deprecated_txt_arg
@@ -15916,7 +15920,7 @@ character, instead of a line breaking opportunity. Default value: False</dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L591-L623" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L591-L623" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def write_html(self, text: str, *args: Any, **kwargs: Any) -&gt; None:
     &#34;&#34;&#34;
@@ -15997,7 +16001,7 @@ mapping of HTML tag names to numeric values representing their horizontal left i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fpdf.py#L6425-L6442" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fpdf.py#L6427-L6444" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def x_by_align(
     self,
@@ -16030,7 +16034,7 @@ mapping of HTML tag names to numeric values representing their horizontal left i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/image_datastructures.py#L15-L65" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/image_datastructures.py#L15-L65" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class ImageInfo(dict[str, object]):
     &#34;&#34;&#34;Information about an image used in the PDF document (base class).
@@ -16102,7 +16106,7 @@ We subclass this to distinguish between raster and vector images.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/image_datastructures.py#L24-L27" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/image_datastructures.py#L24-L27" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def height(self) -&gt; float:
@@ -16116,7 +16120,7 @@ def height(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/image_datastructures.py#L34-L37" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/image_datastructures.py#L34-L37" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def rendered_height(self) -&gt; float:
@@ -16130,7 +16134,7 @@ def rendered_height(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/image_datastructures.py#L29-L32" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/image_datastructures.py#L29-L32" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def rendered_width(self) -&gt; float:
@@ -16144,7 +16148,7 @@ def rendered_width(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/image_datastructures.py#L19-L22" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/image_datastructures.py#L19-L22" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@property
 def width(self) -&gt; float:
@@ -16163,7 +16167,7 @@ def width(self) -&gt; float:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/image_datastructures.py#L45-L65" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/image_datastructures.py#L45-L65" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def scale_inside_box(
     self, x: float, y: float, w: float, h: float
@@ -16200,7 +16204,7 @@ In the reduced dimension it will be centered within the available space.</p></di
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/image_datastructures.py#L68-L83" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/image_datastructures.py#L68-L83" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class RasterImageInfo(ImageInfo):
     &#34;Information about a raster image used in the PDF document&#34;
@@ -16280,7 +16284,7 @@ In the reduced dimension it will be centered within the available space.</p></di
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/image_datastructures.py#L71-L83" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/image_datastructures.py#L71-L83" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def size_in_document_units(
     self, w: float, h: float, scale: float = 1
@@ -16308,7 +16312,7 @@ In the reduced dimension it will be centered within the available space.</p></di
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/enums.py#L1159-L1169" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/enums.py#L1159-L1169" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TextMode(CoerciveIntEnum):
     &#34;Values described in PDF spec section &#39;Text Rendering Mode&#39;&#34;
@@ -16388,7 +16392,7 @@ In the reduced dimension it will be centered within the available space.</p></di
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/fonts.py#L263-L273" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/fonts.py#L263-L273" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class TitleStyle(TextStyle):
     def __init__(self, *args: Any, **kwargs: Any) -&gt; None:
@@ -16445,7 +16449,7 @@ Same as <code>dataclasses.replace()</code></p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/image_datastructures.py#L86-L89" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/image_datastructures.py#L86-L89" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class VectorImageInfo(ImageInfo):
     &#34;Information about a vector image used in the PDF document&#34;
@@ -16516,7 +16520,7 @@ In the reduced dimension it will be centered within the available space.</p></di
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/enums.py#L1172-L1197" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/enums.py#L1172-L1197" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class XPos(CoerciveEnum):
     &#34;Positional values in horizontal direction for use after printing text.&#34;
@@ -16608,7 +16612,7 @@ In the reduced dimension it will be centered within the available space.</p></di
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/enums.py#L1200-L1216" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/enums.py#L1200-L1216" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class YPos(CoerciveEnum):
     &#34;Positional values in vertical direction for use after printing text&#34;

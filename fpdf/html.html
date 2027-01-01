@@ -56,7 +56,7 @@ in non-backward-compatible ways.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/html.py#L316-L334" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/html.py#L316-L334" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def color_as_decimal(
     color: Optional[str] = &#34;#000000&#34;,
@@ -88,7 +88,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/html.py#L2008-L2023" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/html.py#L2017-L2032" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def ol_prefix(ol_type: str, index: int) -&gt; int | str:
     if ol_type == &#34;1&#34;:
@@ -116,7 +116,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/html.py#L361-L376" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/html.py#L361-L376" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def parse_css_style(style_attr: str) -&gt; dict[str, str]:
     &#34;&#34;&#34;Parse `style=&#34;...&#34;` HTML attributes, and return a dict of key-value&#34;&#34;&#34;
@@ -144,7 +144,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/html.py#L1990-L2005" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/html.py#L1999-L2014" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def ul_prefix(ul_type: str, is_ttf_font: bool) -&gt; str:
     # Like browsers, the keywords are case-insensitive: type=&#34;DISC&#34; is a disc
@@ -178,7 +178,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/html.py#L483-L1961" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/html.py#L494-L1970" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class HTML2FPDF(HTMLParser):
     &#34;Render basic HTML to FPDF&#34;
@@ -731,6 +731,8 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
                     hr_width = self.pdf.epw * _parse_html_percentage(width_str) / 100
                 else:
                     hr_width = _parse_html_dimension(width_str) / self.pdf.k
+                if hr_width &lt; 0:
+                    hr_width = self.pdf.epw
             else:
                 hr_width = self.pdf.epw
             # Centering:
@@ -827,7 +829,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
             if css_color is None:
                 # &#34;color&#34; attributes are not valid in HTML,
                 # but we support it for backward compatibility:
-                attr_color = _css_color(_without_transparent(attrs_dict.get(&#34;color&#34;)))
+                attr_color = _html_color(attrs_dict.get(&#34;color&#34;))
             if css_color is not None:
                 self.font_color = css_color
             elif attr_color is not None:
@@ -937,13 +939,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
             self._end_paragraph()
         if tag == &#34;ol&#34;:
             self.indent += 1
-            start = 1
-            if &#34;start&#34; in attrs_dict:
-                start_str = attrs_dict[&#34;start&#34;] or &#34;1&#34;
-                try:
-                    start = int(start_str)
-                except ValueError:
-                    start = 1
+            start = _parse_html_integer(attrs_dict.get(&#34;start&#34;), 1)
             self.bullet.append(start - 1)
             ol_type = attrs_dict.get(&#34;type&#34;) or &#34;1&#34;
             # like browsers, an unknown type (they are case-sensitive) gives numbers
@@ -988,12 +984,8 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
             if not isinstance(bullet, int):
                 bullet = ul_prefix(bullet, self.pdf.is_ttf_font)
             if not isinstance(bullet, str):
-                bullet += 1
-                # like browsers, &lt;li value=&#34;N&#34;&gt; numbers this item N and the next ones from there
-                try:
-                    bullet = int((attrs_dict.get(&#34;value&#34;) or &#34;&#34;).strip())
-                except ValueError:
-                    pass
+                # A value attribute restarts numbering at this item.
+                bullet = _parse_html_integer(attrs_dict.get(&#34;value&#34;), bullet + 1)
                 self.bullet[self.indent - 1] = bullet
                 ol_type = self.ol_type[self.indent]
                 bullet = f&#34;{ol_prefix(ol_type, bullet)}.&#34;
@@ -1025,7 +1017,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
                     color=self.font_color,
                 )
             )
-            font_color = _css_color(_without_transparent(attrs_dict.get(&#34;color&#34;)))
+            font_color = _html_color(attrs_dict.get(&#34;color&#34;))
             if font_color is not None:
                 self.font_color = font_color
             if &#34;font-size&#34; in css_style:
@@ -1130,6 +1122,8 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
                         padding = 0.0
                 else:
                     padding = _parse_html_dimension(pad_val) / self.pdf.k
+                if padding &lt; 0:
+                    padding = None
 
             sp_val = attrs_dict.get(&#34;cellspacing&#34;)
             if sp_val is not None:
@@ -1213,6 +1207,8 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
                         cell_width = (_parse_html_percentage(width_str), True)
                     else:
                         cell_width = (_parse_html_dimension(width_str), False)
+                    if cell_width[0] &lt;= 0:
+                        cell_width = None
                 else:
                     LOGGER.warning(
                         &#39;Ignoring width=&#34;%s&#34; specified on a &lt;%s&gt; that is not in the first &lt;tr&gt;&#39;,
@@ -1236,8 +1232,10 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
                     ]
         # like browsers, an &lt;img&gt; with an empty source draws nothing
         if tag == &#34;img&#34; and (attrs_dict.get(&#34;src&#34;) or &#34;&#34;).strip():
-            width = _parse_html_dimension(attrs_dict.get(&#34;width&#34;)) / self.pdf.k
-            height = _parse_html_dimension(attrs_dict.get(&#34;height&#34;)) / self.pdf.k
+            width = max(_parse_html_dimension(attrs_dict.get(&#34;width&#34;)), 0) / self.pdf.k
+            height = (
+                max(_parse_html_dimension(attrs_dict.get(&#34;height&#34;)), 0) / self.pdf.k
+            )
             if self.table_row:  # =&gt; &lt;img&gt; in a &lt;table&gt;
                 if width or height:
                     LOGGER.warning(
@@ -1531,10 +1529,10 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
                 # like browsers, and like &lt;p&gt;, ignore a value such as &#34;middle&#34;,
                 # keeping the default: &lt;th&gt; cells are centered
                 align = Align.C if self.td_th.get(&#34;tag&#34;) == &#34;th&#34; else None
-        bgcolor = _css_color(_without_transparent(self.td_th.get(&#34;bgcolor&#34;)))
+        bgcolor = _html_color(self.td_th.get(&#34;bgcolor&#34;))
         if bgcolor is None and self.tr is not None:
             # like for a missing one, the color of the row is used
-            bgcolor = _css_color(_without_transparent(self.tr.get(&#34;bgcolor&#34;)))
+            bgcolor = _html_color(self.tr.get(&#34;bgcolor&#34;))
         style = None
         if has_text_runs:
             if bgcolor:
@@ -1587,9 +1585,9 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
             and self.table_row is not None
         ):
             # the cell has no text and no image =&gt; we insert an empty cell:
-            bgcolor = _css_color(_without_transparent(self.td_th.get(&#34;bgcolor&#34;)))
+            bgcolor = _html_color(self.td_th.get(&#34;bgcolor&#34;))
             if bgcolor is None:
-                bgcolor = _css_color(_without_transparent(self.tr.get(&#34;bgcolor&#34;)))
+                bgcolor = _html_color(self.tr.get(&#34;bgcolor&#34;))
             style = FontFace(fill_color=bgcolor) if bgcolor else None
             colspan = _parse_html_span(self.td_th.get(&#34;colspan&#34;))
             rowspan = _parse_html_span(self.td_th.get(&#34;rowspan&#34;))
@@ -1726,7 +1724,7 @@ mapping of HTML tag names to numeric values representing their horizontal left i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/html.py#L1960-L1961" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/html.py#L1969-L1970" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def error(self, message: str) -&gt; None:
     raise RuntimeError(message)</code></pre>
@@ -1740,7 +1738,7 @@ mapping of HTML tag names to numeric values representing their horizontal left i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/html.py#L1909-L1918" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/html.py#L1918-L1927" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def feed(self, data: str) -&gt; None:
     super().feed(data)
@@ -1764,7 +1762,7 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/html.py#L904-L938" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/html.py#L915-L949" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def handle_data(self, data: str) -&gt; None:
     if self._in_style_or_script:
@@ -1811,7 +1809,7 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/html.py#L1610-L1752" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/html.py#L1619-L1761" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def handle_endtag(self, tag: str) -&gt; None:
     self._track_table_cell_tag(tag)
@@ -1966,7 +1964,7 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/html.py#L965-L1608" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/html.py#L976-L1617" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -&gt; None:
     self._pre_started = False
@@ -2037,6 +2035,8 @@ as you want (may include '\n').</p></div>
                 hr_width = self.pdf.epw * _parse_html_percentage(width_str) / 100
             else:
                 hr_width = _parse_html_dimension(width_str) / self.pdf.k
+            if hr_width &lt; 0:
+                hr_width = self.pdf.epw
         else:
             hr_width = self.pdf.epw
         # Centering:
@@ -2133,7 +2133,7 @@ as you want (may include '\n').</p></div>
         if css_color is None:
             # &#34;color&#34; attributes are not valid in HTML,
             # but we support it for backward compatibility:
-            attr_color = _css_color(_without_transparent(attrs_dict.get(&#34;color&#34;)))
+            attr_color = _html_color(attrs_dict.get(&#34;color&#34;))
         if css_color is not None:
             self.font_color = css_color
         elif attr_color is not None:
@@ -2243,13 +2243,7 @@ as you want (may include '\n').</p></div>
         self._end_paragraph()
     if tag == &#34;ol&#34;:
         self.indent += 1
-        start = 1
-        if &#34;start&#34; in attrs_dict:
-            start_str = attrs_dict[&#34;start&#34;] or &#34;1&#34;
-            try:
-                start = int(start_str)
-            except ValueError:
-                start = 1
+        start = _parse_html_integer(attrs_dict.get(&#34;start&#34;), 1)
         self.bullet.append(start - 1)
         ol_type = attrs_dict.get(&#34;type&#34;) or &#34;1&#34;
         # like browsers, an unknown type (they are case-sensitive) gives numbers
@@ -2294,12 +2288,8 @@ as you want (may include '\n').</p></div>
         if not isinstance(bullet, int):
             bullet = ul_prefix(bullet, self.pdf.is_ttf_font)
         if not isinstance(bullet, str):
-            bullet += 1
-            # like browsers, &lt;li value=&#34;N&#34;&gt; numbers this item N and the next ones from there
-            try:
-                bullet = int((attrs_dict.get(&#34;value&#34;) or &#34;&#34;).strip())
-            except ValueError:
-                pass
+            # A value attribute restarts numbering at this item.
+            bullet = _parse_html_integer(attrs_dict.get(&#34;value&#34;), bullet + 1)
             self.bullet[self.indent - 1] = bullet
             ol_type = self.ol_type[self.indent]
             bullet = f&#34;{ol_prefix(ol_type, bullet)}.&#34;
@@ -2331,7 +2321,7 @@ as you want (may include '\n').</p></div>
                 color=self.font_color,
             )
         )
-        font_color = _css_color(_without_transparent(attrs_dict.get(&#34;color&#34;)))
+        font_color = _html_color(attrs_dict.get(&#34;color&#34;))
         if font_color is not None:
             self.font_color = font_color
         if &#34;font-size&#34; in css_style:
@@ -2436,6 +2426,8 @@ as you want (may include '\n').</p></div>
                     padding = 0.0
             else:
                 padding = _parse_html_dimension(pad_val) / self.pdf.k
+            if padding &lt; 0:
+                padding = None
 
         sp_val = attrs_dict.get(&#34;cellspacing&#34;)
         if sp_val is not None:
@@ -2519,6 +2511,8 @@ as you want (may include '\n').</p></div>
                     cell_width = (_parse_html_percentage(width_str), True)
                 else:
                     cell_width = (_parse_html_dimension(width_str), False)
+                if cell_width[0] &lt;= 0:
+                    cell_width = None
             else:
                 LOGGER.warning(
                     &#39;Ignoring width=&#34;%s&#34; specified on a &lt;%s&gt; that is not in the first &lt;tr&gt;&#39;,
@@ -2542,8 +2536,10 @@ as you want (may include '\n').</p></div>
                 ]
     # like browsers, an &lt;img&gt; with an empty source draws nothing
     if tag == &#34;img&#34; and (attrs_dict.get(&#34;src&#34;) or &#34;&#34;).strip():
-        width = _parse_html_dimension(attrs_dict.get(&#34;width&#34;)) / self.pdf.k
-        height = _parse_html_dimension(attrs_dict.get(&#34;height&#34;)) / self.pdf.k
+        width = max(_parse_html_dimension(attrs_dict.get(&#34;width&#34;)), 0) / self.pdf.k
+        height = (
+            max(_parse_html_dimension(attrs_dict.get(&#34;height&#34;)), 0) / self.pdf.k
+        )
         if self.table_row:  # =&gt; &lt;img&gt; in a &lt;table&gt;
             if width or height:
                 LOGGER.warning(
@@ -2622,7 +2618,7 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/html.py#L1920-L1940" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/html.py#L1929-L1949" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def put_link(self, text: str) -&gt; None:
     &#34;Insert a hyperlink&#34;
@@ -2655,7 +2651,7 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/html.py#L1943-L1957" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/html.py#L1952-L1966" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render_toc(self, pdf: &#34;FPDF&#34;, outline: list[OutlineSection]) -&gt; None:
     &#34;This method can be overridden by subclasses to customize the Table of Contents style.&#34;
@@ -2685,7 +2681,7 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/html.py#L469-L480" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/html.py#L480-L491" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class HTMLFragment(PDFString):
     &#34;&#34;&#34;A percent-encoded HTML target that may refer to a later anchor.&#34;&#34;&#34;
@@ -2735,7 +2731,7 @@ but then there can be a risk of badly encoding some unicode strings - cf. issue 
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/html.py#L472-L480" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/html.py#L483-L491" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def resolve(self, names: Container[str]) -&gt; PDFString:
     if self in names:
@@ -2759,7 +2755,7 @@ but then there can be a risk of badly encoding some unicode strings - cf. issue 
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/079797703190afda9887ac7119e68f9c52f1ba61/fpdf/html.py#L2026-L2041" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/3a28a2544b6c18b8fff8a5367760d15e800d8613/fpdf/html.py#L2035-L2050" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class HTMLMixin:
     &#34;&#34;&#34;
