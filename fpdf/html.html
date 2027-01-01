@@ -56,7 +56,7 @@ in non-backward-compatible ways.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/aacaa8fcad203cfca3c6eb56c30c9d74ade6f752/fpdf/html.py#L313-L331" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/70d3d0e11c360d71ad2d4a48bfea038adf1c6ed2/fpdf/html.py#L316-L334" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def color_as_decimal(
     color: Optional[str] = &#34;#000000&#34;,
@@ -88,7 +88,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/aacaa8fcad203cfca3c6eb56c30c9d74ade6f752/fpdf/html.py#L1975-L1990" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/70d3d0e11c360d71ad2d4a48bfea038adf1c6ed2/fpdf/html.py#L2008-L2023" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def ol_prefix(ol_type: str, index: int) -&gt; int | str:
     if ol_type == &#34;1&#34;:
@@ -116,7 +116,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/aacaa8fcad203cfca3c6eb56c30c9d74ade6f752/fpdf/html.py#L358-L373" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/70d3d0e11c360d71ad2d4a48bfea038adf1c6ed2/fpdf/html.py#L361-L376" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def parse_css_style(style_attr: str) -&gt; dict[str, str]:
     &#34;&#34;&#34;Parse `style=&#34;...&#34;` HTML attributes, and return a dict of key-value&#34;&#34;&#34;
@@ -144,7 +144,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/aacaa8fcad203cfca3c6eb56c30c9d74ade6f752/fpdf/html.py#L1957-L1972" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/70d3d0e11c360d71ad2d4a48bfea038adf1c6ed2/fpdf/html.py#L1990-L2005" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def ul_prefix(ul_type: str, is_ttf_font: bool) -&gt; str:
     # Like browsers, the keywords are case-insensitive: type=&#34;DISC&#34; is a disc
@@ -178,7 +178,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/aacaa8fcad203cfca3c6eb56c30c9d74ade6f752/fpdf/html.py#L456-L1928" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/70d3d0e11c360d71ad2d4a48bfea038adf1c6ed2/fpdf/html.py#L483-L1961" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class HTML2FPDF(HTMLParser):
     &#34;Render basic HTML to FPDF&#34;
@@ -267,7 +267,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
         self.font_family: str = pdf.font_family or font_family
         self.font_size_pt: float = pdf.font_size_pt
         self.font_emphasis = TextEmphasis.NONE
-        self.font_color = pdf.text_color
+        self.font_color: Optional[DeviceRGB | DeviceGray | DeviceCMYK] = pdf.text_color
         # For historical / backward-compatibility reasons,
         # write_html() sets an active font (Times by default):
         self.pdf.set_font(
@@ -330,12 +330,15 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
         self.in_thead = False
         self.thead_rows = 0
         #                    &#34;inserted&#34; is a special attribute indicating that a cell has be inserted in self.table_row
-        # the text cell inserted for the current &lt;td&gt;/&lt;th&gt;, the open tags, link and style
-        # when it was inserted, and the number of &lt;br&gt; met since its last text:
-        self._td_th_cell: Optional[Cell] = None
-        self._td_th_cell_tags: tuple[str, ...] = ()
-        self._td_th_cell_format: Optional[tuple[object, ...]] = None
-        self._td_th_line_breaks = 0
+        # the runs of text of every line of the current &lt;td&gt;/&lt;th&gt;, that are separated by &lt;br&gt;,
+        # and the last tag met inside it that prevents adding more text to them:
+        self._td_th_lines: list[list[TextRun]] = [[]]
+        self._td_th_unsupported_tag: Optional[str] = None
+        self._td_th_text_continues = False  # no tag was met since the last text
+        self._td_th_style_level = 0  # number of styles stacked outside the cell
+        # link &amp; vertical position of the text outside the cell:
+        self._td_th_outer_href: int | str = &#34;&#34;
+        self._td_th_outer_char_vpos = CharVPos.LINE
 
         self.tag_styles = _scale_units(pdf, DEFAULT_TAG_STYLES)
         for tag, tag_style in (tag_styles or {}).items():
@@ -610,116 +613,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
             if not self.render_title_tag:
                 return
         if self.td_th is not None:
-            raw_data = data
-            data = data.strip()
-            if self.td_th.get(&#34;text_continues&#34;):
-                # the text of the cell was only split by a comment (or a processing
-                # instruction or declaration), which is not displayed: like browsers,
-                # it goes on in the same cell, keeping the whitespace between the
-                # chunks of text, such as a line break: only the whole text is trimmed
-                assert self.table_row is not None
-                self.td_th[&#34;raw_text&#34;] += raw_data
-                index: int = self.td_th[&#34;cell_index&#34;]
-                cell = self.table_row.cells[index]
-                assert isinstance(cell, Cell)
-                self.table_row.cells[index] = replace(
-                    cell, text=self.td_th[&#34;raw_text&#34;].strip()
-                )
-                return
-            if not data:
-                return
-            if &#34;inserted&#34; in self.td_th:
-                cell = self._td_th_cell
-                if (
-                    self._td_th_line_breaks
-                    and cell is not None
-                    and cell.img is None
-                    and self._open_tags() == self._td_th_cell_tags
-                    and self._td_th_format() == self._td_th_cell_format
-                ):
-                    # like browsers, a &lt;br&gt; starts a new line of the cell; the text
-                    # after it must have the same style and link, as the cell has
-                    # a single one of each
-                    assert self.table_row is not None
-                    index = next(
-                        i for i, c in enumerate(self.table_row.cells) if c is cell
-                    )
-                    cell = replace(
-                        cell, text=cell.text + &#34;\n&#34; * self._td_th_line_breaks + data
-                    )
-                    self.table_row.cells[index] = cell
-                    self._td_th_cell = cell
-                    self._td_th_line_breaks = 0
-                    return
-                td_th_tag = self.td_th[&#34;tag&#34;]
-                raise NotImplementedError(
-                    f&#34;Unsupported nested HTML tags inside &lt;{td_th_tag}&gt; element: &lt;{self._tags_stack[-1]}&gt;&#34;
-                )
-                # We could potentially support nested &lt;b&gt; / &lt;em&gt; / &lt;font&gt; tags
-                # by building a list of Fragment instances from the HTML cell content
-                # and then passing those fragments to Row.cell().
-                # However there should be an incoming refactoring of this code
-                # dedicated to text layout, and we should probably wait for that
-                # before supporting this feature.
-            align = self.td_th.get(&#34;align&#34;)
-            if align is None and self.tr is not None:
-                align = self.tr.get(&#34;align&#34;)
-            if align:
-                try:
-                    align = Align.coerce(align)
-                except ValueError:
-                    # like browsers, and like &lt;p&gt;, ignore a value such as &#34;middle&#34;,
-                    # keeping the default: &lt;th&gt; cells are centered
-                    align = Align.C if self.td_th.get(&#34;tag&#34;) == &#34;th&#34; else None
-            bgcolor = _css_color(_without_transparent(self.td_th.get(&#34;bgcolor&#34;)))
-            if bgcolor is None and self.tr is not None:
-                # like for a missing one, the color of the row is used
-                bgcolor = _css_color(_without_transparent(self.tr.get(&#34;bgcolor&#34;)))
-            colspan = _parse_html_span(self.td_th.get(&#34;colspan&#34;))
-            rowspan = _parse_html_span(self.td_th.get(&#34;rowspan&#34;))
-            emphasis = 0
-            if self.td_th.get(&#34;b&#34;):
-                emphasis |= TextEmphasis.B
-            if self.td_th.get(&#34;i&#34;):
-                emphasis |= TextEmphasis.I
-            if self.td_th.get(&#34;U&#34;):
-                emphasis |= TextEmphasis.U
-            font_family = (
-                self.font_family if self.font_family != self.pdf.font_family else None
-            )
-            font_size_pt = (
-                self.font_size_pt
-                if self.font_size_pt != self.pdf.font_size_pt
-                else None
-            )
-            font_style = None
-            if font_family or emphasis or font_size_pt or bgcolor:
-                font_style = FontFace(
-                    family=font_family,
-                    emphasis=emphasis,
-                    size_pt=font_size_pt,
-                    color=self.pdf.text_color,
-                    fill_color=bgcolor,
-                )
-            assert self.table_row is not None
-            # &lt;br&gt; before the first text of the cell: empty lines at its top
-            data = &#34;\n&#34; * self._td_th_line_breaks + data
-            self._td_th_line_breaks = 0
-            new_cell = self.table_row.cell(
-                text=data,
-                align=align,
-                link=self.href or None,
-                style=font_style,
-                colspan=colspan,
-                rowspan=rowspan,
-            )
-            self._td_th_cell = new_cell if isinstance(new_cell, Cell) else None
-            self._td_th_cell_tags = self._open_tags()
-            self._td_th_cell_format = self._td_th_format()
-            self.td_th[&#34;inserted&#34;] = True
-            self.td_th[&#34;cell_index&#34;] = len(self.table_row.cells) - 1
-            self.td_th[&#34;text_continues&#34;] = True
-            self.td_th[&#34;raw_text&#34;] = raw_data
+            self._add_table_cell_text(data)
         elif self.table is not None:
             # ignore anything else than td inside a table
             pass
@@ -770,8 +664,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -&gt; None:
         self._pre_started = False
-        if self.td_th is not None:
-            self.td_th[&#34;text_continues&#34;] = False
+        self._track_table_cell_tag(tag)
         attrs_dict: dict[str, str | None] = dict(attrs)
         del attrs
         css_style = parse_css_style(attrs_dict.get(&#34;style&#34;) or &#34;&#34;)
@@ -792,8 +685,6 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
             self._end_paragraph()
             # pylint: disable=protected-access
             self.pdf._perform_page_break()  # pyright: ignore[reportPrivateUsage]
-        if tag in (&#34;b&#34;, &#34;i&#34;, &#34;u&#34;) and self.td_th is not None:
-            self.td_th[tag] = True
         if tag == &#34;a&#34;:
             # &lt;a name=&#34;...&#34;&gt; and &lt;a id=&#34;...&#34;&gt; are anchors, not links: no href means plain text
             self.href = attrs_dict.get(&#34;href&#34;) or &#34;&#34;
@@ -828,7 +719,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
             if self.heading_level and self._heading_section is not None:
                 self._heading_section.name += &#34; &#34;
             if self.td_th is not None:
-                self._td_th_line_breaks += 1
+                self._td_th_lines.append([])
             else:
                 self._write_paragraph(&#34;\n&#34;)
         if tag == &#34;hr&#34;:
@@ -1288,14 +1179,14 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
             self._end_table_cell()
             self.td_th = {k.lower(): v for k, v in attrs_dict.items()}
             self.td_th[&#34;tag&#34;] = tag
-            self._td_th_cell = None
-            self._td_th_cell_tags = ()
-            self._td_th_cell_format = None
-            self._td_th_line_breaks = 0
+            self._td_th_lines = [[]]
+            self._td_th_unsupported_tag = None
+            self._td_th_style_level = len(self.style_stack)
+            self._td_th_outer_href = self.href
+            self._td_th_outer_char_vpos = self.pdf.char_vpos
             if tag == &#34;th&#34;:
                 if &#34;align&#34; not in self.td_th:
                     self.td_th[&#34;align&#34;] = &#34;CENTER&#34;
-                self.td_th[&#34;b&#34;] = True
             elif (
                 len(self.table.rows) == 1
                 and not self.table_row.cells
@@ -1354,6 +1245,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
                     )
                 if self.align:
                     LOGGER.warning(&#34;Ignoring unsupported &lt;img&gt; alignment&#34;)
+                self._insert_table_cell_text()
                 self.table_row.cell(
                     img=attrs_dict[&#34;src&#34;],
                     img_fill_width=True,
@@ -1416,8 +1308,7 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
                 self._page_break_after_paragraph = True
 
     def handle_endtag(self, tag: str) -&gt; None:
-        if self.td_th is not None:
-            self.td_th[&#34;text_continues&#34;] = False
+        self._track_table_cell_tag(tag)
         while (
             self._tags_stack
             and tag != self._tags_stack[-1]
@@ -1560,22 +1451,126 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
         if tag in (&#34;style&#34;, &#34;script&#34;):
             self._in_style_or_script = False
 
-    def _td_th_format(self) -&gt; tuple[object, ...]:
-        &#34;What gives the text of a table cell its link and style&#34;
-        assert self.td_th is not None
-        return (
-            self.href,
-            self.font_family,
-            self.font_size_pt,
-            self.font_color,
-            self.td_th.get(&#34;b&#34;),
-            self.td_th.get(&#34;i&#34;),
-            self.td_th.get(&#34;U&#34;),
-        )
+    def _track_table_cell_tag(self, tag: str) -&gt; None:
+        self._td_th_text_continues = False
+        if self.td_th is not None and tag not in TABLE_CELL_INLINE_TAGS:
+            self._td_th_unsupported_tag = tag
 
-    def _open_tags(self) -&gt; tuple[str, ...]:
-        &#34;The open tags, without the ones that are never closed, such as &lt;br&gt;&#34;
-        return tuple(t for t in self._tags_stack if t not in self.HTML_UNCLOSED_TAGS)
+    def _add_table_cell_text(self, data: str) -&gt; None:
+        &#34;Add some text to the current &lt;td&gt; or &lt;th&gt;, with the current style and link&#34;
+        assert self.td_th is not None
+        if not data.strip():
+            if any(self._td_th_lines) and not self._td_th_unsupported_tag:
+                # it may separate two words, as in &lt;b&gt;a&lt;/b&gt; &lt;i&gt;b&lt;/i&gt;
+                self._append_table_cell_run(data)
+            return
+        if not any(self._td_th_lines) and &#34;inserted&#34; not in self.td_th:
+            # a single block of text can be nested in any tags
+            self._td_th_unsupported_tag = None
+        if self._td_th_unsupported_tag:
+            raise NotImplementedError(
+                f&#34;Unsupported nested HTML tags inside &lt;{self.td_th[&#39;tag&#39;]}&gt; element:&#34;
+                f&#34; &lt;{self._td_th_unsupported_tag}&gt;&#34;
+            )
+        self._append_table_cell_run(data)
+
+    def _append_table_cell_run(self, data: str) -&gt; None:
+        assert self.td_th is not None
+        family, size_pt, color = self.font_family, self.font_size_pt, self.font_color
+        emphasis = self.font_emphasis
+        if self.td_th[&#34;tag&#34;] == &#34;th&#34;:
+            emphasis |= TextEmphasis.B
+        if self.href:
+            tag_style = self.tag_styles[&#34;a&#34;]
+            family = tag_style.family or family
+            size_pt = tag_style.size_pt or size_pt
+            color = tag_style.color or color
+            emphasis |= tag_style.emphasis or TextEmphasis.NONE
+        line = self._td_th_lines[-1]
+        if self._td_th_text_continues:
+            # the text was only split by a comment, which is not displayed
+            line[-1] = line[-1]._replace(text=line[-1].text + data)
+            return
+        line.append(
+            TextRun(
+                data,
+                FontFace(family, emphasis, size_pt, color),
+                self.pdf.char_vpos,
+                self.href or None,
+            )
+        )
+        self._td_th_text_continues = True
+
+    def _insert_table_cell_text(self) -&gt; None:
+        &#34;Insert a cell with the text of the current &lt;td&gt; or &lt;th&gt;, if it has some&#34;
+        lines, self._td_th_lines = self._td_th_lines, [[]]
+        # like browsers, a &lt;br&gt; starts a new line of the cell, but not at its end
+        while lines and not _collapse_text_runs(lines[-1]):
+            lines.pop()
+        if not lines:
+            return
+        assert self.td_th is not None and self.table_row is not None
+        text_runs: list[TextRun] = []
+        line_breaks = 0
+        for line in lines:
+            for run in _collapse_text_runs(line):
+                text_runs.append(run._replace(text=&#34;\n&#34; * line_breaks + run.text))
+                line_breaks = 0
+            line_breaks += 1
+        font_face, char_vpos, link = text_runs[0][1:]
+        has_text_runs = char_vpos != CharVPos.LINE or any(
+            run[1:] != text_runs[0][1:] for run in text_runs
+        )
+        align = self.td_th.get(&#34;align&#34;)
+        if align is None and self.tr is not None:
+            align = self.tr.get(&#34;align&#34;)
+        if align:
+            try:
+                align = Align.coerce(align)
+            except ValueError:
+                # like browsers, and like &lt;p&gt;, ignore a value such as &#34;middle&#34;,
+                # keeping the default: &lt;th&gt; cells are centered
+                align = Align.C if self.td_th.get(&#34;tag&#34;) == &#34;th&#34; else None
+        bgcolor = _css_color(_without_transparent(self.td_th.get(&#34;bgcolor&#34;)))
+        if bgcolor is None and self.tr is not None:
+            # like for a missing one, the color of the row is used
+            bgcolor = _css_color(_without_transparent(self.tr.get(&#34;bgcolor&#34;)))
+        style = None
+        if has_text_runs:
+            if bgcolor:
+                # an empty emphasis, as for the other cells of a colored row
+                style = FontFace(emphasis=TextEmphasis.NONE, fill_color=bgcolor)
+        else:
+            family = (
+                font_face.family if font_face.family != self.pdf.font_family else None
+            )
+            size_pt = (
+                font_face.size_pt
+                if font_face.size_pt != self.pdf.font_size_pt
+                else None
+            )
+            if (
+                family
+                or font_face.emphasis
+                or size_pt
+                or bgcolor
+                or font_face.color != self.pdf.text_color
+            ):
+                style = font_face.replace(
+                    family=family, size_pt=size_pt, fill_color=bgcolor
+                )
+        cell = self.table_row.cell(
+            text=&#34;&#34;.join(run.text for run in text_runs),
+            align=align,
+            link=None if has_text_runs else link,
+            style=style,
+            colspan=_parse_html_span(self.td_th.get(&#34;colspan&#34;)),
+            rowspan=_parse_html_span(self.td_th.get(&#34;rowspan&#34;)),
+        )
+        if has_text_runs:
+            assert isinstance(cell, Cell)
+            self.table_row.cells[-1] = replace(cell, text_runs=text_runs)
+        self.td_th[&#34;inserted&#34;] = True
 
     def _end_table_cell(self) -&gt; None:
         &#34;&#34;&#34;
@@ -1585,12 +1580,13 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
         &#34;&#34;&#34;
         if self.td_th is None:
             return
+        self._insert_table_cell_text()
         if (
             &#34;inserted&#34; not in self.td_th
             and self.tr is not None
             and self.table_row is not None
         ):
-            # handle_data() was not called =&gt; we call it to produce an empty cell:
+            # the cell has no text and no image =&gt; we insert an empty cell:
             bgcolor = _css_color(_without_transparent(self.td_th.get(&#34;bgcolor&#34;)))
             if bgcolor is None:
                 bgcolor = _css_color(_without_transparent(self.tr.get(&#34;bgcolor&#34;)))
@@ -1598,6 +1594,16 @@ cf. <a href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">https://
             colspan = _parse_html_span(self.td_th.get(&#34;colspan&#34;))
             rowspan = _parse_html_span(self.td_th.get(&#34;rowspan&#34;))
             self.table_row.cell(text=&#34;&#34;, style=style, colspan=colspan, rowspan=rowspan)
+        # a tag that was not closed only applies to its cell:
+        self.href = self._td_th_outer_href
+        self.pdf.char_vpos = self._td_th_outer_char_vpos
+        if len(self.style_stack) &gt; self._td_th_style_level:
+            font_face = self.style_stack[self._td_th_style_level]
+            del self.style_stack[self._td_th_style_level :]
+            self.font_family = font_face.family or self.font_family
+            self.font_size_pt = font_face.size_pt or self.font_size_pt
+            self.font_emphasis = font_face.emphasis or TextEmphasis.NONE
+            self.font_color = font_face.color
         self.td_th = None
 
     def feed(self, data: str) -&gt; None:
@@ -1720,7 +1726,7 @@ mapping of HTML tag names to numeric values representing their horizontal left i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/aacaa8fcad203cfca3c6eb56c30c9d74ade6f752/fpdf/html.py#L1927-L1928" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/70d3d0e11c360d71ad2d4a48bfea038adf1c6ed2/fpdf/html.py#L1960-L1961" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def error(self, message: str) -&gt; None:
     raise RuntimeError(message)</code></pre>
@@ -1734,7 +1740,7 @@ mapping of HTML tag names to numeric values representing their horizontal left i
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/aacaa8fcad203cfca3c6eb56c30c9d74ade6f752/fpdf/html.py#L1876-L1885" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/70d3d0e11c360d71ad2d4a48bfea038adf1c6ed2/fpdf/html.py#L1909-L1918" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def feed(self, data: str) -&gt; None:
     super().feed(data)
@@ -1758,7 +1764,7 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/aacaa8fcad203cfca3c6eb56c30c9d74ade6f752/fpdf/html.py#L874-L1017" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/70d3d0e11c360d71ad2d4a48bfea038adf1c6ed2/fpdf/html.py#L904-L938" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def handle_data(self, data: str) -&gt; None:
     if self._in_style_or_script:
@@ -1772,116 +1778,7 @@ as you want (may include '\n').</p></div>
         if not self.render_title_tag:
             return
     if self.td_th is not None:
-        raw_data = data
-        data = data.strip()
-        if self.td_th.get(&#34;text_continues&#34;):
-            # the text of the cell was only split by a comment (or a processing
-            # instruction or declaration), which is not displayed: like browsers,
-            # it goes on in the same cell, keeping the whitespace between the
-            # chunks of text, such as a line break: only the whole text is trimmed
-            assert self.table_row is not None
-            self.td_th[&#34;raw_text&#34;] += raw_data
-            index: int = self.td_th[&#34;cell_index&#34;]
-            cell = self.table_row.cells[index]
-            assert isinstance(cell, Cell)
-            self.table_row.cells[index] = replace(
-                cell, text=self.td_th[&#34;raw_text&#34;].strip()
-            )
-            return
-        if not data:
-            return
-        if &#34;inserted&#34; in self.td_th:
-            cell = self._td_th_cell
-            if (
-                self._td_th_line_breaks
-                and cell is not None
-                and cell.img is None
-                and self._open_tags() == self._td_th_cell_tags
-                and self._td_th_format() == self._td_th_cell_format
-            ):
-                # like browsers, a &lt;br&gt; starts a new line of the cell; the text
-                # after it must have the same style and link, as the cell has
-                # a single one of each
-                assert self.table_row is not None
-                index = next(
-                    i for i, c in enumerate(self.table_row.cells) if c is cell
-                )
-                cell = replace(
-                    cell, text=cell.text + &#34;\n&#34; * self._td_th_line_breaks + data
-                )
-                self.table_row.cells[index] = cell
-                self._td_th_cell = cell
-                self._td_th_line_breaks = 0
-                return
-            td_th_tag = self.td_th[&#34;tag&#34;]
-            raise NotImplementedError(
-                f&#34;Unsupported nested HTML tags inside &lt;{td_th_tag}&gt; element: &lt;{self._tags_stack[-1]}&gt;&#34;
-            )
-            # We could potentially support nested &lt;b&gt; / &lt;em&gt; / &lt;font&gt; tags
-            # by building a list of Fragment instances from the HTML cell content
-            # and then passing those fragments to Row.cell().
-            # However there should be an incoming refactoring of this code
-            # dedicated to text layout, and we should probably wait for that
-            # before supporting this feature.
-        align = self.td_th.get(&#34;align&#34;)
-        if align is None and self.tr is not None:
-            align = self.tr.get(&#34;align&#34;)
-        if align:
-            try:
-                align = Align.coerce(align)
-            except ValueError:
-                # like browsers, and like &lt;p&gt;, ignore a value such as &#34;middle&#34;,
-                # keeping the default: &lt;th&gt; cells are centered
-                align = Align.C if self.td_th.get(&#34;tag&#34;) == &#34;th&#34; else None
-        bgcolor = _css_color(_without_transparent(self.td_th.get(&#34;bgcolor&#34;)))
-        if bgcolor is None and self.tr is not None:
-            # like for a missing one, the color of the row is used
-            bgcolor = _css_color(_without_transparent(self.tr.get(&#34;bgcolor&#34;)))
-        colspan = _parse_html_span(self.td_th.get(&#34;colspan&#34;))
-        rowspan = _parse_html_span(self.td_th.get(&#34;rowspan&#34;))
-        emphasis = 0
-        if self.td_th.get(&#34;b&#34;):
-            emphasis |= TextEmphasis.B
-        if self.td_th.get(&#34;i&#34;):
-            emphasis |= TextEmphasis.I
-        if self.td_th.get(&#34;U&#34;):
-            emphasis |= TextEmphasis.U
-        font_family = (
-            self.font_family if self.font_family != self.pdf.font_family else None
-        )
-        font_size_pt = (
-            self.font_size_pt
-            if self.font_size_pt != self.pdf.font_size_pt
-            else None
-        )
-        font_style = None
-        if font_family or emphasis or font_size_pt or bgcolor:
-            font_style = FontFace(
-                family=font_family,
-                emphasis=emphasis,
-                size_pt=font_size_pt,
-                color=self.pdf.text_color,
-                fill_color=bgcolor,
-            )
-        assert self.table_row is not None
-        # &lt;br&gt; before the first text of the cell: empty lines at its top
-        data = &#34;\n&#34; * self._td_th_line_breaks + data
-        self._td_th_line_breaks = 0
-        new_cell = self.table_row.cell(
-            text=data,
-            align=align,
-            link=self.href or None,
-            style=font_style,
-            colspan=colspan,
-            rowspan=rowspan,
-        )
-        self._td_th_cell = new_cell if isinstance(new_cell, Cell) else None
-        self._td_th_cell_tags = self._open_tags()
-        self._td_th_cell_format = self._td_th_format()
-        self.td_th[&#34;inserted&#34;] = True
-        self.td_th[&#34;cell_index&#34;] = len(self.table_row.cells) - 1
-        self.td_th[&#34;text_continues&#34;] = True
-        self.td_th[&#34;raw_text&#34;] = raw_data
+        self._add_table_cell_text(data)
     elif self.table is not None:
         # ignore anything else than td inside a table
         pass
@@ -1914,11 +1811,10 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/aacaa8fcad203cfca3c6eb56c30c9d74ade6f752/fpdf/html.py#L1691-L1834" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/70d3d0e11c360d71ad2d4a48bfea038adf1c6ed2/fpdf/html.py#L1610-L1752" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def handle_endtag(self, tag: str) -&gt; None:
-    if self.td_th is not None:
-        self.td_th[&#34;text_continues&#34;] = False
+    self._track_table_cell_tag(tag)
     while (
         self._tags_stack
         and tag != self._tags_stack[-1]
@@ -2070,12 +1966,11 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/aacaa8fcad203cfca3c6eb56c30c9d74ade6f752/fpdf/html.py#L1044-L1689" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/70d3d0e11c360d71ad2d4a48bfea038adf1c6ed2/fpdf/html.py#L965-L1608" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -&gt; None:
     self._pre_started = False
-    if self.td_th is not None:
-        self.td_th[&#34;text_continues&#34;] = False
+    self._track_table_cell_tag(tag)
     attrs_dict: dict[str, str | None] = dict(attrs)
     del attrs
     css_style = parse_css_style(attrs_dict.get(&#34;style&#34;) or &#34;&#34;)
@@ -2096,8 +1991,6 @@ as you want (may include '\n').</p></div>
         self._end_paragraph()
         # pylint: disable=protected-access
         self.pdf._perform_page_break()  # pyright: ignore[reportPrivateUsage]
-    if tag in (&#34;b&#34;, &#34;i&#34;, &#34;u&#34;) and self.td_th is not None:
-        self.td_th[tag] = True
     if tag == &#34;a&#34;:
         # &lt;a name=&#34;...&#34;&gt; and &lt;a id=&#34;...&#34;&gt; are anchors, not links: no href means plain text
         self.href = attrs_dict.get(&#34;href&#34;) or &#34;&#34;
@@ -2132,7 +2025,7 @@ as you want (may include '\n').</p></div>
         if self.heading_level and self._heading_section is not None:
             self._heading_section.name += &#34; &#34;
         if self.td_th is not None:
-            self._td_th_line_breaks += 1
+            self._td_th_lines.append([])
         else:
             self._write_paragraph(&#34;\n&#34;)
     if tag == &#34;hr&#34;:
@@ -2592,14 +2485,14 @@ as you want (may include '\n').</p></div>
         self._end_table_cell()
         self.td_th = {k.lower(): v for k, v in attrs_dict.items()}
         self.td_th[&#34;tag&#34;] = tag
-        self._td_th_cell = None
-        self._td_th_cell_tags = ()
-        self._td_th_cell_format = None
-        self._td_th_line_breaks = 0
+        self._td_th_lines = [[]]
+        self._td_th_unsupported_tag = None
+        self._td_th_style_level = len(self.style_stack)
+        self._td_th_outer_href = self.href
+        self._td_th_outer_char_vpos = self.pdf.char_vpos
         if tag == &#34;th&#34;:
             if &#34;align&#34; not in self.td_th:
                 self.td_th[&#34;align&#34;] = &#34;CENTER&#34;
-            self.td_th[&#34;b&#34;] = True
         elif (
             len(self.table.rows) == 1
             and not self.table_row.cells
@@ -2658,6 +2551,7 @@ as you want (may include '\n').</p></div>
                 )
             if self.align:
                 LOGGER.warning(&#34;Ignoring unsupported &lt;img&gt; alignment&#34;)
+            self._insert_table_cell_text()
             self.table_row.cell(
                 img=attrs_dict[&#34;src&#34;],
                 img_fill_width=True,
@@ -2728,7 +2622,7 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/aacaa8fcad203cfca3c6eb56c30c9d74ade6f752/fpdf/html.py#L1887-L1907" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/70d3d0e11c360d71ad2d4a48bfea038adf1c6ed2/fpdf/html.py#L1920-L1940" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def put_link(self, text: str) -&gt; None:
     &#34;Insert a hyperlink&#34;
@@ -2761,7 +2655,7 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/aacaa8fcad203cfca3c6eb56c30c9d74ade6f752/fpdf/html.py#L1910-L1924" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/70d3d0e11c360d71ad2d4a48bfea038adf1c6ed2/fpdf/html.py#L1943-L1957" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def render_toc(self, pdf: &#34;FPDF&#34;, outline: list[OutlineSection]) -&gt; None:
     &#34;This method can be overridden by subclasses to customize the Table of Contents style.&#34;
@@ -2791,7 +2685,7 @@ as you want (may include '\n').</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/aacaa8fcad203cfca3c6eb56c30c9d74ade6f752/fpdf/html.py#L442-L453" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/70d3d0e11c360d71ad2d4a48bfea038adf1c6ed2/fpdf/html.py#L469-L480" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class HTMLFragment(PDFString):
     &#34;&#34;&#34;A percent-encoded HTML target that may refer to a later anchor.&#34;&#34;&#34;
@@ -2841,7 +2735,7 @@ but then there can be a risk of badly encoding some unicode strings - cf. issue 
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/aacaa8fcad203cfca3c6eb56c30c9d74ade6f752/fpdf/html.py#L445-L453" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/70d3d0e11c360d71ad2d4a48bfea038adf1c6ed2/fpdf/html.py#L472-L480" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def resolve(self, names: Container[str]) -&gt; PDFString:
     if self in names:
@@ -2865,7 +2759,7 @@ but then there can be a risk of badly encoding some unicode strings - cf. issue 
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/aacaa8fcad203cfca3c6eb56c30c9d74ade6f752/fpdf/html.py#L1993-L2008" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/70d3d0e11c360d71ad2d4a48bfea038adf1c6ed2/fpdf/html.py#L2026-L2041" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class HTMLMixin:
     &#34;&#34;&#34;
