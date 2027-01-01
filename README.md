@@ -466,6 +466,9 @@ This library could only exist thanks to the dedication of many volunteers around
       <td align="center" valign="top" width="14.28%"><a href="https://jonhvito.com.br"><img src="https://avatars.githubusercontent.com/u/121761406?v=4&size=100" width="100px" height="100px" alt="João Victor"/><br /><sub><b>João Victor</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=jonhvito" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/FranciscoDanielMunguiaZertuche"><img src="https://avatars.githubusercontent.com/u/227081033?v=4&size=100" width="100px" height="100px" alt="FranciscoDanielMunguiaZertuche"/><br /><sub><b>FranciscoDanielMunguiaZertuche</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=FranciscoDanielMunguiaZertuche" title="Code">💻</a></td>
     </tr>
+    <tr>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/dayfarer"><img src="https://avatars.githubusercontent.com/u/256912981?v=4&size=100" width="100px" height="100px" alt="noble "/><br /><sub><b>noble </b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=dayfarer" title="Code">💻</a></td>
+    </tr>
   </tbody>
 </table>
 
