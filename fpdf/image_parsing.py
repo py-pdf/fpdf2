@@ -87,6 +87,8 @@ class ImageSettings:
     compression_level: int = -1
     # Applied to remote HTTP(S) image fetches. Set to None to use the Python default.
     network_timeout: float | None = 10.0
+    # Maximum bytes per HTTP(S) response. None disables the size limit.
+    max_download_bytes: int | None = 32 * 1024 * 1024
 
 
 LOGGER = logging.getLogger(__name__)
@@ -218,10 +220,16 @@ class _ResourceAccessPolicyRedirectHandler(HTTPRedirectHandler):
         headers: Any,
         newurl: str,
     ) -> Optional[Request]:
-        self.pinned_addresses_by_url[newurl] = _validate_remote_url_access(
-            newurl, self.resource_access_policy
-        )
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
+        try:
+            self.pinned_addresses_by_url[newurl] = _validate_remote_url_access(
+                newurl, self.resource_access_policy
+            )
+            return super().redirect_request(req, fp, code, msg, headers, newurl)
+        finally:
+            # urllib otherwise reads the entire redirect body before following it.
+            # A closed HTTPResponse returns empty bytes on subsequent reads.
+            if fp is not None:
+                fp.close()
 
 
 class _PinnedRemoteHTTPConnection(http.client.HTTPConnection):
@@ -403,18 +411,39 @@ def preload_image(
     _validate_resource_access(name, resource_access_policy)
     if isinstance(name, Path):
         name = str(name)
-        if not name.endswith(".svg"):
+        if not str(name).lower().endswith(".svg"):
             info = image_cache.images.get(name)
             if info is not None:
                 info["usages"] = info["usages"] + 1  # type: ignore[operator]
                 return name, None, info
 
+    svg_named = False
+    downloaded: Optional[BinaryIO] = None
+    if isinstance(name, str):
+        svg_named = name.lower().endswith(".svg")
+        if name.startswith(("http://", "https://")):
+            # With a query string or a fragment, the extension does not tell the format,
+            # as "badge.svg?format=png" may be a PNG: the content then decides.
+            url = urlsplit(name)
+            if (url.query or url.fragment) and (
+                svg_named or url.path.lower().endswith(".svg")
+            ):
+                svg_named = False
+                # only raster images are cached, so they are not downloaded again
+                if name not in image_cache.images:
+                    downloaded = load_image(
+                        name, resource_access_policy=resource_access_policy
+                    )
+                    svg_named = _is_svg(downloaded.read().strip())
+                    downloaded.seek(0)
+
     # Identify and load SVG data:
-    if isinstance(name, str) and (name.endswith(".svg") or _is_svg_data_uri(name)):
+    if isinstance(name, str) and (svg_named or _is_svg_data_uri(name)):
         try:
             return get_svg_info(
                 name,
-                load_image(name, resource_access_policy=resource_access_policy),
+                downloaded
+                or load_image(name, resource_access_policy=resource_access_policy),
                 image_cache=image_cache,
                 resource_access_policy=resource_access_policy,
                 svg_limits=svg_limits,
@@ -425,6 +454,15 @@ def preload_image(
             raise
         except Exception as error:
             raise ValueError(f"Could not parse file: {name}") from error
+    if (
+        _is_binary_stream(name)
+        and not isinstance(name, io.BytesIO)
+        # a raster image already in the cache: its stream may be closed by now
+        and str(name) not in image_cache.images
+    ):
+        svg_data = _read_svg_stream(name)
+        if svg_data is not None:
+            name = svg_data
     if isinstance(name, bytes) and _is_svg(name.strip()):
         return get_svg_info(
             "vector_image",
@@ -446,7 +484,7 @@ def preload_image(
     img: "PILImage | bytes | BinaryIO | Path | None"
     raster_name: str
     if isinstance(name, str):
-        raster_name, img = name, None
+        raster_name, img = name, downloaded
     elif _is_pil_image(name):
         _reject_eps_image(name)
         # Before tobytes(), that loads the image
@@ -509,7 +547,39 @@ def preload_image(
 
 def _is_svg(bytes_: bytes) -> bool:
     bytes_ = bytes_.removeprefix(b"\xef\xbb\xbf").lstrip(b" \t\r\n")
-    return bool(re.match(rb"(?:<\?xml[ \t\r\n]|<svg[ \t\r\n/>])", bytes_))
+    if re.match(rb"<\?xml[ \t\r\n]", bytes_):
+        return True
+    # comments may come before the DOCTYPE and the <svg> element
+    start = 0
+    while bytes_.startswith(b"<!--", start):
+        end = bytes_.find(b"-->", start + 4)
+        if end < 0:
+            return False
+        start = end + 3
+        while bytes_[start : start + 1] in (b" ", b"\t", b"\r", b"\n"):
+            start += 1
+    root = rb"<svg[ \t\r\n/>]|<!DOCTYPE[ \t\r\n]+svg[ \t\r\n>\[]"
+    return bool(re.compile(root).match(bytes_, start))
+
+
+def _read_svg_stream(stream: BinaryIO) -> Optional[bytes]:
+    "Content of a seekable binary stream holding SVG data, keeping its position"
+    try:
+        position = stream.tell()
+        stream.seek(0)
+        data = stream.read(1024)
+        if isinstance(data, bytes):
+            start = data.lstrip().removeprefix(b"\xef\xbb\xbf").lstrip()
+            # the rest is only needed for what can be SVG: no raster image starts
+            # with "<" or with 1 KiB of whitespace
+            if not start or start.startswith(b"<"):
+                data += stream.read()
+        stream.seek(position)
+    except (AttributeError, OSError):
+        return None
+    if isinstance(data, bytes) and _is_svg(data.strip()):
+        return data
+    return None
 
 
 def _is_pil_image(obj: Any) -> TypeGuard[PILImage]:
@@ -518,6 +588,31 @@ def _is_pil_image(obj: Any) -> TypeGuard[PILImage]:
 
 def _is_binary_stream(obj: Any) -> TypeGuard[BinaryIO]:
     return hasattr(obj, "read") and not isinstance(obj, (str, Path))
+
+
+def _read_remote_image(response: http.client.HTTPResponse) -> BytesIO:
+    """Bound the response before decoding, even without a Content-Length."""
+    limit = SETTINGS.max_download_bytes
+    if limit is None:
+        return BytesIO(response.read())
+    if limit < 0:
+        raise ValueError("max_download_bytes must be non-negative or None")
+    error = f"Remote image exceeds max_download_bytes limit ({limit} bytes)"
+    # HTTPResponse parses Content-Length and ignores it for chunked responses.
+    length = getattr(response, "length", None)
+    if length is not None and length > limit:
+        raise FPDFResourceAccessError(error)
+    data = BytesIO()
+    remaining = limit
+    while chunk := response.read(min(64 * 1024, remaining + 1)):
+        remaining -= len(chunk)
+        if remaining < 0:
+            raise FPDFResourceAccessError(error)
+        data.write(chunk)
+    if length is not None and data.tell() < length:
+        raise http.client.IncompleteRead(data.getvalue(), length - data.tell())
+    data.seek(0)
+    return data
 
 
 def load_image(
@@ -550,7 +645,7 @@ def load_image(
         with opener.open(
             filename, timeout=SETTINGS.network_timeout
         ) as url_file:  # nosec B310
-            return BytesIO(url_file.read())
+            return _read_remote_image(url_file)
     elif filename.startswith("data:"):
         return _decode_data_uri(filename)
     _validate_resource_access(filename, resource_access_policy)
@@ -772,11 +867,6 @@ def get_img_info(
         img = img.convert("RGBA")
         img_altered = True
 
-    if img.mode in ("P", "RGBA") and image_filter == "LZWDecode":
-        img = img.convert("RGB")
-    elif img.mode in ("LA") and image_filter == "LZWDecode":
-        img = img.convert("L")
-
     w, h = img.size
     info = RasterImageInfo()
 
@@ -887,19 +977,17 @@ def get_img_info(
 
         # check if the P image has transparency, from a tRNS chunk or from the
         # alpha of an RGBA palette, as Image.quantize() gives to an RGBA image
-        has_transparency = img.info.get("transparency", None) is not None or (
-            img.palette is not None
-            and img.palette.mode == "RGBA"
-            and _has_alpha(img.convert("RGBA"))
-        )
-        if has_transparency and image_filter not in (
+        has_transparency = img.info.get("transparency") is not None
+        has_rgba_palette = img.palette is not None and img.palette.mode == "RGBA"
+        if (has_transparency or has_rgba_palette) and image_filter not in (
             "DCTDecode",
             "JPXDecode",
         ):
-            # convert to RGBA to get the alpha channel for creating the smask
-            info["smask"] = _to_data(
-                img.convert("RGBA"), image_filter, select_slice=slice(3, None, 4)
-            )
+            rgba = img.convert("RGBA")
+            if has_transparency or _has_alpha(rgba):
+                info["smask"] = _to_data(
+                    rgba, image_filter, select_slice=slice(3, None, 4)
+                )
     elif img.mode == "PA":
         dpn, bpc, colspace = 1, 8, "Indexed"
         info["pal"] = _rgb_palette(img)

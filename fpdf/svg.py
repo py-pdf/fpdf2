@@ -470,7 +470,15 @@ class SVGLimits:
     max_resolved_elements: int | None = 100_000
     "Maximum number of elements allowed after resolving SVG control flow and instantiating pattern tiles."
 
+    max_reused_path_segments: int | None = 250_000
+    "Maximum path segments reused by SVG references, clipping and new pattern tiles."
+
+    max_element_depth: int | None = 128
+    "Maximum nesting depth in the input XML tree, with the SVG root at depth zero."
+
     def __post_init__(self) -> None:
+        self._validate_limit("max_element_depth", self.max_element_depth)
+        self._validate_limit("max_reused_path_segments", self.max_reused_path_segments)
         self._validate_limit("max_use_depth", self.max_use_depth)
         self._validate_limit("max_resolved_elements", self.max_resolved_elements)
 
@@ -478,6 +486,25 @@ class SVGLimits:
     def _validate_limit(name: str, value: int | None) -> None:
         if value is not None and value <= 0:
             raise ValueError(f"{name} must be a positive integer or None")
+
+
+def _path_segment_count(item: Any, *, include_clip: bool = True) -> int:
+    """Count drawing commands, including any clip copied with the drawing."""
+    if isinstance(item, PaintedPath):
+        item = item.get_graphics_context()
+    if not isinstance(item, GraphicsContext):
+        return 0
+    count = (
+        _path_segment_count(item.clipping_path)
+        if include_clip and item.clipping_path
+        else 0
+    )
+    for child in item.path_items:
+        if isinstance(child, (GraphicsContext, PaintedPath)):
+            count += _path_segment_count(child)
+        else:
+            count += 1
+    return count
 
 
 def _resolved_element_cost(item: Any) -> int:
@@ -617,10 +644,11 @@ def _comma_rgb_color(lowered: str) -> DeviceRGB | DeviceGray:
         return _css_rgb_color(lowered)
     # and its R, G and B are integers or percentages: other numbers, such as
     # rgb(0.8, 127.5, 14.2), are those of CSS Color 4, and so are the values
-    # that are out of range, rgb(300, 0, 0), which CSS clamps
+    # that are out of range, rgb(300, 0, 0), which CSS clamps.
+    # color_from_rgb_string already clamps percentages before rounding to 8 bits.
     if any(
         not re.fullmatch(r"[+-]?\d+%?", channel.strip())
-        or not 0 <= int(channel.strip().rstrip("%")) <= (100 if "%" in channel else 255)
+        or ("%" not in channel and not 0 <= int(channel) <= 255)
         for channel in channels[:3]
     ):
         if len(channels) not in (3, 4) or not re.fullmatch(
@@ -1357,12 +1385,15 @@ class SVGPatternPaint(PatternPaint):
         attributes: dict[str, str],
         svg: "SVGObject",
         record_resolved_elements: Callable[[int], None],
+        record_reused_segments: Callable[[int], None],
     ) -> None:
         # SVG definitions bind to a document only when _tile_for() creates a tile.
         self._colored = True
         self.group = group
         self._tile_cost = _resolved_element_cost(group)
+        self._tile_segments = _path_segment_count(group)
         self._record_resolved_elements = record_resolved_elements
+        self._record_reused_segments = record_reused_segments
         self.attributes = attributes
         self.svg = svg
         self.units = GradientUnits.coerce(
@@ -1463,6 +1494,7 @@ class SVGPatternPaint(PatternPaint):
         )
         # Charge before cloning and rendering the resolved pattern contents.
         self._record_resolved_elements(self._tile_cost)
+        self._record_reused_segments(self._tile_segments)
         tile = PatternPaint(catalog, width, height, width, height, matrix)
         wrapper = GraphicsContext()
         wrapper.transform = content_matrix
@@ -2696,6 +2728,9 @@ class ShapeBuilder:
         coordinates = []
         position = 0
         while match := COORDINATE_RE.match(points, position):
+            # An incomplete exponent invalidates the whole coordinate.
+            if points.startswith(("e", "E"), match.end(1)):
+                break
             coordinates.append(match.group(1))
             position = match.end()
         if len(coordinates) % 2:
@@ -2977,8 +3012,9 @@ class SVGObject:
         """Build shapes and gradients together for the current SVG viewport."""
         svg_text = self._svg_text
         self._resolved_element_count = 0
+        self._reused_segments = 0
         self.cross_references: dict[str, Any] = {}
-        self._cross_reference_costs: dict[str, int] = {}
+        self._cross_reference_costs: dict[str, tuple[int, int]] = {}
         self.symbol_info: dict[str, SymbolInfo] = {}
         # the (order in the stylesheets, declarations) of each rule
         self.css_class_styles: dict[str, list[tuple[int, dict[str, Any]]]] = {}
@@ -3017,6 +3053,7 @@ class SVGObject:
         if svg_tree.tag not in xmlns_lookup("svg", "svg"):
             raise ValueError(f"root tag must be svg, not {svg_tree.tag}")
 
+        self._check_element_depth(svg_tree)
         self._pattern_elements = {
             "#" + element.attrib["id"]: element
             for element in svg_tree.iter()
@@ -3076,7 +3113,25 @@ class SVGObject:
         if key:
             key = "#" + key if not key.startswith("#") else key
             self.cross_references[key] = referenced
-            self._cross_reference_costs[key] = _resolved_element_cost(referenced)
+            self._cross_reference_costs[key] = (
+                _resolved_element_cost(referenced),
+                _path_segment_count(referenced),
+            )
+
+    def _record_rebuilt_path(self, path: PaintedPath) -> None:
+        if self._shadow_root is not None:
+            # apply_clipping_path already charges the clip separately.
+            self._record_reused_segments(_path_segment_count(path, include_clip=False))
+
+    def _record_reused_segments(self, count: int) -> None:
+        limit = self.svg_limits.max_reused_path_segments
+        if limit is None:
+            return
+        if self._reused_segments + count > limit:
+            raise FPDFSvgLimitExceeded(
+                f"SVG exceeds max_reused_path_segments limit ({limit})"
+            )
+        self._reused_segments += count
 
     def _record_resolved_elements(self, count: int) -> None:
         max_resolved_elements = self.svg_limits.max_resolved_elements
@@ -3088,6 +3143,23 @@ class SVGObject:
                 f"max_resolved_elements limit ({max_resolved_elements})"
             )
         self._resolved_element_count += count
+
+    def _check_element_depth(self, root: "Element") -> None:
+        """Check nesting before recursive conversion, using one iterator per level."""
+        limit = self.svg_limits.max_element_depth
+        if limit is None:
+            return
+        stack = [iter(root)]
+        while stack:
+            child = next(stack[-1], None)
+            if child is None:
+                stack.pop()
+            elif len(stack) > limit:
+                raise FPDFSvgLimitExceeded(
+                    f"SVG exceeds max_element_depth limit ({limit})"
+                )
+            elif len(child):
+                stack.append(iter(child))
 
     def _check_svg_limits(self, root_tag: "Element") -> None:
         elements_by_id = {
@@ -3200,12 +3272,6 @@ class SVGObject:
                     break
             elif element.tag in graphic_container_tags:
                 cost = 1
-                defs_cost = sum(
-                    projected_cost(child) for child in element if child.tag in defs_tags
-                )
-                # build_group() currently handles <defs> before normal children, then
-                # encounters the same <defs> again while iterating over children.
-                cost += defs_cost
                 for child in element:
                     cost += projected_cost(child)
                     check_projected_limit(cost)
@@ -4086,7 +4152,11 @@ class SVGObject:
                 },
             )
             paint = SVGPatternPaint(
-                group, dict(element.attrib), self, self._record_resolved_elements
+                group,
+                dict(element.attrib),
+                self,
+                self._record_resolved_elements,
+                self._record_reused_segments,
             )
             self.pattern_definitions[pattern_id] = paint
             return deepcopy(paint)
@@ -4583,7 +4653,7 @@ class SVGObject:
             self._build_group_child(GraphicsContext(), self._elements_by_id[ref], {})
         try:
             referenced = self.cross_references[ref]
-            referenced_cost = self._cross_reference_costs[ref]
+            referenced_cost, segments = self._cross_reference_costs[ref]
         except KeyError:
             # Browsers draw nothing for it, and the rest of the image
             LOGGER.warning("Ignoring <use> of nonexistent ref id %s", ref)
@@ -4598,7 +4668,7 @@ class SVGObject:
             # a <use> of this <use> draws nothing either
             self.update_xref(xref.attrib.get("id"), pdf_group)
             return pdf_group
-        self._record_resolved_elements(1 + referenced_cost)
+        self._record_resolved_elements(1)
         use_style = {**(inherited_style or {}), **style_map}
         _resolve_inherited_baseline(use_style, inherited_style)
         use_baseline = use_style.get("dominant-baseline")
@@ -4671,6 +4741,10 @@ class SVGObject:
                 if self._is_hidden(element, font_style):
                     referenced = GraphicsContext()
         else:
+            # Rebuilds account for their own elements and paths as they are
+            # constructed. Only a copy has the cached definition's exact cost.
+            self._record_resolved_elements(referenced_cost)
+            self._record_reused_segments(segments)
             referenced = deepcopy(referenced)
         pattern_paints: dict[str, Optional[SVGPatternPaint | GradientPaint]] = {}
         for attr in ("fill", "stroke"):
@@ -5185,7 +5259,8 @@ class SVGObject:
         )
 
         for child in group:
-            self._build_group_child(pdf_group, child, merged_style)
+            if child.tag not in xmlns_lookup("svg", "defs"):
+                self._build_group_child(pdf_group, child, merged_style)
 
         self.apply_clipping_path(pdf_group, group, local_style)
         self.update_xref(group.attrib.get("id"), pdf_group)
@@ -5447,6 +5522,7 @@ class SVGObject:
         svg_path = path.attrib.get("d")
         if svg_path is not None:
             svg_path_converter(pdf_path, svg_path)
+        self._record_rebuilt_path(pdf_path)
         self.update_xref(path.attrib.get("id"), pdf_path)
         return pdf_path
 
@@ -5556,6 +5632,7 @@ class SVGObject:
             current_color=_current_color(style_map, inherited_style),
         )
         self.apply_clipping_path(shape_path, shape, style_map)
+        self._record_rebuilt_path(shape_path)
         self.update_xref(shape.attrib.get("id"), shape_path)
         return shape_path
 
@@ -5725,22 +5802,29 @@ class SVGObject:
             )
             return
         clipping_path = self.cross_references.get(clipping_path_id)
+        clip_cost = self._cross_reference_costs.get(clipping_path_id)
         if self._needs_other_viewport(element):
             # build its shapes again, for the viewport where it is applied
             saved = self.cross_references.pop(clipping_path_id, None)
             self.build_clip_path_tag(element)
             clipping_path = self.cross_references.pop(clipping_path_id, None)
-            if saved is not None:
+            rebuilt_cost = self._cross_reference_costs.pop(clipping_path_id, None)
+            if saved is not None and clip_cost is not None:
                 self.cross_references[clipping_path_id] = saved
+                self._cross_reference_costs[clipping_path_id] = clip_cost
+            clip_cost = rebuilt_cost
         if clipping_path is None:
             # A <clipPath> without any shape it can clip with, such as one without
             # children or with only a <g>, is empty: it clips the whole element away
             clipping_path = ClippingPath()
             clipping_path.rectangle(0, 0, 0, 0)
+        elif clip_cost is not None:
+            self._record_reused_segments(clip_cost[1])
         stylable.clipping_path = clipping_path
 
     @force_nodocument
     def build_image(self, image: "Element") -> "SVGImage | GraphicsContext":
+        """Build a raster image, clipping a slice to the image viewport by default."""
         self._record_resolved_elements(1)
         href = None
         for key in xmlns_lookup("xlink", "href"):
@@ -5761,9 +5845,10 @@ class SVGObject:
             0 if size == "auto" else length(size, axis)
             for axis, size in enumerate(sizes)
         )
-        # unlike "auto", a size of zero disables rendering, as for a <rect>
+        # An explicit non-positive size cannot define a drawable viewport.
+        # Keep the zero sentinel for "auto" so we can use the intrinsic size.
         if any(
-            size != "auto" and resolved == 0
+            size != "auto" and resolved <= 0
             for size, resolved in zip(sizes, (width, height))
         ):
             empty = GraphicsContext()
@@ -5772,26 +5857,20 @@ class SVGObject:
 
         keep_aspect_ratio = True
         alignment = "xMidYMid"
+        slice_to_fill = False
         preserve_aspect_ratio = image.attrib.get("preserveAspectRatio")
         if preserve_aspect_ratio is not None:
-            parts = preserve_aspect_ratio.strip().split()
-            align = (
-                parts[1]
-                if parts and parts[0] == "defer" and len(parts) > 1
-                else (parts[0] if parts else "")
-            )
+            parts = preserve_aspect_ratio.split()
+            if parts and parts[0] == "defer":
+                parts = parts[1:]
+            align = parts[0] if parts else ""
             if align == "none":
                 keep_aspect_ratio = False
             elif re.fullmatch(r"x(Min|Mid|Max)Y(Min|Mid|Max)", align) and (
-                "meet" in parts or "slice" in parts or len(parts) <= 2
+                len(parts) == 1 or (len(parts) == 2 and parts[1] in ("meet", "slice"))
             ):
-                keep_aspect_ratio = True
                 alignment = align
-                if "slice" in parts:
-                    LOGGER.warning(
-                        'Ignoring preserveAspectRatio slice mode "%s" on <image> (only "meet" and "none" are supported)',
-                        preserve_aspect_ratio,
-                    )
+                slice_to_fill = parts[-1] == "slice"
             else:
                 LOGGER.warning(
                     '"preserveAspectRatio" value "%s" defined on <image> is currently not supported (contributions are welcome to add support for it)',
@@ -5808,9 +5887,22 @@ class SVGObject:
             svg_obj=self,
             keep_aspect_ratio=keep_aspect_ratio,
             alignment=alignment,
+            slice_to_fill=slice_to_fill,
         )
 
         style_map = self._style_map_for(image)
+        result: SVGImage | GraphicsContext = svg_image
+        if slice_to_fill and width and height:
+            # Keep the viewport clip inside any transform or explicit clip-path.
+            # With an auto dimension the image already fits its viewport.
+            overflow = _get_attr_or_style(image, "overflow", style_map) or "hidden"
+            if overflow.strip().lower() not in ("visible", "auto"):
+                viewport = ClippingPath()
+                viewport.rectangle(svg_image.x, svg_image.y, width, height)
+                result = GraphicsContext()
+                result.clipping_path = viewport
+                result.add_item(svg_image, clone=False)
+
         has_transform = "transform" in image.attrib or "transform" in style_map
         has_opacity = "opacity" in image.attrib or "opacity" in style_map
         has_clip = "clip-path" in image.attrib or "clip-path" in style_map
@@ -5827,10 +5919,8 @@ class SVGObject:
                 ),
             )
             self.apply_clipping_path(wrapper, image, style_map)
-            wrapper.add_item(svg_image, clone=False)
-            result: SVGImage | GraphicsContext = wrapper
-        else:
-            result = svg_image
+            wrapper.add_item(result, clone=False)
+            result = wrapper
 
         self.update_xref(image.attrib.get("id"), result)
         return result
@@ -6124,6 +6214,7 @@ class SVGObject:
             )
             self._text_run_orders[id(path)] = tuple(run_orders)
 
+        self._record_rebuilt_path(path)
         self.update_xref(text_tag.attrib.get("id"), path)
         return path
 
@@ -6137,6 +6228,7 @@ class SVGImage(NamedTuple):
     svg_obj: SVGObject
     keep_aspect_ratio: bool = True
     alignment: str = "xMidYMid"
+    slice_to_fill: bool = False
 
     @property
     def is_image_mask(self) -> bool:
@@ -6154,6 +6246,7 @@ class SVGImage(NamedTuple):
             svg_obj=self.svg_obj,
             keep_aspect_ratio=self.keep_aspect_ratio,
             alignment=self.alignment,
+            slice_to_fill=self.slice_to_fill,
         )
 
     # pylint: disable=unused-argument
@@ -6188,10 +6281,16 @@ class SVGImage(NamedTuple):
             return "", last_item, initial_point
         w, h = info.size_in_document_units(self.width, self.height)
         x, y = self.x, self.y
-        if self.keep_aspect_ratio and self.alignment != "xMidYMid":
-            # fit the image here: stream_content_for_raster_image() would centre it
+        if self.keep_aspect_ratio and (
+            self.slice_to_fill or self.alignment != "xMidYMid"
+        ):
+            # The raster helper only supports a centred meet.
             img_w, img_h = info.size_in_document_units(0, 0)
-            ratio = min(w / img_w, h / img_h)
+            ratio = (
+                max(w / img_w, h / img_h)
+                if self.slice_to_fill
+                else min(w / img_w, h / img_h)
+            )
             fitted_w, fitted_h = img_w * ratio, img_h * ratio
             x += (w - fitted_w) * (
                 0
