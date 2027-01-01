@@ -1723,7 +1723,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         if not isinstance(background, io.BytesIO) and hasattr(background, "read"):
             # Read now: an open file cannot be copied, as unbreakable() does
             stream = cast(BinaryIO, background)
-            if hasattr(stream, "seek"):
+            # a pipe or a socket has a seek() method that raises: it is read from here
+            if getattr(stream, "seekable", lambda: hasattr(stream, "seek"))():
                 stream.seek(0)
             background = io.BytesIO(stream.read())
         if isinstance(

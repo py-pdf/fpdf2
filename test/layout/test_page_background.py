@@ -133,3 +133,24 @@ def test_page_background_as_path_bytes_or_file(tmp_path, kind):
         pdf = render(background)
     expected = render(io.BytesIO(Path(imgpath).read_bytes()))
     assert_pdf_equal(pdf, expected, tmp_path)
+
+
+def test_page_background_as_non_seekable_stream(tmp_path):
+    def render(background):
+        pdf = FPDF()
+        pdf.set_page_background(background)
+        pdf.add_page()
+        return pdf
+
+    data = Path(imgpath).read_bytes()
+
+    class NonSeekable(io.BytesIO):
+        def seekable(self):
+            return False
+
+        def seek(self, *_):
+            raise io.UnsupportedOperation("seek")
+
+    # a subclass of BytesIO would not be read by set_page_background()
+    stream = io.BufferedReader(NonSeekable(data))
+    assert_pdf_equal(render(stream), render(io.BytesIO(data)), tmp_path)
