@@ -134,7 +134,7 @@ from .errors import (
 )
 from .fonts import CORE_FONTS, CoreFont, FontFace, TextStyle, TitleStyle, TTFFont
 from .graphics_state import GraphicsStateMixin, StateStackType
-from .html import HTML2FPDF
+from .html import HTML2FPDF, HTMLFragment
 from .image_datastructures import (
     ImageCache,
     ImageFilter,
@@ -206,7 +206,7 @@ if TYPE_CHECKING:
     from .prefs import ViewerPreferences
 
 # Public global variables:
-FPDF_VERSION = "2.9.0"
+FPDF_VERSION = "2.9.1"
 __version__ = FPDF_VERSION
 PAGE_FORMATS = {
     "a3": (841.89, 1190.55),  # 297mm × 420mm
@@ -347,10 +347,13 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
     MARKDOWN_ESCAPE_CHARACTER = "\\"
     MARKDOWN_LINK_REGEX = re.compile(
         # the text may contain balanced brackets, as in "[see [1]]", and
-        # the destination balanced parentheses, as in Wikipedia URLs
-        r"^\[((?:[^][]|\[[^][]*\])+)\]\(((?:[^()]|\([^()]*\))+)\)(.*)$",
+        # the destination balanced parentheses, as in Wikipedia URLs,
+        # or any parenthesis in a quoted title, as in '[x](url "a)")'
+        r"^\[((?:[^][]|\[[^][]*\])+)\]"
+        + r"""\(((?:\s(?:"[^"]*"|'[^']*')(?=\s*\))|[^()]|\([^()]*\))+)\)(.*)$""",
         re.DOTALL,
     )
+    MARKDOWN_LINK_TITLE_REGEX = re.compile(r"""\s+("[^"]*"|'[^']*'|\([^()]*\))$""")
     MARKDOWN_LINK_COLOR = None
     MARKDOWN_LINK_UNDERLINE = True
     MARKDOWN_BULLET_INDENT = 10  # in mm
@@ -1366,6 +1369,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             self._out(fc.serialize().lower())
         self.text_color = tc
 
+        # The dash pattern is only restored after the header, a new page starts with solid lines:
+        self.dash_pattern = dict(dash=0, gap=0, phase=0)
+
         # BEGIN Page header
         if (not self.in_toc_rendering) or self._toc_allow_page_insertion:
             self.header()
@@ -1389,10 +1395,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             self.set_stretching(stretching)
         if char_spacing != 0:
             self.set_char_spacing(char_spacing)
-        if dash_pattern != dict(dash=0, gap=0, phase=0):
-            self._write_dash_pattern(
-                dash_pattern["dash"], dash_pattern["gap"], dash_pattern["phase"]
-            )
+        self.set_dash_pattern(**dash_pattern)
         # END Page header
 
     def _render_footer(self) -> None:
@@ -1667,9 +1670,17 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             raise FPDFException("No font set, you need to call set_font() beforehand")
         # normalized is parameter for internal use
         s = s if normalized else self.normalize_text(s)
-        return sum(
-            frag.get_width() for frag in self._preload_bidirectional_text(s, markdown)
-        )
+        # Bidi layout records the last fragment's level for rendering. Measuring
+        # text must not change the direction used to shape subsequent text.
+        shaping = self.text_shaping
+        if shaping:
+            self.text_shaping = shaping.copy()
+        try:
+            fragments = self._preload_bidirectional_text(s, markdown)
+            return sum(frag.get_width() for frag in fragments)
+        finally:
+            if shaping:
+                self.text_shaping = shaping
 
     def set_line_width(self, width: float) -> None:
         """
@@ -3349,7 +3360,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         if link:
             if isinstance(link, str):
                 # Check if this is a named destination (prefixed with '#')
-                if link.startswith("#"):
+                if isinstance(link, HTMLFragment):
+                    dest = link
+                elif link.startswith("#"):
                     dest_name = link[1:]  # Remove the '#' prefix
                     # If the named destination doesn't exist yet, create a placeholder
                     # destination pointing to page 0 (which doesn't exist)
@@ -3650,7 +3663,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             w * self.k,
             h * self.k,
             contents=text,
-            default_appearance=f"({self.draw_color.serialize()} /F{self.current_font.i} {self.font_size_pt:.2f} Tf)",
+            default_appearance=f"{self.draw_color.serialize()} /F{self.current_font.i} {self.font_size_pt:.2f} Tf",
             **kwargs,
         )
         self._add_annotation(annotation)
@@ -4287,7 +4300,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             border: Indicates if borders must be drawn around the cell.
                 The value can be either a number (`0`: no border ; `1`: frame)
                 or a string containing some or all of the following characters
-                (in any order):
+                (in any order, case-insensitive):
                 `L`: left ; `T`: top ; `R`: right ; `B`: bottom. Default value: 0.
             new_x (fpdf.enums.XPos, str): New current position in x after the call. Default: RIGHT
             new_y (fpdf.enums.YPos, str): New current position in y after the call. Default: TOP
@@ -4324,6 +4337,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 stacklevel=get_stack_level(),
             )
             border = 1
+        if isinstance(border, str):
+            border = border.upper()
         new_x = XPos.coerce(new_x)
         new_y = YPos.coerce(new_y)
         align = Align.coerce(align)
@@ -4664,6 +4679,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 )
                 if r_text:
                     sl.append(r_text)
+                    if frag.has_actual_text:
+                        self._set_min_pdf_version("1.5")
 
                 frag_width = frag.get_width(
                     initial_cs=i != 0
@@ -5304,6 +5321,13 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                     link_text, link_dest, text = is_link.groups()
                     if txt_frag:
                         yield frag()
+                    # as in Markdown, the URL can be followed by a title and
+                    # enclosed in angle brackets, which are not part of it
+                    link_dest = self.MARKDOWN_LINK_TITLE_REGEX.sub(
+                        "", link_dest.strip()
+                    )
+                    if link_dest.startswith("<") and link_dest.endswith(">"):
+                        link_dest = link_dest[1:-1]
                     try:
                         page = int(link_dest)
                         link_dest = self.add_link(page=page)
@@ -5597,7 +5621,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             border: Indicates if borders must be drawn around the cell.
                 The value can be either a number (`0`: no border ; `1`: frame)
                 or a string containing some or all of the following characters
-                (in any order):
+                (in any order, case-insensitive):
                 `L`: left ; `T`: top ; `R`: right ; `B`: bottom. Default value: 0.
             align (fpdf.enums.Align, str): Set text alignment inside the cell.
                 Possible values are:
@@ -5645,6 +5669,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
 
         padding = Padding.new(padding)
         wrapmode = WrapMode.coerce(wrapmode)
+        if isinstance(border, str):
+            border = border.upper()
 
         if split_only:
             warnings.warn(
@@ -6420,10 +6446,11 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 raise ValueError(
                     '<svg> has no "viewBox" nor "height" / "width": w= and h= must be provided to FPDF.image()'
                 )
+            # a viewBox with a zero side disables the rendering: the other is 0 too
             if w == 0:
-                w = h * svg_width / svg_height
+                w = h * svg_width / svg_height if svg_height else 0
             else:  # h == 0
-                h = w * svg_height / svg_width
+                h = w * svg_height / svg_width if svg_width else 0
 
         # Flowing mode
         if y is None:
@@ -6950,7 +6977,11 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         self._push_local_stack(new=self._toc_gstate)
         # flag rendering ToC for page breaking function
         self.in_toc_rendering = True
-        self._set_orientation(tocp.page_orientation, self.dw_pt, self.dh_pt)
+        # The page of the ToC can have another format than the default one:
+        width_pt, height_pt = self.pages[tocp.start_page].dimensions()
+        if tocp.page_orientation == PageOrientation.LANDSCAPE:
+            width_pt, height_pt = height_pt, width_pt
+        self._set_orientation(tocp.page_orientation, width_pt, height_pt)
         tocp.render_function(self, self._outline)
         self.in_toc_rendering = False  # set ToC rendering flag off
         expected_final_page = tocp.start_page + tocp.pages - 1
@@ -6998,11 +7029,14 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 if new_index is not None:
                     section.dest = section.dest.replace(page=new_index)
                     section.page_number = new_index
-                    if section.struct_elem:
-                        # pylint: disable=protected-access
-                        section.struct_elem._page_number = (  # pyright: ignore[reportPrivateUsage]
-                            new_index
-                        )
+            # Fix structure tree, with the section titles and the alternative texts of images:
+            for struct_elem in self.struct_builder.doc_struct_elem.k:
+                new_index = indices_remap.get(struct_elem.page_number())
+                if new_index is not None:
+                    # pylint: disable=protected-access
+                    struct_elem._page_number = (  # pyright: ignore[reportPrivateUsage]
+                        new_index
+                    )
             # Fix resource catalog:
             resources_per_page = self._resource_catalog.resources_per_page
             new_resources_per_page: dict[
@@ -7476,16 +7510,15 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             raise ValueError(
                 f"Incoherent hierarchy: cannot start a level {level} section after a level {self._outline[-1].level} one"
             )
-        dest = DestinationXYZ(self.page, top=self.h_pt - self.y * self.k)
         outline_struct_elem = None
         text_style = self.section_title_styles.get(level)
+        align = Align.L
         if text_style is not None:
             # We first check if adding this multi-cell will trigger a page break:
             if text_style.size_pt is not None:
                 prev_font_size_pt = self.font_size_pt
                 self.font_size_pt = text_style.size_pt
             # check if l_margin value is of type Align or string
-            align = Align.L
             if isinstance(text_style.l_margin, (Align, str)):
                 align = Align.coerce(text_style.l_margin)
             page_break_triggered = self.multi_cell(
@@ -7513,7 +7546,10 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 )
             if page_break_triggered:
                 # If so, we trigger a page break manually beforehand:
-                self.add_page()
+                self.add_page(same=True)
+        # The destination must be computed after this potential page break:
+        dest = DestinationXYZ(self.page, top=self.h_pt - self.y * self.k)
+        if text_style is not None:
             with self._marked_sequence(title=name) as struct_elem:
                 outline_struct_elem = struct_elem
                 with self.use_text_style(text_style):
