@@ -987,6 +987,8 @@ def test_html_table_cell_with_br_and_the_same_link_or_font(monkeypatch, html, te
         ("<td>A\n<!-- note -->B</td>", "<td>A\nB</td>"),
         ("<td>A<!-- note -->\nB</td>", "<td>A\nB</td>"),
         ("<td>A<!-- x -->\n<!-- y -->B</td>", "<td>A\nB</td>"),
+        ("<td>&nbsp;<!-- x -->item</td>", "<td>&nbsp;item</td>"),
+        ("<td>&nbsp;<!-- x --> <!-- y -->item</td>", "<td>&nbsp; item</td>"),
     ],
 )
 def test_html_table_cell_text_split_by_a_comment(html, text, tmp_path):
@@ -1186,3 +1188,48 @@ def test_html_table_at_column_limit():
     pdf.add_page()
     pdf.write_html('<table><tr><td colspan="1000" width="100%">a</td></tr></table>')
     pdf.output()
+
+
+@pytest.mark.parametrize("tag", ["td", "th"])
+def test_html_table_cell_keeps_non_breaking_spaces(tag):
+    pdf = FPDF()
+    pdf.set_compression(False)
+    pdf.set_font("helvetica", size=12)
+    pdf.add_page()
+    cell = f"<{tag}>\n  &nbsp;&nbsp;indented&nbsp;\n</{tag}>"
+    pdf.write_html(f"<table><tr>{cell}</tr></table>")
+    # non-breaking spaces are written as spaces in the PDF
+    assert b"(  indented ) Tj" in bytes(pdf.pages[1].contents)
+
+
+@pytest.mark.parametrize(
+    "html, texts",
+    [
+        ("<td>&nbsp;<b>item</b></td>", [b"( ) Tj", b"(item) Tj"]),
+        ("<td>&nbsp; <i>item</i></td>", [b"(  ) Tj", b"(item) Tj"]),
+        ("<td>&nbsp;<p>item</p></td>", [b"( item) Tj"]),
+    ],
+)
+def test_html_table_cell_keeps_non_breaking_spaces_before_a_tag(html, texts):
+    pdf = FPDF()
+    pdf.set_compression(False)
+    pdf.set_font("helvetica", size=12)
+    pdf.add_page()
+    pdf.write_html(f"<table><tr>{html}</tr></table>")
+    content = bytes(pdf.pages[1].contents)
+    for text in texts:
+        assert text in content
+
+
+@pytest.mark.parametrize("cell", ["&nbsp;{img}", "{img}&nbsp;"])
+def test_html_table_cell_with_img_and_non_breaking_space(cell, tmp_path):
+    img = f'<img src="{HERE.parent / "image/png_images/c636287a4d7cb1a36362f7f236564cef.png"}">'
+
+    def render(content):
+        pdf = FPDF()
+        pdf.set_font("helvetica", size=12)
+        pdf.add_page()
+        pdf.write_html(f"<table><tr><td>{content}</td></tr></table>")
+        return pdf
+
+    assert_pdf_equal(render(cell.format(img=img)), render(img), tmp_path)
