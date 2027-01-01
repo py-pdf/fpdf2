@@ -21,7 +21,6 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.write_html()` supports several styles and links in the text of a `<table>` cell, as in `<td><b>Total</b> (see <a href="...">details</a>)</td>`, where it raised `NotImplementedError: Unsupported nested HTML tags inside <td> element`. The text after a `<br>` in a cell can also have another style than the text before it - _cf._ [issue #845](https://github.com/py-pdf/fpdf2/issues/845)
 * SVG: raster `<image>` elements support `preserveAspectRatio="xMidYMid slice"` and the other `slice` alignments to fill the viewport and crop the excess - _cf._ [issue #537](https://github.com/py-pdf/fpdf2/issues/537)
 * `FPDF.add_font()` accepts CSS wildcard `unicode_range` values such as `"U+4??"` (U+400 to U+4FF), as used in `@font-face` rules, instead of raising `ValueError`
-
 ### Fixed
 * `FPDF.set_char_spacing()` and `FPDF.set_stretching()` called in `header()` no longer apply to the content of the page, like the font and colors set there
 * `FPDF.write_html()`: the whole text of a `<table>` cell now has the style it has outside tables: `<strong>`, `<em>`, `<u>`, `<s>`, `<sup>`, `<sub>`, `<font color="...">` and the style of links were ignored there - _cf._ [issue #1013](https://github.com/py-pdf/fpdf2/issues/1013)
@@ -54,6 +53,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.set_page_background()` now accepts an image given as a `Path`, as `bytes` or as an open binary file, like `FPDF.image()`: it raised `TypeError`
 * `FPDF.write_html()` now starts a new line for a `<div>`, like browsers: `<div>one</div><div>two</div>` was written as `onetwo`
 * `FPDF.image()` now renders SVG data given as a binary file object other than `BytesIO`, such as `open("logo.svg", "rb")`: it failed with `PIL.UnidentifiedImageError`
+* `FPDF.image()` now recognizes a SVG file whose extension is not in lowercase, such as `LOGO.SVG`, and a SVG URL with a query string, such as `badge.svg?branch=main`: they failed with `PIL.UnidentifiedImageError`
 * images with transparency keep it with `FPDF.set_image_filter("LZWDecode")`, as with the default `FlateDecode`: they were drawn opaque
 * SVG: a `<clipPath>` with several shapes now clips with the area covered by any of them, as in browsers, instead of only with its last shape, which left out the parts of the drawing inside the other ones - thanks to @AyazAI
 
