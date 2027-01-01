@@ -51,7 +51,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/4f3970668b8407b2cc273b5fb68638ee3c71b4fa/fpdf/image_parsing.py#L1050-L1077" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/ce7efe93596409afc81ee71f67ea71f20ecdeab6/fpdf/image_parsing.py#L1071-L1098" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def ccitt_payload_location_from_pil(img: &#34;PILImage&#34;) -&gt; tuple[int, int]:
     &#34;&#34;&#34;
@@ -91,7 +91,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/4f3970668b8407b2cc273b5fb68638ee3c71b4fa/fpdf/image_parsing.py#L1240-L1250" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/ce7efe93596409afc81ee71f67ea71f20ecdeab6/fpdf/image_parsing.py#L1261-L1271" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def clear_table() -&gt; tuple[dict[bytes, int], int, int, int]:
     &#34;&#34;&#34;
@@ -114,7 +114,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/4f3970668b8407b2cc273b5fb68638ee3c71b4fa/fpdf/image_parsing.py#L768-L1022" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/ce7efe93596409afc81ee71f67ea71f20ecdeab6/fpdf/image_parsing.py#L789-L1043" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_img_info(
     filename: str | BinaryIO | Path,
@@ -390,7 +390,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/4f3970668b8407b2cc273b5fb68638ee3c71b4fa/fpdf/image_parsing.py#L686-L710" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/ce7efe93596409afc81ee71f67ea71f20ecdeab6/fpdf/image_parsing.py#L707-L731" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def get_svg_info(
     filename: str,
@@ -427,7 +427,7 @@ el.replaceWith(d);
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/4f3970668b8407b2cc273b5fb68638ee3c71b4fa/fpdf/image_parsing.py#L652-L683" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/ce7efe93596409afc81ee71f67ea71f20ecdeab6/fpdf/image_parsing.py#L673-L704" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@no_type_check
 def is_iccp_valid(iccp: bytes, filename: str | Path, image_mode: str) -&gt; bool:
@@ -471,7 +471,7 @@ def is_iccp_valid(iccp: bytes, filename: str | Path, image_mode: str) -&gt; bool
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/4f3970668b8407b2cc273b5fb68638ee3c71b4fa/fpdf/image_parsing.py#L597-L632" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/ce7efe93596409afc81ee71f67ea71f20ecdeab6/fpdf/image_parsing.py#L618-L653" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def load_image(
     filename: str | Path | BinaryIO,
@@ -521,7 +521,7 @@ It always return a BytesIO buffer.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/4f3970668b8407b2cc273b5fb68638ee3c71b4fa/fpdf/image_parsing.py#L1197-L1237" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/ce7efe93596409afc81ee71f67ea71f20ecdeab6/fpdf/image_parsing.py#L1218-L1258" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def pack_codes_into_bytes(codes: Iterable[int]) -&gt; bytes:
     &#34;&#34;&#34;
@@ -575,7 +575,7 @@ The bit-width starts at 9 bits and expands as needed.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/4f3970668b8407b2cc273b5fb68638ee3c71b4fa/fpdf/image_parsing.py#L386-L524" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/ce7efe93596409afc81ee71f67ea71f20ecdeab6/fpdf/image_parsing.py#L386-L545" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def preload_image(
     image_cache: ImageCache,
@@ -605,18 +605,39 @@ The bit-width starts at 9 bits and expands as needed.</p></div>
     _validate_resource_access(name, resource_access_policy)
     if isinstance(name, Path):
         name = str(name)
-        if not name.endswith(&#34;.svg&#34;):
+        if not str(name).lower().endswith(&#34;.svg&#34;):
             info = image_cache.images.get(name)
             if info is not None:
                 info[&#34;usages&#34;] = info[&#34;usages&#34;] + 1  # type: ignore[operator]
                 return name, None, info
 
+    svg_named = False
+    downloaded: Optional[BinaryIO] = None
+    if isinstance(name, str):
+        svg_named = name.lower().endswith(&#34;.svg&#34;)
+        if name.startswith((&#34;http://&#34;, &#34;https://&#34;)):
+            # With a query string or a fragment, the extension does not tell the format,
+            # as &#34;badge.svg?format=png&#34; may be a PNG: the content then decides.
+            url = urlsplit(name)
+            if (url.query or url.fragment) and (
+                svg_named or url.path.lower().endswith(&#34;.svg&#34;)
+            ):
+                svg_named = False
+                # only raster images are cached, so they are not downloaded again
+                if name not in image_cache.images:
+                    downloaded = load_image(
+                        name, resource_access_policy=resource_access_policy
+                    )
+                    svg_named = _is_svg(downloaded.read().strip())
+                    downloaded.seek(0)
+
     # Identify and load SVG data:
-    if isinstance(name, str) and (name.endswith(&#34;.svg&#34;) or _is_svg_data_uri(name)):
+    if isinstance(name, str) and (svg_named or _is_svg_data_uri(name)):
         try:
             return get_svg_info(
                 name,
-                load_image(name, resource_access_policy=resource_access_policy),
+                downloaded
+                or load_image(name, resource_access_policy=resource_access_policy),
                 image_cache=image_cache,
                 resource_access_policy=resource_access_policy,
                 svg_limits=svg_limits,
@@ -657,7 +678,7 @@ The bit-width starts at 9 bits and expands as needed.</p></div>
     img: &#34;PILImage | bytes | BinaryIO | Path | None&#34;
     raster_name: str
     if isinstance(name, str):
-        raster_name, img = name, None
+        raster_name, img = name, downloaded
     elif _is_pil_image(name):
         _reject_eps_image(name)
         # Before tobytes(), that loads the image
@@ -743,7 +764,7 @@ and an instance of a subclass of <code>ImageInfo</code>.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/4f3970668b8407b2cc273b5fb68638ee3c71b4fa/fpdf/image_parsing.py#L1080-L1130" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/ce7efe93596409afc81ee71f67ea71f20ecdeab6/fpdf/image_parsing.py#L1101-L1151" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">def transcode_monochrome(img: &#34;PILImage&#34;) -&gt; bytes:
     &#34;&#34;&#34;
@@ -812,7 +833,7 @@ and an instance of a subclass of <code>ImageInfo</code>.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/4f3970668b8407b2cc273b5fb68638ee3c71b4fa/fpdf/image_parsing.py#L84-L91" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/ce7efe93596409afc81ee71f67ea71f20ecdeab6/fpdf/image_parsing.py#L84-L91" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">@dataclass
 class ImageSettings:
@@ -848,7 +869,7 @@ class ImageSettings:
 <details class="source">
 <summary>
 <span>Expand source code</span>
-<a href="https://github.com/py-pdf/fpdf2/blob/4f3970668b8407b2cc273b5fb68638ee3c71b4fa/fpdf/image_parsing.py#L1025-L1047" class="git-link" target="_blank">Browse git</a>
+<a href="https://github.com/py-pdf/fpdf2/blob/ce7efe93596409afc81ee71f67ea71f20ecdeab6/fpdf/image_parsing.py#L1046-L1068" class="git-link" target="_blank">Browse git</a>
 </summary>
 <pre><code class="python">class temp_attr:
     &#34;&#34;&#34;
