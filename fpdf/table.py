@@ -244,11 +244,13 @@ class Table:
             else:
                 self._width = self._fpdf.epw
         elif self._col_widths and isinstance(self._col_widths, NumberClass):
-            if self._cols_count * self._col_widths != self._width:
+            if not math.isclose(self._cols_count * self._col_widths, self._width):
                 raise ValueError(
                     f"Invalid value provided width={self._width} should be a multiple of col_widths={self._col_widths}"
                 )
-        if self._width > self._fpdf.epw:
+        if self._width > self._fpdf.epw and not math.isclose(
+            self._width, self._fpdf.epw
+        ):
             raise ValueError(
                 f"Invalid value provided width={self._width}: effective page width is {self._fpdf.epw}"
             )
@@ -315,18 +317,19 @@ class Table:
             + self._gutter_height * max(self._num_heading_rows - 1, 0)
         )
         self._fpdf.y += self._outer_border_margin[1]
-        if len(self.rows) > self._num_heading_rows > 0 and self._fits_in_a_page(
-            rows_info[: self._num_heading_rows + 1]
-        ):
+        if len(self.rows) > self._num_heading_rows > 0:
             # We avoid having the heading rows alone on a page - issue #1391
-            # pylint: disable=protected-access
-            self._fpdf._perform_page_break_if_need_be(  # pyright: ignore[reportPrivateUsage]
-                sum(
-                    rows_info[i].pagebreak_height
-                    for i in range(self._num_heading_rows + 1)
-                )
+            height = (
+                sum(info.height for info in rows_info[: self._num_heading_rows])
+                + rows_info[self._num_heading_rows].pagebreak_height
                 + self._gutter_height * self._num_heading_rows
             )
+            # unless they cannot share one: breaking here would leave a blank page
+            if height <= self._fpdf.page_break_trigger - self._fpdf.t_margin:
+                # pylint: disable=protected-access
+                self._fpdf._perform_page_break_if_need_be(  # pyright: ignore[reportPrivateUsage]
+                    height
+                )
         for i in range(len(self.rows)):
             pagebreak_height = rows_info[i].pagebreak_height
             # the vertical gutter added above every row but the 1st must fit too,
@@ -376,12 +379,6 @@ class Table:
         # Restoring altered FPDF settings:
         self._fpdf.l_margin = prev_l_margin
         self._fpdf.x = self._fpdf.l_margin
-
-    def _fits_in_a_page(self, rows_info: Sequence["RowLayoutInfo"]) -> bool:
-        "Whether these first rows of the table can be rendered together on a page"
-        height = sum(info.pagebreak_height for info in rows_info)
-        height += self._gutter_height * (len(rows_info) - 1)
-        return height <= self._fpdf.page_break_trigger - self._fpdf.t_margin
 
     def _render_table_row(
         self,
