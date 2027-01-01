@@ -6517,11 +6517,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                     f'{svg_id} has no "viewBox" nor "height" / "width": w= and h= must be provided to FPDF.image()'
                 )
         elif w == 0 or h == 0:
-            if svg.width and svg.height:
-                svg_width, svg_height = svg.width, svg.height
-            elif svg.viewbox:
-                _, _, svg_width, svg_height = svg.viewbox
-            else:
+            svg_width, svg_height = info.width, info.height
+            if not svg.viewbox and not (svg_width and svg_height):
                 raise ValueError(
                     '<svg> has no "viewBox" nor "height" / "width": w= and h= must be provided to FPDF.image()'
                 )

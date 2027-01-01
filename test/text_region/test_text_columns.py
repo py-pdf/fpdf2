@@ -362,6 +362,23 @@ def test_tcols_svg_without_aspect_ratio_but_both_dimensions(tmp_path, kwargs):
     assert pdf.y == pytest.approx(y + 20)
 
 
+@pytest.mark.parametrize("kwargs", [{"width": 40}, {"height": 20}])
+def test_tcols_svg_sized_in_percentages(kwargs):
+    "The other dimension is computed from the viewBox"
+    svg = (
+        b'<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" '
+        b'viewBox="0 0 200 100"><rect width="200" height="100"/></svg>'
+    )
+    pdf = FPDF()
+    pdf.add_page()
+    with pdf.text_columns() as cols:
+        cols.image(svg, **kwargs)
+    expected = FPDF()
+    expected.add_page()
+    expected.image(svg, w=40, h=20)
+    assert pdf.pages[1].contents == expected.pages[1].contents
+
+
 def test_tcols_no_font():
     pdf = FPDF()
     pdf.add_page()

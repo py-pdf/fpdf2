@@ -276,6 +276,58 @@ def test_svg_image_bounded_internal_entity():
     assert image.rendered_height == 10
 
 
+@pytest.mark.parametrize(
+    "size, expected",
+    [
+        ({"w": 50}, (50, 25)),
+        ({"h": 50}, (100, 50)),
+        ({"w": 50, "h": 50, "keep_aspect_ratio": True}, (50, 25)),
+    ],
+)
+@pytest.mark.parametrize(
+    "attributes",
+    [
+        "",
+        'width="100%" height="100%"',
+        'width="100%" height="80"',
+        'width="80" height="100%"',
+        'width="100%"',
+        'width="80"',
+        'height="80"',
+    ],
+)
+def test_svg_image_proportions_from_viewbox(attributes, size, expected):
+    "Without both an absolute width and height, the viewBox gives the proportions"
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" {attributes} viewBox="0 0 200 100">'
+        '<rect width="200" height="100"/></svg>'
+    )
+    img = pdf.image(svg.encode(), **size)
+    assert (img.rendered_width, img.rendered_height) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    "attributes",
+    [
+        'width="80" height="80" viewBox="0 0 200 100"',
+        'width="100%" height="100%"',
+    ],
+)
+@pytest.mark.parametrize("size", [{"w": 50}, {"h": 50}])
+def test_svg_image_proportions_from_width_and_height(attributes, size):
+    "Two absolute dimensions win over the viewBox, and percentages are used without one"
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" {attributes}>'
+        '<rect width="50" height="50"/></svg>'
+    )
+    img = pdf.image(svg.encode(), **size)
+    assert (img.rendered_width, img.rendered_height) == pytest.approx((50, 50))
+
+
 def test_svg_image_fit_rect(tmp_path):
     """
     Scale the image to fill the rectangle, keeping its aspect ratio,

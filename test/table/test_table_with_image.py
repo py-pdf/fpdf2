@@ -202,3 +202,23 @@ def test_table_with_images_and_links(tmp_path):
                 else:
                     row.cell(datum, link=pdf.add_link(page=1))
     assert_pdf_equal(pdf, HERE / "table_with_images_and_links.pdf", tmp_path)
+
+
+@pytest.mark.parametrize("img_fill_width", [False, True])
+def test_table_with_svg_image_sized_in_percentages(img_fill_width):
+    def table_contents(attributes):
+        svg = (
+            f'<svg xmlns="http://www.w3.org/2000/svg" {attributes} '
+            'viewBox="0 0 200 100"><rect width="200" height="100"/></svg>'
+        )
+        pdf = FPDF()
+        pdf.add_page()
+        pdf.set_font("Times", size=16)
+        with pdf.table() as table:
+            row = table.row()
+            row.cell(img=svg.encode(), img_fill_width=img_fill_width)
+            row.cell("Other field")
+        return pdf.pages[1].contents
+
+    # The proportions are those of the viewBox in both cases:
+    assert table_contents('width="100%" height="100%"') == table_contents("")
