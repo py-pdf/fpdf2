@@ -88,6 +88,24 @@ def test_unbreakable_replays_table_after_page_break(tmp_path):
     assert_pdf_equal(pdf, expected, tmp_path)
 
 
+def test_unbreakable_replays_write_html_after_page_break(tmp_path):
+    html = "<h1>Title</h1><p>Some <b>bold</b> text</p><ul><li>item</li></ul>"
+
+    pdf = init_pdf()
+    pdf.set_y(pdf.page_break_trigger - 5)
+    with pdf.unbreakable() as recorder:
+        recorder.write_html(html)
+
+    assert recorder.page_break_triggered
+    assert pdf.pages_count == 2
+
+    expected = init_pdf()
+    expected.set_y(expected.page_break_trigger - 5)
+    expected.add_page()
+    expected.write_html(html)
+    assert_pdf_equal(pdf, expected, tmp_path)
+
+
 def test_recorder_with_ttf_font(tmp_path):
     pdf = init_pdf()
     pdf.add_font(fname=str(HERE / "fonts" / "Roboto-Regular.ttf"))
