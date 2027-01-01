@@ -6170,3 +6170,29 @@ def test_svg_image_with_zero_size_viewbox_keeping_aspect_ratio(viewbox, size):
     svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{viewbox}"><rect width="5" height="5"/></svg>'
     pdf.image(BytesIO(svg.encode()), keep_aspect_ratio=True, **size)
     assert b" re" not in bytes(pdf.pages[1].contents)
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [
+        '<rect x="{0}" y="{0}" width="5" height="5"/>',
+        '<circle cx="{0}" cy="{0}" r="5"/>',
+        '<circle cx="5" cy="5" r="{0}"/>',
+        '<ellipse cx="{0}" cy="{0}" rx="5" ry="5"/>',
+        '<line x1="{0}" y1="{0}" x2="5" y2="5"/>',
+        '<line x1="5" y1="5" x2="{0}" y2="{0}"/>',
+        '<rect id="a" width="5" height="5"/><use href="#a" x="{0}" y="{0}"/>',
+    ],
+)
+def test_svg_empty_coordinate_is_zero(shape):
+    def render(value):
+        pdf = FPDF()
+        pdf.add_page()
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+            f"{shape.format(value)}</svg>"
+        )
+        pdf.image(svg.encode(), w=50)
+        return bytes(pdf.pages[1].contents)
+
+    assert render("") == render("0")

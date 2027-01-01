@@ -2584,8 +2584,8 @@ class ShapeBuilder:
         """
         length = _em_length(font_size, viewport)
         # svg rect is wound clockwise
-        x = length(tag.attrib.get("x", "0"), 0)
-        y = length(tag.attrib.get("y", "0"), 1)
+        x = length(tag.attrib.get("x") or "0", 0)
+        y = length(tag.attrib.get("y") or "0", 1)
         width_str = tag.attrib.get("width") or "0"
         if width_str.endswith("%") and viewport is None:
             width: Percent | float = Percent(width_str[:-1])
@@ -2645,9 +2645,9 @@ class ShapeBuilder:
         and percentages to the viewport.
         """
         length = _em_length(font_size, viewport)
-        cx = length(tag.attrib.get("cx", "0"), 0)
-        cy = length(tag.attrib.get("cy", "0"), 1)
-        r = length(tag.attrib.get("r", "0"))
+        cx = length(tag.attrib.get("cx") or "0", 0)
+        cy = length(tag.attrib.get("cy") or "0", 1)
+        r = length(tag.attrib.get("r") or "0")
 
         path = cls.new_path(tag, clipping_path, font_size)
         if r == 0:
@@ -2669,8 +2669,8 @@ class ShapeBuilder:
         font_size, and percentages to the viewport.
         """
         length = _em_length(font_size, viewport)
-        cx = length(tag.attrib.get("cx", "0"), 0)
-        cy = length(tag.attrib.get("cy", "0"), 1)
+        cx = length(tag.attrib.get("cx") or "0", 0)
+        cy = length(tag.attrib.get("cy") or "0", 1)
 
         rx_str = tag.attrib.get("rx") or "auto"
         ry_str = tag.attrib.get("ry") or "auto"
@@ -2705,10 +2705,10 @@ class ShapeBuilder:
         to the viewport.
         """
         length = _em_length(font_size, viewport)
-        x1 = length(tag.attrib.get("x1", "0"), 0)
-        y1 = length(tag.attrib.get("y1", "0"), 1)
-        x2 = length(tag.attrib.get("x2", "0"), 0)
-        y2 = length(tag.attrib.get("y2", "0"), 1)
+        x1 = length(tag.attrib.get("x1") or "0", 0)
+        y1 = length(tag.attrib.get("y1") or "0", 1)
+        x2 = length(tag.attrib.get("x2") or "0", 0)
+        y2 = length(tag.attrib.get("y2") or "0", 1)
 
         path = cls.new_path(tag, clipping_path, font_size)
         path.move_to(x1, y1)
@@ -4776,8 +4776,8 @@ class SVGObject:
                 self._shape_font_size(style_map, inherited_style),
                 self.pattern_viewport,
             )
-            x = length(xref.attrib.get("x", "0"), 0)
-            y = length(xref.attrib.get("y", "0"), 1)
+            x = length(xref.attrib.get("x") or "0", 0)
+            y = length(xref.attrib.get("y") or "0", 1)
             placement_transform = Transform.translation(x=x, y=y)
         symbol_info = self.symbol_info.get(ref)
         if symbol_info:
@@ -5759,8 +5759,8 @@ class SVGObject:
             clipping_path_shape = referenced_shape
             if {"x", "y", "transform"} & shape.attrib.keys():
                 # > The x and y properties define an additional transformation translate(x,y)
-                x = resolve_length(shape.attrib.get("x", "0"))
-                y = resolve_length(shape.attrib.get("y", "0"))
+                x = resolve_length(shape.attrib.get("x") or "0")
+                y = resolve_length(shape.attrib.get("y") or "0")
                 placement = Transform.translation(x=x, y=y)
                 if "transform" in shape.attrib:
                     placement = placement @ convert_transforms(
@@ -5880,8 +5880,8 @@ class SVGObject:
         # Note: at this moment, self.image_cache is not set yet:
         svg_image = SVGImage(
             href=href,
-            x=length(image.attrib.get("x", "0"), 0),
-            y=length(image.attrib.get("y", "0"), 1),
+            x=length(image.attrib.get("x") or "0", 0),
+            y=length(image.attrib.get("y") or "0", 1),
             width=width,
             height=height,
             svg_obj=self,
