@@ -37,6 +37,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.bezier()`, `FPDF.new_path()` and `FPDF.draw_path()` now draw dashes after `FPDF.set_dash_pattern()` with only a dash length, such as `set_dash_pattern(3)`, like lines and rectangles: they were drawn solid
 * `FPDF.table()` no longer fails with `ValueError` for a `width` that is a multiple of `col_widths`, such as `width=120.6, col_widths=40.2`, or for `col_widths=pdf.epw / 3`, because of a rounding error
 * the `fill_opacity`, `stroke_opacity`, `blend_mode` and other graphics settings of `FPDF.local_context()` are now set again after an automatic page break, like its font and colors: transparent text became opaque on the next page
+* `FPDF.local_context()` now applies `underline` and `strikethrough` together with a `font_family`, `font_style` or font size, which turned them off. They are also kept after an automatic page break, and when only the font family or size is changed
 * `FPDF.use_pattern()` with a gradient now restores the fill color when it ends, instead of using the draw color as fill color: shapes and cells filled after a gradient had the color of the lines
 * `FPDF.write_html()` now centers the paragraphs, headings, text and images nested in a `<center>`, like browsers: only text directly in it was centered
 * `FPDF.get_string_width()` with `FPDF.set_char_spacing()` no longer counts the spacing once too often, which made the underline of `FPDF.text()` longer than its text
