@@ -706,6 +706,23 @@ def test_html_non_finite_line_height(tmp_path, html, line_height):
     )
 
 
+@pytest.mark.parametrize(
+    "html",
+    [
+        '<p style="line-height: {line_height}">a<br>b</p>',
+        '<ul style="line-height: {line_height}"><li>a</li><li>b</li></ul>',
+        '<ol line-height="{line_height}"><li>a</li><li>b</li></ol>',
+    ],
+)
+def test_html_percentage_line_height(tmp_path, html):
+    "Like in CSS, a percentage line-height is a multiple of the font size."
+    assert_pdf_equal(
+        render_html(html.format(line_height="200%")),
+        render_html(html.format(line_height="2")),
+        tmp_path,
+    )
+
+
 def test_html_img_not_overlapping(tmp_path):
     pdf = FPDF()
     pdf.add_page()
