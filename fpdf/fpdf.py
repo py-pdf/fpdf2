@@ -1393,10 +1393,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             self._out(fc.serialize().lower())
         self.text_color = tc
 
-        if stretching != 100:  # Restore stretching
-            self.set_stretching(stretching)
-        if char_spacing != 0:
-            self.set_char_spacing(char_spacing)
+        self.set_stretching(stretching)  # Restore stretching
+        self.set_char_spacing(char_spacing)
         self.set_dash_pattern(**dash_pattern)
         # END Page header
 
