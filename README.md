@@ -468,6 +468,7 @@ This library could only exist thanks to the dedication of many volunteers around
     </tr>
     <tr>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/dayfarer"><img src="https://avatars.githubusercontent.com/u/256912981?v=4&size=100" width="100px" height="100px" alt="noble "/><br /><sub><b>noble </b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=dayfarer" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/iammayankg"><img src="https://avatars.githubusercontent.com/u/1327656?v=4&size=100" width="100px" height="100px" alt="Mayank Gupta"/><br /><sub><b>Mayank Gupta</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=iammayankg" title="Code">💻</a></td>
     </tr>
   </tbody>
 </table>
