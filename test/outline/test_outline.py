@@ -1209,6 +1209,19 @@ def test_start_section_destination_after_page_break():
     assert destination.top == pytest.approx(pdf.h_pt - pdf.t_margin * pdf.k, abs=0.01)
 
 
+@pytest.mark.parametrize("char_spacing", (-2.78, -4))
+def test_toc_with_negative_char_spacing(char_spacing):
+    "The dots do not move forward: they can not fill the line"
+    pdf = FPDF(unit="pt")
+    pdf.set_font("Helvetica", size=10)
+    pdf.add_page()
+    pdf.set_char_spacing(char_spacing)
+    pdf.insert_toc_placeholder(TableOfContents().render_toc)
+    pdf.start_section("Title")
+    pdf.set_compression(False)
+    assert b"..." not in pdf.output()
+
+
 @pytest.mark.parametrize("orientation", ("portrait", "landscape"))
 @pytest.mark.parametrize("allow_extra_pages", (False, True))
 def test_toc_uses_the_format_of_its_page(orientation, allow_extra_pages):
@@ -1255,3 +1268,19 @@ def test_toc_extra_pages_update_page_of_alt_text():
     assert image["/Alt"] == "A circle"
     assert reader.get_page_number(title["/Pg"]) == len(reader.pages) - 1
     assert reader.get_page_number(image["/Pg"]) == len(reader.pages) - 1
+
+
+def test_start_section_page_break_uses_title_font():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    pdf.set_section_title_styles(TextStyle("Courier", "B", 24))
+    pdf.set_y(-pdf.b_margin - 10)  # enough space left for one line of the title
+    # This title fits on one line in the current font, but not in its own:
+    pdf.start_section("Results of the second experiment in 2025")
+    assert pdf.page == 2
+    reader = PdfReader(BytesIO(pdf.output()))
+    first_page, second_page = [page.extract_text() for page in reader.pages]
+    assert first_page == ""
+    assert "Results of the second" in second_page
+    assert reader.get_destination_page_number(reader.outline[0]) == 1

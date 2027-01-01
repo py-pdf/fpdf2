@@ -105,3 +105,18 @@ def test_dash_pattern_of_the_body_is_kept_after_the_header():
         "[] 0 d",
         "10.00 811.89 m 200.00 811.89 l S",
     ]
+
+
+def test_dash_pattern_without_gap_in_drawings():
+    contents = []
+    for args in ((3,), (3, 3)):
+        pdf = fpdf.FPDF()
+        pdf.add_page()
+        pdf.set_dash_pattern(*args)
+        start = len(pdf.pages[1].contents)
+        pdf.bezier([(10, 10), (40, 60), (90, 20)])
+        with pdf.new_path(10, 80) as path:
+            path.line_to(90, 80)
+        contents.append(bytes(pdf.pages[1].contents[start:]))
+    assert contents[0] == contents[1]
+    assert contents[0].count(b"[3 3] 0 d") == 2
