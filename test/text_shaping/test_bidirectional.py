@@ -299,6 +299,21 @@ def test_bidi_numbers_in_rtl_text(tmp_path):
     assert_pdf_equal(pdf, HERE / "bidi_numbers_in_rtl_text.pdf", tmp_path)
 
 
+@pytest.mark.parametrize("initial_level, text", [(None, " "), (1, "abc"), (0, "مرحبا")])
+def test_get_string_width_preserves_shaping_state(initial_level, text):
+    pdf = FPDF()
+    pdf.add_font("dejavu", fname=FONTS_DIR / "DejaVuSans.ttf")
+    pdf.set_font("dejavu", size=12)
+    pdf.set_text_shaping(True)
+    pdf.text_shaping["fragment_level"] = initial_level
+    shaping = pdf.text_shaping
+
+    assert pdf.get_string_width(text) > 0
+
+    assert pdf.text_shaping is shaping
+    assert shaping["fragment_level"] == initial_level
+
+
 def test_bidi_get_string_width(tmp_path):
     # issue 1231
     teststrings = [
@@ -483,6 +498,23 @@ def test_bidi_sentinel_exhaustion_without_alias_in_text(alias):
     paragraph = BidiParagraph(text=text, alias=alias)
     assert paragraph.get_bidi_fragments() == ((text, TextDirection.LTR),)
     assert paragraph.get_reordered_string() == text
+
+
+@pytest.mark.parametrize(
+    "number", ["$" * 3000 + "1", "1" + "$" * 3000], ids=["before", "after"]
+)
+def test_bidi_long_terminators_adjacent_to_number(number):
+    # In an RTL paragraph, only terminators resolved as EN join the LTR number.
+    paragraph = BidiParagraph(text="א" + number)
+    assert paragraph.get_bidi_fragments() == (
+        ("א", TextDirection.RTL),
+        (number, TextDirection.LTR),
+    )
+
+
+def test_bidi_long_terminators_without_number():
+    text = "א" + "$" * 3000 + "א"
+    assert BidiParagraph(text=text).get_bidi_fragments() == ((text, TextDirection.RTL),)
 
 
 def test_bidi_long_neutral_run():

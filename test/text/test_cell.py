@@ -367,3 +367,16 @@ def test_cell_speed_with_long_text():  # issue #907
     assert len(LONG_TEXT_LINES) == 26862
     for line in LONG_TEXT_LINES:
         pdf.cell(0, 3, line, new_x="LMARGIN", new_y="NEXT")
+
+
+@pytest.mark.parametrize("border", ["l", "tb", "lrtb", "Lr"])
+@pytest.mark.parametrize("method", ["cell", "multi_cell"])
+def test_cell_border_letters_in_any_case(method, border, tmp_path):
+    def render(value):
+        pdf = FPDF()
+        pdf.set_font("helvetica", size=12)
+        pdf.add_page()
+        getattr(pdf, method)(40, 10, "text", border=value)
+        return pdf
+
+    assert_pdf_equal(render(border), render(border.upper()), tmp_path)
