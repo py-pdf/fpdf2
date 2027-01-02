@@ -2771,7 +2771,8 @@ class TestSVGObject:
     def test_svg_rendering_image_over_page_break(self, tmp_path):
         pdf = fpdf.FPDF()
         pdf.add_page()
-        pdf.y += 150
+        # the SVG is 10cm tall, so this offset overflows the page:
+        pdf.y += 200
         pdf.image(parameters.svgfile("embedded-raster-images.svg"))
         # In the resulting document, a page break occurs before the image being rendered:
         assert_pdf_equal(
