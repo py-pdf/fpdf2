@@ -475,6 +475,9 @@ This library could only exist thanks to the dedication of many volunteers around
       <td align="center" valign="top" width="14.28%"><a href="https://www.bharatkaurav.com/"><img src="https://avatars.githubusercontent.com/u/117659673?v=4&size=100" width="100px" height="100px" alt="Bharat Kaurav"/><br /><sub><b>Bharat Kaurav</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=TheNetherWatcher" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/Jerome-Group"><img src="https://avatars.githubusercontent.com/u/218933877?v=4&size=100" width="100px" height="100px" alt="Jerome"/><br /><sub><b>Jerome</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=jerome-queck" title="Code">💻</a></td>
     </tr>
+    <tr>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/hedigrrr1"><img src="https://avatars.githubusercontent.com/u/116796824?v=4&size=100" width="100px" height="100px" alt="Hedi"/><br /><sub><b>Hedi</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=hedigrrr1" title="Code">💻</a></td>
+    </tr>
   </tbody>
 </table>
 
