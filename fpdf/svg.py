@@ -1825,7 +1825,10 @@ _OTHER_BASELINES = ("auto", "alphabetic", "initial")
 def _is_negative_length(value: str) -> bool:
     """Whether a value is a length or a percentage below 0, which a font-size cannot be."""
     match = unit_splitter.fullmatch(value.strip())
-    return match is not None and float(match.group("value")) < 0
+    try:
+        return match is not None and float(match.group("value")) < 0
+    except ValueError:  # a malformed number, such as 1.2.3
+        return False
 
 
 def _is_invalid_declaration(name: str, value: str) -> bool:

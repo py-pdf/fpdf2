@@ -3169,6 +3169,10 @@ class TestSVGObject:
                 ["9"],
             ),
             (
+                '<text y="10" style="font-size:1.2.3pt;font-size:9pt">a</text>',
+                ["9"],
+            ),
+            (
                 "<style>text {font-size:9pt} .n {font-size:-12pt}</style>"
                 '<text y="10" class="n">a</text>',
                 ["9"],
