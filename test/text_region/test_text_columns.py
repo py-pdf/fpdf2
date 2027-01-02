@@ -848,6 +848,18 @@ def test_text_columns_zero_gutter():
     assert cols[0].right == cols[1].left
 
 
+@pytest.mark.parametrize("unit", ("mm", "pt", "cm", "in"))
+def test_text_columns_default_gutter_does_not_depend_on_the_unit(unit):
+    pdf = FPDF(unit=unit)
+    pdf.add_page()
+    pdf.set_font("helvetica", size=12)
+    with pdf.text_columns(ncols=3) as columns:
+        columns.write("Some text")
+        cols = columns._cols  # pylint: disable=protected-access
+    for left, right in zip(cols, cols[1:]):
+        assert (right.left - left.right) * pdf.k == pytest.approx(10 * 72 / 25.4)
+
+
 def test_tcols_write_link():
     "The link applies to its own text only, as with Paragraph.write()"
 
@@ -875,3 +887,24 @@ def test_tcols_write_link():
 
     assert len(links(write_all)) == 2
     assert links(write_all) == links(write_all_in_paragraph)
+
+
+@pytest.mark.parametrize("method", ["text_columns", "write_html"])
+def test_text_in_the_bottom_margin_of_footer(tmp_path, method):
+    def render(bottom_margin):
+        class PDF(FPDF):
+            def footer(self):
+                self.set_y(-15)
+                if method == "write_html":
+                    self.write_html("<p>Footer</p>")
+                else:
+                    self.text_columns(text="Footer").render()
+
+        pdf = PDF()
+        pdf.set_auto_page_break(True, margin=bottom_margin)
+        pdf.set_font("Helvetica", size=12)
+        pdf.add_page()
+        return pdf
+
+    # without a bottom margin, the footer is above the page break trigger
+    assert_pdf_equal(render(20), render(0), tmp_path)

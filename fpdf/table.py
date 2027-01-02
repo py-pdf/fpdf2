@@ -244,11 +244,13 @@ class Table:
             else:
                 self._width = self._fpdf.epw
         elif self._col_widths and isinstance(self._col_widths, NumberClass):
-            if self._cols_count * self._col_widths != self._width:
+            if not math.isclose(self._cols_count * self._col_widths, self._width):
                 raise ValueError(
                     f"Invalid value provided width={self._width} should be a multiple of col_widths={self._col_widths}"
                 )
-        if self._width > self._fpdf.epw:
+        if self._width > self._fpdf.epw and not math.isclose(
+            self._width, self._fpdf.epw
+        ):
             raise ValueError(
                 f"Invalid value provided width={self._width}: effective page width is {self._fpdf.epw}"
             )
@@ -319,10 +321,8 @@ class Table:
             # We avoid having the heading rows alone on a page - issue #1391
             # pylint: disable=protected-access
             self._fpdf._perform_page_break_if_need_be(  # pyright: ignore[reportPrivateUsage]
-                sum(
-                    rows_info[i].pagebreak_height
-                    for i in range(self._num_heading_rows + 1)
-                )
+                sum(info.height for info in rows_info[: self._num_heading_rows])
+                + rows_info[self._num_heading_rows].pagebreak_height
                 + self._gutter_height * self._num_heading_rows
             )
         for i in range(len(self.rows)):
@@ -849,24 +849,40 @@ class Table:
     def _compute_rows_info(self) -> Iterator["RowLayoutInfo"]:
         # First pass: Regularise the table by processing the rowspan and colspan entries
         active_rowspans: dict[int, int] = {}
-        prev_row_in_col: dict[int, Optional[Row]] = {}
+        prev_row_in_col: dict[int, tuple[Row, int, int]] = {}
         for i, row in enumerate(self.rows):
             # Link up rowspans
             active_rowspans, prior_rowspans = row.convert_spans(active_rowspans)
+            prior_rowspan_set = set(prior_rowspans)
+            extended_cells: set[tuple[int, int]] = set()
             for col_idx in prior_rowspans:
                 # This cell is TableSpan.ROW, so accumulate to the previous row
-                prev_row = prev_row_in_col[col_idx]
-                if prev_row is not None:
-                    # Since Cell objects are frozen, we need to recreate them to update the rowspan
-                    cell = prev_row.cells[col_idx]
-                    assert isinstance(cell, Cell)
-                    prev_row.cells[col_idx] = replace(cell, rowspan=cell.rowspan + 1)
+                prev_info = prev_row_in_col.get(col_idx)
+                if prev_info is None:
+                    raise FPDFException(
+                        "Invalid location for TableSpan.ROW placeholder entry"
+                    )
+                prev_row, prev_row_idx, start_col = prev_info
+                cell = prev_row.cells[start_col]
+                assert isinstance(cell, Cell)
+                cell_key = (prev_row_idx, start_col)
+                if cell_key in extended_cells:
+                    continue
+                if prev_row_idx + cell.rowspan != i or any(
+                    k not in prior_rowspan_set
+                    for k in range(start_col, start_col + cell.colspan)
+                ):
+                    raise FPDFException(
+                        "Invalid location for TableSpan.ROW placeholder entry"
+                    )
+                # Since Cell objects are frozen, we need to recreate them to update the rowspan
+                prev_row.cells[start_col] = replace(cell, rowspan=cell.rowspan + 1)
+                extended_cells.add(cell_key)
             for j, cell in enumerate(row.cells):
                 if isinstance(cell, Cell):
-                    # Keep track of the non-span cells
-                    prev_row_in_col[j] = row
-                    for k in range(j + 1, j + cell.colspan):
-                        prev_row_in_col[k] = None
+                    # Keep track of the non-span cells across all columns they cover
+                    for k in range(j, j + cell.colspan):
+                        prev_row_in_col[k] = (row, i, j)
         if len(active_rowspans) != 0:
             raise FPDFException("Rowspan extends beyond end of table")
 
@@ -1031,43 +1047,79 @@ class Row:
         self, active_rowspans: dict[int, int]
     ) -> tuple[dict[int, int], Sequence[int]]:
         check_column_count(self.cols_count + len(active_rowspans))
-        # convert colspans
-        prev_col = 0
         cells: list[Optional[Cell | TableSpan]] = []
+        remaining_rowspans: dict[int, int] = {}
+        reverse_rowspans: list[int] = []
+        prev_col: Optional[int] = None
+        col = 0
+
+        def consume_active_rowspans() -> None:
+            nonlocal col
+            while col in active_rowspans:
+                cells.append(None)
+                if active_rowspans[col] > 1:
+                    remaining_rowspans[col] = active_rowspans[col] - 1
+                col += 1
+
         for cell in self.cells:
             if cell is None:
                 continue
+            consume_active_rowspans()
             if cell == TableSpan.COL:
+                if prev_col is None:
+                    raise FPDFException(
+                        "Invalid location for TableSpan.COL placeholder entry"
+                    )
                 prev_cell = cells[prev_col]
-                if not isinstance(prev_cell, Cell):
+                if (
+                    not isinstance(prev_cell, Cell)
+                    or prev_col + prev_cell.colspan != col
+                ):
                     raise FPDFException(
                         "Invalid location for TableSpan.COL placeholder entry"
                     )
                 cells[prev_col] = replace(prev_cell, colspan=prev_cell.colspan + 1)
                 cells.append(None)  # processed
+                col += 1
+            elif cell == TableSpan.ROW:
+                reverse_rowspans.append(col)
+                cells.append(None)  # processed
+                prev_col = None
+                col += 1
             else:
-                prev_col = len(cells)
+                assert isinstance(cell, Cell)
+                for k in range(col, col + cell.colspan):
+                    if k in active_rowspans:
+                        raise FPDFException(
+                            f"Cell colspan overlaps with an active rowspan in column {k + 1}"
+                        )
+                prev_col = col
                 cells.append(cell)
-                if isinstance(cell, Cell) and cell.colspan > 1:  # expand any colspans
+                if cell.colspan > 1:
                     cells.extend([None] * (cell.colspan - 1))
-        # now we can correctly interpret active_rowspans
-        remaining_rowspans: dict[int, int] = {}
-        # ascending, so that an insert never shifts a placeholder that is
-        # already in place: the keys reach us in the order the rowspans
-        # started, which is not the column order
+                col += cell.colspan
+
+        # Drain any remaining active rowspans in columns beyond the row's cells,
+        # padding with None so each placeholder lands at its true column index.
         for k, v in sorted(active_rowspans.items()):
-            cells.insert(k, None)
+            if k < col:
+                continue
+            if k > col:
+                cells.extend([None] * (k - col))
+                col = k
+            cells.append(None)
             if v > 1:
                 remaining_rowspans[k] = v - 1
-        # accumulate any rowspans
-        reverse_rowspans: list[int] = []
-        for i, cell in enumerate(cells):
-            if isinstance(cell, Cell) and cell.rowspan > 1:
-                for k in range(i, i + cell.colspan):
-                    remaining_rowspans[k] = cell.rowspan - 1
-            elif cell == TableSpan.ROW:
-                reverse_rowspans.append(i)
-                cells[i] = None  # processed
+            col += 1
+
+        check_column_count(len(cells))
+
+        # Record newly started rowspans after TableSpan.COL widening is complete.
+        for i, placed_cell in enumerate(cells):
+            if isinstance(placed_cell, Cell) and placed_cell.rowspan > 1:
+                for k in range(i, i + placed_cell.colspan):
+                    remaining_rowspans[k] = placed_cell.rowspan - 1
+
         self.cells = cells
         return remaining_rowspans, reverse_rowspans
 

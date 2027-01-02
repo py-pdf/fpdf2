@@ -1,5 +1,6 @@
-from io import BytesIO
+from io import BytesIO, StringIO
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from xml.etree.ElementTree import ParseError
@@ -25,9 +26,40 @@ def test_svg_image_fixed_dimensions(tmp_path):
     pdf.add_page()
     # This image has a 300x300 viewbox and width=100 and height=100:
     img = pdf.image(SVG_SRCDIR / "SVG_logo_fixed_dimensions.svg")
-    assert img["rendered_width"] == 100
-    assert img["rendered_height"] == 100
+    # width/height are in points, converted to document units (mm by default):
+    assert img["rendered_width"] == 100 / pdf.k
+    assert img["rendered_height"] == 100 / pdf.k
     assert_pdf_equal(pdf, HERE / "svg_image_fixed_dimensions.pdf", tmp_path)
+
+
+def test_svg_image_without_dimensions_uses_document_units():
+    # https://github.com/py-pdf/fpdf2/issues/2463
+    # Without w=/h=, the SVG size (in points) must be converted to the
+    # document units, instead of being used as if it were in document units:
+    svg = (
+        b'<svg xmlns="http://www.w3.org/2000/svg" width="50mm" height="20mm" '
+        b'viewBox="0 0 50 20"><rect width="50" height="20"/></svg>'
+    )
+    for unit, expected_w, expected_h in [
+        ("mm", 50, 20),
+        ("in", 50 / 25.4, 20 / 25.4),
+        ("pt", 50 * 72 / 25.4, 20 * 72 / 25.4),
+    ]:
+        pdf = fpdf.FPDF(unit=unit)
+        pdf.add_page()
+        img = pdf.image(BytesIO(svg))
+        assert img["rendered_width"] == pytest.approx(expected_w)
+        assert img["rendered_height"] == pytest.approx(expected_h)
+    # Same for an SVG whose size only comes from its viewBox:
+    svg_no_dimensions = (
+        b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 20">'
+        b'<rect width="50" height="20"/></svg>'
+    )
+    pdf = fpdf.FPDF(unit="mm")
+    pdf.add_page()
+    img = pdf.image(BytesIO(svg_no_dimensions))
+    assert img["rendered_width"] == pytest.approx(50 / pdf.k)
+    assert img["rendered_height"] == pytest.approx(20 / pdf.k)
 
 
 def test_svg_image_no_dimensions(tmp_path):
@@ -43,8 +75,8 @@ def test_svg_image_no_viewbox(tmp_path):
     pdf.add_page()
     # This image has no viewbox and width=100 and height=200:
     img = pdf.image(SVG_SRCDIR / "simple_rect_no_viewbox.svg")
-    assert img["rendered_width"] == 100
-    assert img["rendered_height"] == 200
+    assert img["rendered_width"] == 100 / pdf.k
+    assert img["rendered_height"] == 200 / pdf.k
     assert_pdf_equal(pdf, HERE / "svg_image_no_viewbox.pdf", tmp_path)
 
 
@@ -160,6 +192,66 @@ def test_svg_image_from_bytesio(tmp_path):
     assert_pdf_equal(pdf, HERE / "svg_image_from_bytesio.pdf", tmp_path)
 
 
+def test_svg_image_from_file_object(tmp_path):
+    svg_path = tmp_path / "square.svg"
+    svg_path.write_bytes(
+        b'<svg width="180" height="180" xmlns="http://www.w3.org/2000/svg">'
+        b'  <rect x="60" y="60" width="60" height="60"/>'
+        b"</svg>"
+    )
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    with svg_path.open("rb") as svg_file:
+        svg_file.seek(5)
+        pdf.image(svg_file)
+        assert svg_file.tell() == 5
+    assert_pdf_equal(pdf, HERE / "svg_image_from_bytesio.pdf", tmp_path)
+
+
+def test_raster_image_from_file_object_drawn_twice():
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    png = HERE / "png_images" / "c636287a4d7cb1a36362f7f236564cef.png"
+    with png.open("rb") as image:
+        pdf.image(image)
+        pdf.image(image)  # the first call closed the file
+    assert [info["usages"] for info in pdf.image_cache.images.values()] == [2]
+
+
+@pytest.mark.parametrize(
+    "data, read_size",
+    [
+        (b"\x89PNG" + bytes(5000), 1024),
+        (b" " * 2000 + b"<svg/>", 2006),
+        (b"<!--" + b"a" * 2000 + b"--><svg/>", 2013),
+    ],
+    ids=["raster", "leading-whitespace", "leading-comment"],
+)
+def test_svg_detection_only_reads_what_it_needs(data, read_size):
+    sizes = []
+
+    class Stream(BytesIO):
+        def read(self, size=-1):
+            chunk = super().read(size)
+            sizes.append(len(chunk))
+            return chunk
+
+    # pylint: disable=protected-access
+    svg = fpdf.image_parsing._read_svg_stream(Stream(data))
+    assert (svg is None) == data.startswith(b"\x89PNG")
+    assert sum(sizes) == read_size
+
+
+@pytest.mark.parametrize(
+    "stream",
+    [StringIO("<svg/>"), SimpleNamespace(read=lambda *_: b"<svg/>")],
+    ids=["text", "not-seekable"],
+)
+def test_svg_detection_ignores_unusable_streams(stream):
+    # pylint: disable=protected-access
+    assert fpdf.image_parsing._read_svg_stream(stream) is None
+
+
 def test_svg_image_from_bytes(tmp_path):
     pdf = fpdf.FPDF()
     pdf.add_page()
@@ -193,6 +285,76 @@ def test_svg_image_from_bytes_with_xml_whitespace(tmp_path, as_stream, prefix):
     pdf = fpdf.FPDF()
     pdf.add_page()
     pdf.image(BytesIO(data) if as_stream else data)
+    assert_pdf_equal(pdf, HERE / "svg_image_from_bytesio.pdf", tmp_path)
+
+
+@pytest.mark.parametrize("as_path", [False, True])
+def test_svg_image_with_uppercase_extension(tmp_path, as_path):
+    svg_path = tmp_path / "SQUARE.SVG"
+    svg_path.write_bytes(
+        b'<svg width="180" height="180" xmlns="http://www.w3.org/2000/svg">'
+        b'  <rect x="60" y="60" width="60" height="60"/>'
+        b"</svg>"
+    )
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    pdf.image(svg_path if as_path else str(svg_path))
+    assert_pdf_equal(pdf, HERE / "svg_image_from_bytesio.pdf", tmp_path)
+
+
+def test_svg_image_from_url_with_query_string(tmp_path, monkeypatch):
+    svg = (
+        b'<svg width="180" height="180" xmlns="http://www.w3.org/2000/svg">'
+        b'  <rect x="60" y="60" width="60" height="60"/>'
+        b"</svg>"
+    )
+    monkeypatch.setattr(
+        "fpdf.image_parsing.load_image", lambda *args, **kwargs: BytesIO(svg)
+    )
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    pdf.image("https://example.com/square.svg?branch=main")
+    assert_pdf_equal(pdf, HERE / "svg_image_from_bytesio.pdf", tmp_path)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.com/badge.svg?format=png",
+        "https://example.com/icon.png?source=LOGO.SVG",
+        "https://example.com/icon.png?source=logo.svg",
+        "https://example.com/icon.svg?format=png&source=LOGO.SVG",
+    ],
+)
+def test_raster_image_from_url_mentioning_svg(monkeypatch, url):
+    loaded = []
+    png = (HERE / "png_images/6c853ed9dacd5716bc54eb59cec30889.png").read_bytes()
+
+    def load_image(filename, **_):
+        loaded.append(filename)
+        return BytesIO(png)
+
+    monkeypatch.setattr("fpdf.image_parsing.load_image", load_image)
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    pdf.image(url)
+    pdf.image(url)
+    assert loaded == [url]
+    assert [info["usages"] for info in pdf.image_cache.images.values()] == [2]
+
+
+def test_svg_image_from_url_ending_in_svg_in_its_query_string(tmp_path, monkeypatch):
+    svg = (
+        b'<svg width="180" height="180" xmlns="http://www.w3.org/2000/svg">'
+        b'  <rect x="60" y="60" width="60" height="60"/>'
+        b"</svg>"
+    )
+    monkeypatch.setattr(
+        "fpdf.image_parsing.load_image", lambda *args, **kwargs: BytesIO(svg)
+    )
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    pdf.image("https://example.com/render?file=square.svg")
     assert_pdf_equal(pdf, HERE / "svg_image_from_bytesio.pdf", tmp_path)
 
 
@@ -272,8 +434,8 @@ def test_svg_image_bounded_internal_entity():
     pdf = fpdf.FPDF()
     pdf.add_page()
     image = pdf.image(BytesIO(svg))
-    assert image.rendered_width == 10
-    assert image.rendered_height == 10
+    assert image.rendered_width == 10 / pdf.k
+    assert image.rendered_height == 10 / pdf.k
 
 
 @pytest.mark.parametrize(

@@ -154,6 +154,8 @@ BIDI_BRACKETS: dict[str, dict[str, str]] = {
 
 # Explicit formatting characters and boundary neutrals, removed by rule X9
 X9_REMOVED_CLASSES = ("RLE", "LRE", "RLO", "LRO", "PDF", "BN")
+# Characters that get the level of the paragraph at the end of a line (rule L1)
+LINE_END_CLASSES = (*X9_REMOVED_CLASSES, "WS", "FSI", "LRI", "RLI", "PDI")
 
 
 class BidiCharacter:
@@ -832,14 +834,7 @@ class BidiParagraph:
             if bidi_char.original_bidi_class in ("S", "B"):
                 bidi_char.embedding_level = self.base_embedding_level
                 before_separator = True
-            elif bidi_char.original_bidi_class in (
-                *X9_REMOVED_CLASSES,
-                "WS",
-                "FSI",
-                "LRI",
-                "RLI",
-                "PDI",
-            ):
+            elif bidi_char.original_bidi_class in LINE_END_CLASSES:
                 if before_separator or end_of_line:
                     bidi_char.embedding_level = self.base_embedding_level
             else:

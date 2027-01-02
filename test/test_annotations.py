@@ -6,7 +6,13 @@ from pypdf import PdfReader
 
 from fpdf import FPDF
 from fpdf.annotations import AnnotationDict
-from fpdf.actions import GoToAction, GoToRemoteAction, LaunchAction, NamedAction
+from fpdf.actions import (
+    GoToAction,
+    GoToRemoteAction,
+    LaunchAction,
+    NamedAction,
+    URIAction,
+)
 from fpdf.enums import AnnotationFlag, AnnotationName
 from fpdf.syntax import DestinationXYZ
 
@@ -160,6 +166,45 @@ def test_launch_action(tmp_path):
         h=pdf.font_size,
     )
     assert_pdf_equal(pdf, HERE / "launch_action.pdf", tmp_path)
+
+
+def test_goto_remote_action_page_of_the_other_document():
+    pdf = FPDF()
+    pdf.add_page()
+    # The same destination can be used in this document & in the other one:
+    dest = DestinationXYZ(page=2, top=pdf.h_pt)
+    pdf.add_action(GoToRemoteAction("other.pdf", dest), x=10, y=10, w=50, h=10)
+    pdf.add_action(GoToAction(dest), x=10, y=30, w=50, h=10)
+    # This document has less pages than the other one:
+    dest = DestinationXYZ(page=12, top=pdf.h_pt)
+    pdf.add_action(GoToRemoteAction("other.pdf", dest), x=10, y=50, w=50, h=10)
+    pdf.add_page()
+
+    reader = PdfReader(BytesIO(pdf.output()))
+    remote, local, remote_page_12 = (
+        annot["/A"]["/D"][0] for annot in reader.pages[0]["/Annots"]
+    )
+    # In another document, the first page is the page 0:
+    assert remote == 1
+    assert reader.get_page_number(local.get_object()) == 1
+    assert remote_page_12 == 11
+
+
+@pytest.mark.parametrize(
+    "action",
+    (
+        NamedAction("NextPage"),
+        LaunchAction("other.pdf"),
+        URIAction("https://py-pdf.github.io/fpdf2/"),
+        GoToRemoteAction("other.pdf", DestinationXYZ(page=1, top=0)),
+    ),
+)
+def test_add_action_is_a_link(action):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.add_action(action, x=10, y=10, w=50, h=10)
+    (annot,) = PdfReader(BytesIO(pdf.output())).pages[0]["/Annots"]
+    assert annot["/Subtype"] == "/Link"
 
 
 def test_highlighted(tmp_path):

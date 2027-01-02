@@ -204,11 +204,13 @@ class TableOfContents:
             )
 
         dot_width = pdf.get_string_width(".")
-        if dot_width <= 0 or not fits(1):
+        # The width that each other dot adds, including the character spacing:
+        step = pdf.get_string_width("..") - dot_width
+        if FloatTolerance.less_equal(step, 0) or not fits(1):
             return ""
         # Adding dots one by one and measuring them every time is slow, hence this estimate.
         # It can be a bit off, as text shaping can change the space between the dots.
-        count = int(max_width / dot_width)
+        count = 1 + int((max_width - dot_width) / step)
         while not fits(count):
             count -= 1
         while fits(count + 1):
