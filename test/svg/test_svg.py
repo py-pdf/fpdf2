@@ -65,6 +65,7 @@ class TestUnits:
         "length, expected",
         [
             ("1e2pt", 100),
+            ("1e308pt", 1e308),
             ("2E+2px", 150),
             ("-2.5e-1mm", -0.25 * 72 / 25.4),
             ("1.e-1in", 7.2),
@@ -74,6 +75,11 @@ class TestUnits:
     )
     def test_resolve_scientific_length(self, length, expected):
         assert fpdf.svg.resolve_length(length) == pytest.approx(expected)
+
+    @pytest.mark.parametrize("length", ["1e309pt", "-1e309pt", "1e308in"])
+    def test_resolve_non_finite_length(self, length):
+        with pytest.raises(ValueError):
+            fpdf.svg.resolve_length(length)
 
     @pytest.mark.parametrize("length", ["1.2.3", "1e2.3", "1e+", "-1E--2"])
     def test_resolve_invalid_scientific_length(self, length):
@@ -2771,7 +2777,8 @@ class TestSVGObject:
     def test_svg_rendering_image_over_page_break(self, tmp_path):
         pdf = fpdf.FPDF()
         pdf.add_page()
-        pdf.y += 150
+        # the SVG is 10cm tall, so this offset overflows the page:
+        pdf.y += 200
         pdf.image(parameters.svgfile("embedded-raster-images.svg"))
         # In the resulting document, a page break occurs before the image being rendered:
         assert_pdf_equal(
@@ -5067,31 +5074,21 @@ def test_svg_opacity_inherit(attributes):
     assert pdf_bytes.count(b"/CA 0.5") == 1
 
 
-def test_svg_stroke_percentages():
-    def draw(body):
-        pdf = FPDF()
-        pdf.add_page()
-        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{body}</svg>'
-        pdf.image(io.BytesIO(svg.encode()), w=100)
-        return bytes(pdf.pages[1].contents)
-
-    assert draw(
-        '<line x1="0" y1="50" x2="200" y2="50" stroke="black" stroke-width="10%"/>'
-    ) == draw(
-        '<line x1="0" y1="50" x2="200" y2="50" stroke="black" stroke-width="15.811388300841898"/>'
-    )
-    assert draw(
-        '<line x1="0" y1="50" x2="200" y2="50" stroke="black" style="stroke-dasharray: 10%, 5"/>'
-    ) == draw(
-        '<line x1="0" y1="50" x2="200" y2="50" stroke="black"'
-        ' stroke-dasharray="15.811388300841898 5"/>'
-    )
-    assert draw(
-        '<g stroke-width="10%"><line x1="0" y1="50" x2="200" y2="50" stroke="black" /></g>'
-    ) == draw(
-        '<g stroke-width="15.811388300841898"><line x1="0" y1="50" x2="200" y2="50"'
-        ' stroke="black" /></g>'
-    )
+def test_svg_stroke_percentages(tmp_path):
+    # The reference uses 0.1 * sqrt((200² + 100²) / 2) for each 10% length.
+    svg = b"""
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+        <line x1="0" y1="20" x2="200" y2="20" stroke="black" stroke-width="10%"/>
+        <g stroke-width="10%">
+            <line x1="0" y1="50" x2="200" y2="50" stroke="black"/>
+        </g>
+        <line x1="0" y1="80" x2="200" y2="80" stroke="black" style="stroke-dasharray: 10%, 5"/>
+    </svg>
+    """
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.image(io.BytesIO(svg), w=100)
+    assert_pdf_equal(pdf, HERE / "stroke_percentages.pdf", tmp_path)
 
 
 @pytest.mark.parametrize("value", ["nan%", "inf%"])
@@ -5965,6 +5962,18 @@ def test_svg_comma_rgb_channels_out_of_range_are_clamped(color, expected):
     assert (rgb.r, rgb.g, rgb.b) == pytest.approx(expected)
 
 
+def test_svg_clamping_rgb_preserves_percentage_rounding():
+    assert fpdf.svg.svgcolor("rgb(120%,50%,0%)") == fpdf.svg.svgcolor(
+        "rgb(100%,50%,0%)"
+    )
+
+
+def test_svg_clamping_rgb_preserves_integer_alpha():
+    rgb = fpdf.svg.svgcolor("rgb(300,0,0,128)")
+    assert rgb.r == 1
+    assert rgb.a == pytest.approx(128 / 255)
+
+
 @pytest.mark.parametrize(
     "gradient",
     [
@@ -6168,3 +6177,13 @@ def test_svg_image_with_zero_size_viewbox_keeping_aspect_ratio(viewbox, size):
     svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{viewbox}"><rect width="5" height="5"/></svg>'
     pdf.image(BytesIO(svg.encode()), keep_aspect_ratio=True, **size)
     assert b" re" not in bytes(pdf.pages[1].contents)
+
+
+@pytest.mark.parametrize("dasharray", ["-1", "4 -2", "-4px, 2px"])
+def test_svg_negative_stroke_dasharray(dasharray):
+    "A negative length is an error: a PDF dash array cannot hold one."
+    with pytest.raises(ValueError, match="cannot have negative lengths"):
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg">'
+            f'<line x2="9" y2="9" stroke="red" stroke-dasharray="{dasharray}"/></svg>'
+        )
