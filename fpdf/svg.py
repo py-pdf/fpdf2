@@ -344,6 +344,8 @@ def _stop_color(color: str) -> Any:
 
 def _is_valid_value(name: str, value: str) -> bool:
     """Whether the converter of a property accepts a value, as after a var()."""
+    if name == "font-size":
+        return not _is_negative_length(value)
     converter = svg_attr_map.get(name)
     if name in ("opacity", "stop-opacity"):
         converter = clamp_float(0.0, 1.0)
@@ -1722,7 +1724,10 @@ def _get_attr_or_style(
         value = _normalize_css_value(inline.get(name))
         if value is not None:
             return value
-    return _normalize_css_value(tag.attrib.get(name))
+    value = _normalize_css_value(tag.attrib.get(name))
+    if name == "font-size" and value is not None and _is_negative_length(value):
+        return None
+    return value
 
 
 # The absolute font-size keywords of CSS Fonts, as factors of medium (16px)
@@ -1817,11 +1822,22 @@ DOMINANT_BASELINES = (
 _OTHER_BASELINES = ("auto", "alphabetic", "initial")
 
 
+def _is_negative_length(value: str) -> bool:
+    """Whether a value is a length or a percentage below 0, which a font-size cannot be."""
+    match = unit_splitter.fullmatch(value.strip())
+    try:
+        return match is not None and float(match.group("value")) < 0
+    except ValueError:  # a malformed number, such as 1.2.3
+        return False
+
+
 def _is_invalid_declaration(name: str, value: str) -> bool:
     """
     Whether a stylesheet or inline declaration is to be dropped, so that it does not
     hide a valid one that comes before it in the cascade.
     """
+    if name == "font-size":
+        return _is_negative_length(_split_important(value)[0])
     if name not in ("clip-rule", "dominant-baseline"):
         return False
     value = _split_important(value)[0].strip().lower()
@@ -3540,7 +3556,7 @@ class SVGObject:
         )
         for attr in inheritable_attrs:
             if attr in tag.attrib:
-                norm_value = _normalize_css_value(tag.attrib.get(attr))
+                norm_value = _get_attr_or_style(tag, attr, {})
                 if norm_value is not None:
                     style_map.setdefault(attr, norm_value)
         if str(style_map.get("visibility", "")).strip().lower() == "inherit":
