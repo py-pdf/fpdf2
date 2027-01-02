@@ -944,6 +944,13 @@ def _is_mark(character: str) -> bool:
     return category(character)[0] == "M"
 
 
+def _end_of_marks(characters: Sequence[str], index: int) -> int:
+    "Index of the first character from this index on that is not a mark"
+    while index < len(characters) and _is_mark(characters[index]):
+        index += 1
+    return index
+
+
 class MultiLineBreak:
     def __init__(
         self,
@@ -1033,10 +1040,8 @@ class MultiLineBreak:
         fragment = self.fragments[self.fragment_index]
         characters = fragment.characters
         start = self.character_index
-        end = start + 20
         # The letter must fit with its marks: with character spacing, they take room.
-        marks = takewhile(_is_mark, characters[start + 1 : end])
-        letter = [characters[start], *marks]
+        letter = characters[start : _end_of_marks(characters, start + 1)]
         if not FloatTolerance.greater_than(
             line.width_with(fragment, letter), max_width
         ):
@@ -1045,9 +1050,7 @@ class MultiLineBreak:
         # than inside it, so the first letters alone can be wider than the whole word.
         # A few more letters settle that, so looking 20 characters ahead is enough,
         # with all the marks of the last letter.
-        while end < len(characters) and _is_mark(characters[end]):
-            end += 1
-        following = characters[start:end]
+        following = characters[start : _end_of_marks(characters, start + 20)]
         word = list(takewhile(lambda c: c not in WORD_END_SYMBOLS_STR, following))
         if not FloatTolerance.greater_than(line.width_with(fragment, word), max_width):
             return len(word)

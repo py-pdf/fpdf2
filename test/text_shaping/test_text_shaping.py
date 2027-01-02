@@ -289,6 +289,10 @@ def test_multi_cell_splits_shaped_words_where_they_fit(wrapmode):  # issue #2526
     last_line = "ب" + fatha
     width = width_of(first_line + last_line) - 0.5
     assert lines(first_line + last_line, width) == [first_line, last_line]
+    # The same for a letter with more than 20 characters, of which the first 20 fit
+    first_line, last_line = "ااا", "ب" + fatha * 20
+    width = width_of(first_line + last_line) - 0.5
+    assert lines(first_line + last_line, width) == [first_line, last_line]
 
 
 def test_multilingual_string(tmp_path):
