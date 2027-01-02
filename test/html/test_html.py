@@ -2673,3 +2673,34 @@ def test_html_div_keeps_the_white_space_of_pre(tmp_path):
     expected.add_page()
     expected.write_html("<pre>    <b>x</b></pre>")
     assert_pdf_equal(pdf, expected, tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("html", "without_stray_tag"),
+    [
+        ("a</ul>b", "ab"),
+        ("a</ol>b", "ab"),
+        ("a</table>b", "ab"),
+        ("a</td>b", "ab"),
+        ("a</th>b", "ab"),
+        ("<ul><li>a</li></ul></ul>b", "<ul><li>a</li></ul>b"),
+        ("<ol><li>a</li></ul><li>b</li></ol>", "<ol><li>a</li><li>b</li></ol>"),
+        ("<ul><li>a</li></ol><li>b</li></ul>", "<ul><li>a</li><li>b</li></ul>"),
+        ("<ul><li>a<ol><li>b</li></ul>c", "<ul><li>a<ol><li>b</li></ol></ul>c"),
+        (
+            "<table><tr><td>a</th>b</td></tr></table>",
+            "<table><tr><td>ab</td></tr></table>",
+        ),
+        (
+            "<table><tr><th>a</td>b</th></tr></table>",
+            "<table><tr><th>ab</th></tr></table>",
+        ),
+        (
+            "<table><tr><th>a</th></td></tr></table></table>b",
+            "<table><tr><th>a</th></tr></table>b",
+        ),
+    ],
+)
+def test_html_stray_end_tag(tmp_path, html, without_stray_tag):
+    "Like browsers, an end tag of a list, table or cell that is not open is ignored."
+    assert_pdf_equal(render_html(html), render_html(without_stray_tag), tmp_path)

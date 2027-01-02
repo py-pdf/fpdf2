@@ -1715,6 +1715,9 @@ class HTML2FPDF(HTMLParser):
                 self._page_break_after_paragraph = True
 
     def handle_endtag(self, tag: str) -> None:
+        if tag in ("td", "th") and self.td_th and tag != self.td_th["tag"]:
+            # like browsers, ignore </th> in a <td> and </td> in a <th>
+            return
         self._track_table_cell_tag(tag)
         while (
             self._tags_stack
@@ -1788,15 +1791,20 @@ class HTML2FPDF(HTMLParser):
                 self._pre_started = False
             if tag in BLOCK_TAGS:
                 self._end_paragraph()
+        # like browsers, an end tag of a list, table or cell that is not open is ignored
         if tag in ("ul", "ol"):
-            self._end_paragraph()
-            if tag == "ol":
-                self.ol_type.pop(self.indent)
-            self.indent -= 1
-            self.line_height_stack.pop()
-            self.bullet.pop()
-        if tag == "table":
-            assert self.table is not None
+            # only the levels of an <ol> have an entry in ol_type
+            for level in range(self.indent, 0, -1):
+                if (level in self.ol_type) == (tag == "ol"):
+                    self._end_paragraph()
+                    # like browsers, also close the lists left open inside this one
+                    while self.indent >= level:
+                        self.ol_type.pop(self.indent, None)
+                        self.indent -= 1
+                        self.line_height_stack.pop()
+                        self.bullet.pop()
+                    break
+        if tag == "table" and self.table is not None:
             self._end_table_cell()
             # like browsers, a rowspan that goes past the last row of its row group
             # (<thead>, <tbody>, <tfoot>) stops at the end of that group
@@ -1856,11 +1864,6 @@ class HTML2FPDF(HTMLParser):
             self.tr = None
             self.table_row = None
         if tag in ("td", "th"):
-            assert (
-                self.td_th is not None
-                and self.tr is not None
-                and self.table_row is not None
-            )
             self._end_table_cell()
         if tag == "font":
             if self.style_stack:
