@@ -234,54 +234,62 @@ st.download_button(
 
 
 ## FastAPI
-[FastAPI](https://fastapi.tiangolo.com/) is:
-> a modern, fast (high-performance), web framework for building APIs with Python 3.7+ based on standard Python type hints.
 
-The following code shows how to generate a PDF file via a POST endpoint that receives a JSON object. The JSON object can be used to write into the PDF file. The generated PDF file will be returned back to the user/frontend as the response. 
+This [FastAPI](https://fastapi.tiangolo.com/) endpoint takes daily sales figures
+and returns a PDF with the total and one line per day.
+Save the following as `main.py` with FastAPI, Pydantic 2, Uvicorn and fpdf2 installed.
 
 ```python
-from fastapi import FastAPI, Request, Response, HTTPException, status
-from fpdf import FPDF
+from typing import Annotated
 
+from fastapi import FastAPI, Response
+from fpdf import FPDF
+from pydantic import BaseModel, Field
 
 app = FastAPI()
+Count = Annotated[int, Field(strict=True, ge=0, le=1_000_000)]
 
 
-@app.post("/send_data", status_code=status.HTTP_200_OK)
-async def create_pdf(request: Request):
-    """ 
-    POST endpoint that accepts a JSON object
-    This endpoint returns a PDF file as the response
-    """
-    try:
-        # data will read the JSON object and can be accessed like a Python Dictionary 
-        # The contents of the JSON object can be used to write into the PDF file (if needed)
-        data = await request.json()
+class Report(BaseModel):
+    units: list[Count] = Field(min_length=1, max_length=31)
 
 
-        # Create a sample PDF file
-        pdf = FPDF()
-        pdf.add_page()
-        pdf.set_font("Helvetica", size=24)
-        pdf.cell(text="hello world")
-        # pdf.cell(text=data["content"])  # Using the contents of the JSON object to write into the PDF file
-        # Use str(data["content"]) if the content is non-string type
+class PDFResponse(Response):
+    media_type = "application/pdf"
 
 
-        # Prepare the filename and headers
-        filename = "<file_name_here>.pdf"
-        headers = {
-            "Content-Disposition": f"attachment; filename={filename}"
-        }
+def sales_pdf(units: list[int]) -> bytes:
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", style="B", size=16)
+    pdf.cell(h=10, text=f"Units sold: {sum(units)}", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", size=12)
+    for day, count in enumerate(units, start=1):
+        pdf.cell(h=7, text=f"Day {day}: {count}", new_x="LMARGIN", new_y="NEXT")
+    return bytes(pdf.output())
 
 
-        # Return the file as a response
-        return Response(content=bytes(pdf.output()), media_type="application/pdf", headers=headers)
-
-
-    except Exception as e:
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+@app.post("/send_data", response_class=PDFResponse)
+def create_pdf(report: Report):
+    return PDFResponse(
+        content=sales_pdf(report.units),
+        headers={"Content-Disposition": 'attachment; filename="sales.pdf"'},
+    )
 ```
+
+Start the server with `uvicorn main:app`. In another terminal, send three days of counts.
+
+```sh
+curl --fail --output sales.pdf -H 'Content-Type: application/json' \
+    -d '{"units":[4,7,2]}' http://127.0.0.1:8000/send_data
+```
+
+Open `sales.pdf` to see **Units sold: 13**. An empty list returns HTTP 422.
+
+The client waits for this short report. For a longer report that must survive a server
+restart, save the validated input before returning HTTP 202. A separate worker can
+call `sales_pdf()` with the saved counts and store the resulting bytes for download.
+Create the `FPDF` instance in the worker.
 
 
 ## Plone

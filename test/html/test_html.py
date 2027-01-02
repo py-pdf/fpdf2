@@ -1,4 +1,5 @@
 import logging
+import re
 from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
@@ -706,6 +707,32 @@ def test_html_non_finite_line_height(tmp_path, html, line_height):
     )
 
 
+@pytest.mark.parametrize(
+    "html",
+    [
+        '<p style="line-height: {line_height}">a<br>b</p>',
+        '<ul style="line-height: {line_height}"><li>a</li><li>b</li></ul>',
+        '<ol line-height="{line_height}"><li>a</li><li>b</li></ol>',
+    ],
+)
+def test_html_percentage_line_height(tmp_path, html):
+    "Like in CSS, a percentage line-height is a multiple of the font size."
+    assert_pdf_equal(
+        render_html(html.format(line_height="200%")),
+        render_html(html.format(line_height="2")),
+        tmp_path,
+    )
+
+
+def test_html_negative_percentage_line_height(tmp_path):
+    "Like in CSS, a negative line-height is invalid: the default spacing is used."
+    assert_pdf_equal(
+        render_html('<p style="line-height: -100%">a<br>b</p>'),
+        render_html("<p>a<br>b</p>"),
+        tmp_path,
+    )
+
+
 def test_html_img_not_overlapping(tmp_path):
     pdf = FPDF()
     pdf.add_page()
@@ -966,6 +993,46 @@ def test_html_css_property_names_are_case_insensitive(tmp_path, html, lowercase)
     expected = FPDF()
     expected.add_page()
     expected.write_html(lowercase)
+    assert_pdf_equal(pdf, expected, tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("html", "without_flag"),
+    [
+        (
+            '<p style="line-height: 2 !important">a<br>b</p>',
+            '<p style="line-height: 2">a<br>b</p>',
+        ),
+        (
+            '<h2 style="color: #00f!IMPORTANT">a</h2>',
+            '<h2 style="color: #00f">a</h2>',
+        ),
+        (
+            '<p style="line-height: 2 !important; line-height: 4">a<br>b</p>',
+            '<p style="line-height: 2">a<br>b</p>',
+        ),
+        (
+            '<p>a</p><p style="break-before: page ! important">b</p>',
+            '<p>a</p><p style="break-before: page">b</p>',
+        ),
+        (
+            '<p style="line-height: 4; line-height: 2 !important">a<br>b</p>',
+            '<p style="line-height: 2">a<br>b</p>',
+        ),
+        (
+            '<p style="line-height: 4 !important; line-height: 2 !important">a<br>b</p>',
+            '<p style="line-height: 2">a<br>b</p>',
+        ),
+    ],
+)
+def test_html_style_attribute_important(tmp_path, html, without_flag):
+    "Like browsers, a declaration marked !important is applied."
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(html)
+    expected = FPDF()
+    expected.add_page()
+    expected.write_html(without_flag)
     assert_pdf_equal(pdf, expected, tmp_path)
 
 
@@ -2328,9 +2395,8 @@ def render_html(html):
     return pdf
 
 
-@pytest.mark.parametrize("width", ["x%", "%", "nan%", "inf%", "-inf%"])
-def test_html_hr_invalid_percentage_width(tmp_path, width):
-    "An invalid percentage width is handled like any other invalid width."
+@pytest.mark.parametrize("width", ["x%", "%", "nan%", "inf%", "-inf%", "1e308in"])
+def test_html_hr_invalid_width(tmp_path, width):
     assert_pdf_equal(
         render_html(f'<hr width="{width}">'),
         render_html('<hr width="invalid">'),
@@ -2512,6 +2578,65 @@ def test_html_img_with_empty_source_is_ignored(img, tmp_path):
     )
 
 
+@pytest.mark.parametrize(
+    "html",
+    [
+        "<p>before{img}after</p>",
+        "before{img}after",
+        '<p align="center">before<br>{img}<br>after</p>',
+        "<ul><li>before{img}after</li></ul>",
+        "<h1>before{img}after</h1>",
+    ],
+)
+def test_html_img_between_texts(html):
+    "Like in browsers, the image is below the text before it, and above the text after it."
+    img = '<img src="docs/fpdf2-logo.png" width="100" height="50">'
+    content = render_html(html.format(img=img)).pages[1].contents.decode("latin-1")
+    before_y, after_y = (
+        float(re.search(rf"BT \S+ (\S+) Td [^\n]*\({text}\) Tj", content).group(1))
+        for text in ("before", "after")
+    )
+    img_h, img_y = (
+        float(value)
+        for value in re.search(r"(\S+) \S+ (\S+) cm /I\d+ Do", content).groups()
+    )
+    assert before_y > img_y + img_h
+    assert after_y < img_y
+
+
+def test_html_img_moved_to_the_next_page_after_a_text():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_y(pdf.h - pdf.b_margin - 10)
+    pdf.write_html('<p>text<img src="docs/fpdf2-logo.png" width="100" height="50"></p>')
+    pages = [page.contents.decode("latin-1") for page in pdf.pages.values()]
+    assert ["(text) Tj" in page for page in pages] == [True, False]
+    assert [" Do" in page for page in pages] == [False, True]
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        "before{img}",
+        "before{img} ",
+        "before{img}{img}",
+        "before{img}between{img}",
+        "before{img}after",
+        "{img}after",
+    ],
+)
+def test_html_img_bottom_margin_of_the_paragraph(html):
+    "The bottom margin is added once, also when the paragraph ends with an image."
+    html = html.format(img='<img src="docs/fpdf2-logo.png" width="100" height="50">')
+    ends = []
+    for b_margin in (0, 20):
+        pdf = FPDF()
+        pdf.add_page()
+        pdf.write_html(f"<p>{html}</p>", tag_styles={"p": TextStyle(b_margin=b_margin)})
+        ends.append(pdf.y)
+    assert ends[1] - ends[0] == pytest.approx(20)
+
+
 def test_html_center_nested_blocks(tmp_path):
     pdf = FPDF()
     pdf.add_page()
@@ -2548,3 +2673,34 @@ def test_html_div_keeps_the_white_space_of_pre(tmp_path):
     expected.add_page()
     expected.write_html("<pre>    <b>x</b></pre>")
     assert_pdf_equal(pdf, expected, tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("html", "without_stray_tag"),
+    [
+        ("a</ul>b", "ab"),
+        ("a</ol>b", "ab"),
+        ("a</table>b", "ab"),
+        ("a</td>b", "ab"),
+        ("a</th>b", "ab"),
+        ("<ul><li>a</li></ul></ul>b", "<ul><li>a</li></ul>b"),
+        ("<ol><li>a</li></ul><li>b</li></ol>", "<ol><li>a</li><li>b</li></ol>"),
+        ("<ul><li>a</li></ol><li>b</li></ul>", "<ul><li>a</li><li>b</li></ul>"),
+        ("<ul><li>a<ol><li>b</li></ul>c", "<ul><li>a<ol><li>b</li></ol></ul>c"),
+        (
+            "<table><tr><td>a</th>b</td></tr></table>",
+            "<table><tr><td>ab</td></tr></table>",
+        ),
+        (
+            "<table><tr><th>a</td>b</th></tr></table>",
+            "<table><tr><th>ab</th></tr></table>",
+        ),
+        (
+            "<table><tr><th>a</th></td></tr></table></table>b",
+            "<table><tr><th>a</th></tr></table>b",
+        ),
+    ],
+)
+def test_html_stray_end_tag(tmp_path, html, without_stray_tag):
+    "Like browsers, an end tag of a list, table or cell that is not open is ignored."
+    assert_pdf_equal(render_html(html), render_html(without_stray_tag), tmp_path)

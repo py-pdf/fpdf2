@@ -86,7 +86,7 @@ def resolve_length(length_str: str, default_unit: str = "pt") -> float:
     unit = (unit or default_unit).lower()
 
     try:
-        return float(value) * absolute_length_units[unit]
+        length = float(value) * absolute_length_units[unit]
     except KeyError:
         if unit in relative_length_units:
             raise ValueError(
@@ -94,6 +94,10 @@ def resolve_length(length_str: str, default_unit: str = "pt") -> float:
             ) from None
 
         raise ValueError(f"{length_str} contains unrecognized unit {unit}") from None
+
+    if not math.isfinite(length):
+        raise ValueError(f"Non-finite length: {length_str}")
+    return length
 
 
 class Padding(NamedTuple):
