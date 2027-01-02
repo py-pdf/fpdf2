@@ -831,6 +831,18 @@ def test_text_columns_zero_gutter():
     assert cols[0].right == cols[1].left
 
 
+@pytest.mark.parametrize("unit", ("mm", "pt", "cm", "in"))
+def test_text_columns_default_gutter_does_not_depend_on_the_unit(unit):
+    pdf = FPDF(unit=unit)
+    pdf.add_page()
+    pdf.set_font("helvetica", size=12)
+    with pdf.text_columns(ncols=3) as columns:
+        columns.write("Some text")
+        cols = columns._cols  # pylint: disable=protected-access
+    for left, right in zip(cols, cols[1:]):
+        assert (right.left - left.right) * pdf.k == pytest.approx(10 * 72 / 25.4)
+
+
 def test_tcols_write_link():
     "The link applies to its own text only, as with Paragraph.write()"
 
