@@ -478,6 +478,7 @@ This library could only exist thanks to the dedication of many volunteers around
     <tr>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/hedigrrr1"><img src="https://avatars.githubusercontent.com/u/116796824?v=4&size=100" width="100px" height="100px" alt="Hedi"/><br /><sub><b>Hedi</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=hedigrrr1" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="http://www.hamishgunasekara.com"><img src="https://avatars.githubusercontent.com/u/34851861?v=4&size=100" width="100px" height="100px" alt="Hamish Gunasekara"/><br /><sub><b>Hamish Gunasekara</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=h-gunasekara" title="Documentation">📖</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/jhonnycry"><img src="https://avatars.githubusercontent.com/u/196805188?v=4&size=100" width="100px" height="100px" alt="jhonnycry"/><br /><sub><b>jhonnycry</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=jhonnycry" title="Code">💻</a></td>
     </tr>
   </tbody>
 </table>
