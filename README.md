@@ -470,6 +470,7 @@ This library could only exist thanks to the dedication of many volunteers around
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/dayfarer"><img src="https://avatars.githubusercontent.com/u/256912981?v=4&size=100" width="100px" height="100px" alt="noble "/><br /><sub><b>noble </b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=dayfarer" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/iammayankg"><img src="https://avatars.githubusercontent.com/u/1327656?v=4&size=100" width="100px" height="100px" alt="Mayank Gupta"/><br /><sub><b>Mayank Gupta</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=iammayankg" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/shivang2828"><img src="https://avatars.githubusercontent.com/u/98767097?v=4&size=100" width="100px" height="100px" alt="Shivang Gaur"/><br /><sub><b>Shivang Gaur</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=shivang2828" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/Noamcelermajer"><img src="https://avatars.githubusercontent.com/u/40964806?v=4&size=100" width="100px" height="100px" alt="Noam Celermajer"/><br /><sub><b>Noam Celermajer</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=Noamcelermajer" title="Code">💻</a></td>
     </tr>
   </tbody>
 </table>
