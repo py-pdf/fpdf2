@@ -970,6 +970,46 @@ def test_html_css_property_names_are_case_insensitive(tmp_path, html, lowercase)
     assert_pdf_equal(pdf, expected, tmp_path)
 
 
+@pytest.mark.parametrize(
+    ("html", "without_flag"),
+    [
+        (
+            '<p style="line-height: 2 !important">a<br>b</p>',
+            '<p style="line-height: 2">a<br>b</p>',
+        ),
+        (
+            '<h2 style="color: #00f!IMPORTANT">a</h2>',
+            '<h2 style="color: #00f">a</h2>',
+        ),
+        (
+            '<p style="line-height: 2 !important; line-height: 4">a<br>b</p>',
+            '<p style="line-height: 2">a<br>b</p>',
+        ),
+        (
+            '<p>a</p><p style="break-before: page ! important">b</p>',
+            '<p>a</p><p style="break-before: page">b</p>',
+        ),
+        (
+            '<p style="line-height: 4; line-height: 2 !important">a<br>b</p>',
+            '<p style="line-height: 2">a<br>b</p>',
+        ),
+        (
+            '<p style="line-height: 4 !important; line-height: 2 !important">a<br>b</p>',
+            '<p style="line-height: 2">a<br>b</p>',
+        ),
+    ],
+)
+def test_html_style_attribute_important(tmp_path, html, without_flag):
+    "Like browsers, a declaration marked !important is applied."
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(html)
+    expected = FPDF()
+    expected.add_page()
+    expected.write_html(without_flag)
+    assert_pdf_equal(pdf, expected, tmp_path)
+
+
 def test_html_preserve_initial_text_color(tmp_path):  # issue 846
     pdf = FPDF()
     pdf.add_page()
