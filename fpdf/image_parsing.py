@@ -42,7 +42,7 @@ from .image_datastructures import (
     RasterImageInfo,
     VectorImageInfo,
 )
-from .svg import SVGLimits, SVGObject
+from .svg import Percent, SVGLimits, SVGObject
 from .util import ImageType
 
 try:
@@ -727,6 +727,16 @@ def get_svg_info(
         w = svg.width
     if svg.height:
         h = svg.height
+    if svg.viewbox and (svg.width or svg.height):
+        # The viewBox gives the proportions, unless width & height are both absolute
+        _, _, vb_w, vb_h = svg.viewbox
+        has_abs_width = svg.width and not isinstance(svg.width, Percent)
+        has_abs_height = svg.height and not isinstance(svg.height, Percent)
+        if vb_w and vb_h and not (has_abs_width and has_abs_height):
+            if has_abs_height or not svg.width:
+                w = h * (vb_w / vb_h)
+            else:
+                h = w * (vb_h / vb_w)
     info = VectorImageInfo(data=svg, w=w, h=h)
     return filename, svg, info
 
