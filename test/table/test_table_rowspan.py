@@ -1,7 +1,11 @@
 from pathlib import Path
 
+import pytest
+
 from fpdf import FPDF, FontFace
 from fpdf.enums import TableSpan
+from fpdf.errors import FPDFException
+from fpdf.table import Cell
 
 from test.conftest import assert_pdf_equal
 
@@ -290,3 +294,210 @@ def test_table_with_rowspan_out_of_order(tmp_path):
     assert_pdf_equal(
         pdf, HERE / "table_with_rowspan_out_of_order.pdf", tmp_path, generate=False
     )
+
+
+def test_table_colspan_overlapping_rowspan_raises():
+    # colspan=2 overlaps active rowspan=2 in column 2
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=10)
+    pdf.add_page()
+    with pytest.raises(FPDFException, match="overlaps with an active rowspan"):
+        with pdf.table(num_heading_rows=0, first_row_as_headings=False) as table:
+            row = table.row()
+            row.cell("A")
+            row.cell("MidSpan", rowspan=2)
+            row.cell("C")
+            row = table.row()
+            row.cell("Overlap", colspan=2)
+
+    # colspan=3 crosses active rowspan=2 in column 2
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=10)
+    pdf.add_page()
+    with pytest.raises(FPDFException, match="overlaps with an active rowspan"):
+        with pdf.table(num_heading_rows=0, first_row_as_headings=False) as table:
+            row = table.row()
+            row.cell("A")
+            row.cell("MidSpan", rowspan=2)
+            row.cell("C")
+            row = table.row()
+            row.cell("AcrossAll3", colspan=3)
+
+    # Shorter colliding rowspan must not clobber longer active rowspan
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=10)
+    pdf.add_page()
+    with pytest.raises(FPDFException, match="overlaps with an active rowspan"):
+        with pdf.table(num_heading_rows=0, first_row_as_headings=False) as table:
+            row = table.row()
+            row.cell("A0")
+            row.cell("Tall4", rowspan=4)
+            row.cell("C0")
+            row = table.row()
+            row.cell("Box2x2", colspan=2, rowspan=2)
+            row = table.row()
+            row.cell("C2")
+            row = table.row()
+            row.cell("A3")
+            row.cell("C3")
+
+    # write_html() delegates to table() and should also reject overlapping spans
+    pdf = FPDF()
+    pdf.add_page()
+    with pytest.raises(FPDFException, match="overlaps with an active rowspan"):
+        pdf.write_html("""
+            <table border=1>
+            <tr><td>A</td><td rowspan=2>Mid</td><td>C</td></tr>
+            <tr><td colspan=2>Overlap</td></tr>
+            </table>
+            """)
+
+
+def test_table_span_col_invalid_locations_raise():
+    # TableSpan.COL at row start without active rowspan
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=10)
+    pdf.add_page()
+    with pytest.raises(FPDFException, match="Invalid location for TableSpan.COL"):
+        with pdf.table(num_heading_rows=0, first_row_as_headings=False) as table:
+            row = table.row()
+            row.cell(TableSpan.COL)
+            row.cell("B0")
+
+    # TableSpan.COL at row start with active rowspan in column 1
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=10)
+    pdf.add_page()
+    with pytest.raises(FPDFException, match="Invalid location for TableSpan.COL"):
+        with pdf.table(num_heading_rows=0, first_row_as_headings=False) as table:
+            row = table.row()
+            row.cell("A0", rowspan=2)
+            row.cell("B0")
+            row.cell("C0")
+            row = table.row()
+            row.cell(TableSpan.COL)
+            row.cell("B1")
+
+    # TableSpan.COL separated from preceding cell by an active rowspan
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=10)
+    pdf.add_page()
+    with pytest.raises(FPDFException, match="Invalid location for TableSpan.COL"):
+        with pdf.table(num_heading_rows=0, first_row_as_headings=False) as table:
+            row = table.row()
+            row.cell("A0")
+            row.cell("MidSpan", rowspan=2)
+            row.cell("C0")
+            row = table.row()
+            row.cell("A1")
+            row.cell(TableSpan.COL)
+
+    # TableSpan.COL immediately following TableSpan.ROW
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=10)
+    pdf.add_page()
+    with pytest.raises(FPDFException, match="Invalid location for TableSpan.COL"):
+        with pdf.table(num_heading_rows=0, first_row_as_headings=False) as table:
+            row = table.row()
+            row.cell("A0")
+            row.cell("B0")
+            row = table.row()
+            row.cell(TableSpan.ROW)
+            row.cell(TableSpan.COL)
+
+
+def test_table_span_row_invalid_locations_raise():
+    # TableSpan.ROW on the first row
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=10)
+    pdf.add_page()
+    with pytest.raises(FPDFException, match="Invalid location for TableSpan.ROW"):
+        with pdf.table(num_heading_rows=0, first_row_as_headings=False) as table:
+            row = table.row()
+            row.cell(TableSpan.ROW)
+            row.cell("B0")
+
+    # TableSpan.ROW under only the first column of a colspan=2 cell
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=10)
+    pdf.add_page()
+    with pytest.raises(FPDFException, match="Invalid location for TableSpan.ROW"):
+        with pdf.table(num_heading_rows=0, first_row_as_headings=False) as table:
+            row = table.row()
+            row.cell("Wide", colspan=2)
+            row.cell("C0")
+            row = table.row()
+            row.cell(TableSpan.ROW)
+            row.cell("OverlapD")
+            row.cell("C1")
+
+    # TableSpan.ROW under only the second column of a colspan=2 cell
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=10)
+    pdf.add_page()
+    with pytest.raises(FPDFException, match="Invalid location for TableSpan.ROW"):
+        with pdf.table(num_heading_rows=0, first_row_as_headings=False) as table:
+            row = table.row()
+            row.cell("Wide", colspan=2)
+            row.cell("C0")
+            row = table.row()
+            row.cell("X")
+            row.cell(TableSpan.ROW)
+            row.cell("C1")
+
+    # TableSpan.ROW after a gap row (disconnected from previous cell in that column)
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=10)
+    pdf.add_page()
+    with pytest.raises(FPDFException, match="Invalid location for TableSpan.ROW"):
+        with pdf.table(num_heading_rows=0, first_row_as_headings=False) as table:
+            row = table.row()
+            row.cell("A0")
+            row.cell("B0")
+            row = table.row()
+            row.cell("A1")
+            row = table.row()
+            row.cell("A2")
+            row.cell(TableSpan.ROW)
+
+
+def test_table_short_row_with_active_rowspan_in_later_column():
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=10)
+    pdf.add_page()
+    with pdf.table(num_heading_rows=0, first_row_as_headings=False) as table:
+        row = table.row()
+        row.cell("A0")
+        row.cell("B0")
+        row.cell("C0", rowspan=2)
+        row = table.row()
+        row.cell("A1")
+
+    assert len(table.rows[1].cells) == 3
+    assert isinstance(table.rows[1].cells[0], Cell)
+    assert table.rows[1].cells[0].text == "A1"
+    assert table.rows[1].cells[1] is None
+    assert table.rows[1].cells[2] is None
+
+
+def test_table_rowspan_with_tablespan_col_widening():
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=10)
+    pdf.add_page()
+    with pdf.table(num_heading_rows=0, first_row_as_headings=False) as table:
+        row = table.row()
+        row.cell("A0", rowspan=2)
+        row.cell(TableSpan.COL)
+        row.cell("C0")
+        row = table.row()
+        row.cell("C1")
+
+    first_cell = table.rows[0].cells[0]
+    assert isinstance(first_cell, Cell)
+    assert first_cell.colspan == 2
+    assert first_cell.rowspan == 2
+    assert table.rows[1].cells[0] is None
+    assert table.rows[1].cells[1] is None
+    last_cell = table.rows[1].cells[2]
+    assert isinstance(last_cell, Cell)
+    assert last_cell.text == "C1"
