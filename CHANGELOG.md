@@ -41,6 +41,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.add_action()` now makes a clickable area with every action: a `NamedAction`, a `LaunchAction`, an `URIAction` and a `GoToRemoteAction` were written as annotations of an unknown type, that PDF viewers ignore. The page of a `GoToRemoteAction` is now a page of the other document, instead of one of the current document
 * `FPDF.text_columns()`: `.ln()` no longer applies the `line_height` twice: with `line_height=1.5`, `.ln(30)` moved the text down by 45 instead of 30, and `.ln()` left more space than a newline in the text
 * `FPDF.table()` with a cell spanning several heading rows no longer starts on a new page when it fits on the current one: the height of the merged rows was counted twice
+* `FPDF.write_html()` now adds the page break of `break-after: page` after the whole element: it was added after the first text inside it, which could split a paragraph or a list, and after the text following a `<table>`
 * `FPDF.write_html()` now reads a percentage `line-height`, such as `line-height: 150%`, on paragraphs and lists: it was ignored
 * `FPDF.cell()` and `FPDF.multi_cell()` now draw the borders given as lowercase letters, such as `border="lrtb"`: they were silently ignored
 * `FPDF.set_dash_pattern()` in `header()` now works on every page: a dashed line was solid from the second page on, unless the header also reset the pattern. A pattern set in `header()` no longer applies to the content of the page, as it already was for colors and the line width

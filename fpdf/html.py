@@ -17,7 +17,7 @@ import warnings
 from collections.abc import Container
 from dataclasses import replace
 from html.parser import HTMLParser
-from typing import TYPE_CHECKING, Any, Callable, Optional, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Optional, Sequence, cast
 from urllib.parse import unquote
 
 from .deprecation import get_stack_level
@@ -627,7 +627,9 @@ class HTML2FPDF(HTMLParser):
             style=self.font_emphasis.style,
         )
         self.style_stack: list[FontFace] = []  # list of FontFace
-        self._page_break_after_paragraph = False
+        # the open elements with "break-after: page", as indexes in _tags_stack
+        self._break_after: list[int] = []
+        self._page_of_last_break: Optional[tuple[int, int]] = None
         self.follows_trailing_space = False  # The last write has ended with a space.
         self.follows_heading = False  # We don't want extra space below a heading.
         self.align: Optional[float | Align] = None
@@ -914,10 +916,40 @@ class HTML2FPDF(HTMLParser):
         self._set_anchors(paragraph.anchors)
         self._paragraph = None
         self.follows_trailing_space = True
-        if self._page_break_after_paragraph:
+
+    def _break_page_after_elements(self, first_index: int) -> None:
+        'Add the page break of the ended elements that have "break-after: page"'
+        if not any(index >= first_index for index in self._break_after):
+            return
+        self._break_after = [i for i in self._break_after if i < first_index]
+        self._end_paragraph()
+        self._force_page_break()
+
+    def _force_page_break(self) -> None:
+        # like browsers, adjacent forced breaks make a single one
+        if self._page_of_last_break != self._written_on_page():
             # pylint: disable=protected-access
             self.pdf._perform_page_break()  # pyright: ignore[reportPrivateUsage]
-            self._page_break_after_paragraph = False
+            self._page_of_last_break = self._written_on_page()
+
+    def _written_on_page(self) -> tuple[int, int]:
+        "The current page, and how much content it has"
+        contents = cast(bytearray, self.pdf.pages[self.pdf.page].contents)
+        return self.pdf.page, len(contents)
+
+    def _omitted_end_tag(self, tag: str) -> Optional[int]:
+        "Index of the element with a page break that the start of <tag> ends"
+        for index in self._break_after:
+            opened = self._tags_stack[index]
+            if opened == "p" and tag in BLOCK_TAGS + ("table", "div", "hr"):
+                return index
+            if opened in ("li", "dt", "dd"):
+                siblings = ("li",) if opened == "li" else ("dt", "dd")
+                if tag in siblings and not any(
+                    t in ("ul", "ol", "dl") for t in self._tags_stack[index + 1 :]
+                ):
+                    return index
+        return None
 
     def _take_table_anchors(self) -> None:
         "Keep the pending anchors of a table with the index of the row they are in."
@@ -1022,8 +1054,6 @@ class HTML2FPDF(HTMLParser):
             else:
                 self._write_data(data)
             self.follows_trailing_space = data[-1] == " "
-        if self._page_break_after_paragraph:
-            self._end_paragraph()
 
     def _write_data(self, data: str) -> None:
         if self.href:
@@ -1056,6 +1086,9 @@ class HTML2FPDF(HTMLParser):
         attrs_dict: dict[str, str | None] = dict(attrs)
         del attrs
         css_style = _parse_style_attribute(attrs_dict.get("style") or "")
+        ended = self._omitted_end_tag(tag)
+        if ended is not None:
+            self._break_page_after_elements(ended)
         self._tags_stack.append(tag)
         # like browsers, an id and the name of an <a> are targets for href="#..." links;
         # the destination is set where the target is rendered (see _write_paragraph)
@@ -1709,15 +1742,37 @@ class HTML2FPDF(HTMLParser):
         if css_style.get("break-after") == "page":
             if tag in ("br", "hr", "img"):
                 self._end_paragraph()
-                # pylint: disable=protected-access
-                self.pdf._perform_page_break()  # pyright: ignore[reportPrivateUsage]
+                self._force_page_break()
+            elif self.table is not None:
+                # a table cannot be split: the page breaks after it
+                self._break_after.append(
+                    len(self._tags_stack) - 1 - self._tags_stack[::-1].index("table")
+                )
             else:
-                self._page_break_after_paragraph = True
+                self._break_after.append(len(self._tags_stack) - 1)
 
     def handle_endtag(self, tag: str) -> None:
+        # the last open <tag> is ended, together with the elements opened inside it
+        ended = next(
+            (
+                i
+                for i in range(len(self._tags_stack) - 1, -1, -1)
+                if self._tags_stack[i] == tag
+            ),
+            None,
+        )
+        # like browsers, the end of a list or of its item also ends an open <p>
+        if (
+            tag in ("ul", "ol", "dl", "li")
+            and ended is not None
+            and "p" in self._tags_stack[ended + 1 :]
+        ):
+            self.handle_endtag("p")
         self._track_table_cell_tag(tag)
+        # like browsers, an end tag without a start tag does not end any element
         while (
-            self._tags_stack
+            ended is not None
+            and self._tags_stack
             and tag != self._tags_stack[-1]
             and self._tags_stack[-1] in self.HTML_UNCLOSED_TAGS
         ):
@@ -1877,6 +1932,8 @@ class HTML2FPDF(HTMLParser):
             self._in_title = False
         if tag in ("style", "script"):
             self._in_style_or_script = False
+        if ended is not None:
+            self._break_page_after_elements(ended)
 
     def _track_table_cell_tag(self, tag: str) -> None:
         self._td_th_text_continues = False
@@ -2045,6 +2102,7 @@ class HTML2FPDF(HTMLParser):
         while self._tags_stack and self._tags_stack[-1] in self.HTML_UNCLOSED_TAGS:
             self._tags_stack.pop()
         self._end_paragraph()  # render the final chunk of text and clean up our local context.
+        self._break_page_after_elements(0)  # elements whose end tag is missing
         self._set_anchors(self._pending_anchors)
         if self._tags_stack and self.warn_on_tags_not_matching:
             LOGGER.warning("Missing HTML end tag for <%s>", self._tags_stack[-1])
