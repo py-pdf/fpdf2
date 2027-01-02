@@ -535,10 +535,14 @@ class SymbolInfo(NamedTuple):
 
 @force_nodocument
 def resolve_optional_length(length_str: Optional[str]) -> Optional[float]:
-    """Resolve an optional absolute SVG length, ignoring unsupported percentages."""
+    """
+    Resolve an optional absolute SVG width or height, ignoring unsupported percentages,
+    and negative values, which are invalid.
+    """
     if not length_str or "%" in length_str:
         return None
-    return resolve_length(length_str)
+    length = resolve_length(length_str)
+    return None if length < 0 else length
 
 
 @force_nodocument
@@ -876,6 +880,8 @@ def convert_dasharray(dasharray: str) -> Optional[list[float]]:
     pattern = [
         convert_dash_length(item) for item in NUMBER_SPLIT.split(dasharray) if item
     ]
+    if any(length < 0 for length in pattern):
+        raise ValueError(f"stroke dasharray {dasharray} cannot have negative lengths")
     return pattern if any(pattern) else None
 
 
@@ -4295,6 +4301,12 @@ class SVGObject:
             else:
                 self.height = _resolve_root_length(height_str, root_tag)
 
+        # a negative size is invalid, so it is ignored, like a missing one
+        if self.width is not None and self.width < 0:
+            self.width = None
+        if self.height is not None and self.height < 0:
+            self.height = None
+
         if viewbox is None:
             self.viewbox = None
         else:
@@ -4801,10 +4813,13 @@ class SVGObject:
 
             def size(attribute: str, declared: Optional[float], axis: int) -> float:
                 value = xref.attrib.get(attribute, "").strip()
-                if value.endswith("%"):
-                    return length(value, axis)
-                resolved = resolve_optional_length(value)
-                if resolved is None:
+                resolved = (
+                    length(value, axis)
+                    if value.endswith("%")
+                    else resolve_optional_length(value)
+                )
+                # a negative size is invalid, so it is ignored, like a missing one
+                if resolved is None or resolved < 0:
                     resolved = declared
                 return self.pattern_viewport[axis] if resolved is None else resolved
 
