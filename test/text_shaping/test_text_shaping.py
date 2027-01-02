@@ -8,6 +8,7 @@ from pypdf import PdfReader
 
 from fpdf import FPDF
 from fpdf.enums import MethodReturnValue
+from fpdf.line_break import CurrentLine
 from fpdf.unicode_script import get_unicode_script, UnicodeScript
 from test.conftest import assert_pdf_equal
 
@@ -296,6 +297,51 @@ def test_multi_cell_splits_shaped_words_where_they_fit(wrapmode):  # issue #2526
     first_line, last_line = "ااا", "ب" + fatha * 20
     width = width_of(first_line + last_line) - 0.5
     assert lines(first_line + last_line, width) == [first_line, last_line]
+
+
+@pytest.mark.parametrize("wrapmode", ("WORD", "CHAR"))
+def test_multi_cell_splits_marks_wider_than_a_line(wrapmode, monkeypatch):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.add_font("DejaVuSans", fname=FONTS_DIR / "DejaVuSans.ttf")
+    pdf.set_font("DejaVuSans", size=16)
+    pdf.set_text_shaping(True)
+    pdf.set_char_spacing(1)
+
+    def lines(text, width):
+        return pdf.multi_cell(
+            w=width + 2 * pdf.c_margin,
+            text=text,
+            dry_run=True,
+            output=MethodReturnValue.LINES,
+            wrapmode=wrapmode,
+        )
+
+    width_of = pdf.get_string_width
+    fatha = "\u064e"
+    start, letter = "ااا", "ب" + fatha * 200
+    # A letter stays with its marks if they fit on a new line
+    assert lines(start + letter, width_of(letter)) == [start, letter]
+    # If not, the lines are filled with as many of them as they have room for
+    width = width_of(letter[:100])
+    result = lines(start + letter, width)
+    assert result[:2] == [start, letter[:100]]
+    assert "".join(result) == start + letter
+    assert len(result) == 3
+    # A last line with a single mark has no width, but the mark is not lost
+    assert lines(letter, width_of(letter[:-1])) == [letter[:-1], fatha]
+    # The marks that remain are not measured again for every line
+    measured = []
+    width_with = CurrentLine.width_with
+
+    def count_characters(self, fragment, characters):
+        measured.append(len(characters))
+        return width_with(self, fragment, characters)
+
+    monkeypatch.setattr(CurrentLine, "width_with", count_characters)
+    text = "ب" + fatha * 5000
+    assert "".join(lines(text, width_of(letter[:24]))) == text
+    assert sum(measured) < 20 * len(text)
 
 
 def test_multilingual_string(tmp_path):
