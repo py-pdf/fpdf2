@@ -988,6 +988,14 @@ def test_html_css_property_names_are_case_insensitive(tmp_path, html, lowercase)
             '<p>a</p><p style="break-before: page ! important">b</p>',
             '<p>a</p><p style="break-before: page">b</p>',
         ),
+        (
+            '<p style="line-height: 4; line-height: 2 !important">a<br>b</p>',
+            '<p style="line-height: 2">a<br>b</p>',
+        ),
+        (
+            '<p style="line-height: 4 !important; line-height: 2 !important">a<br>b</p>',
+            '<p style="line-height: 2">a<br>b</p>',
+        ),
     ],
 )
 def test_html_style_attribute_important(tmp_path, html, without_flag):

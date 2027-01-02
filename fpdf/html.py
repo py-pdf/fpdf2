@@ -380,7 +380,14 @@ def parse_css_style(style_attr: str) -> dict[str, str]:
     return style
 
 
-_IMPORTANT_PAT = re.compile(r"\s*!\s*important\s*$", re.IGNORECASE)
+def _split_important(value: str) -> tuple[str, bool]:
+    "Remove a trailing !important flag from a CSS value, in linear time."
+    head = value.rstrip()
+    if head[-9:].lower() == "important":
+        head = head[:-9].rstrip()
+        if head.endswith("!"):
+            return head[:-1].rstrip(), True
+    return value, False
 
 
 def _parse_style_attribute(style_attr: str) -> dict[str, str]:
@@ -392,7 +399,7 @@ def _parse_style_attribute(style_attr: str) -> dict[str, str]:
     important: set[str] = set()
     for declaration in style_attr.split(";"):
         for attr, raw_value in parse_css_style(declaration).items():
-            value, is_important = _IMPORTANT_PAT.subn("", raw_value)
+            value, is_important = _split_important(raw_value)
             if is_important:
                 important.add(attr)
             elif attr in important:
