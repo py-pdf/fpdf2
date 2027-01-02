@@ -319,12 +319,17 @@ class Table:
         self._fpdf.y += self._outer_border_margin[1]
         if len(self.rows) > self._num_heading_rows > 0:
             # We avoid having the heading rows alone on a page - issue #1391
-            # pylint: disable=protected-access
-            self._fpdf._perform_page_break_if_need_be(  # pyright: ignore[reportPrivateUsage]
+            height = (
                 sum(info.height for info in rows_info[: self._num_heading_rows])
                 + rows_info[self._num_heading_rows].pagebreak_height
                 + self._gutter_height * self._num_heading_rows
             )
+            # unless they cannot share one: breaking here would leave a blank page
+            if height <= self._fpdf.page_break_trigger - self._fpdf.t_margin:
+                # pylint: disable=protected-access
+                self._fpdf._perform_page_break_if_need_be(  # pyright: ignore[reportPrivateUsage]
+                    height
+                )
         for i in range(len(self.rows)):
             pagebreak_height = rows_info[i].pagebreak_height
             # the vertical gutter added above every row but the 1st must fit too,
