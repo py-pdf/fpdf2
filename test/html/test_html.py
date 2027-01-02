@@ -2665,6 +2665,31 @@ def test_html_div_starts_a_new_line(tmp_path):
     assert_pdf_equal(pdf, expected, tmp_path)
 
 
+@pytest.mark.parametrize(
+    "tag",
+    [
+        "address",
+        "article",
+        "aside",
+        "figcaption",
+        "figure",
+        "footer",
+        "header",
+        "main",
+        "nav",
+        "section",
+    ],
+)
+def test_html_block_element_starts_a_new_line(tag, tmp_path):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.write_html(f"a<{tag}><b>b</b></{tag}>c<{tag}><pre>    d</pre></{tag}>")
+    expected = FPDF()
+    expected.add_page()
+    expected.write_html("a<div><b>b</b></div>c<div><pre>    d</pre></div>")
+    assert_pdf_equal(pdf, expected, tmp_path)
+
+
 def test_html_div_keeps_the_white_space_of_pre(tmp_path):
     pdf = FPDF()
     pdf.add_page()
