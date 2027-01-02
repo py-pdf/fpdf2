@@ -676,24 +676,36 @@ def test_html_table_rowspan_past_the_last_row(tmp_path, html, equivalent):
     "html, equivalent",
     [
         (
-            "<table><thead><tr><th rowspan='99'>A</th><th>B</th></tr></thead>"
-            "<tbody><tr><td>C</td><td>D</td></tr></tbody></table>",
-            "<table><thead><tr><th rowspan='1'>A</th><th>B</th></tr></thead>"
-            "<tbody><tr><td>C</td><td>D</td></tr></tbody></table>",
+            (
+                "<table><thead><tr><th rowspan='99'>A</th><th>B</th></tr></thead>"
+                "<tbody><tr><td>C</td><td>D</td></tr></tbody></table>"
+            ),
+            (
+                "<table><thead><tr><th rowspan='1'>A</th><th>B</th></tr></thead>"
+                "<tbody><tr><td>C</td><td>D</td></tr></tbody></table>"
+            ),
         ),
         (
-            "<table><tbody><tr><td rowspan='99'>A</td><td>B</td></tr><tr><td>C</td></tr></tbody>"
-            "<tbody><tr><td>D</td><td>E</td></tr></tbody>"
-            "<tfoot><tr><td rowspan='5'>F</td><td>G</td></tr></tfoot></table>",
-            "<table><tbody><tr><td rowspan='2'>A</td><td>B</td></tr><tr><td>C</td></tr></tbody>"
-            "<tbody><tr><td>D</td><td>E</td></tr></tbody>"
-            "<tfoot><tr><td rowspan='1'>F</td><td>G</td></tr></tfoot></table>",
+            (
+                "<table><tbody><tr><td rowspan='99'>A</td><td>B</td></tr><tr><td>C</td></tr></tbody>"
+                "<tbody><tr><td>D</td><td>E</td></tr></tbody>"
+                "<tfoot><tr><td rowspan='5'>F</td><td>G</td></tr></tfoot></table>"
+            ),
+            (
+                "<table><tbody><tr><td rowspan='2'>A</td><td>B</td></tr><tr><td>C</td></tr></tbody>"
+                "<tbody><tr><td>D</td><td>E</td></tr></tbody>"
+                "<tfoot><tr><td rowspan='1'>F</td><td>G</td></tr></tfoot></table>"
+            ),
         ),
         (
-            "<table><thead><tr><th rowspan='99'>A</th><th>B</th></tr></thead>"
-            "<tr><td>C</td><td>D</td></tr></table>",
-            "<table><thead><tr><th rowspan='1'>A</th><th>B</th></tr></thead>"
-            "<tr><td>C</td><td>D</td></tr></table>",
+            (
+                "<table><thead><tr><th rowspan='99'>A</th><th>B</th></tr></thead>"
+                "<tr><td>C</td><td>D</td></tr></table>"
+            ),
+            (
+                "<table><thead><tr><th rowspan='1'>A</th><th>B</th></tr></thead>"
+                "<tr><td>C</td><td>D</td></tr></table>"
+            ),
         ),
     ],
 )
