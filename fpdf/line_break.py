@@ -72,6 +72,8 @@ WORD_END_SYMBOLS_STR = BREAKING_SPACE_SYMBOLS_STR + SOFT_HYPHEN + NEWLINE + FORM
 # A running sum of character widths differs from the measured width of the
 # whole text only by float rounding, far below this.
 SUMMED_WIDTH_MARGIN = 1e-6
+# How many characters are shaped together to find whether the next one fits.
+LOOK_AHEAD = 20
 
 
 class Fragment:
@@ -984,6 +986,23 @@ class CurrentLine:
         )
 
 
+def _is_mark(character: str) -> bool:
+    "Whether this character is combined with the letter before it, like an accent"
+    # With an alias for the number of pages, a "character" can have several ones.
+    return len(character) == 1 and category(character)[0] == "M"
+
+
+def _count_marks(
+    characters: Sequence[str], start: int, limit: Optional[int] = None
+) -> int:
+    "How many of the characters from this index on are marks, up to this limit"
+    end = len(characters) if limit is None else min(start + limit, len(characters))
+    index = start
+    while index < end and _is_mark(characters[index]):
+        index += 1
+    return index - start
+
+
 class MultiLineBreak:
     def __init__(
         self,
@@ -1043,6 +1062,8 @@ class MultiLineBreak:
         self.first_line_indent = first_line_indent
         self.indent = indent
         self._is_first_line = True
+        # Whether the last line ends between the marks of a letter.
+        self._splits_marks = False
         # Widths of the characters already measured in _measured_fragment: the
         # fragments must not be modified while they are being split into lines.
         self._measured_fragment: Optional[Fragment] = None
@@ -1063,38 +1084,76 @@ class MultiLineBreak:
         ]
         return line._replace(anchors=tuple(anchors)) if anchors else line
 
-    def _fits_once_shaped(self, line: CurrentLine, max_width: float) -> bool:
+    def _count_fitting_once_shaped(self, line: CurrentLine, max_width: float) -> int:
         """
-        Whether the next character fits when it is shaped together with the line: most
-        Arabic letters, for example, are narrower next to other letters than alone.
+        How many of the next characters fit when they are shaped together with the line:
+        most Arabic letters, for example, are narrower next to other letters than alone.
+        They only fit together: the line can be wider if it ends before the last of them.
+        Return 0 if the next character does not fit.
         """
         fragment = self.fragments[self.fragment_index]
+        characters = fragment.characters
         start = self.character_index
-        following = fragment.characters[start : start + 20]
-        # The letter must fit with its marks: with character spacing, they take room.
-        marks = takewhile(lambda c: category(c)[0] == "M", following[1:])
-        if not FloatTolerance.greater_than(
-            line.width_with(fragment, [following[0], *marks]), max_width
-        ):
-            return True
-        # Also try the rest of the word: a letter is often wider at the end of a word
-        # than inside it, so the first letters alone can be wider than the whole word.
-        # A few more letters settle that, so looking 20 characters ahead is enough.
-        word = list(takewhile(lambda c: c not in WORD_END_SYMBOLS_STR, following))
-        return not FloatTolerance.greater_than(
-            line.width_with(fragment, word), max_width
-        )
+
+        def fits(count: int) -> bool:
+            return not FloatTolerance.greater_than(
+                line.width_with(fragment, characters[start : start + count]), max_width
+            )
+
+        fitting = 0
+        is_mark = _is_mark(characters[start])
+        if is_mark:
+            # The letter of these marks is already on the line, or on the one before.
+            # There can be many more marks than the line has room for, so they are not
+            # all measured for every line, but twice as many each time.
+            limit = LOOK_AHEAD
+            count = _count_marks(characters, start, limit)
+            while count == limit and fits(count):
+                fitting = count
+                limit *= 2
+                count = _count_marks(characters, start, limit)
+        else:
+            # The letter must fit with its marks: with character spacing, they take room.
+            count = 1 + _count_marks(characters, start + 1)
+        if fits(count):
+            return count
+        if count < LOOK_AHEAD:
+            # Also try the rest of the word: a letter is often wider at the end of a word
+            # than inside it, so the first letters alone can be wider than the whole word.
+            # A few more letters settle that, so looking 20 characters ahead is enough,
+            # with all the marks of the last letter.
+            end = start + LOOK_AHEAD
+            end += _count_marks(characters, end)
+            following = characters[start:end]
+            word = list(takewhile(lambda c: c not in WORD_END_SYMBOLS_STR, following))
+            if fits(len(word)):
+                return len(word)
+        if not is_mark:
+            return 0
+        # These marks do not fit on a line with their letter: fill this line.
+        self._splits_marks = True
+        while count - fitting > 1:
+            middle = (fitting + count) // 2
+            if fits(middle):
+                fitting = middle
+            else:
+                count = middle
+        return fitting
 
     # pylint: disable=too-many-return-statements
     def _get_line(self) -> Optional[TextLine]:
         first_char = True  # "Tw" ignores the first character in a text object.
         idx_last_forced_break = self.idx_last_forced_break
         self.idx_last_forced_break = None
+        starts_with_split_marks = self._splits_marks
+        self._splits_marks = False
 
         if self.fragment_index == len(self.fragments):
             return None
 
         current_font_height: float = 0
+        # Index in the current fragment up to which the characters are known to fit.
+        fitting_end = 0
 
         max_width = self.get_width(current_font_height) - self.indent
         # The full max width will be passed on via TextLine to FPDF._render_styled_text_line().
@@ -1133,6 +1192,7 @@ class MultiLineBreak:
             if self.character_index >= len(current_fragment.characters):
                 self.character_index = 0
                 self.fragment_index += 1
+                fitting_end = 0
                 continue
 
             if FloatTolerance.greater_than(
@@ -1187,8 +1247,13 @@ class MultiLineBreak:
                     trailing_nl=character == NEWLINE,
                     trailing_form_feed=character == FORM_FEED,
                 )
-            if in_place:
-                fits = self._fits_once_shaped(current_line, max_width)
+            if self.character_index < fitting_end:
+                fits = True
+            elif in_place:
+                fitting_end = self.character_index + self._count_fitting_once_shaped(
+                    current_line, max_width
+                )
+                fits = self.character_index < fitting_end
             else:
                 line_width = current_line.summed_width
                 if (
@@ -1199,7 +1264,13 @@ class MultiLineBreak:
                     line_width = current_line.width
                 fits = not FloatTolerance.greater_than(
                     line_width + character_width, max_width
-                ) or (shaped and self._fits_once_shaped(current_line, max_width))
+                )
+                if shaped and not fits:
+                    fitting_end = (
+                        self.character_index
+                        + self._count_fitting_once_shaped(current_line, max_width)
+                    )
+                    fits = self.character_index < fitting_end
             if not fits:
                 self._is_first_line = False
                 if (
@@ -1263,7 +1334,8 @@ class MultiLineBreak:
 
             self.character_index += 1
 
-        if current_line.width:
+        # Marks alone can have no width, but must not be lost.
+        if current_line.width or starts_with_split_marks:
             self._is_first_line = False
             return current_line.manual_break(
                 Align.L if self.align == Align.J else self.align,
