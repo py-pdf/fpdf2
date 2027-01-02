@@ -808,13 +808,16 @@ def test_multi_cell_border_with_accept_page_break_changing_column():
     pdf.set_font("Helvetica", size=8)
     pdf.add_page()
     pdf.set_xy(20, -28)
-    pdf.multi_cell(w=80, h=4, text="One\nTwo\nThree\nFour", border=1)
+    pdf.multi_cell(w=80, h=4, text="One\nTwo\nThree\nFour", border=1, fill=True)
     assert pdf.pages_count == 1
     contents = pdf.pages[1].contents.decode()
     lines = re.findall(r"BT ([\d.]+) [\d.]+ Td \((\w+)\) Tj", contents)
     assert [text for x, text in lines if float(x) < 110 * pdf.k] == ["One", "Two"]
     assert [text for x, text in lines if float(x) > 110 * pdf.k] == ["Three", "Four"]
-    (box,) = re.findall(r"([\d.]+) ([\d.-]+) [\d.]+ ([\d.]+) re S", contents)
-    assert [float(value) for value in box] == pytest.approx(
-        [20 * pdf.k, 20 * pdf.k, 8 * pdf.k], abs=0.01
-    )
+    # each column has its own box around its two lines, "B" both fills and strokes it
+    boxes = re.findall(r"([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) re (\w)", contents)
+    assert [operator for *_, operator in boxes] == ["B", "B"]
+    for box, (x, bottom) in zip(boxes, [(20, 20), (110, pdf.h - 28)]):
+        assert [float(value) for value in box[:4]] == pytest.approx(
+            [x * pdf.k, bottom * pdf.k, 80 * pdf.k, 8 * pdf.k], abs=0.01
+        )

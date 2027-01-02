@@ -2568,6 +2568,15 @@
       "contributions": [
         "code"
       ]
+    },
+    {
+      "login": "h-gunasekara",
+      "name": "Hamish Gunasekara",
+      "avatar_url": "https://avatars.githubusercontent.com/u/34851861?v=4",
+      "profile": "http://www.hamishgunasekara.com",
+      "contributions": [
+        "doc"
+      ]
     }
   ],
   "contributorsPerLine": 7,
