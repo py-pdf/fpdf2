@@ -1660,6 +1660,9 @@ class HTML2FPDF(HTMLParser):
                 self._page_break_after_paragraph = True
 
     def handle_endtag(self, tag: str) -> None:
+        if tag in ("td", "th") and self.td_th and tag != self.td_th["tag"]:
+            # like browsers, ignore </th> in a <td> and </td> in a <th>
+            return
         self._track_table_cell_tag(tag)
         while (
             self._tags_stack
@@ -1734,13 +1737,21 @@ class HTML2FPDF(HTMLParser):
             if tag in BLOCK_TAGS:
                 self._end_paragraph()
         # like browsers, an end tag of a list, table or cell that is not open is ignored
-        if tag in ("ul", "ol") and self.indent:
-            self._end_paragraph()
-            if tag == "ol":
-                self.ol_type.pop(self.indent, None)  # None for a <ul> closed by </ol>
-            self.indent -= 1
-            self.line_height_stack.pop()
-            self.bullet.pop()
+        if tag in ("ul", "ol"):
+            # only the levels of an <ol> have an entry in ol_type
+            levels = [
+                level
+                for level in range(1, self.indent + 1)
+                if (level in self.ol_type) == (tag == "ol")
+            ]
+            if levels:
+                self._end_paragraph()
+                # like browsers, also close the lists left open inside this one
+                while self.indent >= levels[-1]:
+                    self.ol_type.pop(self.indent, None)
+                    self.indent -= 1
+                    self.line_height_stack.pop()
+                    self.bullet.pop()
         if tag == "table" and self.table is not None:
             self._end_table_cell()
             # like browsers, a rowspan that goes past the last row of its row group
