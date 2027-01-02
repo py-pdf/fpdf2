@@ -20,6 +20,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 ### Added
 * [`FPDF.output(xref_stream=True)`](https://py-pdf.github.io/fpdf2/CrossReferenceStream.html) writes the cross-reference table and the trailer as a stream, compressed by default, which can make documents with many objects smaller - _cf._ [issue #804](https://github.com/py-pdf/fpdf2/issues/804)
 * `FPDF.write_html()` supports several styles and links in the text of a `<table>` cell, as in `<td><b>Total</b> (see <a href="...">details</a>)</td>`, where it raised `NotImplementedError: Unsupported nested HTML tags inside <td> element`. The text after a `<br>` in a cell can also have another style than the text before it - _cf._ [issue #845](https://github.com/py-pdf/fpdf2/issues/845)
+* Hindi translations of the multi-column and table examples in the [tutorial](https://py-pdf.github.io/fpdf2/Tutorial-hi.html) - _cf._ [issue #267](https://github.com/py-pdf/fpdf2/issues/267)
 * SVG: raster `<image>` elements support `preserveAspectRatio="xMidYMid slice"` and the other `slice` alignments to fill the viewport and crop the excess - _cf._ [issue #537](https://github.com/py-pdf/fpdf2/issues/537)
 * `FPDF.add_font()` accepts CSS wildcard `unicode_range` values such as `"U+4??"` (U+400 to U+4FF), as used in `@font-face` rules, instead of raising `ValueError`
 ### Fixed

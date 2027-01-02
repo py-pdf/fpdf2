@@ -134,39 +134,43 @@ Logo को निर्दिष्ट करके [image](https://py-pdf.gith
 
 ## Tuto 4 - मल्टी कॉलम ##
 
- यह उदाहरण पिछले एक का एक प्रकार है, जिसमें दिखाया गया है कि टेक्स्ट को कई कॉलम में कैसे रखा जाए।
- 
+पिछले उदाहरण में पूरा टेक्स्ट एक ही कॉलम में था। इस बार हम उसी टेक्स्ट को तीन कॉलम में बाँटेंगे।
+
 ```python
 {% include "../tutorial/tuto4.py" %}
 ```
 
-[Resulting PDF](https://github.com/py-pdf/fpdf2/raw/master/tutorial/tuto4.pdf)
+[इस उदाहरण की PDF](https://github.com/py-pdf/fpdf2/raw/master/tutorial/tuto4.pdf) -
+[जूल्स वर्न का मूल पाठ](https://github.com/py-pdf/fpdf2/raw/master/tutorial/20k_c1.txt)
 
-[Jules Verne text](https://github.com/py-pdf/fpdf2/raw/master/tutorial/20k_c1.txt)
+इसके लिए [`FPDF.text_columns()`](https://py-pdf.github.io/fpdf2/fpdf/fpdf.html#fpdf.fpdf.FPDF.text_columns)
+का इस्तेमाल करें। `with` ब्लॉक के अंदर `cols.write()` से टेक्स्ट एक साथ या कई हिस्सों में दे सकते हैं।
+`ncols=3` होने पर टेक्स्ट पहले कॉलम से दूसरे, फिर तीसरे में जाता है। ज़रूरत पड़ने पर नया पेज अपने आप बनता है।
 
-_⚠️ This section has changed a lot and requires a new translation: <https://github.com/py-pdf/fpdf2/issues/267>_
-
-English versions:
-
-* [Tuto 4 - Multi Columns](https://py-pdf.github.io/fpdf2/Tutorial.html#tuto-4-multi-columns)
-* [Documentation on TextColumns](https://py-pdf.github.io/fpdf2/TextColumns.html
+ब्लॉक के अंदर फ़ॉन्ट या उसकी शैली भी बदल सकते हैं। उदाहरण में आख़िरी पंक्ति को इटैलिक किया गया है।
+`with` ब्लॉक से बाहर आने पर फ़ॉन्ट की पिछली सेटिंग फिर लागू हो जाती है।
 
 
 ## Tuto 5 - टेबल बनाना ##
+
+एक ही CSV फ़ाइल से दो टेबल बनाएँगे: पहली डिफ़ॉल्ट सेटिंग के साथ, और दूसरी अपनी पसंद के रंग, चौड़ाई और बॉर्डर के साथ।
 
 ```python
 {% include "../tutorial/tuto5.py" %}
 ```
 
-[Resulting PDF](https://github.com/py-pdf/fpdf2/raw/master/tutorial/tuto5.pdf) -
-[Countries text](https://github.com/py-pdf/fpdf2/raw/master/tutorial/countries.txt)
+[इस उदाहरण की PDF](https://github.com/py-pdf/fpdf2/raw/master/tutorial/tuto5.pdf) -
+[देशों का डेटा (CSV)](https://github.com/py-pdf/fpdf2/raw/master/tutorial/countries.txt)
 
-_⚠️ This section has changed a lot and requires a new translation: <https://github.com/py-pdf/fpdf2/issues/267>_
+पहली टेबल के लिए [`FPDF.table()`](https://py-pdf.github.io/fpdf2/Tables.html) की डिफ़ॉल्ट सेटिंग काफ़ी है।
+हर रिकॉर्ड के लिए `table.row()` से एक पंक्ति बनाएँ और `row.cell(datum)` से उसकी एक-एक वैल्यू जोड़ें।
 
-English versions:
+दूसरी टेबल में हेडर और पंक्तियों को अलग रंग दिए गए हैं। टेबल की कुल चौड़ाई कम रखी गई है,
+कॉलम की चौड़ाई अलग-अलग तय की गई है और पंक्तियों की ऊँचाई घटाई गई है।
+दूसरे कॉलम का टेक्स्ट बीच में है, जबकि आख़िरी दो कॉलम की संख्याएँ दाईं ओर हैं।
+डेटा की पंक्तियों के बीच की आड़ी रेखाएँ हटाने के लिए `borders_layout="NO_HORIZONTAL_LINES"` चुना गया है।
+दूसरे बॉर्डर विकल्प [`TableBordersLayout`](https://py-pdf.github.io/fpdf2/fpdf/enums.html#fpdf.enums.TableBordersLayout) में मिलेंगे।
 
-* [Tuto 5 - Creating Tables](https://py-pdf.github.io/fpdf2/Tutorial.html#tuto-5-creating-tables)
-* [Documentation on tables](https://py-pdf.github.io/fpdf2/Tables.html)
 
 ## Tuto 6 - लिंक बनाना और टेक्स्ट शैलियों को मिलाना ##
 
