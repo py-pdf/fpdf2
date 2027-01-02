@@ -29,6 +29,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.image()` now converts the size of an SVG inserted without `w`/`h` from points to document units: e.g. an SVG with `width="50mm"` in a `unit="mm"` document is now 50 mm wide instead of 142 mm - _cf._ [issue #2463](https://github.com/py-pdf/fpdf2/issues/2463)
 * the default `gutter` of `FPDF.text_columns()` is now 10 mm in every document unit: it was 10 user units, so several columns failed with `FPDFException: Not enough horizontal space to render a single character` in a document in inches or centimeters. In a document in points, the default gap between columns grows from 10 pt to 28.35 pt: pass `gutter=10` to keep it
 * `FPDF.set_char_spacing()` and `FPDF.set_stretching()` called in `header()` no longer apply to the content of the page, like the font and colors set there
+* The [FastAPI example](https://py-pdf.github.io/fpdf2/UsageInWebAPI.html#fastapi) now uses the posted data in the PDF instead of always printing `hello world`.
 * `FPDF.write_html()`: the whole text of a `<table>` cell now has the style it has outside tables: `<strong>`, `<em>`, `<u>`, `<s>`, `<sup>`, `<sub>`, `<font color="...">` and the style of links were ignored there - _cf._ [issue #1013](https://github.com/py-pdf/fpdf2/issues/1013)
 * SVG: a negative length in `stroke-dasharray`, such as `stroke-dasharray="-1"`, now raises a `ValueError`, like a negative `stroke-width`: it was written to the PDF, which viewers reject
 * a text with `FPDF.char_vpos` set to `SUP`, `SUB`, `NOM` or `DENOM` that comes first on a page no longer reduces the font size of all the text that follows: with a footnote mark at the top of every page, the text got smaller on each page
@@ -65,7 +66,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.image()` now recognizes a SVG file whose extension is not in lowercase, such as `LOGO.SVG`, and a SVG URL with a query string, such as `badge.svg?branch=main`: they failed with `PIL.UnidentifiedImageError`
 * images with transparency keep it with `FPDF.set_image_filter("LZWDecode")`, as with the default `FlateDecode`: they were drawn opaque
 * `FPDF.write_html()` now applies the declarations of a `style` attribute marked `!important`, such as `style="line-height: 2 !important"`: they were ignored
-
+* `FPDF.write_html()` now renders the text that comes before an `<img>` in the same paragraph above the image, as in `<p>Figure 1:<br><img src="..."></p>`, like browsers: it was written below it, together with the text that comes after the image
 ### Changed
 * `FPDF.multi_cell()`, `FPDF.table()`, `FPDF.write()`, `FPDF.write_html()` and text regions lay out text faster again (plain paragraphs in about half the time): line breaking now measures each different character of a text fragment once, and no longer measures the current line again at every space - thanks to @itsdanielyc
 * `FPDF.unbreakable()` and `FPDF.offset_rendering()` are faster in documents with many pages: copying the pages and their resources takes a fraction of the time
