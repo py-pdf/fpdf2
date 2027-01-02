@@ -610,6 +610,7 @@ class HTML2FPDF(HTMLParser):
         self._li_paragraph: Optional["Paragraph"] = None
         # <pre>-related properties:
         self._pre_formatted = False  # preserve whitespace while True.
+        self._line_break_pending = False  # set by <div>
         # nothing written yet to <pre>, remove one initial nl:
         self._pre_started = False
         # <a>-related properties:
@@ -649,6 +650,9 @@ class HTML2FPDF(HTMLParser):
         # and how many <tr> rows that <thead> has: they are the heading rows
         self.in_thead = False
         self.thead_rows = 0
+        self._row_group_id = 0
+        self._active_row_group: Optional[int] = None
+        self._row_groups: list[int] = []
         #                    "inserted" is a special attribute indicating that a cell has be inserted in self.table_row
         # the runs of text of every line of the current <td>/<th>, that are separated by <br>,
         # and the last tag met inside it that prevents adding more text to them:
@@ -913,6 +917,13 @@ class HTML2FPDF(HTMLParser):
         assert self._paragraph is not None
         self._paragraph.anchors.extend(self._pending_anchors)
         self._pending_anchors.clear()
+        if self._line_break_pending:
+            self._line_break_pending = False
+            fragments = (
+                self._paragraph._text_fragments  # pyright: ignore[reportPrivateUsage]
+            )
+            if fragments and not fragments[-1].string.endswith("\n"):
+                self._paragraph.write("\n")
         self._paragraph.write(text, link=link)
         self.pdf.page = prev_page
         self.pdf._pop_local_stack()  # pyright: ignore[reportPrivateUsage]
@@ -1038,6 +1049,10 @@ class HTML2FPDF(HTMLParser):
                     self.href = self.pdf.add_link(page=page)
                 except ValueError:
                     pass
+        if tag == "div" and self.td_th is None:
+            # its content starts on a new line
+            self._line_break_pending = True
+            self.follows_trailing_space = True
         if tag == "br":
             if self.heading_level and self._heading_section is not None:
                 self._heading_section.name += " "
@@ -1468,6 +1483,9 @@ class HTML2FPDF(HTMLParser):
             self.first_row_widths = []
             self.in_thead = False
             self.thead_rows = 0
+            self._row_group_id = 0
+            self._active_row_group = None
+            self._row_groups = []
             self.table = Table(
                 self.pdf,
                 align=align,
@@ -1479,11 +1497,16 @@ class HTML2FPDF(HTMLParser):
                 gutter_height=spacing,
             )
             self._ln()
-        if tag == "thead" and self.table is not None and not self.table.rows:
-            self.in_thead = True
-        if tag in ("tbody", "tfoot"):
+        if tag == "thead" and self.table is not None:
+            if not self.table.rows:
+                self.in_thead = True
+            self._row_group_id += 1
+            self._active_row_group = self._row_group_id
+        if tag in ("tbody", "tfoot") and self.table is not None:
             # the </thead> end tag can be omitted before <tbody> or <tfoot>
             self.in_thead = False
+            self._row_group_id += 1
+            self._active_row_group = self._row_group_id
         if tag == "tr":
             if not self.table:
                 raise FPDFException("Invalid HTML: <tr> used outside any <table>")
@@ -1492,6 +1515,10 @@ class HTML2FPDF(HTMLParser):
             self.table_row = self.table.row()
             if self.in_thead:
                 self.thead_rows += 1
+            if self._active_row_group is None:
+                self._row_group_id += 1
+                self._active_row_group = self._row_group_id
+            self._row_groups.append(self._active_row_group)
         if tag in ("td", "th"):
             if not self.table or not self.table_row:
                 raise FPDFException(f"Invalid HTML: <{tag}> used outside any <tr>")
@@ -1655,6 +1682,10 @@ class HTML2FPDF(HTMLParser):
             )
         if tag == "a":
             self.href = ""
+        if tag == "div" and self.td_th is None:
+            # what follows starts on a new line
+            self._line_break_pending = True
+            self.follows_trailing_space = True
         if tag == "p":
             if self.style_stack:
                 font_face = self.style_stack.pop()
@@ -1712,12 +1743,23 @@ class HTML2FPDF(HTMLParser):
         if tag == "table":
             assert self.table is not None
             self._end_table_cell()
-            # like browsers, a rowspan that goes past the last row stops at the last row
+            # like browsers, a rowspan that goes past the last row of its row group
+            # (<thead>, <tbody>, <tfoot>) stops at the end of that group
             rows = self.table.rows
+            group_ends: dict[int, int] = {}
+            for i, group in enumerate(self._row_groups):
+                group_ends[group] = i + 1
             for i, row in enumerate(rows):
+                limit = (
+                    group_ends[self._row_groups[i]]
+                    if i < len(self._row_groups)
+                    else len(rows)
+                )
                 for j, cell in enumerate(row.cells):
-                    if isinstance(cell, Cell) and cell.rowspan > len(rows) - i:
-                        row.cells[j] = replace(cell, rowspan=len(rows) - i)
+                    if isinstance(cell, Cell) and cell.rowspan > limit - i:
+                        row.cells[j] = replace(cell, rowspan=limit - i)
+            self._row_groups.clear()
+            self._active_row_group = None
             # like browsers, the rows of an explicit <thead> are the heading rows,
             # whatever their cells are, so that a <th rowspan> inside the <thead>
             # stays within the heading; tables without one keep the first-cell rule
@@ -1751,6 +1793,9 @@ class HTML2FPDF(HTMLParser):
             self._ln()
         if tag == "thead":
             self.in_thead = False
+            self._active_row_group = None
+        if tag in ("tbody", "tfoot"):
+            self._active_row_group = None
         if tag == "tr":
             self._end_table_cell()
             self.tr = None

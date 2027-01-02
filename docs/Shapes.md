@@ -166,7 +166,7 @@ pdf.output("solid_arc.pdf")
 ## Bezier Curve ##
 _New in [:octicons-tag-24: 2.8.0](https://github.com/py-pdf/fpdf2/blob/master/CHANGELOG.md)_
 
-Using [`bezier()`](https://py-pdf.github.io/fpdf2/fpdf/fpdf.html#fpdf.fpdf.FPDF.bezier) to create a cubic Bézier curve:
+Using [`bezier()`](https://py-pdf.github.io/fpdf2/fpdf/fpdf.html#fpdf.fpdf.FPDF.bezier) to create a quadratic Bézier curve:
 ```python
 from fpdf import FPDF
 pdf = FPDF()

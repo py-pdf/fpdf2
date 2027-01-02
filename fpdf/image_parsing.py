@@ -411,18 +411,39 @@ def preload_image(
     _validate_resource_access(name, resource_access_policy)
     if isinstance(name, Path):
         name = str(name)
-        if not name.endswith(".svg"):
+        if not str(name).lower().endswith(".svg"):
             info = image_cache.images.get(name)
             if info is not None:
                 info["usages"] = info["usages"] + 1  # type: ignore[operator]
                 return name, None, info
 
+    svg_named = False
+    downloaded: Optional[BinaryIO] = None
+    if isinstance(name, str):
+        svg_named = name.lower().endswith(".svg")
+        if name.startswith(("http://", "https://")):
+            # With a query string or a fragment, the extension does not tell the format,
+            # as "badge.svg?format=png" may be a PNG: the content then decides.
+            url = urlsplit(name)
+            if (url.query or url.fragment) and (
+                svg_named or url.path.lower().endswith(".svg")
+            ):
+                svg_named = False
+                # only raster images are cached, so they are not downloaded again
+                if name not in image_cache.images:
+                    downloaded = load_image(
+                        name, resource_access_policy=resource_access_policy
+                    )
+                    svg_named = _is_svg(downloaded.read().strip())
+                    downloaded.seek(0)
+
     # Identify and load SVG data:
-    if isinstance(name, str) and (name.endswith(".svg") or _is_svg_data_uri(name)):
+    if isinstance(name, str) and (svg_named or _is_svg_data_uri(name)):
         try:
             return get_svg_info(
                 name,
-                load_image(name, resource_access_policy=resource_access_policy),
+                downloaded
+                or load_image(name, resource_access_policy=resource_access_policy),
                 image_cache=image_cache,
                 resource_access_policy=resource_access_policy,
                 svg_limits=svg_limits,
@@ -433,6 +454,15 @@ def preload_image(
             raise
         except Exception as error:
             raise ValueError(f"Could not parse file: {name}") from error
+    if (
+        _is_binary_stream(name)
+        and not isinstance(name, io.BytesIO)
+        # a raster image already in the cache: its stream may be closed by now
+        and str(name) not in image_cache.images
+    ):
+        svg_data = _read_svg_stream(name)
+        if svg_data is not None:
+            name = svg_data
     if isinstance(name, bytes) and _is_svg(name.strip()):
         return get_svg_info(
             "vector_image",
@@ -454,7 +484,7 @@ def preload_image(
     img: "PILImage | bytes | BinaryIO | Path | None"
     raster_name: str
     if isinstance(name, str):
-        raster_name, img = name, None
+        raster_name, img = name, downloaded
     elif _is_pil_image(name):
         _reject_eps_image(name)
         # Before tobytes(), that loads the image
@@ -530,6 +560,26 @@ def _is_svg(bytes_: bytes) -> bool:
             start += 1
     root = rb"<svg[ \t\r\n/>]|<!DOCTYPE[ \t\r\n]+svg[ \t\r\n>\[]"
     return bool(re.compile(root).match(bytes_, start))
+
+
+def _read_svg_stream(stream: BinaryIO) -> Optional[bytes]:
+    "Content of a seekable binary stream holding SVG data, keeping its position"
+    try:
+        position = stream.tell()
+        stream.seek(0)
+        data = stream.read(1024)
+        if isinstance(data, bytes):
+            start = data.lstrip().removeprefix(b"\xef\xbb\xbf").lstrip()
+            # the rest is only needed for what can be SVG: no raster image starts
+            # with "<" or with 1 KiB of whitespace
+            if not start or start.startswith(b"<"):
+                data += stream.read()
+        stream.seek(position)
+    except (AttributeError, OSError):
+        return None
+    if isinstance(data, bytes) and _is_svg(data.strip()):
+        return data
+    return None
 
 
 def _is_pil_image(obj: Any) -> TypeGuard[PILImage]:
@@ -816,11 +866,6 @@ def get_img_info(
     if img.mode not in ("1", "L", "LA", "RGB", "RGBA", "P", "PA", "CMYK"):
         img = img.convert("RGBA")
         img_altered = True
-
-    if img.mode in ("P", "RGBA") and image_filter == "LZWDecode":
-        img = img.convert("RGB")
-    elif img.mode in ("LA") and image_filter == "LZWDecode":
-        img = img.convert("L")
 
     w, h = img.size
     info = RasterImageInfo()
