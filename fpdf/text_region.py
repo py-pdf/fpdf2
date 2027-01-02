@@ -209,7 +209,7 @@ class Paragraph:
         if not self.pdf.font_family:
             raise FPDFException("No font set, you need to call set_font() beforehand")
         bullet_fragments = (
-            self.pdf._preload_font_styles(  # pyright: ignore[reportPrivateUsage]
+            self.pdf._preload_bidirectional_text(  # pyright: ignore[reportPrivateUsage]
                 bullet_string, markdown=False
             )
         )
@@ -246,8 +246,12 @@ class Paragraph:
 
     def build_lines(self, print_sh: bool) -> list[LineWrapper]:
         text_lines: list[LineWrapper] = []
+        # Not done by write(): the order of a text depends on the whole paragraph.
+        fragments = self.pdf._split_bidirectional_fragments(  # pyright: ignore[reportPrivateUsage]
+            self._text_fragments
+        )
         multi_line_break = MultiLineBreak(
-            self._text_fragments,
+            fragments,
             max_width=self._region.get_width,
             margins=(self.pdf.c_margin, self.pdf.c_margin),
             indent=self.indent,

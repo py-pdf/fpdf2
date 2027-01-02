@@ -106,7 +106,7 @@ The Unicode Bidirectional Algorithm, often abbreviated as the *Bidi* Algorithm, 
 ### Bidirectional text in fpdf2 ##
 fpdf2 will automatically apply the unicode bidirectional algorithm if text shaping is enabled.
 
-If no `direction` parameter is provided - or `direction` is `None` - paragraph direction will be set according to the first directional character present on the text.
+If no `direction` parameter is provided - or `direction` is `None` - paragraph direction will be set according to the first directional character present on the text. In `FPDF.write_html()` and [text regions](TextRegion.md), this is done for each paragraph: in a text region, all the text written without `paragraph()` is one paragraph.
 
 If there is a need to explicitly set the direction of a paragraph, regardless of the content, you can force the paragraph direction to either RTL or LTR.
 

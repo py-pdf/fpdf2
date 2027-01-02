@@ -71,6 +71,8 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.image()` now recognizes a SVG file whose extension is not in lowercase, such as `LOGO.SVG`, and a SVG URL with a query string, such as `badge.svg?branch=main`: they failed with `PIL.UnidentifiedImageError`
 * images with transparency keep it with `FPDF.set_image_filter("LZWDecode")`, as with the default `FlateDecode`: they were drawn opaque
 * `FPDF.write_html()` now applies the declarations of a `style` attribute marked `!important`, such as `style="line-height: 2 !important"`: they were ignored
+* `FPDF.write_html()` and `FPDF.text_columns()` with text shaping now order text mixing left-to-right and right-to-left scripts, like `FPDF.cell()` and `FPDF.multi_cell()`: in Hebrew or Arabic text, numbers and English words were drawn backwards, and bold text or links could be misplaced. After a `cell()` in the other direction, the whole text was drawn backwards. The `direction` given to `FPDF.set_text_shaping()` now applies to them too
+* with text shaping, brackets in the core fonts are now mirrored in right-to-left text, for example in the `<code>` of a table cell: `(1)` was drawn as `)1(`
 * `FPDF.write_html()` now renders the text that comes before an `<img>` in the same paragraph above the image, as in `<p>Figure 1:<br><img src="..."></p>`, like browsers: it was written below it, together with the text that comes after the image
 ### Changed
 * `FPDF.multi_cell()`, `FPDF.table()`, `FPDF.write()`, `FPDF.write_html()` and text regions lay out text faster again (plain paragraphs in about half the time): line breaking now measures each different character of a text fragment once, and no longer measures the current line again at every space - thanks to @itsdanielyc

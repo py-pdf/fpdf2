@@ -465,6 +465,148 @@ def test_bidi_spaces_at_line_end(tmp_path):
     assert_pdf_equal(pdf, HERE / "bidi_spaces_at_line_end.pdf", tmp_path)
 
 
+def test_bidi_text_regions(tmp_path):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.add_font("DejaVu", fname=FONTS_DIR / "DejaVuSans.ttf")
+    pdf.add_font("DejaVu", style="B", fname=FONTS_DIR / "DejaVuSans-Bold.ttf")
+    pdf.set_font("DejaVu", size=14)
+    pdf.set_text_shaping(True)
+    html = """
+        <h2>דוח שנתי 2027</h2>
+        <p align="right">לכבוד <b>Dell בע"מ</b>, חשבונית 1024 (עותק) על
+        <a href="https://example.com">4,500 ₪</a> ל-50 מ<sup>2</sup>.</p>
+        <p>Dear <b>Mr. Cohen (כהן)</b>, order 1024.</p>
+        <ol><li>פריט 12 ראשון</li><li>Item 12</li></ol>
+    """
+    # The direction of the text before does not matter:
+    for text in ("", "Hello", "שלום"):
+        pdf.cell(w=0, text=text, new_x="LMARGIN", new_y="NEXT")
+        pdf.write_html(html)
+    assert_pdf_equal(pdf, HERE / "bidi_text_regions.pdf", tmp_path)
+
+
+@pytest.mark.parametrize(
+    "text, direction",
+    [
+        ("חשבונית 1024 (Dell XPS) 17%, English מחיר 4,500.00", None),
+        ("Invoice 1024 מחיר (4,500.00) total", None),
+        ("عليكم 12 (Dell) סעיף 3", None),
+        ("עמוד 1 מתוך {nb} (Page)", None),
+        ("Dell\nמחיר 12.\n054 123 4567", None),
+        ("Dell\nמחיר 12.\n054 123 4567", "ltr"),
+        ("Dell\nמחיר 12.\n054 123 4567", "rtl"),
+    ],
+)
+def test_bidi_text_columns_like_multi_cell(text, direction):
+    contents = []
+    for use_text_columns in (False, True):
+        pdf = FPDF()
+        pdf.add_page()
+        pdf.add_font("DejaVu", fname=FONTS_DIR / "DejaVuSans.ttf")
+        pdf.set_font("DejaVu", size=12)
+        pdf.set_text_shaping(True, direction=direction)
+        pdf.cell(text="שלום", new_x="LMARGIN", new_y="NEXT")
+        start = len(pdf.pages[1].contents)
+        if use_text_columns:
+            with pdf.text_columns(text_align="J", r_margin=pdf.w - 60) as cols:
+                # The order depends on the whole paragraph, not on each piece of it:
+                cols.write(text[:12])
+                cols.write(text[12:])
+        else:
+            pdf.multi_cell(w=60 - pdf.l_margin, text=text, align="J")
+        contents.append(
+            re.sub(rb"::placeholder:[^:]+::", b"", pdf.pages[1].contents[start:])
+        )
+    assert contents[0] == contents[1]
+
+
+def test_bidi_bullet():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.add_font("DejaVu", fname=FONTS_DIR / "DejaVuSans.ttf")
+    pdf.set_font("DejaVu", size=12)
+    pdf.set_text_shaping(True)
+    bullet = "שלב 12:"
+    pdf.cell(text=bullet, new_x="LMARGIN", new_y="NEXT")
+    with pdf.text_columns() as cols:
+        with cols.paragraph(bullet_string=bullet, indent=40) as paragraph:
+            paragraph.write("חיבור")
+    lines = [
+        re.findall(rb"\((.+?)\) Tj", line, re.DOTALL)
+        for line in pdf.pages[1].contents.split(b" ET\n")
+    ]
+    cell, bullet, _ = [glyphs for glyphs in lines if glyphs]
+    assert bullet == cell
+
+
+def test_bidi_text_region_with_text_shaping_changed_inside():
+    def get_glyphs(*texts):
+        pdf = FPDF()
+        pdf.add_page()
+        pdf.add_font("DejaVu", fname=FONTS_DIR / "DejaVuSans.ttf")
+        pdf.set_font("DejaVu", size=12)
+        # Use the same code for each glyph in all the documents:
+        pdf.cell(text="אבג abc fi", new_x="LMARGIN", new_y="NEXT")
+        start = len(pdf.pages[1].contents)
+        with pdf.text_columns() as cols:
+            for text, *text_shaping in texts:
+                # This setting is not active any more when the text is laid out:
+                pdf.set_text_shaping(*text_shaping)
+                cols.write(text)
+        glyphs = re.findall(rb"\((.+?)\) Tj", pdf.pages[1].contents[start:], re.DOTALL)
+        return b"".join(glyphs)
+
+    # Without text shaping, characters are drawn from left to right:
+    hebrew = get_glyphs(("אבג", False))
+    latin = get_glyphs(("abc", False))
+    space = get_glyphs((" ", False))
+    text = "גבא abc"
+    assert get_glyphs((text, True)) == latin + space + hebrew
+    assert get_glyphs((text, True, None, "ltr")) == hebrew + space + latin
+    assert get_glyphs(("גבא", True), ("אבג", False)) == hebrew + hebrew
+    # Each text keeps its own font features:
+    ligature, letters = get_glyphs(("fi", True)), get_glyphs(("fi", False))
+    assert get_glyphs(("fi", True), ("fi", True, {"liga": False})) == ligature + letters
+
+
+def test_bidi_keeps_html_anchors():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.add_font("DejaVu", fname=FONTS_DIR / "DejaVuSans.ttf")
+    pdf.set_font("DejaVu", size=12)
+    pdf.set_text_shaping(True)
+    y = pdf.y
+    # The text is split by direction, and its last part is on another line:
+    pdf.write_html(f'<p>שלום<br><a name="here"></a>{"עולם " * 40}12</p>')
+    destination = pdf.named_destinations["here"]
+    assert destination.page_number == 1
+    # It is at the top of the second line:
+    assert destination.top == pytest.approx((pdf.h - y - pdf.font_size) * pdf.k)
+
+
+@pytest.mark.parametrize("html", ["<p>%s</p>", "<table><tr><td>%s</td></tr></table>"])
+def test_bidi_brackets_in_core_font(html):
+    # HarfBuzz only mirrors the brackets of the other fonts
+    pdf = FPDF()
+    pdf.core_fonts_encoding = "windows-1252"
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    pdf.set_text_shaping(True, direction="rtl")
+    pdf.write_html(html % "<code>(1) [2] {3} &lt;4&gt; «5» ‹6›</code>")
+    drawn = re.findall(rb"\((.+?)\) Tj", pdf.pages[1].contents)
+    assert b"".join(drawn) == b"\x8b6\x9b \xab5\xbb <4> {3} [2] \\(1\\)"
+
+
+def test_bidi_symbols_in_core_font_are_not_mirrored():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("ZapfDingbats", size=12)
+    pdf.set_text_shaping(True, direction="rtl")
+    pdf.cell(text="<")
+    assert b"(<) Tj" in pdf.pages[1].contents
+
+
 @pytest.mark.parametrize("separator", [" ", "\u200b"])
 def test_bidi_multi_cell_shapes_scripts_separately(separator):
     pdf = FPDF()
