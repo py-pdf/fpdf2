@@ -2550,6 +2550,15 @@
       "contributions": [
         "code"
       ]
+    },
+    {
+      "login": "jerome-queck",
+      "name": "Jerome",
+      "avatar_url": "https://avatars.githubusercontent.com/u/218933877?v=4",
+      "profile": "https://github.com/Jerome-Group",
+      "contributions": [
+        "code"
+      ]
     }
   ],
   "contributorsPerLine": 7,
