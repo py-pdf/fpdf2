@@ -380,6 +380,34 @@ def parse_css_style(style_attr: str) -> dict[str, str]:
     return style
 
 
+def _split_important(value: str) -> tuple[str, bool]:
+    "Remove a trailing !important flag from a CSS value, in linear time."
+    head = value.rstrip()
+    if head[-9:].lower() == "important":
+        head = head[:-9].rstrip()
+        if head.endswith("!"):
+            return head[:-1].rstrip(), True
+    return value, False
+
+
+def _parse_style_attribute(style_attr: str) -> dict[str, str]:
+    """
+    The declarations of a style attribute, without their "!important" flags.
+    Like in browsers, an !important declaration wins over a later normal one.
+    """
+    style: dict[str, str] = {}
+    important: set[str] = set()
+    for declaration in style_attr.split(";"):
+        for attr, raw_value in parse_css_style(declaration).items():
+            value, is_important = _split_important(raw_value)
+            if is_important:
+                important.add(attr)
+            elif attr in important:
+                continue
+            style[attr] = value
+    return style
+
+
 def _parse_html_dimension(val: str | None, default_unit: str = "pt") -> float:
     """Parse a numeric HTML attribute length into points (pt)."""
     if not val:
@@ -451,10 +479,14 @@ def _parse_line_height(val: str | None) -> float | None:
     """Parse a line-height; an invalid or non-finite one is None, so the default is used."""
     if not val:
         return None
+    val = val.strip()
     try:
-        line_height = float(val)
+        # like in CSS, 150% is the same as 1.5
+        line_height = float(val[:-1]) / 100 if val.endswith("%") else float(val)
     except ValueError:
         return None
+    if val.endswith("%") and line_height < 0:
+        return None  # invalid in CSS
     return line_height if math.isfinite(line_height) else None
 
 
@@ -605,11 +637,14 @@ class HTML2FPDF(HTMLParser):
         self._heading_section: Optional[OutlineSection] = None
         self._tags_stack: list[str] = []
         self._column = self.pdf.text_columns(skip_leading_spaces=True)
+        # bottom margin still due if the paragraph ends with the image just drawn
+        self._margin_below_image: float = 0
         self._paragraph: Optional["Paragraph"] = self._column.paragraph()
         # paragraph with the indentation and bullet of the last <li>
         self._li_paragraph: Optional["Paragraph"] = None
         # <pre>-related properties:
         self._pre_formatted = False  # preserve whitespace while True.
+        self._line_break_pending = False  # set by <div>
         # nothing written yet to <pre>, remove one initial nl:
         self._pre_started = False
         # <a>-related properties:
@@ -649,6 +684,9 @@ class HTML2FPDF(HTMLParser):
         # and how many <tr> rows that <thead> has: they are the heading rows
         self.in_thead = False
         self.thead_rows = 0
+        self._row_group_id = 0
+        self._active_row_group: Optional[int] = None
+        self._row_groups: list[int] = []
         #                    "inserted" is a special attribute indicating that a cell has be inserted in self.table_row
         # the runs of text of every line of the current <td>/<th>, that are separated by <br>,
         # and the last tag met inside it that prevents adding more text to them:
@@ -862,7 +900,15 @@ class HTML2FPDF(HTMLParser):
             return
         paragraph = self._paragraph
         self._column.end_paragraph()
+        position = self.pdf.page, self.pdf.y
         self._column.render()
+        # the paragraph ends with an image: no text line below it adds the margin
+        margin, self._margin_below_image = self._margin_below_image, 0
+        if (
+            position == (self.pdf.page, self.pdf.y)
+            and self.pdf.y + margin < self.pdf.page_break_trigger
+        ):
+            self.pdf.y += margin
         # anchors of text that rendered nothing (e.g. only spaces): current position
         self._set_anchors(paragraph.unrendered_anchors)
         self._set_anchors(paragraph.anchors)
@@ -889,6 +935,18 @@ class HTML2FPDF(HTMLParser):
             self.pdf.set_link(name=anchor, y=self.pdf.y)
         anchors.clear()
 
+    def _render_text_before_image(self) -> None:
+        "Render the pending text of the paragraph, that goes on below the image."
+        paragraph = self._paragraph
+        if not paragraph or not paragraph.has_text:
+            return
+        # those margins are the ones of the paragraph, not of its parts
+        bottom_margin, paragraph.bottom_margin = paragraph.bottom_margin, 0
+        self._column.render()
+        paragraph.top_margin, paragraph.bottom_margin = 0, bottom_margin
+        self._margin_below_image = bottom_margin
+        self.follows_trailing_space = True
+
     def _write_paragraph(self, text: str, link: Optional[int | str] = None) -> None:
         if not text:
             return
@@ -913,6 +971,13 @@ class HTML2FPDF(HTMLParser):
         assert self._paragraph is not None
         self._paragraph.anchors.extend(self._pending_anchors)
         self._pending_anchors.clear()
+        if self._line_break_pending:
+            self._line_break_pending = False
+            fragments = (
+                self._paragraph._text_fragments  # pyright: ignore[reportPrivateUsage]
+            )
+            if fragments and not fragments[-1].string.endswith("\n"):
+                self._paragraph.write("\n")
         self._paragraph.write(text, link=link)
         self.pdf.page = prev_page
         self.pdf._pop_local_stack()  # pyright: ignore[reportPrivateUsage]
@@ -990,7 +1055,7 @@ class HTML2FPDF(HTMLParser):
         self._track_table_cell_tag(tag)
         attrs_dict: dict[str, str | None] = dict(attrs)
         del attrs
-        css_style = parse_css_style(attrs_dict.get("style") or "")
+        css_style = _parse_style_attribute(attrs_dict.get("style") or "")
         self._tags_stack.append(tag)
         # like browsers, an id and the name of an <a> are targets for href="#..." links;
         # the destination is set where the target is rendered (see _write_paragraph)
@@ -1038,6 +1103,10 @@ class HTML2FPDF(HTMLParser):
                     self.href = self.pdf.add_link(page=page)
                 except ValueError:
                     pass
+        if tag == "div" and self.td_th is None:
+            # its content starts on a new line
+            self._line_break_pending = True
+            self.follows_trailing_space = True
         if tag == "br":
             if self.heading_level and self._heading_section is not None:
                 self._heading_section.name += " "
@@ -1468,6 +1537,9 @@ class HTML2FPDF(HTMLParser):
             self.first_row_widths = []
             self.in_thead = False
             self.thead_rows = 0
+            self._row_group_id = 0
+            self._active_row_group = None
+            self._row_groups = []
             self.table = Table(
                 self.pdf,
                 align=align,
@@ -1479,11 +1551,16 @@ class HTML2FPDF(HTMLParser):
                 gutter_height=spacing,
             )
             self._ln()
-        if tag == "thead" and self.table is not None and not self.table.rows:
-            self.in_thead = True
-        if tag in ("tbody", "tfoot"):
+        if tag == "thead" and self.table is not None:
+            if not self.table.rows:
+                self.in_thead = True
+            self._row_group_id += 1
+            self._active_row_group = self._row_group_id
+        if tag in ("tbody", "tfoot") and self.table is not None:
             # the </thead> end tag can be omitted before <tbody> or <tfoot>
             self.in_thead = False
+            self._row_group_id += 1
+            self._active_row_group = self._row_group_id
         if tag == "tr":
             if not self.table:
                 raise FPDFException("Invalid HTML: <tr> used outside any <table>")
@@ -1492,6 +1569,10 @@ class HTML2FPDF(HTMLParser):
             self.table_row = self.table.row()
             if self.in_thead:
                 self.thead_rows += 1
+            if self._active_row_group is None:
+                self._row_group_id += 1
+                self._active_row_group = self._row_group_id
+            self._row_groups.append(self._active_row_group)
         if tag in ("td", "th"):
             if not self.table or not self.table_row:
                 raise FPDFException(f"Invalid HTML: <{tag}> used outside any <tr>")
@@ -1579,6 +1660,7 @@ class HTML2FPDF(HTMLParser):
                 self.td_th["inserted"] = True
                 self._take_table_anchors()
                 return
+            self._render_text_before_image()
             x: float | Align = self.pdf.get_x()
             if self.align:
                 x = self.align
@@ -1633,6 +1715,9 @@ class HTML2FPDF(HTMLParser):
                 self._page_break_after_paragraph = True
 
     def handle_endtag(self, tag: str) -> None:
+        if tag in ("td", "th") and self.td_th and tag != self.td_th["tag"]:
+            # like browsers, ignore </th> in a <td> and </td> in a <th>
+            return
         self._track_table_cell_tag(tag)
         while (
             self._tags_stack
@@ -1655,6 +1740,10 @@ class HTML2FPDF(HTMLParser):
             )
         if tag == "a":
             self.href = ""
+        if tag == "div" and self.td_th is None:
+            # what follows starts on a new line
+            self._line_break_pending = True
+            self.follows_trailing_space = True
         if tag == "p":
             if self.style_stack:
                 font_face = self.style_stack.pop()
@@ -1702,22 +1791,38 @@ class HTML2FPDF(HTMLParser):
                 self._pre_started = False
             if tag in BLOCK_TAGS:
                 self._end_paragraph()
+        # like browsers, an end tag of a list, table or cell that is not open is ignored
         if tag in ("ul", "ol"):
-            self._end_paragraph()
-            if tag == "ol":
-                self.ol_type.pop(self.indent)
-            self.indent -= 1
-            self.line_height_stack.pop()
-            self.bullet.pop()
-        if tag == "table":
-            assert self.table is not None
+            # only the levels of an <ol> have an entry in ol_type
+            for level in range(self.indent, 0, -1):
+                if (level in self.ol_type) == (tag == "ol"):
+                    self._end_paragraph()
+                    # like browsers, also close the lists left open inside this one
+                    while self.indent >= level:
+                        self.ol_type.pop(self.indent, None)
+                        self.indent -= 1
+                        self.line_height_stack.pop()
+                        self.bullet.pop()
+                    break
+        if tag == "table" and self.table is not None:
             self._end_table_cell()
-            # like browsers, a rowspan that goes past the last row stops at the last row
+            # like browsers, a rowspan that goes past the last row of its row group
+            # (<thead>, <tbody>, <tfoot>) stops at the end of that group
             rows = self.table.rows
+            group_ends: dict[int, int] = {}
+            for i, group in enumerate(self._row_groups):
+                group_ends[group] = i + 1
             for i, row in enumerate(rows):
+                limit = (
+                    group_ends[self._row_groups[i]]
+                    if i < len(self._row_groups)
+                    else len(rows)
+                )
                 for j, cell in enumerate(row.cells):
-                    if isinstance(cell, Cell) and cell.rowspan > len(rows) - i:
-                        row.cells[j] = replace(cell, rowspan=len(rows) - i)
+                    if isinstance(cell, Cell) and cell.rowspan > limit - i:
+                        row.cells[j] = replace(cell, rowspan=limit - i)
+            self._row_groups.clear()
+            self._active_row_group = None
             # like browsers, the rows of an explicit <thead> are the heading rows,
             # whatever their cells are, so that a <th rowspan> inside the <thead>
             # stays within the heading; tables without one keep the first-cell rule
@@ -1751,16 +1856,14 @@ class HTML2FPDF(HTMLParser):
             self._ln()
         if tag == "thead":
             self.in_thead = False
+            self._active_row_group = None
+        if tag in ("tbody", "tfoot"):
+            self._active_row_group = None
         if tag == "tr":
             self._end_table_cell()
             self.tr = None
             self.table_row = None
         if tag in ("td", "th"):
-            assert (
-                self.td_th is not None
-                and self.tr is not None
-                and self.table_row is not None
-            )
             self._end_table_cell()
         if tag == "font":
             if self.style_stack:

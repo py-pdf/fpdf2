@@ -65,6 +65,7 @@ class TestUnits:
         "length, expected",
         [
             ("1e2pt", 100),
+            ("1e308pt", 1e308),
             ("2E+2px", 150),
             ("-2.5e-1mm", -0.25 * 72 / 25.4),
             ("1.e-1in", 7.2),
@@ -74,6 +75,11 @@ class TestUnits:
     )
     def test_resolve_scientific_length(self, length, expected):
         assert fpdf.svg.resolve_length(length) == pytest.approx(expected)
+
+    @pytest.mark.parametrize("length", ["1e309pt", "-1e309pt", "1e308in"])
+    def test_resolve_non_finite_length(self, length):
+        with pytest.raises(ValueError):
+            fpdf.svg.resolve_length(length)
 
     @pytest.mark.parametrize("length", ["1.2.3", "1e2.3", "1e+", "-1E--2"])
     def test_resolve_invalid_scientific_length(self, length):
@@ -760,6 +766,30 @@ class TestSVGObject:
         )
         svg = fpdf.svg.SVGObject(svg_data)
         assert (svg.width, svg.height) == (None, None)
+
+        pdf = fpdf.FPDF()
+        pdf.add_page()
+        info = pdf.image(BytesIO(svg_data.encode()), w=48)
+        assert (info.rendered_width, info.rendered_height) == pytest.approx((48, 32))
+
+    @pytest.mark.parametrize(
+        "size, expected",
+        [
+            ('width="-100" height="50"', (None, 50)),
+            ('width="-50%" height="50"', (None, 50)),
+            ('width="-2em" height="50"', (None, 50)),
+            ('width="100" height="-50"', (100, None)),
+            ('width="100" height="-50%"', (100, None)),
+            ('width="-100" height="-50%"', (None, None)),
+        ],
+    )
+    def test_document_size_negative(self, size, expected):
+        # it is invalid, so ignored: sized like an <svg> without it
+        svg_data = (
+            f'<svg xmlns="http://www.w3.org/2000/svg" {size} viewBox="0 0 24 16"/>'
+        )
+        svg = fpdf.svg.SVGObject(svg_data)
+        assert (svg.width, svg.height) == expected
 
         pdf = fpdf.FPDF()
         pdf.add_page()
@@ -2771,7 +2801,8 @@ class TestSVGObject:
     def test_svg_rendering_image_over_page_break(self, tmp_path):
         pdf = fpdf.FPDF()
         pdf.add_page()
-        pdf.y += 150
+        # the SVG is 10cm tall, so this offset overflows the page:
+        pdf.y += 200
         pdf.image(parameters.svgfile("embedded-raster-images.svg"))
         # In the resulting document, a page break occurs before the image being rendered:
         assert_pdf_equal(
@@ -3540,6 +3571,44 @@ class TestSVGObject:
             '<circle cx="1" cy="1" r="1" />'
             "</symbol>"
             f'<use href="#myDot" x="5" y="5" width="{size[0]}" height="{size[1]}" />'
+            "</svg>"
+        )
+        svg = fpdf.svg.SVGObject(svg_data)
+        symbol_use = svg.base_group.path_items[0]
+        assert tuple(symbol_use.transform) == pytest.approx(transform)
+
+    @pytest.mark.parametrize(
+        "use_size, symbol_size, transform",
+        [
+            # the size of the symbol instead, or else 100% of the viewport of 80 x 80
+            ('width="-20" height="20"', "", (20, 0, 0, 20, 30, 0)),
+            ('width="-20%" height="20"', "", (20, 0, 0, 20, 30, 0)),
+            ('width="20" height="-20"', "", (20, 0, 0, 20, 0, 30)),
+            ('width="20" height="-20%"', "", (20, 0, 0, 20, 0, 30)),
+            (
+                'width="-20" height="20"',
+                'width="30" height="30"',
+                (20, 0, 0, 20, 5, 0),
+            ),
+            (
+                'width="-20%" height="20"',
+                'width="30" height="30"',
+                (20, 0, 0, 20, 5, 0),
+            ),
+            ("", 'width="-30" height="30"', (30, 0, 0, 30, 25, 0)),
+            ("", 'width="-30%" height="30"', (30, 0, 0, 30, 25, 0)),
+            ("", 'width="30" height="-30"', (30, 0, 0, 30, 0, 25)),
+        ],
+    )
+    def test_svg_symbol_ignores_negative_dimensions(
+        self, use_size, symbol_size, transform
+    ):
+        svg_data = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">'
+            f'<symbol id="myDot" viewBox="0 0 2 2" {symbol_size}>'
+            '<circle cx="1" cy="1" r="1" />'
+            "</symbol>"
+            f'<use href="#myDot" {use_size} />'
             "</svg>"
         )
         svg = fpdf.svg.SVGObject(svg_data)
@@ -6189,3 +6258,13 @@ def test_svg_image_with_zero_size_viewbox_keeping_aspect_ratio(viewbox, size):
     svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{viewbox}"><rect width="5" height="5"/></svg>'
     pdf.image(BytesIO(svg.encode()), keep_aspect_ratio=True, **size)
     assert b" re" not in bytes(pdf.pages[1].contents)
+
+
+@pytest.mark.parametrize("dasharray", ["-1", "4 -2", "-4px, 2px"])
+def test_svg_negative_stroke_dasharray(dasharray):
+    "A negative length is an error: a PDF dash array cannot hold one."
+    with pytest.raises(ValueError, match="cannot have negative lengths"):
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg">'
+            f'<line x2="9" y2="9" stroke="red" stroke-dasharray="{dasharray}"/></svg>'
+        )
