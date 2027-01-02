@@ -2494,3 +2494,26 @@ def test_html_img_moved_to_the_next_page_after_a_text():
     pages = [page.contents.decode("latin-1") for page in pdf.pages.values()]
     assert ["(text) Tj" in page for page in pages] == [True, False]
     assert [" Do" in page for page in pages] == [False, True]
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        "before{img}",
+        "before{img} ",
+        "before{img}{img}",
+        "before{img}between{img}",
+        "before{img}after",
+        "{img}after",
+    ],
+)
+def test_html_img_bottom_margin_of_the_paragraph(html):
+    "The bottom margin is added once, also when the paragraph ends with an image."
+    html = html.format(img='<img src="docs/fpdf2-logo.png" width="100" height="50">')
+    ends = []
+    for b_margin in (0, 20):
+        pdf = FPDF()
+        pdf.add_page()
+        pdf.write_html(f"<p>{html}</p>", tag_styles={"p": TextStyle(b_margin=b_margin)})
+        ends.append(pdf.y)
+    assert ends[1] - ends[0] == pytest.approx(20)

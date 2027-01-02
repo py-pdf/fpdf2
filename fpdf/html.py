@@ -558,6 +558,8 @@ class HTML2FPDF(HTMLParser):
         self._heading_section: Optional[OutlineSection] = None
         self._tags_stack: list[str] = []
         self._column = self.pdf.text_columns(skip_leading_spaces=True)
+        # bottom margin still due if the paragraph ends with the image just drawn
+        self._margin_below_image: float = 0
         self._paragraph: Optional["Paragraph"] = self._column.paragraph()
         # paragraph with the indentation and bullet of the last <li>
         self._li_paragraph: Optional["Paragraph"] = None
@@ -809,7 +811,15 @@ class HTML2FPDF(HTMLParser):
             return
         paragraph = self._paragraph
         self._column.end_paragraph()
+        position = self.pdf.page, self.pdf.y
         self._column.render()
+        # the paragraph ends with an image: no text line below it adds the margin
+        margin, self._margin_below_image = self._margin_below_image, 0
+        if (
+            position == (self.pdf.page, self.pdf.y)
+            and self.pdf.y + margin < self.pdf.page_break_trigger
+        ):
+            self.pdf.y += margin
         # anchors of text that rendered nothing (e.g. only spaces): current position
         self._set_anchors(paragraph.unrendered_anchors)
         self._set_anchors(paragraph.anchors)
@@ -845,6 +855,7 @@ class HTML2FPDF(HTMLParser):
         bottom_margin, paragraph.bottom_margin = paragraph.bottom_margin, 0
         self._column.render()
         paragraph.top_margin, paragraph.bottom_margin = 0, bottom_margin
+        self._margin_below_image = bottom_margin
         self.follows_trailing_space = True
 
     def _write_paragraph(self, text: str, link: Optional[int | str] = None) -> None:
