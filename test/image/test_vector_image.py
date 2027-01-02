@@ -26,9 +26,40 @@ def test_svg_image_fixed_dimensions(tmp_path):
     pdf.add_page()
     # This image has a 300x300 viewbox and width=100 and height=100:
     img = pdf.image(SVG_SRCDIR / "SVG_logo_fixed_dimensions.svg")
-    assert img["rendered_width"] == 100
-    assert img["rendered_height"] == 100
+    # width/height are in points, converted to document units (mm by default):
+    assert img["rendered_width"] == 100 / pdf.k
+    assert img["rendered_height"] == 100 / pdf.k
     assert_pdf_equal(pdf, HERE / "svg_image_fixed_dimensions.pdf", tmp_path)
+
+
+def test_svg_image_without_dimensions_uses_document_units():
+    # https://github.com/py-pdf/fpdf2/issues/2463
+    # Without w=/h=, the SVG size (in points) must be converted to the
+    # document units, instead of being used as if it were in document units:
+    svg = (
+        b'<svg xmlns="http://www.w3.org/2000/svg" width="50mm" height="20mm" '
+        b'viewBox="0 0 50 20"><rect width="50" height="20"/></svg>'
+    )
+    for unit, expected_w, expected_h in [
+        ("mm", 50, 20),
+        ("in", 50 / 25.4, 20 / 25.4),
+        ("pt", 50 * 72 / 25.4, 20 * 72 / 25.4),
+    ]:
+        pdf = fpdf.FPDF(unit=unit)
+        pdf.add_page()
+        img = pdf.image(BytesIO(svg))
+        assert img["rendered_width"] == pytest.approx(expected_w)
+        assert img["rendered_height"] == pytest.approx(expected_h)
+    # Same for an SVG whose size only comes from its viewBox:
+    svg_no_dimensions = (
+        b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 20">'
+        b'<rect width="50" height="20"/></svg>'
+    )
+    pdf = fpdf.FPDF(unit="mm")
+    pdf.add_page()
+    img = pdf.image(BytesIO(svg_no_dimensions))
+    assert img["rendered_width"] == pytest.approx(50 / pdf.k)
+    assert img["rendered_height"] == pytest.approx(20 / pdf.k)
 
 
 def test_svg_image_no_dimensions(tmp_path):
@@ -44,8 +75,8 @@ def test_svg_image_no_viewbox(tmp_path):
     pdf.add_page()
     # This image has no viewbox and width=100 and height=200:
     img = pdf.image(SVG_SRCDIR / "simple_rect_no_viewbox.svg")
-    assert img["rendered_width"] == 100
-    assert img["rendered_height"] == 200
+    assert img["rendered_width"] == 100 / pdf.k
+    assert img["rendered_height"] == 200 / pdf.k
     assert_pdf_equal(pdf, HERE / "svg_image_no_viewbox.pdf", tmp_path)
 
 
@@ -403,8 +434,8 @@ def test_svg_image_bounded_internal_entity():
     pdf = fpdf.FPDF()
     pdf.add_page()
     image = pdf.image(BytesIO(svg))
-    assert image.rendered_width == 10
-    assert image.rendered_height == 10
+    assert image.rendered_width == 10 / pdf.k
+    assert image.rendered_height == 10 / pdf.k
 
 
 def test_svg_image_fit_rect(tmp_path):

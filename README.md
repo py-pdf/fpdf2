@@ -469,6 +469,14 @@ This library could only exist thanks to the dedication of many volunteers around
     <tr>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/dayfarer"><img src="https://avatars.githubusercontent.com/u/256912981?v=4&size=100" width="100px" height="100px" alt="noble "/><br /><sub><b>noble </b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=dayfarer" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/iammayankg"><img src="https://avatars.githubusercontent.com/u/1327656?v=4&size=100" width="100px" height="100px" alt="Mayank Gupta"/><br /><sub><b>Mayank Gupta</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=iammayankg" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/shivang2828"><img src="https://avatars.githubusercontent.com/u/98767097?v=4&size=100" width="100px" height="100px" alt="Shivang Gaur"/><br /><sub><b>Shivang Gaur</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=shivang2828" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/Noamcelermajer"><img src="https://avatars.githubusercontent.com/u/40964806?v=4&size=100" width="100px" height="100px" alt="Noam Celermajer"/><br /><sub><b>Noam Celermajer</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=Noamcelermajer" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://hindihelpguide.com"><img src="https://avatars.githubusercontent.com/u/95087580?v=4&size=100" width="100px" height="100px" alt="Ashish Pathak"/><br /><sub><b>Ashish Pathak</b></sub></a><br /><a href="#translation-workingashish" title="Translation">🌍</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://www.bharatkaurav.com/"><img src="https://avatars.githubusercontent.com/u/117659673?v=4&size=100" width="100px" height="100px" alt="Bharat Kaurav"/><br /><sub><b>Bharat Kaurav</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=TheNetherWatcher" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/Jerome-Group"><img src="https://avatars.githubusercontent.com/u/218933877?v=4&size=100" width="100px" height="100px" alt="Jerome"/><br /><sub><b>Jerome</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=jerome-queck" title="Code">💻</a></td>
+    </tr>
+    <tr>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/hedigrrr1"><img src="https://avatars.githubusercontent.com/u/116796824?v=4&size=100" width="100px" height="100px" alt="Hedi"/><br /><sub><b>Hedi</b></sub></a><br /><a href="https://github.com/py-pdf/fpdf2/commits?author=hedigrrr1" title="Code">💻</a></td>
     </tr>
   </tbody>
 </table>
