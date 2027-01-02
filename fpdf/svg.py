@@ -5834,7 +5834,10 @@ class SVGObject:
                 href = image.attrib[key]
                 break
         if not href:
-            raise ValueError("<image> is missing a href attribute")
+            # like browsers, draw nothing for an <image> without a href
+            empty = GraphicsContext()
+            self.update_xref(image.attrib.get("id"), empty)
+            return empty
         # "auto", the initial value in SVG 2, is like a missing size, here 0: the
         # size of the image itself, or the one keeping its ratio with the other side
         # percentages are of the viewport, as for shapes

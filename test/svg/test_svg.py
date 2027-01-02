@@ -6187,3 +6187,23 @@ def test_svg_negative_stroke_dasharray(dasharray):
             '<svg xmlns="http://www.w3.org/2000/svg">'
             f'<line x2="9" y2="9" stroke="red" stroke-dasharray="{dasharray}"/></svg>'
         )
+
+
+@pytest.mark.parametrize("attributes", ["", 'href=""', 'xlink:href=""'])
+def test_svg_image_without_href(tmp_path, attributes):
+    "Like browsers, an <image> without a href draws nothing."
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"'
+        ' xmlns:xlink="http://www.w3.org/1999/xlink">'
+        '{}<rect width="5" height="5"/></svg>'
+    )
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    pdf.image(
+        io.BytesIO(svg.format(f'<image width="5" height="5" {attributes}/>').encode()),
+        w=50,
+    )
+    expected = fpdf.FPDF()
+    expected.add_page()
+    expected.image(io.BytesIO(svg.format("").encode()), w=50)
+    assert_pdf_equal(pdf, expected, tmp_path)
