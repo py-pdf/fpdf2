@@ -5,6 +5,7 @@ import pytest
 import fpdf
 from test.conftest import assert_pdf_equal
 from fpdf.drawing import DeviceGray
+from fpdf.enums import CharVPos, TextMode
 
 HERE = Path(__file__).resolve().parent
 
@@ -242,3 +243,25 @@ def test_char_spacing_and_stretching_set_in_header():
         assert pdf.pages[pdf.page].contents.endswith(
             b"BT 100.00 Tz ET\nBT 0.00 Tc ET\n"
         )
+
+
+def test_char_vpos_and_text_mode_set_in_header_or_footer():
+    class PDF(fpdf.FPDF):
+        def header(self):
+            assert self.char_vpos == CharVPos.LINE
+            assert self.text_mode == TextMode.FILL
+            self.char_vpos = "SUP"
+            self.text_mode = "STROKE"
+
+        def footer(self):
+            self.char_vpos = "SUB"
+            self.text_mode = "INVISIBLE"
+
+    pdf = PDF()
+    pdf.set_font("Helvetica", size=12)
+    for _ in range(2):
+        pdf.add_page()
+        assert pdf.char_vpos == CharVPos.LINE
+        assert pdf.text_mode == TextMode.FILL
+        pdf.cell(text="Hello")
+        assert pdf.pages[pdf.page].contents.endswith(b" Td (Hello) Tj ET\n")
