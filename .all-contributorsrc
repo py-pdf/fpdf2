@@ -2541,6 +2541,15 @@
       "contributions": [
         "translation"
       ]
+    },
+    {
+      "login": "TheNetherWatcher",
+      "name": "Bharat Kaurav",
+      "avatar_url": "https://avatars.githubusercontent.com/u/117659673?v=4",
+      "profile": "https://www.bharatkaurav.com/",
+      "contributions": [
+        "code"
+      ]
     }
   ],
   "contributorsPerLine": 7,
