@@ -279,6 +279,20 @@ test_svg_shape_tags = (
         id="ellipse negative rx ry 0",
     ),
     pytest.param(
+        '<ellipse rx="0" ry="1vw"/>',
+        [],
+        no_error(),
+        id="ellipse rx 0 ry unsupported unit",
+    ),
+    pytest.param(
+        '<ellipse rx="1vw" ry="0"/>',
+        [],
+        no_error(),
+        id="ellipse rx unsupported unit ry 0",
+    ),
+    pytest.param('<ellipse rx="0px" ry="10"/>', [], no_error(), id="ellipse rx 0px"),
+    pytest.param('<ellipse rx="10" ry="0px"/>', [], no_error(), id="ellipse ry 0px"),
+    pytest.param(
         '<ellipse cx="-5" cy="-6" rx="10"/>',
         [M(0, 0), El(10, 10, -5, -6)],
         no_error(),

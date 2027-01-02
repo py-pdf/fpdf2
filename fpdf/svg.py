@@ -2679,17 +2679,23 @@ class ShapeBuilder:
         cx = length(tag.attrib.get("cx", "0"), 0)
         cy = length(tag.attrib.get("cy", "0"), 1)
 
-        def radius(name: str, axis: int) -> Optional[float]:
+        rx_str = tag.attrib.get("rx") or "auto"
+        ry_str = tag.attrib.get("ry") or "auto"
+
+        path = cls.new_path(tag, clipping_path, font_size)
+
+        if rx_str == "0" or ry_str == "0":
+            # nothing to draw, so the other radius does not have to be readable
+            return path
+
+        def radius(value: str, axis: int) -> Optional[float]:
             """The radius, or None if it is auto, as a negative one is invalid"""
-            value = tag.attrib.get(name) or "auto"
             if value == "auto":
                 return None
             resolved = length(value, axis)
             return None if resolved < 0 else resolved
 
-        rx, ry = radius("rx", 0), radius("ry", 1)
-
-        path = cls.new_path(tag, clipping_path, font_size)
+        rx, ry = radius(rx_str, 0), radius(ry_str, 1)
 
         # an auto radius is the same as the other one
         rx = ry if rx is None else rx
