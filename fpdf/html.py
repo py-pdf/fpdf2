@@ -479,10 +479,14 @@ def _parse_line_height(val: str | None) -> float | None:
     """Parse a line-height; an invalid or non-finite one is None, so the default is used."""
     if not val:
         return None
+    val = val.strip()
     try:
-        line_height = float(val)
+        # like in CSS, 150% is the same as 1.5
+        line_height = float(val[:-1]) / 100 if val.endswith("%") else float(val)
     except ValueError:
         return None
+    if val.endswith("%") and line_height < 0:
+        return None  # invalid in CSS
     return line_height if math.isfinite(line_height) else None
 
 
