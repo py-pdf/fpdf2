@@ -23,12 +23,12 @@ from typing import (
     Sequence,
     cast,
 )
-from unicodedata import category
+from unicodedata import bidirectional, category
 from uuid import uuid4
 
 from fpdf.drawing_primitives import DeviceCMYK, DeviceGray, DeviceRGB
 
-from .bidi import reorder_by_level
+from .bidi import LINE_END_CLASSES, reorder_by_level
 from .enums import Align, CharVPos, TextMode, WrapMode
 from .errors import FPDFException
 from .fonts import CoreFont, TTFFont
@@ -227,8 +227,25 @@ class Fragment:
         "Bidi embedding level: even for left-to-right text, odd for right-to-left"
         return (self.text_shaping_parameters or {}).get("fragment_level") or 0
 
+    @property
+    def paragraph_level(self) -> Optional[int]:
+        "Bidi embedding level of the whole text, None if it was not split by level"
+        return (self.text_shaping_parameters or {}).get("paragraph_level")
+
     def trim(self, index: int) -> None:
         self.characters = self.characters[:index]
+
+    def split_trailing_spaces(self) -> tuple[list[str], list[str]]:
+        "Return the characters of this fragment in two parts: its text, and the spaces after it"
+        end = len(self.characters)
+        start = end
+        while start and bidirectional(self.characters[start - 1]) in LINE_END_CLASSES:
+            start -= 1
+        if start:
+            # Keep a joiner with the letter before it, as it may shape it.
+            while start < end and bidirectional(self.characters[start]) != "WS":
+                start += 1
+        return self.characters[:start], self.characters[start:]
 
     def __eq__(self, other: Any) -> bool:
         if not isinstance(other, Fragment):
@@ -686,7 +703,35 @@ class TextLine(NamedTuple):
 
     def get_ordered_fragments(self) -> list[Fragment]:
         "Return the fragments in the order they are drawn, from left to right"
-        return reorder_by_level(self.fragments, lambda frag: frag.fragment_level)
+        return reorder_by_level(
+            self._reset_trailing_spaces(), lambda frag: frag.fragment_level
+        )
+
+    def _reset_trailing_spaces(self) -> list[Fragment]:
+        """
+        Rule L1. The spaces at the end of a line get the level of the paragraph. The other
+        levels are known before the text is split into lines, but not where the lines end.
+        This includes no-break spaces, which are stored as spaces.
+        """
+        fragments = list(self.fragments)
+        for i in range(len(fragments) - 1, -1, -1):
+            fragment = fragments[i]
+            level = fragment.paragraph_level
+            if level is None or isinstance(fragment, TotalPagesSubstitutionFragment):
+                break
+            text, spaces = fragment.split_trailing_spaces()
+            if spaces and fragment.fragment_level != level:
+                end = fragment.clone(spaces, link=fragment.link)
+                end.graphics_state = fragment.graphics_state.copy()
+                end.graphics_state.text_shaping = {
+                    **(fragment.text_shaping_parameters or {}),
+                    "fragment_level": level,
+                }
+                start = [fragment.clone(text, link=fragment.link)] if text else []
+                fragments[i : i + 1] = [*start, end]
+            if text:
+                break
+        return fragments
 
 
 class SpaceHint(NamedTuple):
