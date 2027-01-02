@@ -2523,6 +2523,15 @@
       "contributions": [
         "code"
       ]
+    },
+    {
+      "login": "Noamcelermajer",
+      "name": "Noam Celermajer",
+      "avatar_url": "https://avatars.githubusercontent.com/u/40964806?v=4",
+      "profile": "https://github.com/Noamcelermajer",
+      "contributions": [
+        "code"
+      ]
     }
   ],
   "contributorsPerLine": 7,
