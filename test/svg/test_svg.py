@@ -65,6 +65,7 @@ class TestUnits:
         "length, expected",
         [
             ("1e2pt", 100),
+            ("1e308pt", 1e308),
             ("2E+2px", 150),
             ("-2.5e-1mm", -0.25 * 72 / 25.4),
             ("1.e-1in", 7.2),
@@ -74,6 +75,11 @@ class TestUnits:
     )
     def test_resolve_scientific_length(self, length, expected):
         assert fpdf.svg.resolve_length(length) == pytest.approx(expected)
+
+    @pytest.mark.parametrize("length", ["1e309pt", "-1e309pt", "1e308in"])
+    def test_resolve_non_finite_length(self, length):
+        with pytest.raises(ValueError):
+            fpdf.svg.resolve_length(length)
 
     @pytest.mark.parametrize("length", ["1.2.3", "1e2.3", "1e+", "-1E--2"])
     def test_resolve_invalid_scientific_length(self, length):

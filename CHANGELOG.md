@@ -24,6 +24,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * SVG: raster `<image>` elements support `preserveAspectRatio="xMidYMid slice"` and the other `slice` alignments to fill the viewport and crop the excess - _cf._ [issue #537](https://github.com/py-pdf/fpdf2/issues/537)
 * `FPDF.add_font()` accepts CSS wildcard `unicode_range` values such as `"U+4??"` (U+400 to U+4FF), as used in `@font-face` rules, instead of raising `ValueError`
 ### Fixed
+* SVG and HTML lengths that overflow during parsing or unit conversion are now treated as invalid instead of writing infinite coordinates to the PDF ([#2528](https://github.com/py-pdf/fpdf2/issues/2528)).
 * `FPDF.image()` now converts the size of an SVG inserted without `w`/`h` from points to document units: e.g. an SVG with `width="50mm"` in a `unit="mm"` document is now 50 mm wide instead of 142 mm - _cf._ [issue #2463](https://github.com/py-pdf/fpdf2/issues/2463)
 * the default `gutter` of `FPDF.text_columns()` is now 10 mm in every document unit: it was 10 user units, so several columns failed with `FPDFException: Not enough horizontal space to render a single character` in a document in inches or centimeters. In a document in points, the default gap between columns grows from 10 pt to 28.35 pt: pass `gutter=10` to keep it
 * `FPDF.set_char_spacing()` and `FPDF.set_stretching()` called in `header()` no longer apply to the content of the page, like the font and colors set there
