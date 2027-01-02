@@ -63,7 +63,7 @@ except ImportError:
         pass
 
 
-from .actions import Action, GoToAction, URIAction
+from .actions import Action, URIAction
 from .annotations import (
     DEFAULT_ANNOT_FLAGS,
     AnnotationDict,
@@ -166,6 +166,7 @@ from .output import (
     PDFPageLabel,
     ResourceCatalog,
     ResourceTypes,
+    XRefStreamOutputProducer,
     stream_content_for_raster_image,
 )
 from .pattern import Gradient
@@ -1683,7 +1684,9 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             self.text_shaping = shaping.copy()
         try:
             fragments = self._preload_bidirectional_text(s, markdown)
-            return sum(frag.get_width() for frag in fragments)
+            return sum(
+                frag.get_width(initial_cs=i != 0) for i, frag in enumerate(fragments)
+            )
         finally:
             if shaping:
                 self.text_shaping = shaping
@@ -2877,7 +2880,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                     y4,  # pyright: ignore[reportPossiblyUnboundVariable]
                 )
             elif points == 3:
-                path.curve_to(x2, y2, x2, y2, x3, y3)
+                path.quadratic_curve_to(x2, y2, x3, y3)
 
             ctxt.add_item(path)
 
@@ -3701,11 +3704,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             w (float): width of the link rectangle
             h (float): height of the link rectangle
         """
-        annotation_action_type = "Action"
-        if isinstance(action, GoToAction):
-            annotation_action_type = "Link"
         annotation = AnnotationDict(
-            annotation_action_type,
+            "Link",
             x * self.k,
             self.h_pt - y * self.k,
             w * self.k,
@@ -4899,6 +4899,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             if self.text_shaping["direction"]
             else auto_detect_base_direction(drawn_text)
         )
+        paragraph_level = 0 if paragraph_direction == TextDirection.LTR else 1
         page_number_aliases = tuple(
             match.group()
             for match in _PAGE_NUMBER_PLACEHOLDER_PATTERN.finditer(text)
@@ -4939,7 +4940,10 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 frag = styled_frag.clone(link=styled_frag.link)
                 frag.characters = [char for char, _ in run]
                 frag.graphics_state = frag.graphics_state.copy()
-                frag.graphics_state.text_shaping = self.text_shaping.copy()
+                frag.graphics_state.text_shaping = {
+                    **self.text_shaping,
+                    "paragraph_level": paragraph_level,
+                }
                 previous = fragments[-1] if fragments else None
                 if (
                     previous
@@ -5929,7 +5933,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 prev_y = self.y
                 self.y += padding.top
 
-            if box_required and (text_line_index == 0 or start_of_new_page):
+            if box_required and box_start is None:
                 box_start = (
                     self.page,
                     len(self.pages[self.page].contents),  # type: ignore[arg-type]
@@ -6217,7 +6221,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         img: Optional[str] = None,
         img_fill_width: bool = False,
         ncols: int = 1,
-        gutter: Optional[float] = 10,
+        gutter: Optional[float] = None,
         balance: bool = False,
         text_align: Optional[Align | str] = "LEFT",
         line_height: Optional[float] = 1,
@@ -6231,7 +6235,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         Args:
             text (str, optional): A first piece of text to insert.
             ncols (int, optional): the number of columns to create. (Default: 1).
-            gutter (float, optional): The distance between the columns. (Default: 10).
+            gutter (float, optional): The distance between the columns. (Default: 10 mm).
             balance: (bool, optional): Specify whether multiple columns should end at approximately
                 the same height, if they don't fill the page. (Default: False)
             text_align (Align or str, optional): The alignment of the text within the region.
@@ -6253,7 +6257,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             img=img,
             img_fill_width=img_fill_width,
             ncols=ncols,
-            gutter=10 if gutter is None else gutter,
+            gutter=gutter,
             balance=balance,
             text_align=text_align,
             line_height=line_height,
@@ -6511,18 +6515,23 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             svg.viewbox = [float(0), float(0), svg.width, svg.height]
         if w == 0 and h == 0:
             if svg.width and svg.height:
+                # svg.width / svg.height are in points, so convert them to
+                # document units (self.k is the number of points per unit),
+                # as _raster_image() does for raster images:
                 w = (
                     svg.width * self.epw / 100
                     if isinstance(svg.width, Percent)
-                    else svg.width
+                    else svg.width / self.k
                 )
                 h = (
                     svg.height * self.eph / 100
                     if isinstance(svg.height, Percent)
-                    else svg.height
+                    else svg.height / self.k
                 )
             elif svg.viewbox:
                 _, _, w, h = svg.viewbox
+                w /= self.k
+                h /= self.k
             else:
                 svg_id = "<svg>" if isinstance(name, bytes) else name
                 raise ValueError(
@@ -7610,35 +7619,22 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         text_style = self.section_title_styles.get(level)
         align = Align.L
         if text_style is not None:
-            # We first check if adding this multi-cell will trigger a page break:
-            if text_style.size_pt is not None:
-                prev_font_size_pt = self.font_size_pt
-                self.font_size_pt = text_style.size_pt
             # check if l_margin value is of type Align or string
             if isinstance(text_style.l_margin, (Align, str)):
                 align = Align.coerce(text_style.l_margin)
-            page_break_triggered = self.multi_cell(
-                w=self.epw,
-                h=self.font_size,
-                text=name,
-                new_x=XPos.LMARGIN,
-                new_y=YPos.NEXT,
-                dry_run=True,  # => does not produce any output
-                output=MethodReturnValue.PAGE_BREAK,
-                align=align,
-                padding=Padding(
-                    top=text_style.t_margin or 0,
-                    left=(
-                        text_style.l_margin
-                        if isinstance(text_style.l_margin, (int, float))
-                        else 0
-                    ),
-                    bottom=text_style.b_margin or 0,
-                ),
-            )
-            if text_style.size_pt is not None:
-                self.font_size_pt = (
-                    prev_font_size_pt  # pyright: ignore[reportPossiblyUnboundVariable]
+            # We first check if adding this multi-cell will trigger a page break,
+            # with the font and margins of the title, as they define how it wraps:
+            with self._disable_writing(), self.use_text_style(text_style):
+                page_break_triggered = self.multi_cell(
+                    w=self.epw,
+                    h=self.font_size,
+                    text=name,
+                    new_x=XPos.LMARGIN,
+                    new_y=YPos.NEXT,
+                    dry_run=True,  # => does not produce any output
+                    output=MethodReturnValue.PAGE_BREAK,
+                    align=align,
+                    padding=Padding(bottom=text_style.b_margin or 0),
                 )
             if page_break_triggered:
                 # If so, we trigger a page break manually beforehand:
@@ -7778,6 +7774,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         name: Optional[Literal[""]] = "",
         *,
         linearize: bool = False,
+        xref_stream: bool = False,
         output_producer_class: type[OutputProducer] = OutputProducer,
     ) -> bytearray: ...
     @overload
@@ -7786,6 +7783,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         name: str | os.PathLike[str] | BinaryIO,
         *,
         linearize: bool = False,
+        xref_stream: bool = False,
         output_producer_class: type[OutputProducer] = OutputProducer,
     ) -> None: ...
     @deprecated_parameter([("dest", "2.2.0")])
@@ -7794,6 +7792,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         name: Optional[str | os.PathLike[str] | BinaryIO] = "",
         *,
         linearize: bool = False,
+        xref_stream: bool = False,
         output_producer_class: type[OutputProducer] = OutputProducer,
     ) -> Optional[bytearray]:
         """
@@ -7806,10 +7805,18 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
 
         Args:
             name (str): optional File object or file path where to save the PDF under
+            linearize (bool): produce a linearized PDF for fast web viewing
+            xref_stream (bool): write the cross-reference data and trailer as a PDF
+                stream (compressed by default). Requires PDF 1.5 or later and
+                cannot be combined with linearize, a custom output producer, or PDF/A-1.
+                The document is generated by the first call to output():
+                passing this option to a later call does not convert it.
             output_producer_class (class): use a custom class for PDF file generation
         """
         if self._in_presentation_step:
             raise FPDFException("Finish presentation_step() before calling output()")
+        if xref_stream:
+            self._check_xref_stream_options(linearize, output_producer_class)
         # Clear cache of cached functions to free up memory after output
         get_unicode_script.cache_clear()
         # Finish document if necessary:
@@ -7867,6 +7874,8 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                     )
             if linearize:
                 output_producer_class = LinearizedOutputProducer
+            elif xref_stream:
+                output_producer_class = XRefStreamOutputProducer
             output_producer = output_producer_class(self)
             self.buffer = output_producer.bufferize()
         if name:
@@ -7876,6 +7885,22 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 name.write(self.buffer)
             return None
         return self.buffer
+
+    def _check_xref_stream_options(
+        self, linearize: bool, output_producer_class: type[OutputProducer]
+    ) -> None:
+        if linearize:
+            raise FPDFException("xref_stream cannot be combined with linearize=True")
+        if output_producer_class is not OutputProducer:
+            raise FPDFException(
+                "xref_stream cannot be combined with a custom output_producer_class"
+            )
+        if (
+            self._compliance
+            and self._compliance.profile == "PDFA"
+            and self._compliance.part == 1
+        ):
+            raise PDFAComplianceError("PDF/A-1 does not allow cross-reference streams")
 
 
 # Pattern from sir Guido Von Rossum: https://stackoverflow.com/a/72911884/636849

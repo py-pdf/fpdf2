@@ -1,10 +1,12 @@
 import contextlib
+from copy import deepcopy
 from pathlib import Path
 from test.conftest import assert_pdf_equal, EPOCH, LOREM_IPSUM
 
 import pytest
 
 from fpdf import FPDF
+from fpdf.output import PDFPage
 from fpdf.recorder import FPDFRecorder
 
 HERE = Path(__file__).resolve().parent
@@ -65,6 +67,41 @@ def test_recorder_preserve_pages_count():
         assert pdf.pages_count == 2
     assert recorder.page_break_triggered
     assert pdf.pages_count == 1
+
+
+def test_recorder_rewind_changes_on_previous_page(tmp_path):
+    def init_two_pages():
+        pdf = init_pdf()
+        pdf.alias_nb_pages()
+        pdf.cell(text="Page 1/{nb}", link="https://py-pdf.github.io/fpdf2/")
+        pdf.add_page()
+        pdf.cell(text="Second page")
+        return pdf
+
+    pdf = init_two_pages()
+    with pdf.offset_rendering() as recorder:
+        recorder.pdf.page = 1
+        recorder.set_font("times", size=12)
+        recorder.cell(text="Added to page 1/{nb}", link="https://example.com")
+        recorder.image(HERE / "image/png_images/ba2b2b6e72ca0e4683bb640e2d5572f8.png")
+    assert_pdf_equal(pdf, init_two_pages(), tmp_path)
+
+
+def test_page_deepcopy_is_independent():
+    pdf = init_pdf()
+    pdf.cell(text="Hello", link="https://py-pdf.github.io/fpdf2/")
+    page = pdf.pages[1]
+    page_copy = deepcopy(page)
+    for name in PDFPage.__slots__:
+        assert type(getattr(page_copy, name)) is type(getattr(page, name)), name
+    assert page_copy.contents == page.contents
+    assert page_copy.dimensions() == page.dimensions()
+    page_copy.contents += b"more"
+    page_copy.annots[0].contents = "changed"
+    page_copy.annots.append("more")
+    assert not page.contents.endswith(b"more")
+    assert page.annots[0].contents != "changed"
+    assert len(page.annots) == 1
 
 
 def test_unbreakable_replays_table_after_page_break(tmp_path):

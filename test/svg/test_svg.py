@@ -65,6 +65,7 @@ class TestUnits:
         "length, expected",
         [
             ("1e2pt", 100),
+            ("1e308pt", 1e308),
             ("2E+2px", 150),
             ("-2.5e-1mm", -0.25 * 72 / 25.4),
             ("1.e-1in", 7.2),
@@ -74,6 +75,11 @@ class TestUnits:
     )
     def test_resolve_scientific_length(self, length, expected):
         assert fpdf.svg.resolve_length(length) == pytest.approx(expected)
+
+    @pytest.mark.parametrize("length", ["1e309pt", "-1e309pt", "1e308in"])
+    def test_resolve_non_finite_length(self, length):
+        with pytest.raises(ValueError):
+            fpdf.svg.resolve_length(length)
 
     @pytest.mark.parametrize("length", ["1.2.3", "1e2.3", "1e+", "-1E--2"])
     def test_resolve_invalid_scientific_length(self, length):
@@ -2771,7 +2777,8 @@ class TestSVGObject:
     def test_svg_rendering_image_over_page_break(self, tmp_path):
         pdf = fpdf.FPDF()
         pdf.add_page()
-        pdf.y += 150
+        # the SVG is 10cm tall, so this offset overflows the page:
+        pdf.y += 200
         pdf.image(parameters.svgfile("embedded-raster-images.svg"))
         # In the resulting document, a page break occurs before the image being rendered:
         assert_pdf_equal(
@@ -6211,3 +6218,13 @@ def test_svg_empty_root_size_is_ignored(value):
         return bytes(pdf.pages[1].contents)
 
     assert render(f'width="{value}" height="{value}"') == render("")
+
+
+@pytest.mark.parametrize("dasharray", ["-1", "4 -2", "-4px, 2px"])
+def test_svg_negative_stroke_dasharray(dasharray):
+    "A negative length is an error: a PDF dash array cannot hold one."
+    with pytest.raises(ValueError, match="cannot have negative lengths"):
+        fpdf.svg.SVGObject(
+            '<svg xmlns="http://www.w3.org/2000/svg">'
+            f'<line x2="9" y2="9" stroke="red" stroke-dasharray="{dasharray}"/></svg>'
+        )

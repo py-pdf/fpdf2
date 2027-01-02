@@ -195,6 +195,11 @@ class Paragraph:
             self.anchors = []
         self._text_fragments.extend(fragments)
 
+    @property
+    def has_text(self) -> bool:
+        "Whether text other than whitespace was written and is not rendered yet"
+        return any(frag.string.strip() for frag in self._text_fragments)
+
     def generate_bullet_frags_and_tl(
         self, bullet_string: str, bullet_r_margin: float
     ) -> Optional[tuple[Sequence["Fragment"], Optional["TextLine"]]]:
@@ -799,7 +804,7 @@ class TextColumns(TextRegion, TextColumnarMixin):
         pdf: "FPDF",
         *args: Any,
         ncols: int = 1,
-        gutter: float = 10,
+        gutter: Optional[float] = None,
         balance: bool = False,
         **kwargs: Any,
     ) -> None:
@@ -807,6 +812,8 @@ class TextColumns(TextRegion, TextColumnarMixin):
             raise ValueError(
                 f"'ncols' parameter must be equal or greater than 1: {ncols}"
             )
+        if gutter is None:
+            gutter = 10 * get_scale_factor("mm") / pdf.k
         if not math.isfinite(gutter) or gutter < 0:
             raise ValueError(
                 f"'gutter' parameter must be equal or greater than 0: {gutter}"

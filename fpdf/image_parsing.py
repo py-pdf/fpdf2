@@ -411,18 +411,39 @@ def preload_image(
     _validate_resource_access(name, resource_access_policy)
     if isinstance(name, Path):
         name = str(name)
-        if not name.endswith(".svg"):
+        if not str(name).lower().endswith(".svg"):
             info = image_cache.images.get(name)
             if info is not None:
                 info["usages"] = info["usages"] + 1  # type: ignore[operator]
                 return name, None, info
 
+    svg_named = False
+    downloaded: Optional[BinaryIO] = None
+    if isinstance(name, str):
+        svg_named = name.lower().endswith(".svg")
+        if name.startswith(("http://", "https://")):
+            # With a query string or a fragment, the extension does not tell the format,
+            # as "badge.svg?format=png" may be a PNG: the content then decides.
+            url = urlsplit(name)
+            if (url.query or url.fragment) and (
+                svg_named or url.path.lower().endswith(".svg")
+            ):
+                svg_named = False
+                # only raster images are cached, so they are not downloaded again
+                if name not in image_cache.images:
+                    downloaded = load_image(
+                        name, resource_access_policy=resource_access_policy
+                    )
+                    svg_named = _is_svg(downloaded.read().strip())
+                    downloaded.seek(0)
+
     # Identify and load SVG data:
-    if isinstance(name, str) and (name.endswith(".svg") or _is_svg_data_uri(name)):
+    if isinstance(name, str) and (svg_named or _is_svg_data_uri(name)):
         try:
             return get_svg_info(
                 name,
-                load_image(name, resource_access_policy=resource_access_policy),
+                downloaded
+                or load_image(name, resource_access_policy=resource_access_policy),
                 image_cache=image_cache,
                 resource_access_policy=resource_access_policy,
                 svg_limits=svg_limits,
@@ -463,7 +484,7 @@ def preload_image(
     img: "PILImage | bytes | BinaryIO | Path | None"
     raster_name: str
     if isinstance(name, str):
-        raster_name, img = name, None
+        raster_name, img = name, downloaded
     elif _is_pil_image(name):
         _reject_eps_image(name)
         # Before tobytes(), that loads the image
@@ -845,11 +866,6 @@ def get_img_info(
     if img.mode not in ("1", "L", "LA", "RGB", "RGBA", "P", "PA", "CMYK"):
         img = img.convert("RGBA")
         img_altered = True
-
-    if img.mode in ("P", "RGBA") and image_filter == "LZWDecode":
-        img = img.convert("RGB")
-    elif img.mode in ("LA") and image_filter == "LZWDecode":
-        img = img.convert("L")
 
     w, h = img.size
     info = RasterImageInfo()
