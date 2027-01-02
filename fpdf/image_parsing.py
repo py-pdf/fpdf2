@@ -684,9 +684,9 @@ def get_svg_info(
         has_abs_height = svg.height and not isinstance(svg.height, Percent)
         if vb_w and vb_h and not (has_abs_width and has_abs_height):
             if has_abs_height or not svg.width:
-                w = h * vb_w / vb_h
+                w = h * (vb_w / vb_h)
             else:
-                h = w * vb_h / vb_w
+                h = w * (vb_h / vb_w)
     info = VectorImageInfo(data=svg, w=w, h=h)
     return filename, svg, info
 

@@ -328,6 +328,49 @@ def test_svg_image_proportions_from_width_and_height(attributes, size):
     assert (img.rendered_width, img.rendered_height) == pytest.approx((50, 50))
 
 
+@pytest.mark.parametrize("viewbox", ["0 0 0 100", "0 0 100 0"])
+@pytest.mark.parametrize("attributes", ['width="80"', 'height="80"'])
+@pytest.mark.parametrize("size, expected", [({"w": 50}, (50, 0)), ({"h": 50}, (0, 50))])
+def test_svg_image_with_zero_size_viewbox_and_width_or_height(
+    viewbox, attributes, size, expected
+):
+    "A viewBox with a zero side disables the rendering: the other dimension is 0"
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    y = pdf.y
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" {attributes} viewBox="{viewbox}">'
+        '<rect width="50" height="50"/></svg>'
+    )
+    img = pdf.image(svg.encode(), **size)
+    assert (img.rendered_width, img.rendered_height) == expected
+    assert pdf.y == y + expected[1]
+
+
+@pytest.mark.parametrize(
+    "size, expected", [({"w": 50}, (50, 25)), ({"h": 50}, (100, 50))]
+)
+@pytest.mark.parametrize(
+    "attributes",
+    [
+        'width="1e308"',
+        'height="1e308"',
+        'width="1e308" height="100%"',
+        'width="100%" height="5e307"',
+    ],
+)
+def test_svg_image_proportions_with_huge_width_or_height(attributes, size, expected):
+    "The ratio is computed first, so that no intermediate result is infinite"
+    pdf = fpdf.FPDF()
+    pdf.add_page()
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" {attributes} viewBox="0 0 200 100">'
+        '<rect width="200" height="100"/></svg>'
+    )
+    img = pdf.image(svg.encode(), **size)
+    assert (img.rendered_width, img.rendered_height) == pytest.approx(expected)
+
+
 def test_svg_image_fit_rect(tmp_path):
     """
     Scale the image to fill the rectangle, keeping its aspect ratio,
