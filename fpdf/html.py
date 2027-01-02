@@ -878,6 +878,9 @@ class HTML2FPDF(HTMLParser):
             return
         self._break_after = [i for i in self._break_after if i < first_index]
         self._end_paragraph()
+        self._force_page_break()
+
+    def _force_page_break(self) -> None:
         # like browsers, adjacent forced breaks make a single one
         if self._page_of_last_break != self._written_on_page():
             # pylint: disable=protected-access
@@ -1669,8 +1672,7 @@ class HTML2FPDF(HTMLParser):
         if css_style.get("break-after") == "page":
             if tag in ("br", "hr", "img"):
                 self._end_paragraph()
-                # pylint: disable=protected-access
-                self.pdf._perform_page_break()  # pyright: ignore[reportPrivateUsage]
+                self._force_page_break()
             elif self.table is not None:
                 # a table cannot be split: the page breaks after it
                 self._break_after.append(
@@ -1689,9 +1691,18 @@ class HTML2FPDF(HTMLParser):
             ),
             None,
         )
+        # like browsers, the end of a list or of its item also ends an open <p>
+        if (
+            tag in ("ul", "ol", "dl", "li")
+            and ended is not None
+            and "p" in self._tags_stack[ended + 1 :]
+        ):
+            self.handle_endtag("p")
         self._track_table_cell_tag(tag)
+        # like browsers, an end tag without a start tag does not end any element
         while (
-            self._tags_stack
+            ended is not None
+            and self._tags_stack
             and tag != self._tags_stack[-1]
             and self._tags_stack[-1] in self.HTML_UNCLOSED_TAGS
         ):

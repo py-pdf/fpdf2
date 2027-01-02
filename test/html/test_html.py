@@ -2043,6 +2043,10 @@ def test_html_page_break_after(tmp_path):
         '<ul><li style="{br}">last<li>next</ul>',
         '<ul><li style="{br}">first<ul><li>last</li></ul></li></ul>next',
         '<dl><dt style="{br}">last<dd>next</dl>',
+        '<ul><li style="{br}">last</bogus><li>next</ul>',
+        '<ul><li style="{br}">last<ul><li><p>more</ul><li>next</ul>',
+        '<div style="{br}">last<br style="{br}"></div>next',
+        '<div style="{br}">last<hr style="{br}"></div>next',
     ],
 )
 def test_html_page_break_after_the_whole_element(html):
