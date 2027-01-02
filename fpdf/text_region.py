@@ -232,14 +232,16 @@ class Paragraph:
     def ln(self, h: Optional[float] = None) -> None:
         if not self.pdf.font_family:
             raise FPDFException("No font set, you need to call set_font() beforehand")
-        if h is None:
-            h = self.pdf.font_size * self.line_height
         fragment = self.pdf._preload_font_styles(  # pyright: ignore[reportPrivateUsage]
             "\n", markdown=False
         )[  # pyright: ignore[reportPrivateUsage]
             0
         ]
-        fragment.graphics_state.font_size_pt = h * fragment.k
+        if h is not None:
+            # The height of a line is its font size multiplied by line_height
+            fragment.graphics_state.font_size_pt = (
+                h * fragment.k / (self.line_height or 1)
+            )
         self._text_fragments.append(fragment)
 
     def build_lines(self, print_sh: bool) -> list[LineWrapper]:
@@ -624,13 +626,19 @@ class TextRegion(ParagraphCollectorMixin):
         """
         raise NotImplementedError()
 
+    @property
+    def _page_bottom(self) -> float:
+        "The lowest ordinate that text can reach on the current page"
+        # like cell(), the text of footer() can be written in the bottom margin
+        return self.pdf.h if self.pdf.in_footer else self.pdf.h - self.pdf.b_margin
+
     def _render_image_paragraph(
         self, paragraph: ImageParagraph
     ) -> Optional[RasterImageInfo | VectorImageInfo]:
         if paragraph.top_margin and self.pdf.y > self.pdf.t_margin:
             self.pdf.y += paragraph.top_margin
         col_left, col_right = self.current_x_extents(self.pdf.y, 0)
-        bottom = self.pdf.h - self.pdf.b_margin
+        bottom = self._page_bottom
         max_height = bottom - self.pdf.y
         rendered = paragraph.render(col_left, col_right - col_left, max_height)
         if rendered:
@@ -796,7 +804,7 @@ class TextColumns(TextRegion, TextColumnarMixin):
         pdf: "FPDF",
         *args: Any,
         ncols: int = 1,
-        gutter: float = 10,
+        gutter: Optional[float] = None,
         balance: bool = False,
         **kwargs: Any,
     ) -> None:
@@ -804,6 +812,8 @@ class TextColumns(TextRegion, TextColumnarMixin):
             raise ValueError(
                 f"'ncols' parameter must be equal or greater than 1: {ncols}"
             )
+        if gutter is None:
+            gutter = 10 * get_scale_factor("mm") / pdf.k
         if not math.isfinite(gutter) or gutter < 0:
             raise ValueError(
                 f"'gutter' parameter must be equal or greater than 0: {gutter}"
@@ -883,7 +893,7 @@ class TextColumns(TextRegion, TextColumnarMixin):
                 self.pdf.x = col_left
             if balancing and c == (self._ncols - 1):
                 # Give the last column more space in case the balancing is out of whack.
-                bottom = self.pdf.h - self.pdf.b_margin
+                bottom = self._page_bottom
             self._render_column_lines(text_lines, top, bottom)
             if self.pdf.y > next_y:
                 next_y = self.pdf.y
@@ -895,7 +905,7 @@ class TextColumns(TextRegion, TextColumnarMixin):
         text_lines = self.collect_lines()
         if not text_lines:
             return
-        page_bottom = self.pdf.h - self.pdf.b_margin
+        page_bottom = self._page_bottom
         first_page_top = max(self.pdf.t_margin, self.pdf.y)
         self._render_page_lines(text_lines, first_page_top, page_bottom)
         # Note: text_lines is progressively emptied by ._render_column_lines()

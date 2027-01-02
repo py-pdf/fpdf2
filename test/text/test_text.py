@@ -175,3 +175,14 @@ def test_text_not_finite_position(axis, value):
     position = {"x": 10, "y": 20, axis: value}
     with pytest.raises(ValueError, match=f"{axis} must be a finite number"):
         pdf.text(position["x"], position["y"], "Hello")
+
+
+def test_get_string_width_with_char_spacing():
+    "There is no spacing before the first character, like in the rendered text"
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    pdf.set_char_spacing(10)
+    x = pdf.x
+    pdf.write(text="Hello")
+    assert pdf.get_string_width("Hello") == pytest.approx(pdf.x - x)
