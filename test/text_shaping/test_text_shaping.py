@@ -1,7 +1,10 @@
 import re
+from io import BytesIO
 from pathlib import Path
+from unicodedata import normalize
 
 import pytest
+from pypdf import PdfReader
 
 from fpdf import FPDF
 from fpdf.enums import MethodReturnValue
@@ -311,8 +314,10 @@ def test_multilingual_string(tmp_path):
         # A vowel sign drawn before or after its consonant:
         ("Mangal 400.ttf", "हिन्दी", ["हि", "दी"]),
         ("KhmerOS.ttf", "ខ្មែរ", ["ខ្មែ"]),
-        # A mark that is a glyph of its own, next to the letter that holds the text:
-        ("SBL_Hbrw.ttf", "שָׁלוֹם", [""]),
+        # A mark between the letters of a ligature, that holds the text:
+        ("../fonts/DejaVuSans.ttf", "لَا", [""]),
+        # Each mark is in the glyph of its letter, or is a glyph of its own:
+        ("SBL_Hbrw.ttf", "שָׁלוֹם", []),
         # One glyph per character:
         ("NotoNaskhArabic-Regular.ttf", "مَرْحَبًا", []),
     ],
@@ -330,6 +335,49 @@ def test_characters_drawn_with_several_glyphs(font_name, text, expected):  # iss
     assert [bytes.fromhex(t).decode("utf-16-be") for t in actual_texts] == expected
     assert contents.count("BDC") == contents.count("EMC") == len(expected)
     assert pdf.pdf_version == ("1.5" if expected else "1.3")
+
+
+@pytest.mark.parametrize(
+    "font_path, text, expected",
+    [
+        # The letter is combined with its dagesh or shin dot, but not with its vowel:
+        (HERE / "SBL_Hbrw.ttf", "בְּ", ["ְ", "בּ"]),
+        (HERE / "SBL_Hbrw.ttf", "שַּׁ", ["ַ", "שּׁ"]),
+        # The marks are reordered, and none is combined with the letter:
+        (FONTS_DIR / "DejaVuSans.ttf", "בְּ", ["ְ", "ּ", "ב"]),
+        (FONTS_DIR / "Roboto-Regular.ttf", "n\u0300\u0323", ["n", "\u0323", "\u0300"]),
+        # The font has no glyph for the last mark, and .notdef is not rendered:
+        (FONTS_DIR / "Roboto-Regular.ttf", "đ\u0300\u0325", ["đ", "\u0300\u0325"]),
+        # Keeping the mark would move it after the last letter of the ligature:
+        (FONTS_DIR / "DejaVuSans.ttf", "لَا", ["", "لَا"]),
+    ],
+)
+def test_marks_drawn_with_their_own_glyph_keep_their_character(
+    font_path, text, expected
+):
+    pdf = FPDF()
+    pdf.add_font(family="font", fname=font_path)
+    pdf.set_font("font", size=30)
+
+    glyphs = pdf.current_font.shape_text(text, 30, None)
+    assert [glyph["text"] for glyph in glyphs] == expected
+
+
+@pytest.mark.parametrize(
+    "font_path", [HERE / "SBL_Hbrw.ttf", FONTS_DIR / "DejaVuSans.ttf"]
+)
+def test_extract_hebrew_text_with_vowel_points(font_path):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.add_font(family="font", fname=font_path)
+    pdf.set_font("font", size=30)
+    pdf.set_text_shaping(True)
+    pdf.cell(text="בְּרֵאשִׁית")
+
+    # pypdf does not read /ActualText, only the /ToUnicode table of the font
+    page = PdfReader(BytesIO(pdf.output())).get_page(0)
+    extracted_text = page.extract_text().strip()
+    assert normalize("NFC", extracted_text) == normalize("NFC", "בְּרֵאשִׁית")
 
 
 @pytest.mark.parametrize("shaping", [False, True])
