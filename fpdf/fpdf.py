@@ -4899,6 +4899,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             if self.text_shaping["direction"]
             else auto_detect_base_direction(drawn_text)
         )
+        paragraph_level = 0 if paragraph_direction == TextDirection.LTR else 1
         page_number_aliases = tuple(
             match.group()
             for match in _PAGE_NUMBER_PLACEHOLDER_PATTERN.finditer(text)
@@ -4939,7 +4940,10 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 frag = styled_frag.clone(link=styled_frag.link)
                 frag.characters = [char for char, _ in run]
                 frag.graphics_state = frag.graphics_state.copy()
-                frag.graphics_state.text_shaping = self.text_shaping.copy()
+                frag.graphics_state.text_shaping = {
+                    **self.text_shaping,
+                    "paragraph_level": paragraph_level,
+                }
                 previous = fragments[-1] if fragments else None
                 if (
                     previous
@@ -5929,7 +5933,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 prev_y = self.y
                 self.y += padding.top
 
-            if box_required and (text_line_index == 0 or start_of_new_page):
+            if box_required and box_start is None:
                 box_start = (
                     self.page,
                     len(self.pages[self.page].contents),  # type: ignore[arg-type]
@@ -6511,18 +6515,23 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             svg.viewbox = [float(0), float(0), svg.width, svg.height]
         if w == 0 and h == 0:
             if svg.width and svg.height:
+                # svg.width / svg.height are in points, so convert them to
+                # document units (self.k is the number of points per unit),
+                # as _raster_image() does for raster images:
                 w = (
                     svg.width * self.epw / 100
                     if isinstance(svg.width, Percent)
-                    else svg.width
+                    else svg.width / self.k
                 )
                 h = (
                     svg.height * self.eph / 100
                     if isinstance(svg.height, Percent)
-                    else svg.height
+                    else svg.height / self.k
                 )
             elif svg.viewbox:
                 _, _, w, h = svg.viewbox
+                w /= self.k
+                h /= self.k
             else:
                 svg_id = "<svg>" if isinstance(name, bytes) else name
                 raise ValueError(

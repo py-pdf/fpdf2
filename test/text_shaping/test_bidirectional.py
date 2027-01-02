@@ -421,6 +421,50 @@ def test_bidi_space_before_preserved_control():
     assert [char.embedding_level for char in characters] == [1, 0, 0, 0]
 
 
+def test_bidi_spaces_at_line_end(tmp_path):
+    # The spaces left at the end of a line must not move the number before them (issue #2527)
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.add_font("DejaVu", fname=HERE.parent / "fonts" / "DejaVuSans.ttf")
+    pdf.add_font(
+        "DejaVu", style="B", fname=HERE.parent / "fonts" / "DejaVuSans-Bold.ttf"
+    )
+    pdf.set_font("DejaVu", size=18)
+    pdf.set_text_shaping(True)
+    for align in ("J", "L", "C", "R"):
+        for spaces in (" ", "  ", "   "):
+            pdf.multi_cell(
+                w=40,
+                text=f"Room חדר 12{spaces}קומהארוכה 3 is ready",
+                align=align,
+                border=1,
+                new_x="RIGHT",
+                new_y="TOP",
+            )
+        pdf.ln(40)
+    for text in (
+        # In right-to-left text, the spaces after "12" are on its left, and justified:
+        "חדר Room 12 Floorthree קומה",
+        "חדר Room 12  Floorthree קומה",
+        # The spaces at the end of the line have different styles:
+        "Room חדר 12 ** ** קומהארוכה",
+        # One of them is a no-break space:
+        "Room חדר 12\u00a0 קומהארוכה",
+        # The zero-width joiner still shapes the letter before it:
+        "Room سنة ه\u200d  العربية",
+    ):
+        pdf.multi_cell(
+            w=40,
+            text=text,
+            align="J",
+            border=1,
+            markdown=True,
+            new_x="RIGHT",
+            new_y="TOP",
+        )
+    assert_pdf_equal(pdf, HERE / "bidi_spaces_at_line_end.pdf", tmp_path)
+
+
 @pytest.mark.parametrize("separator", [" ", "\u200b"])
 def test_bidi_multi_cell_shapes_scripts_separately(separator):
     pdf = FPDF()
