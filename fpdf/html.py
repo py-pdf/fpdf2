@@ -1794,19 +1794,16 @@ class HTML2FPDF(HTMLParser):
         # like browsers, an end tag of a list, table or cell that is not open is ignored
         if tag in ("ul", "ol"):
             # only the levels of an <ol> have an entry in ol_type
-            levels = [
-                level
-                for level in range(1, self.indent + 1)
-                if (level in self.ol_type) == (tag == "ol")
-            ]
-            if levels:
-                self._end_paragraph()
-                # like browsers, also close the lists left open inside this one
-                while self.indent >= levels[-1]:
-                    self.ol_type.pop(self.indent, None)
-                    self.indent -= 1
-                    self.line_height_stack.pop()
-                    self.bullet.pop()
+            for level in range(self.indent, 0, -1):
+                if (level in self.ol_type) == (tag == "ol"):
+                    self._end_paragraph()
+                    # like browsers, also close the lists left open inside this one
+                    while self.indent >= level:
+                        self.ol_type.pop(self.indent, None)
+                        self.indent -= 1
+                        self.line_height_stack.pop()
+                        self.bullet.pop()
+                    break
         if tag == "table" and self.table is not None:
             self._end_table_cell()
             # like browsers, a rowspan that goes past the last row of its row group
