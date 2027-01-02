@@ -1222,7 +1222,8 @@
         "cs": "DeviceGray",
         "bpc": 8,
         "f": "FlateDecode",
-        "dp": "/Predictor 15 /Colors 1 /Columns 32"
+        "dp": "/Predictor 15 /Colors 1 /Columns 32",
+        "smask": "x\u009c\u00bd\u00d3A\n\u0000!\fC\u00d1\u00de\u00ff\u00d2\u0015\u00e9\u00a6\u00d24A\u00a8f\u00fb\u00dfb\u0018\u00d5lx\u00ee\u00cek\u008cWh\u001cM\u00e4\u0084H\u009f\u0002D\u00c8\u008f|\u000f\u00e4\u008f\u00fa\b:!\u008f\u00f3\u0002\u00a8\u000b\u0083\u0085\u00batV\u00a6\u00fa!P6\u00f5.\u0012\u00e9{\b\u00d6\u00b7\u00e0\u00bdn\u0001\u00f2,-\u00ef"
     },
     "tbbn2c16.png": {
         "w": 32,
