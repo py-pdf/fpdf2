@@ -723,6 +723,15 @@ def test_html_percentage_line_height(tmp_path, html):
     )
 
 
+def test_html_negative_percentage_line_height(tmp_path):
+    "Like in CSS, a negative line-height is invalid: the default spacing is used."
+    assert_pdf_equal(
+        render_html('<p style="line-height: -100%">a<br>b</p>'),
+        render_html("<p>a<br>b</p>"),
+        tmp_path,
+    )
+
+
 def test_html_img_not_overlapping(tmp_path):
     pdf = FPDF()
     pdf.add_page()
