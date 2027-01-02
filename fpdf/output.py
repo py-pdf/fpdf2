@@ -2549,8 +2549,9 @@ class OutputProducer:
             if (label := page.get_page_label()) is not None
         ]
         if page_labels and not fpdf.pages[1].get_page_label():
-            # If page labels are used, an entry for sequence 0 is mandatory
-            page_labels.insert(0, "0 <<>>")
+            # If page labels are used, an entry for sequence 0 is mandatory.
+            # Without a style, the pages before the first label would have an empty one.
+            page_labels.insert(0, "0 <</S /D>>")
         if page_labels:
             catalog_obj.page_labels = pdf_dict(
                 {"/Nums": PDFArray(page_labels).serialize()}
