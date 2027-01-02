@@ -893,6 +893,11 @@ class FlexTemplate:
                         ele["x2"] *= scale
                     if "y2" in ele:
                         ele["y2"] *= scale
+                    if ele.get("dash_pattern"):
+                        ele["dash_pattern"] = {
+                            key: value * scale
+                            for key, value in ele["dash_pattern"].items()
+                        }
                 if offsetx and "x1" in ele:
                     ele["x1"] += offsetx
                 if offsetx and "x2" in ele:

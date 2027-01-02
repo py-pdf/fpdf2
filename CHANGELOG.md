@@ -70,6 +70,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.image()` now renders SVG data given as a binary file object other than `BytesIO`, such as `open("logo.svg", "rb")`: it failed with `PIL.UnidentifiedImageError`
 * `FPDF.image()` now recognizes a SVG file whose extension is not in lowercase, such as `LOGO.SVG`, and a SVG URL with a query string, such as `badge.svg?branch=main`: they failed with `PIL.UnidentifiedImageError`
 * images with transparency keep it with `FPDF.set_image_filter("LZWDecode")`, as with the default `FlateDecode`: they were drawn opaque
+* `FlexTemplate.render(scale=...)` now also scales the `dash_pattern` of lines, boxes and ellipses: the dashes kept their full length in a template inserted smaller or larger than it was defined
 * `FPDF.write_html()` now applies the declarations of a `style` attribute marked `!important`, such as `style="line-height: 2 !important"`: they were ignored
 * `FPDF.write_html()` now renders the text that comes before an `<img>` in the same paragraph above the image, as in `<p>Figure 1:<br><img src="..."></p>`, like browsers: it was written below it, together with the text that comes after the image
 ### Changed

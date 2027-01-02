@@ -1316,6 +1316,38 @@ def test_flextemplate_dashed_elements(tmp_path):
     assert_pdf_equal(pdf, HERE / "flextemplate_dashed_elements.pdf", tmp_path)
 
 
+def test_flextemplate_scaled_dash_pattern(tmp_path):
+    """A scaled template must look like one that was defined in the scaled size."""
+
+    def render(factor, scale):
+        elements = [
+            {
+                "name": f"dashed-{element_type}",
+                "type": element_type,
+                "x1": 10 * factor,
+                "y1": y1 * factor,
+                "x2": 100 * factor,
+                "y2": (y1 + 20) * factor,
+                "size": 1 * factor,
+                "dash_pattern": {
+                    "dash": 6 * factor,
+                    "gap": 4 * factor,
+                    "phase": 2 * factor,
+                },
+            }
+            for element_type, y1 in (("L", 10), ("B", 40), ("E", 70))
+        ]
+        pdf = FPDF()
+        pdf.add_page()
+        template = FlexTemplate(pdf, elements)
+        template.render(scale=scale)
+        # The scale must not be applied to the definition of the template:
+        template.render(offsety=100, scale=scale)
+        return pdf
+
+    assert_pdf_equal(render(factor=1, scale=0.5), render(factor=0.5, scale=1), tmp_path)
+
+
 def test_flextemplate_dash_pattern_badinput():
     elements = [
         {
