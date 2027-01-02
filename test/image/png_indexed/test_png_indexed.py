@@ -78,10 +78,11 @@ def test_png_indexed_transparency(tmp_path):
     pdf.set_image_filter("DCTDecode")
     pdf.image(HERE / "flower2.png", x=150, y=10, w=50, h=90)
 
-    # P images - info[transparency]: bytes
-    assert isinstance(
-        Image.open(HERE / "flower3.png").info["transparency"], bytes
-    ), "info['transparency]' is not bytes"
+    # Pillow 13.1 moved per-entry alpha from info["transparency"] to the palette.
+    with Image.open(HERE / "flower3.png") as flower:
+        assert flower.mode == "P"
+        alpha = flower.convert("RGBA").getchannel("A")
+        assert set(alpha.tobytes()) == {0, 170, 255}
 
     pdf.set_image_filter("FlateDecode")
     pdf.image(HERE / "flower3.png", x=10, y=110, w=50, h=90)

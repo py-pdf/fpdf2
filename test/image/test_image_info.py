@@ -99,6 +99,12 @@ def test_get_img_info():
     short_keys = {"f", "h", "bpc", "w", "cs", "trns", "dp", "pal"}
     expected = json.loads((HERE / "image_info.json").read_text(encoding="utf8"))
 
+    # Before Pillow 13.1 the 4-bit transparency key stayed at 15 while
+    # the corresponding white pixels were scaled to 255, so no mask was emitted.
+    with Image.open(HERE / "png_test_suite" / "tbbn0g04.png") as img:
+        if img.info["transparency"] == 15:
+            del expected["tbbn0g04.png"]["smask"]
+
     for path in sorted((HERE / "png_test_suite").glob("*.png")):
         if not path.stem.startswith("x"):
             blob = BytesIO(path.read_bytes())
