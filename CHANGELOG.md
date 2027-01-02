@@ -24,6 +24,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * `FPDF.add_font()` accepts CSS wildcard `unicode_range` values such as `"U+4??"` (U+400 to U+4FF), as used in `@font-face` rules, instead of raising `ValueError`
 ### Fixed
 * the default `gutter` of `FPDF.text_columns()` is now 10 mm in every document unit: it was 10 user units, so several columns failed with `FPDFException: Not enough horizontal space to render a single character` in a document in inches or centimeters. In a document in points, the default gap between columns grows from 10 pt to 28.35 pt: pass `gutter=10` to keep it
+* `FPDF.char_vpos` and `FPDF.text_mode` set in `header()` or `footer()` no longer apply to the content of the page, like the font and colors set there: all the text could be written as superscript or outlined
 * `FPDF.set_char_spacing()` and `FPDF.set_stretching()` called in `header()` no longer apply to the content of the page, like the font and colors set there
 * `FPDF.write_html()`: the whole text of a `<table>` cell now has the style it has outside tables: `<strong>`, `<em>`, `<u>`, `<s>`, `<sup>`, `<sub>`, `<font color="...">` and the style of links were ignored there - _cf._ [issue #1013](https://github.com/py-pdf/fpdf2/issues/1013)
 * SVG: a negative length in `stroke-dasharray`, such as `stroke-dasharray="-1"`, now raises a `ValueError`, like a negative `stroke-width`: it was written to the PDF, which viewers reject
