@@ -24,6 +24,7 @@ This can also be enabled programmatically with `warnings.simplefilter('default',
 * SVG: raster `<image>` elements support `preserveAspectRatio="xMidYMid slice"` and the other `slice` alignments to fill the viewport and crop the excess - _cf._ [issue #537](https://github.com/py-pdf/fpdf2/issues/537)
 * `FPDF.add_font()` accepts CSS wildcard `unicode_range` values such as `"U+4??"` (U+400 to U+4FF), as used in `@font-face` rules, instead of raising `ValueError`
 ### Fixed
+* the pages before the first page label of a document, such as an appendix starting at `Appendix-1`, now keep their page number as label: PDF readers got an empty label for them
 * `FPDF.write_html()` now limits oversized `rowspan` values to the remaining rows in the same HTML row group, preventing header cells from extending into the table body and raising `FPDFException` ([#2529](https://github.com/py-pdf/fpdf2/issues/2529)). - @thanks to @hedigrrr1
 * SVG and HTML lengths that overflow during parsing or unit conversion are now treated as invalid instead of writing infinite coordinates to the PDF ([#2528](https://github.com/py-pdf/fpdf2/issues/2528)).
 * `FPDF.image()` now converts the size of an SVG inserted without `w`/`h` from points to document units: e.g. an SVG with `width="50mm"` in a `unit="mm"` document is now 50 mm wide instead of 142 mm - _cf._ [issue #2463](https://github.com/py-pdf/fpdf2/issues/2463)
