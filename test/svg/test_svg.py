@@ -6084,6 +6084,25 @@ def test_svg_degenerate_radial_gradient_has_no_focal_circle(attributes, coords):
     assert f"/Coords [{coords}]" in bytes(pdf.output()).decode("latin-1")
 
 
+@pytest.mark.parametrize(
+    "shape, drawn",
+    [
+        ('<circle cx="25" cy="25" r="-10%"/>', False),
+        ('<ellipse cx="25" cy="25" rx="-10%" ry="-20%"/>', False),
+        ('<ellipse cx="25" cy="25" rx="-10%" ry="20%"/>', True),
+        ('<circle cx="-5%" cy="25" r="10%"/>', True),
+    ],
+)
+def test_svg_negative_percentage_radii(shape, drawn):
+    pdf = fpdf.FPDF()
+    pdf.compress = False
+    pdf.add_page()
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50">{shape}</svg>'
+    pdf.image(BytesIO(svg.encode()), w=100)
+    # an ellipse is drawn with Bezier curves
+    assert (b" c " in bytes(pdf.output())) is drawn
+
+
 def test_svg_radial_gradient_with_a_negative_radius_is_skipped():
     pdf = fpdf.FPDF()
     pdf.compress = False
