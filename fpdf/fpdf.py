@@ -1677,19 +1677,10 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
             raise FPDFException("No font set, you need to call set_font() beforehand")
         # normalized is parameter for internal use
         s = s if normalized else self.normalize_text(s)
-        # Bidi layout records the last fragment's level for rendering. Measuring
-        # text must not change the direction used to shape subsequent text.
-        shaping = self.text_shaping
-        if shaping:
-            self.text_shaping = shaping.copy()
-        try:
-            fragments = self._preload_bidirectional_text(s, markdown)
-            return sum(
-                frag.get_width(initial_cs=i != 0) for i, frag in enumerate(fragments)
-            )
-        finally:
-            if shaping:
-                self.text_shaping = shaping
+        fragments = self._preload_bidirectional_text(s, markdown)
+        return sum(
+            frag.get_width(initial_cs=i != 0) for i, frag in enumerate(fragments)
+        )
 
     def set_line_width(self, width: float) -> None:
         """
@@ -4876,13 +4867,22 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         """
         # Markdown is parsed first, as its syntax is not drawn and must not change the order.
         styled_frags = self._preload_font_styles(text, markdown, _initial_emphasis)
-        return self._split_bidirectional_fragments(styled_frags, text)
+        return self._split_bidirectional_fragments(styled_frags)
 
     def _split_bidirectional_fragments(
-        self, styled_frags: Sequence[Fragment], text: str
+        self, styled_frags: Sequence[Fragment]
     ) -> Sequence[Fragment]:
         "Break the fragments of this text into bidirectional segments"
-        if not self.text_shaping:
+        # Not self.text_shaping: it can change between writing and laying out a text region.
+        text_shaping = next(
+            (
+                frag.text_shaping_parameters
+                for frag in styled_frags
+                if frag.text_shaping_parameters
+            ),
+            None,
+        )
+        if not text_shaping:
             return styled_frags
         # A line is ordered with its page numbers and labels, as far as they are known.
         drawn_texts: list[str] = []
@@ -4895,16 +4895,11 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 drawn_texts.append(frag.string)
         drawn_text = "".join(drawn_texts)
         paragraph_direction = (
-            self.text_shaping["direction"]
-            if self.text_shaping["direction"]
+            text_shaping["direction"]
+            if text_shaping["direction"]
             else auto_detect_base_direction(drawn_text)
         )
         paragraph_level = 0 if paragraph_direction == TextDirection.LTR else 1
-        page_number_aliases = tuple(
-            match.group()
-            for match in _PAGE_NUMBER_PLACEHOLDER_PATTERN.finditer(text)
-            if match.group() in self._page_number_placeholders
-        )
 
         # In left-to-right text, resolve each explicit line separately (rule P1), with the
         # direction of the whole text. Keep right-to-left text together, so that a phone number
@@ -4926,40 +4921,48 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
         )
 
         fragments: list[Fragment] = []
+        script: Optional[UnicodeScript] = None
         for styled_frag, drawn in zip(styled_frags, drawn_texts):
             frag_levels = [next(levels) for _ in drawn]
+            if not styled_frag.text_shaping_parameters:
+                # Written in a text region while text shaping was disabled
+                fragments.append(styled_frag)
+                continue
             if isinstance(styled_frag, TotalPagesSubstitutionFragment):
                 # A placeholder is a single character, so it gets a single level: that of the
                 # number's or label's first character, which touches the text before it.
                 # Rounded up to even, as numbers and labels are drawn left-to-right.
                 frag_levels = [frag_levels[0] + frag_levels[0] % 2]
+            anchors = styled_frag.anchors
             for level, run in groupby(
                 zip(styled_frag.characters, frag_levels), itemgetter(1)
             ):
-                self.text_shaping["fragment_level"] = level
                 frag = styled_frag.clone(link=styled_frag.link)
                 frag.characters = [char for char, _ in run]
                 frag.graphics_state = frag.graphics_state.copy()
                 frag.graphics_state.text_shaping = {
-                    **self.text_shaping,
+                    **styled_frag.text_shaping_parameters,
+                    "fragment_level": level,
                     "paragraph_level": paragraph_level,
                 }
+                frag.anchors, anchors = anchors, ()
                 previous = fragments[-1] if fragments else None
+                previous_script, script = script, self._get_script(frag.string)
                 if (
                     previous
+                    and not frag.anchors  # they stay at the start of a fragment
                     and previous.has_same_style(frag)
                     and previous.link == frag.link
                 ):
-                    kept = previous.string
-                    if self._get_script(frag.string) == UnicodeScript.ARABIC:
-                        # Keep a tatweel or joiner with the letter it joins.
-                        kept = kept.rstrip(_ARABIC_JOINING_CHARS)
-                    if not self._get_script(kept):
+                    if not previous_script:
                         # Only digits, spaces or punctuation: shape them with this fragment.
-                        fragments.pop()
-                        kept = ""
-                    frag.characters = previous.characters[len(kept) :] + frag.characters
-                    previous.characters = previous.characters[: len(kept)]
+                        previous.characters += frag.characters
+                        continue
+                    if script == UnicodeScript.ARABIC:
+                        # Keep a tatweel or joiner with the letter it joins.
+                        kept = len(previous.string.rstrip(_ARABIC_JOINING_CHARS))
+                        frag.characters = previous.characters[kept:] + frag.characters
+                        previous.characters = previous.characters[:kept]
                 fragments.append(frag)
         for frag in fragments:
             if frag.fragment_level % 2 and frag.graphics_state.text_shaping:
@@ -4968,19 +4971,6 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 frag.graphics_state.text_shaping["fragment_script"] = self._get_script(
                     frag.string
                 )
-        if lines != [text]:
-            # Text regions are not ordered yet. They inherit the last character's level, so
-            # keep the one of the original text, including Markdown syntax. Without a level,
-            # the numbers in their Hebrew or Arabic text could be drawn backwards.
-            last_character = BidiParagraph(
-                text=text,
-                base_direction=self.text_shaping["direction"]
-                or auto_detect_base_direction(text),
-                preserve_bn_chars=True,
-                alias=self.str_alias_nb_pages,
-                aliases=page_number_aliases,
-            ).get_characters_with_embedding_level()[-1]
-            self.text_shaping["fragment_level"] = last_character.embedding_level
         return tuple(fragments)
 
     @staticmethod
@@ -5075,9 +5065,7 @@ class FPDF(GraphicsStateMixin, TextRegionMixin):
                 fragments.extend(run_fragments)
         finally:
             self.page = prev_page
-        return self._split_bidirectional_fragments(
-            fragments, "".join(frag.string for frag in fragments)
-        )
+        return self._split_bidirectional_fragments(fragments)
 
     def get_fallback_font(self, char: str, style: str = "") -> Optional[str]:
         """

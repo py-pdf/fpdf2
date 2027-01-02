@@ -68,6 +68,9 @@ BREAKING_SPACE_SYMBOLS_STR = "".join(BREAKING_SPACE_SYMBOLS)
 NBSP = "\u00a0"
 NEWLINE = "\n"
 FORM_FEED = "\u000c"
+# The characters of core fonts that are mirrored in right-to-left text.
+# The last two are the single angle quotes in windows-1252.
+MIRRORED_CHARACTERS = str.maketrans("()<>[]{}«»\x8b\x9b", ")(><][}{»«\x9b\x8b")
 WORD_END_SYMBOLS_STR = BREAKING_SPACE_SYMBOLS_STR + SOFT_HYPHEN + NEWLINE + FORM_FEED
 # A running sum of character widths differs from the measured width of the
 # whole text only by float rounding, far below this.
@@ -477,8 +480,14 @@ class Fragment:
         ret = ""
         if frag_ws != current_ws:
             ret += f"{frag_ws * self.k:.3f} Tw "
-        escaped_text = escape_parens(self.string)
-        ret += f"({escaped_text}) Tj"
+        string = self.string
+        if self.fragment_level % 2 and self.font.fontkey not in (
+            "symbol",
+            "zapfdingbats",
+        ):
+            # Right-to-left punctuation. For other fonts, HarfBuzz does this.
+            string = string[::-1].translate(MIRRORED_CHARACTERS)
+        ret += f"({escape_parens(string)}) Tj"
         return ret
 
 
